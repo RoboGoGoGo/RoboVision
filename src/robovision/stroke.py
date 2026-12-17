@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.ndimage import median_filter
 
+from .face_capture import check_projection
 from .motion import Motion, fit_joint
 from .registration import _cv
 
@@ -102,21 +103,7 @@ def track_stroke(
         project = _plane(plane["pixels"], plane["xyz_m"], tolerance_m)
     else:
         depths = iter(depths)
-        k = np.asarray(intrinsics, float)
-        pose = np.asarray(world_from_camera, float)
-        if (
-            k.shape != (3, 3)
-            or pose.shape != (4, 4)
-            or not np.isfinite(k).all()
-            or not np.isfinite(pose).all()
-            or min(k[0, 0], k[1, 1]) <= 0
-            or not np.isclose(k[1, 0], 0)
-            or not np.allclose(k[2], [0, 0, 1])
-            or not np.allclose(pose[3], [0, 0, 0, 1])
-            or not np.allclose(pose[:3, :3].T @ pose[:3, :3], np.eye(3), atol=1e-5)
-            or not np.isclose(np.linalg.det(pose[:3, :3]), 1)
-        ):
-            raise ValueError("Supply calibrated intrinsics and a rigid camera pose")
+        k, pose = check_projection(intrinsics, world_from_camera)
     pixels, points = [], []
     best = np.inf
     previous = None
