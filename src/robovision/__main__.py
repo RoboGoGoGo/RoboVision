@@ -106,6 +106,13 @@ def main(argv=None):
     graph = commands.add_parser("graph", help="Build a time-indexed scene graph from a recording")
     graph.add_argument("recording", type=Path)
     graph.add_argument("-o", "--output", type=Path, required=True)
+    graph.add_argument(
+        "--link",
+        dest="links",
+        action="append",
+        metavar="OBJECT.PART=TRACK",
+        help="Fit a known moving panel from its posed RGB-D mask",
+    )
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)

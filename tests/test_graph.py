@@ -85,3 +85,35 @@ def test_three_exports_share_graph(tmp_path):
     with pytest.raises(ValueError, match="do not match"):
         rv.export_scenario(tmp_path / "other", tmp_path / "bad", graph=graph)
     assert not (tmp_path / "bad").exists()
+
+
+def test_measure_a_panel_from_mask_and_depth(tmp_path):
+    from robovision.recording import entities_for, world_from_first
+
+    camera = rv.Camera((100, 100, 59.5, 49.5), (0, -1, 0), 0.481)
+    asset = ra.storage(drawers=1)
+    scene = rv.Scene(
+        camera, (rv.Node("case", "cabinet", ra.ggg.dumps(asset, inline=True), (0, 1.5, 0)),)
+    )
+    scene._write(tmp_path)
+    writer = Writer(tmp_path, "action")
+    mask = np.zeros((100, 120), bool)
+    mask[35:65, 45:75] = True
+    travel = asset.joints[0].travel
+    for i, f in enumerate((0, 0.5, 1, 0, 4)):
+        depth = np.full(mask.shape, 1.5 - 0.282 - f * travel)
+        row = writer.frame(
+            i, np.zeros((*mask.shape, 3), np.uint8), depth=depth, pose=world_from_first(camera)
+        )
+        writer.observe(row, "front", rv.Instance("drawer", 1.0, mask))
+    writer.finish(
+        entities=entities_for(scene, [("front", "drawer")]),
+        fps=20,
+        calibration={"intrinsics": camera.intrinsics, "fixed_camera": True},
+    )
+    graph = rv.build_graph(tmp_path, links=["case.drawer_0_panel=front"])
+    assert graph.at(1)["observations"]["case"]["q"] == pytest.approx(travel / 2)
+    assert [e["event"] for e in graph.data["events"]] == ["open", "close"]
+    assert "case" not in graph.at(4)["observations"]
+    with pytest.raises(ValueError, match="moving joint"):
+        rv.build_graph(tmp_path, links=["case.base=front"])

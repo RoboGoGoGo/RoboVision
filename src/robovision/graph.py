@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .interaction import interactions, relations
+from .panel import bindings
 from .proposals import describe_controls
 from .recording import Recording, encode, publish
 
@@ -193,16 +194,16 @@ def _geometry(take, row):
     return depth, masks
 
 
-def _surface(mask, depth, k, pose):
+def _points(mask, depth, k, pose):
     v, u = np.nonzero(mask & np.isfinite(depth) & (depth > 0))
     if len(u) < 16:
-        return None
+        return np.empty((0, 3))
     fx, fy, cx, cy = k
     xyz = np.column_stack([(u - cx) / fx, (v - cy) / fy, np.ones(len(u))]) * depth[v, u, None]
-    return np.median(xyz @ pose[:3, :3].T + pose[:3, 3], axis=0).tolist()
+    return xyz @ pose[:3, :3].T + pose[:3, 3]
 
 
-def build_graph(recording):
+def build_graph(recording, *, links=None):
     """Build a graph from saved measurements. No decoding, segmentation or model downloads."""
     take = recording if isinstance(recording, Recording) else Recording.load(recording)
     entities = take.data["entities"]
@@ -227,6 +228,12 @@ def build_graph(recording):
         for n in models
         if n.role == "container" and not places[n.name].asset.movable
     }
+    panels = bindings(links, places, nodes)
+    if panels and (
+        k is None
+        or not any("depth_m" in f and "world_from_camera" in f for f in take.data["frames"])
+    ):
+        raise ValueError("Panel fitting requires posed RGB-D with intrinsics")
     states = []
     for f in take.data["frames"]:
         depth, masks = _geometry(take, f)
@@ -242,10 +249,25 @@ def build_graph(recording):
                 and k is not None
                 and "world_from_camera" in f
             ):
-                point = _surface(masks[key], depth, k, np.asarray(f["world_from_camera"]))
-                if point is not None:
-                    item["surface_world_m"] = point
+                points = _points(masks[key], depth, k, np.asarray(f["world_from_camera"]))
+                if len(points):
+                    item["surface_world_m"] = np.median(points, axis=0).tolist()
             obs[key] = item
+        for key, panel in panels.items():
+            if panel.track not in masks or depth is None or "world_from_camera" not in f:
+                continue
+            if "q" in obs.get(key, {}):
+                raise ValueError("Cannot replace existing joint observations")
+            pose = np.asarray(f["world_from_camera"])
+            points = _points(masks[panel.track], depth, k, pose)
+            fit = panel.estimate(points, pose[:3, 3])
+            if fit is not None:
+                item = obs.setdefault(key, {})
+                item.update(fit)
+                item.update(_joint_state(key, fit, places[key]))
+                item["recovered"] = item.get("recovered", False) or obs[panel.track].get(
+                    "recovered", False
+                )
         states.append(
             {
                 "frame": f["frame"],
@@ -288,7 +310,7 @@ def build_graph(recording):
     )
 
 
-def export_graph(recording, output):
-    graph = build_graph(recording)
+def export_graph(recording, output, *, links=None):
+    graph = build_graph(recording, links=links)
     graph.save(output)
     return {k: len(graph.data[k]) for k in ("nodes", "edges", "states", "events")}
