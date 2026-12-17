@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
+camera = ["opencv-python-headless>=4.10"]
 vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]
 ml = ["torch>=2.7", "torchvision>=0.22"]
 render = [
@@ -32,7 +33,8 @@ robovision = "robovision.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-robovision = ["data/*.npz"]
+robocamera = ["opencv-python-headless>=4.10"]
+vision = ["data/*.npz"]
 
 [tool.ruff]
 line-length = 100

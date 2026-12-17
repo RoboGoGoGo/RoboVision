@@ -111,6 +111,20 @@ robovision depth room.jpg -o room.npy --device cuda
 
 [One first frame from each of 12 YCB-V scenes](examples/evaluate_monocular.py) gave 19.8% mean absolute relative depth error on valid sensor pixels in (0.1, 5] metres. Rescaling each depth map to the measured median reduced it to 10.8%. That second result requires ground truth and illustrates scale sensitivity. Run `python examples/evaluate_monocular.py build/real --device cuda` with the BOP test archive below.
 
+### Recover the camera and scale
+
+```python
+import robovision as rv
+
+depth = rv.IndoorDepth()("room.jpg")
+camera, depth_m, evidence = rv.calibrate("room.jpg", depth, monocular=True)
+print(camera.intrinsics, camera.up, camera.height_m, evidence)
+```
+
+Camera coordinates are right, down and forward. The scene is Z up in metres. The origin lies below the camera on the dominant support plane. Horizontal forward defines +Y. This is a local convention. One view cannot establish an absolute compass heading.
+
+Supply `intrinsics=(fx, fy, cx, cy)` when available. Otherwise RoboVision checks 35 mm equivalent EXIF metadata, then tries orthogonal vanishing points with the optional `camera` extra, then assumes a 60-degree horizontal field of view. Vanishing points require straight lines in perpendicular directions. Always check the recorded source and focal length. The depth fit looks for a dominant plane below the camera. A mask of known floor or tabletop pixels can be passed as `plane_mask`. A large table can become the reference plane instead of the floor. If the fit fails, supply `up` and `height` in metres. A supplied height rescales monocular depth using the support plane, while sensor depth keeps its original scale.
+
 ## Estimate size from a calibrated depth camera
 
 If you have aligned RGB and depth, `fit` can estimate the height of an upright design and scale it uniformly. The [sample capture](examples/images/rgbd) is synthetic. The fan is 271.2 mm tall. The following command estimates 271.7 mm from depth quantized to millimetres.

@@ -1,0 +1,52 @@
+import numpy as np
+import pytest
+
+import robovision as rv
+from robovision.camera import _focal
+
+
+def test_vanishing_focal():
+    # Orthogonal directions, centered vanishing points at +/-500 px.
+    rng = np.random.default_rng(42)
+    lines = []
+    for end in ([819.5, 239.5], [-180.5, 239.5]):
+        for start in rng.uniform([100, 90], [490, 351], size=(16, 2)):
+            lines.append([start, start + 0.3 * (end - start)])
+    assert _focal(lines, 640, 480) == pytest.approx(500, rel=0.02)
+    assert _focal(lines[:3], 640, 480) is None
+
+
+def test_pose_and_projection():
+    frame = np.zeros((120, 160, 3), np.uint8)
+    k = (160, 160, 79.5, 59.5)
+    up = (0, -0.8, -0.6)
+    v, u = np.indices(frame.shape[:2])
+    depth = 0.9 / (0.6 + (v - k[3]) * 0.8 / k[1])
+    depth[22:62, 34:76] *= 0.7
+    cam, aligned, evidence = rv.calibrate(frame, depth, intrinsics=k)
+    assert evidence["plane_inlier_fraction"] > 0.8
+    assert cam.height_m == pytest.approx(0.9, abs=0.002)
+    np.testing.assert_allclose(cam.up, up, atol=0.002)
+    points = cam.unproject([0, 115], [0, 100], 2.0)
+    np.testing.assert_allclose(cam.project(points), [[0, 0], [115, 100]], atol=1e-7)
+    assert abs(cam.unproject(0, 0, aligned[0, 0])[2]) < 0.01
+    cam, aligned, evidence = rv.calibrate(
+        frame, depth * 3, intrinsics=k, height=0.9, monocular=True
+    )
+    assert evidence["depth_multiplier"] == pytest.approx(1 / 3, rel=0.005)
+    np.testing.assert_allclose(aligned, depth, rtol=0.005)
+
+
+def test_weak_cues_and_invalid_input():
+    image = np.zeros((80, 120, 3), np.uint8)
+    assert rv.estimate_intrinsics(image)[1].startswith("assumed")
+    with pytest.raises(ValueError):
+        rv.calibrate(image, np.zeros((80, 120)))
+    with pytest.raises(ValueError):
+        rv.calibrate(image, np.ones((80, 120)))
+    with pytest.raises(ValueError):
+        rv.Camera((10, 10, 1, 1), (0, 0, 0), 1)
+    cam = rv.Camera((10, 10, 1, 1), (0, 0, -1), 0.5)
+    np.testing.assert_allclose(cam.unproject(1, 1, 0.5), [0, 0, 0])
+    with pytest.raises(ValueError):
+        cam.project([0, 0, 2])

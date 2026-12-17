@@ -1,5 +1,6 @@
 """Image-guided RoboAssets construction."""
 
+from .camera import Camera, calibrate, estimate_intrinsics
 from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
@@ -13,6 +14,9 @@ from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 
 __all__ = [
+    "Camera",
+    "calibrate",
+    "estimate_intrinsics",
     "IndoorDepth",
     "propose",
     "Prediction",
