@@ -141,3 +141,11 @@ def test_robust_depth_rejects_background_leakage():
     filtered = rv.DepthFrame(depth, K, robust=True).measure(subject)
     assert filtered.height_m == pytest.approx(0.4)
     assert filtered.valid_pixels == 3000 - 135
+
+
+def test_monocular_output_validation(tmp_path):
+    output = tmp_path / "depth.npy"
+    output.write_bytes(b"prior")
+    with pytest.raises(SystemExit):
+        main(["depth", str(RGBD / "rgb.png"), "-o", str(output)])
+    assert output.read_bytes() == b"prior"

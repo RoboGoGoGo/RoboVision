@@ -100,6 +100,17 @@ Repeat `--view` for more angles. Each image gets its own closest camera for ever
 
 In Python use `matcher.rank_views([front, side])` or `rv.fit(front, views=[side], matcher=matcher)`. Extra views may be pre-masked with `rv.isolate(image, mask)`. For different objects use `rank_batch`.
 
+## Predict indoor depth from RGB
+
+```bash
+python -m pip install '.[vision]'
+robovision depth room.jpg -o room.npy --device cuda
+```
+
+`rv.IndoorDepth(device="cpu")(image)` returns a floating-point H × W array in estimated metres. This uses the pinned [Depth Anything V2 Metric Indoor Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf) checkpoint. For offline use pass `--model-dir` or `model_dir=` pointing to a local snapshot. Only use indoor perspective images. Surfaces like mirrors, glass, thin parts and unseen backs are difficult to infer.
+
+[One first frame from each of 12 YCB-V scenes](examples/evaluate_monocular.py) gave 19.8% mean absolute relative depth error on valid sensor pixels in (0.1, 5] metres. Rescaling each depth map to the measured median reduced it to 10.8%. That second result requires ground truth and illustrates scale sensitivity. Run `python examples/evaluate_monocular.py build/real --device cuda` with the BOP test archive below.
+
 ## Estimate size from a calibrated depth camera
 
 If you have aligned RGB and depth, `fit` can estimate the height of an upright design and scale it uniformly. The [sample capture](examples/images/rgbd) is synthetic. The fan is 271.2 mm tall. The following command estimates 271.7 mm from depth quantized to millimetres.

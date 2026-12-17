@@ -10,6 +10,7 @@ import numpy as np
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
+from .monocular import IndoorDepth
 from .motion import export_motion
 from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
@@ -22,6 +23,13 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    mono = commands.add_parser(
+        "depth", help="Predict estimated indoor depth in metres from one RGB frame"
+    )
+    mono.add_argument("image", type=Path)
+    mono.add_argument("-o", "--output", required=True, type=Path)
+    mono.add_argument("--device", default="cpu")
+    mono.add_argument("--model-dir", type=Path)
     identify = commands.add_parser(
         "recognize", help="Compare a cutout to catalog and free-text names with CLIP"
     )
@@ -112,6 +120,23 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "depth":
+            if output.suffix != ".npy" or output.exists():
+                raise ValueError("Provide a new .npy path")
+            frame = options.pop("image")
+            depth = IndoorDepth(**options)(frame)
+            with output.open("xb") as stream:
+                np.save(stream, depth, allow_pickle=False)
+            print(
+                json.dumps(
+                    {
+                        "source": "monocular_indoor",
+                        "shape": depth.shape,
+                        "median_m": float(np.median(depth)),
+                    }
+                )
+            )
+            return
         if command == "recognize":
             detector = Recognizer(
                 model_dir=options.pop("model_dir"),
