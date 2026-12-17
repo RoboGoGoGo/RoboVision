@@ -99,13 +99,16 @@ class Reference:
 
 def scores(ref, row, objects, frames, directory, renderer, preview):
     first = row["inputs"][0]
+    validation = row.get("validation", {})
     result = {
         "scene": ref.root,
         "mode": row["mode"],
         "source": first,
         "targets": ref.targets(row),
         "exports": len(objects),
-        "clean": row.get("validation", {}).get("ok", False),
+        "clean": validation.get("ok", False),
+        "physics_steps": validation.get("simulation", {}).get("steps", 0),
+        "issues": validation.get("issues", []),
     }
     if row.get("error"):
         result["error"] = row["error"]
@@ -231,8 +234,26 @@ def main():
         for mode in sorted({r["mode"] for r in rows})
     }
     print(json.dumps(overview, indent=2))
+    capture = json.loads((args.capture / "capture.json").read_bytes())
+    settings = {
+        k: capture[k]
+        for k in (
+            "archive",
+            "tracking",
+            "depth_model",
+            "threshold",
+            "steps",
+            "scan_all",
+            "refine_photos",
+            "allow_unanchored",
+        )
+        if k in capture
+    }
     (args.output / "scores.json").write_text(
-        json.dumps({"summary": overview, "rows": rows}, indent=2, allow_nan=False) + "\n"
+        json.dumps(
+            {"settings": settings, "summary": overview, "rows": rows}, indent=2, allow_nan=False
+        )
+        + "\n"
     )
 
 

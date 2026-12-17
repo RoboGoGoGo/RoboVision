@@ -53,7 +53,7 @@ footer{margin-top:20px;font-size:13px}footer pre{white-space:pre-wrap;font:inher
 <details open><summary>How to read the scores</summary>
 <p>The first photo marks the visible reference object in green. Its mask must match one exported track at IoU ≥ 0.50, regardless of the predicted label. The label below each model is the detector's guess. A missing asset can indicate a missed detection, a fragmented track or a rejected reconstruction.</p>
 <p>Each test view is at least 15° away and was excluded from the inputs. The asset is rendered alone against its full reference mask, including any occluded portions. Center error is measured from the exported bounding-box center to the annotated model origin. Size error compares the largest 3D span. Surface F1 checks bidirectional surface agreement within 10 mm. No test pose or size was used to align the assets for scoring.</p>
-<p>RGB uses Depth Anything 3 Metric Large. The one-range method adds the camera intrinsics and a single measured axial distance at the center pixel. RGB-D uses registered depth and intrinsics. The video additionally uses the initial up direction. Photo assets are scanned individually. Video uses tabletop placement and at least five views per track. A good silhouette can still hide holes, wrong backs, inaccurate textures or unusable physics.</p>
+<p id="methods">RGB uses Depth Anything 3 Metric Large. The one-range method adds the camera intrinsics and a single measured axial distance at the center pixel. RGB-D uses registered depth and intrinsics. The video additionally uses the initial up direction. Photo assets are scanned individually. Video uses tabletop placement and at least five views per track. A good silhouette can still hide holes, wrong backs, inaccurate textures or unusable physics.</p>
 </details>
 <footer>RoboVision development measurements · YCB-Video images and derived textures © 2017 Yu Xiang · MIT License
 <details><summary>Image license</summary><pre id="license"></pre></details>
@@ -61,7 +61,7 @@ footer{margin-top:20px;font-size:13px}footer pre{white-space:pre-wrap;font:inher
 <script id="report" type="application/json">__GALLERY_JSON__</script>
 <script>
 "use strict";
-const {labels,rows,license}=JSON.parse(document.getElementById("report").textContent);
+const {labels,rows,license,methods}=JSON.parse(document.getElementById("report").textContent);
 const el=id=>document.getElementById(id);
 const add=(parent,tag,text,cls)=>{
  const n=document.createElement(tag);
@@ -71,6 +71,7 @@ const add=(parent,tag,text,cls)=>{
  return n;
 };
 el('license').textContent=license;
+if(methods)el('methods').textContent=methods;
 let index=0,overlay=false;
 for (let j=0;j<labels.length;j++){
  const results=rows.map(row=>row.results[j]).filter(Boolean);
@@ -110,6 +111,8 @@ function show(n){
   add(head,'h3',labels[i]);
   add(head,'span',t?'IoU '+t.test_iou.toFixed(2):'Missed',t&&t.test_iou>=.5?'tag':'tag low');
   const box=add(card,'div',t?null:'No matched asset','visual');
+  const check=r.validation?.[i];
+  if(check)add(card,'small','Whole scene · '+check.steps+' steps · '+(check.clean?'Passed':'Needs review'),'prediction');
   if(!t)continue;
   const image=add(box,'img',null);
   image.src=overlay?t.overlay:t.shape;

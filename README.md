@@ -10,13 +10,13 @@
 
 ### How well does it work on real images and videos?
 
-[**Download the offline comparison of all 52 objects**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Reproduce the tests](#real-image-checks)
+[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Reproduce the tests](#real-image-checks)
 
 Unzip the report and open `index.html`. Switch between **Centered models** to examine shape and **Original placement** to see the errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The report runs locally.
 
 ![A power drill, sugar box, bowl and marker photographed from two viewpoints and reconstructed by four methods](docs/real-objects.webp)
 
-In 12 real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) sequences, the photo pipeline matched 51 of 52 visible targets by mask. The RGB-only DA3 model got 38 diameters within 20% of the reference, yet only one object reached 0.50 silhouette IoU at its original placement in the unseen view. Camera calibration and one center-pixel range raised that to 39, full aligned depth to 45. Depth video reached 35 with a median 4.9% diameter error among its 41 matches. The initial RGB-only video pipeline reached 3. Use measured depth when placement matters. Treat RGB-only scans as editable drafts.
+In 12 real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) sequences, the photo pipeline matched 51 of 52 visible targets by mask. The RGB-only DA3 model got 38 diameters within 20% of the reference, yet only one object reached 0.50 silhouette IoU at its original placement in the unseen view. Camera calibration and one center-pixel range raised that to 39, full aligned depth to 45. The current depth video pipeline recovered 48 targets. Of the 52, 40 passed the unseen-view check. RGB video reached 9, rising to 34 with one axial depth reading per clip. Use measured depth when placement matters. Treat RGB-only scans as editable drafts.
 
 These are selected examples of both successes and failures. The video can lose the front of the drill. The marker can acquire a wedge of background in a single view. Texture can smear across unseen sides. The meshes carry estimated collision shapes. A scan of a drill does not identify the trigger mechanism or motor behavior.
 
@@ -1240,7 +1240,40 @@ python examples/real_gallery.py build/real/ycbv_test_bop19.zip build/review-imag
   --run build/takes build/results video-depth "RGB-D video"
 ```
 
-The gallery and the baseline capture script use `--tracking flow`. To evaluate the current depth tracker, add `--tracking auto` and use a new output directory. The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
+The original photo comparison and the baseline capture script use `--tracking flow`. To evaluate the current depth tracker, add `--tracking auto` and use a new output directory. The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
+
+### What changes with video?
+
+[Download the offline video comparisons for all 52 targets](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Per-target scores and physics findings](docs/ycbv-video.json)
+
+![Four real objects reconstructed from RGB video, with one axial depth, with camera calibration, and with RGB-D](docs/video-objects.webp)
+
+Each row below uses the same 12 YCB-V sequences, held-out views and mask matching rules as the photo comparison. All video modes use `--tracking auto` with up to 12 selected frames per scene and at least five observations per track. All 48 reconstructed scenes were checked for intersections, support and stability over 100 RoboPhysics steps (0.5 s).
+
+| Video input | Matched / 52 | Diameter within 20% | Unseen IoU ≥ 0.50 | Center error | Diameter error | Surface F1 at 10 mm | Stable scenes / 12 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RGB, estimated intrinsics and scale | 44 | 30 | 9 | 95 mm | 13.1% | 0.074 | 9 |
+| RGB + one center-pixel axial depth | 44 | 36 | 34 | 24 mm | 5.4% | 0.500 | 9 |
+| RGB + calibrated intrinsics + one axial depth | 45 | 37 | 35 | 23 mm | 6.0% | 0.566 | 10 |
+| RGB-D, calibrated intrinsics and initial up | 48 | 41 | 40 | 15 mm | 5.6% | 0.760 | 12 |
+
+All counts include missed targets. Errors and F1 are medians over matched objects. F1 compares the two 3D surfaces in their original camera coordinates. The RGB methods use COLMAP with DA3 predictions. The depth camera method uses aligned sensor depth with native registration. The measurement in rows two and three comes from a single depth pixel chosen in advance, without a reference pose or object identity. Registration and segmentation can vary between runs.
+
+The RGB-D video exports included 63 objects. Some were visible only later, unannotated or incorrect. Healthy dynamics do not establish complete coverage. For example, the marker can have the right length and still miss its position, and a partial drill can balance on a flat surface. We used these scenes to develop the filters and reran affected reconstructions from the saved detections, depths and camera poses. These are development results. Test a new environment separately.
+
+```bash
+python -m pip install '.[photogrammetry,metric,vision,mesh,render,physics]'
+python examples/real_capture.py build/real/ycbv_test_bop19.zip build/video-takes \
+  --mode video-colmap video-anchor video-k-anchor video-depth \
+  --depth-model da3 --tracking auto --steps 100 --device cuda
+python examples/real_score.py build/real build/video-takes build/video-results
+python examples/real_gallery.py build/real/ycbv_test_bop19.zip build/video-gallery \
+  --run build/video-takes build/video-results video-colmap "RGB video" \
+  --run build/video-takes build/video-results video-anchor "RGB + one range" \
+  --run build/video-takes build/video-results video-k-anchor "Calibrated + range" \
+  --run build/video-takes build/video-results video-depth "RGB-D video" \
+  --methods "The first three runs use COLMAP and DA3. The last uses calibrated sensor depth and an initial up direction."
+```
 
 ### Earlier sampled checks
 

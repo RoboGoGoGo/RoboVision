@@ -133,12 +133,17 @@ def data(archive, runs):
                 "photo": encode(thumb(outline(original, mask, (35, 245, 194)), mask, 0.23)),
                 "held": encode(thumb(real, truth, 0.23)),
                 "results": [],
+                "validation": [],
             }
             rows.append(row)
         for (capture, _output, mode, _label), report in zip(runs, by_mode, strict=True):
             r = report[root]
             if r["source"] != key or len(rows) != len(r["targets"]):
                 raise ValueError("Source frames or target counts disagree")
+            steps = r.get("physics_steps", 0)
+            result = {"clean": r["clean"], "steps": steps} if steps else None
+            for row in rows:
+                row["validation"].append(result)
             if r.get("error"):
                 for row in rows:
                     row["results"].append(None)
@@ -269,12 +274,13 @@ def main():
         required=True,
     )
     parser.add_argument("--target", action="append", nargs=2, type=int)
+    parser.add_argument("--methods", help="Describe custom inputs in the offline report")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     with ZipFile(args.archive) as archive:
         rows = list(data(archive, args.run))
     labels = [r[-1] for r in args.run]
-    doc = {"labels": labels, "rows": rows}
+    doc = {"labels": labels, "rows": rows, "methods": args.methods}
     (args.output / "gallery.json").write_text(json.dumps(doc))
     pages(args.output, doc)
     selected = args.target or [(50, 15), (51, 3), (53, 13), (57, 18)]
