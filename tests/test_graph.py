@@ -59,3 +59,29 @@ def test_button_motion(tmp_path):
     graph = rv.build_graph(tmp_path / "switch")
     assert [e["event"] for e in graph.data["events"]] == ["press", "release_button"]
     assert "press" in graph.data["nodes"]["fixture.site.control"]["actions"]
+
+
+def test_three_exports_share_graph(tmp_path):
+    source = tmp_path / "drawer"
+    fixture(source, [0, 0.4, 1])
+    graph = tmp_path / "graph"
+    rv.build_graph(source).save(graph)
+    for cmd in ("asset", "scenario", "demonstration"):
+        extra = ["--instruction", "Open it"] if cmd == "demonstration" else []
+        main([cmd, str(source), "--graph", str(graph), "-o", str(tmp_path / cmd), *extra])
+    scenario = rv.Scenario.load(tmp_path / "scenario")
+    episode = rv.Episode(tmp_path / "demonstration")
+    assert scenario.graph == episode.info["graph"]
+    assert episode.steps[-1]["joint_states"]["fixture"]["state"] == "open"
+    assert not episode.steps[0]["action_valid"]
+    with pytest.raises(ValueError, match="supervision"):
+        list(episode.training_windows())
+    row = json.loads((tmp_path / "asset" / "library.json").read_bytes())["occurrences"][0]
+    assert row["events"] == scenario.graph["events"]
+    assert "fixture.part.drawer_0_pull" in row["parts"]
+    with pytest.raises(ValueError, match="catalog"):
+        rv.export_assets(source, tmp_path / "one.ggg", graph=graph)
+    fixture(tmp_path / "other", [0, 0.6, 1])
+    with pytest.raises(ValueError, match="do not match"):
+        rv.export_scenario(tmp_path / "other", tmp_path / "bad", graph=graph)
+    assert not (tmp_path / "bad").exists()

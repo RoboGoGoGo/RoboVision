@@ -189,6 +189,26 @@ class Recording:
             raise ValueError(f"Recording checksum failed for {name}")
         return payload
 
+    def nodes(self):
+        import roboassets as ra
+
+        from .scene import Node
+
+        if self.data["kind"] == "mechanism":
+            motion = json.loads(self.read("motion.json"))
+            record = self.read("mechanism.ggg")
+            label = ra.ggg.loads(record).name
+            return (
+                Node(
+                    "fixture",
+                    label,
+                    record,
+                    tuple(motion["alignment"]["origin_m"]),
+                    evidence={"observed_joint": motion["link"]},
+                ),
+            )
+        return self.scene().nodes
+
     def scene(self):
         from .scene import Scene
 

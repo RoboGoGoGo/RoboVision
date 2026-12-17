@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .exports import _nodes
 from .interaction import interactions, relations
 from .proposals import describe_controls
 from .recording import Recording, encode, publish
@@ -45,6 +44,10 @@ class SceneGraph:
             raise ValueError("No observation of that link")
         return (np.asarray(pose) @ np.r_[node.get("point_m", node.get("center_m")), 1])[:3]
 
+    def summary(self):
+        """Static hierarchy and timed events, excluding individual frame observations."""
+        return {k: v for k, v in self.data.items() if k != "states"}
+
     def save(self, directory):
         with publish(directory) as root:
             (root / "graph.json").write_bytes(encode(self.data) + b"\n")
@@ -56,9 +59,9 @@ class SceneGraph:
             raise ValueError("Unsupported scene graph schema")
         if recording is not None:
             take = recording if isinstance(recording, Recording) else Recording.load(recording)
-            if doc["recording"] != take.id or [s["frame"] for s in doc["states"]] != [
-                r["frame"] for r in take.data["frames"]
-            ]:
+            if doc["recording"] != take.id or [
+                (s["frame"], s["time_s"]) for s in doc["states"]
+            ] != [(r["frame"], r["time_s"]) for r in take.data["frames"]]:
                 raise ValueError("Graph and recording do not match")
         return cls(doc)
 
@@ -213,7 +216,7 @@ def build_graph(recording):
         initial = scene.relations()
         nodes["ground"] = {"type": "plane", "label": "ground"}
     elif take.data["kind"] == "mechanism":
-        models = _nodes(take)
+        models = take.nodes()
     places = {n.name: n.place for n in models}
     for node in models:
         _hierarchy(node, nodes, edges)

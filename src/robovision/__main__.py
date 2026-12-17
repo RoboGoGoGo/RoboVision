@@ -94,6 +94,7 @@ def main(argv=None):
     demo.add_argument("--instruction", required=True)
     demo.add_argument("--controls", type=Path, help="Frame-aligned robot or simulation command log")
     for cmd in (asset, scenario, demo):
+        cmd.add_argument("--graph", type=Path, help="Attach graph evidence from the same recording")
         cmd.add_argument(
             "--keep-recording", type=Path, help="Keep intermediate data from one raw input"
         )

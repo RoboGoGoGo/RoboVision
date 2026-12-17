@@ -7,34 +7,22 @@ from pathlib import Path
 import roboassets as ra
 from roboassets.solids import body_frame
 
+from .graph import SceneGraph
 from .proposals import describe_controls
 from .recording import Recording, _digest, encode, publish
-from .scene import Node, Scene
+from .scene import Scene
 from .validation import validate
 
 
-def _nodes(take):
-    if take.data["kind"] == "mechanism":
-        motion = json.loads(take.read("motion.json"))
-        record = take.read("mechanism.ggg")
-        label = ra.ggg.loads(record).name
-        return (
-            Node(
-                "fixture",
-                label,
-                record,
-                tuple(motion["alignment"]["origin_m"]),
-                evidence={"observed_joint": motion["link"]},
-            ),
-        )
-    return take.scene().nodes
-
-
-def export_assets(recordings, output, *, select=None):
+def export_assets(recordings, output, *, select=None, graph=None):
     """Export one asset or a native GGG catalog with per-observation visual references."""
     if isinstance(recordings, (str, Path)):
         recordings = [recordings]
     output = Path(output)
+    if graph is not None:
+        recordings = list(recordings)
+        if len(recordings) != 1 or output.suffix == ".ggg":
+            raise ValueError("Graph annotations require one recording and a catalog directory")
     unique = {}
     occurrences = []
     seen = set()
@@ -42,11 +30,12 @@ def export_assets(recordings, output, *, select=None):
     def collect(root):
         for source in recordings:
             take = Recording.load(source)
+            annotation = SceneGraph.load(graph, take).data if graph is not None else None
             key = take.id
             if key in seen:
                 continue
             seen.add(key)
-            for node in _nodes(take):
+            for node in take.nodes():
                 if select is not None and node.name != select:
                     continue
                 digest = _digest(node.record)
@@ -54,6 +43,20 @@ def export_assets(recordings, output, *, select=None):
                 name = "observed/" + digest
                 unique.setdefault(name, node.record)
                 row = {"recording": key, "track": node.name, "label": node.label, "key": name}
+                if annotation is not None:
+                    row["parts"] = {
+                        k: v for k, v in annotation["nodes"].items() if v.get("owner") == node.name
+                    }
+                    row["events"] = [
+                        e
+                        for e in annotation["events"]
+                        if node.name in (e["object"], e.get("subject"))
+                    ]
+                    row["observed_parts"] = [
+                        e["subject"]
+                        for e in annotation["edges"]
+                        if e["relation"] == "part_of_candidate" and e["object"] == node.name
+                    ]
                 if root is not None and node.visual:
                     skin = f"skins/{_digest(node.visual)}.glb"
                     if not (root / skin).exists():
@@ -111,6 +114,7 @@ class Scenario:
     places: tuple
     goals: tuple
     scene: Scene | None
+    graph: dict | None = None
 
     @classmethod
     def load(cls, directory):
@@ -128,7 +132,7 @@ class Scenario:
         else:
             scene = Scene.load(root)
             places = scene.places
-        return cls(places, tuple(doc["goals"]), scene)
+        return cls(places, tuple(doc["goals"]), scene, doc.get("graph"))
 
     def tasks(self):
         """Instantiate native RoboScenario success predicates only when requested."""
@@ -145,13 +149,15 @@ class Scenario:
         return ra.Visuals(self.places, **options)
 
 
-def export_scenario(recording, output, *, steps=0):
+def export_scenario(recording, output, *, steps=0, graph=None):
     """Copy only simulation data. No source frames, masks or inferred architecture."""
     take = Recording.load(recording)
     doc = {"schema": "robovision/scenario/1", "recording": take.id, "units": "m", "up": "Z"}
+    if graph is not None:
+        doc["graph"] = SceneGraph.load(graph, take).summary()
     with publish(output) as root:
         if take.data["kind"] == "mechanism":
-            nodes = _nodes(take)
+            nodes = take.nodes()
             node = nodes[0]
             (root / "mechanism.ggg").write_bytes(node.record)
             doc["fixture"] = {

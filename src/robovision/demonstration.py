@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .graph import SceneGraph
 from .recording import Recording, _digest, encode, publish
 
 
@@ -81,7 +82,7 @@ def _controls(take, controls):
     return {**spec, "commands_per_step": count}, rows
 
 
-def export_demonstration(recording, output, *, instruction, controls=None):
+def export_demonstration(recording, output, *, instruction, controls=None, graph=None):
     """Write a standalone episode. Each command interval starts at the current RGB observation."""
     take = Recording.load(recording)
     frames = take.data["frames"]
@@ -103,6 +104,9 @@ def export_demonstration(recording, output, *, instruction, controls=None):
         "steps": len(frames),
         "duration_s": frames[-1]["time_s"] - frames[0]["time_s"],
     }
+    if graph is not None:
+        annotations = SceneGraph.load(graph, take)
+        summary["graph"] = annotations.summary()
     with publish(output) as root:
         (root / "observations").mkdir()
 
@@ -131,6 +135,12 @@ def export_demonstration(recording, output, *, instruction, controls=None):
                     "actions": None if last or commands is None else commands[i]["actions"],
                     "action_valid": not last and commands is not None,
                 }
+                if graph is not None:
+                    state = annotations.data["states"][i]
+                    row["relations"] = state["relations"]
+                    row["joint_states"] = {
+                        k: v for k, v in state["observations"].items() if "joint" in v
+                    }
                 if "depth_m" in row:
                     row["depth_m"] = copy(row["depth_m"])
                 row["objects"] = {
