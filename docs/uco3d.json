@@ -1,0 +1,4428 @@
+{
+  "protocol": "RoboVision uCO3D preview, 16 raw video frames and 4 intermediate annotated test frames per sequence",
+  "data": "https://huggingface.co/datasets/facebook/uco3d/tree/56f6662a6aada86f8da7a6087330ba46e7e48dd3",
+  "runs": [
+    {
+      "mode": "rgb",
+      "summary": {
+        "clips": 52,
+        "loaded": 52,
+        "test_views": 208,
+        "views_at_50": 193,
+        "views_at_75": 145,
+        "objects_at_50": 48,
+        "median_iou": 0.81753,
+        "cloud_median_distance": 0.02695,
+        "cloud_within_5pct": 0.75353,
+        "median_rotation_error_deg": 1.7184,
+        "texture_coverage": 0.77537
+      },
+      "rows": [
+        {
+          "category": "aerosol_can",
+          "sequence": "153-67003-22766",
+          "views": 16,
+          "triangles": 5892,
+          "texture_coverage": 0.96316,
+          "median_rotation_error_deg": 1.2729,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.82084
+            },
+            {
+              "frame": 420,
+              "iou": 0.84649
+            },
+            {
+              "frame": 720,
+              "iou": 0.81576
+            },
+            {
+              "frame": 1026,
+              "iou": 0.87536
+            }
+          ],
+          "cloud_median_distance": 0.02142,
+          "cloud_within_5pct": 0.97728
+        },
+        {
+          "category": "ashtray",
+          "sequence": "33-11430-17759",
+          "views": 16,
+          "triangles": 15732,
+          "texture_coverage": 0.65949,
+          "median_rotation_error_deg": 3.9501,
+          "targets": [
+            {
+              "frame": 182,
+              "iou": 0.86698
+            },
+            {
+              "frame": 669,
+              "iou": 0.77433
+            },
+            {
+              "frame": 1147,
+              "iou": 0.74732
+            },
+            {
+              "frame": 1633,
+              "iou": 0.8081
+            }
+          ],
+          "cloud_median_distance": 0.07052,
+          "cloud_within_5pct": 0.39289
+        },
+        {
+          "category": "bagel",
+          "sequence": "10-78890-3542",
+          "views": 14,
+          "triangles": 9864,
+          "texture_coverage": 0.70637,
+          "median_rotation_error_deg": 1.7847,
+          "targets": [
+            {
+              "frame": 99,
+              "iou": 0.89426
+            },
+            {
+              "frame": 362,
+              "iou": 0.64653
+            },
+            {
+              "frame": 621,
+              "iou": 0.8534
+            },
+            {
+              "frame": 885,
+              "iou": 0.94025
+            }
+          ],
+          "cloud_median_distance": 0.01802,
+          "cloud_within_5pct": 0.92375
+        },
+        {
+          "category": "bait",
+          "sequence": "21-1781-33291",
+          "views": 14,
+          "triangles": 1592,
+          "texture_coverage": 0.82142,
+          "median_rotation_error_deg": 2.3707,
+          "targets": [
+            {
+              "frame": 500,
+              "iou": 0.27323
+            },
+            {
+              "frame": 1824,
+              "iou": 0.39924
+            },
+            {
+              "frame": 3146,
+              "iou": 0.43977
+            },
+            {
+              "frame": 4470,
+              "iou": 0.30853
+            }
+          ],
+          "cloud_median_distance": 0.05329,
+          "cloud_within_5pct": 0.47686
+        },
+        {
+          "category": "ball",
+          "sequence": "60458-35176-64843",
+          "views": 16,
+          "triangles": 18208,
+          "texture_coverage": 0.57018,
+          "median_rotation_error_deg": 2.894,
+          "targets": [
+            {
+              "frame": 27,
+              "iou": 0.89122
+            },
+            {
+              "frame": 98,
+              "iou": 0.75457
+            },
+            {
+              "frame": 168,
+              "iou": 0.69512
+            },
+            {
+              "frame": 240,
+              "iou": 0.86747
+            }
+          ],
+          "cloud_median_distance": 0.03595,
+          "cloud_within_5pct": 0.61921
+        },
+        {
+          "category": "bass_horn",
+          "sequence": "3-9266-65507",
+          "views": 16,
+          "triangles": 3510,
+          "texture_coverage": 0.89645,
+          "median_rotation_error_deg": 1.9917,
+          "targets": [
+            {
+              "frame": 118,
+              "iou": 0.62197
+            },
+            {
+              "frame": 432,
+              "iou": 0.59108
+            },
+            {
+              "frame": 741,
+              "iou": 0.66569
+            },
+            {
+              "frame": 1055,
+              "iou": 0.62906
+            }
+          ],
+          "cloud_median_distance": 0.02315,
+          "cloud_within_5pct": 0.86685
+        },
+        {
+          "category": "battery",
+          "sequence": "538-38847-906",
+          "views": 14,
+          "triangles": 10282,
+          "texture_coverage": 0.90889,
+          "median_rotation_error_deg": 1.6595,
+          "targets": [
+            {
+              "frame": 321,
+              "iou": 0.86413
+            },
+            {
+              "frame": 1167,
+              "iou": 0.84658
+            },
+            {
+              "frame": 2015,
+              "iou": 0.85924
+            },
+            {
+              "frame": 2846,
+              "iou": 0.86053
+            }
+          ],
+          "cloud_median_distance": 0.01209,
+          "cloud_within_5pct": 0.99309
+        },
+        {
+          "category": "binoculars",
+          "sequence": "27-34327-21011",
+          "views": 16,
+          "triangles": 8312,
+          "texture_coverage": 0.74448,
+          "median_rotation_error_deg": 2.3666,
+          "targets": [
+            {
+              "frame": 403,
+              "iou": 0.82309
+            },
+            {
+              "frame": 1479,
+              "iou": 0.89318
+            },
+            {
+              "frame": 2556,
+              "iou": 0.82713
+            },
+            {
+              "frame": 3632,
+              "iou": 0.89655
+            }
+          ],
+          "cloud_median_distance": 0.01567,
+          "cloud_within_5pct": 0.92375
+        },
+        {
+          "category": "book",
+          "sequence": "28006-14019-9638",
+          "views": 15,
+          "triangles": 9148,
+          "texture_coverage": 0.65461,
+          "median_rotation_error_deg": 1.4453,
+          "targets": [
+            {
+              "frame": 42,
+              "iou": 0.75379
+            },
+            {
+              "frame": 156,
+              "iou": 0.88562
+            },
+            {
+              "frame": 268,
+              "iou": 0.73334
+            },
+            {
+              "frame": 381,
+              "iou": 0.73886
+            }
+          ],
+          "cloud_median_distance": 0.05689,
+          "cloud_within_5pct": 0.44695
+        },
+        {
+          "category": "cap_headwear",
+          "sequence": "1-90320-26441",
+          "views": 16,
+          "triangles": 12352,
+          "texture_coverage": 0.55109,
+          "median_rotation_error_deg": 1.7864,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.80919
+            },
+            {
+              "frame": 332,
+              "iou": 0.82795
+            },
+            {
+              "frame": 569,
+              "iou": 0.78066
+            },
+            {
+              "frame": 811,
+              "iou": 0.83117
+            }
+          ],
+          "cloud_median_distance": 0.03642,
+          "cloud_within_5pct": 0.76568
+        },
+        {
+          "category": "chair",
+          "sequence": "2017-26879-34905",
+          "views": 16,
+          "triangles": 7120,
+          "texture_coverage": 0.87469,
+          "median_rotation_error_deg": 0.899,
+          "targets": [
+            {
+              "frame": 144,
+              "iou": 0.84073
+            },
+            {
+              "frame": 530,
+              "iou": 0.80679
+            },
+            {
+              "frame": 916,
+              "iou": 0.81868
+            },
+            {
+              "frame": 1295,
+              "iou": 0.87107
+            }
+          ],
+          "cloud_median_distance": 0.01384,
+          "cloud_within_5pct": 0.9404
+        },
+        {
+          "category": "cooker",
+          "sequence": "533-16958-69462",
+          "views": 16,
+          "triangles": 17574,
+          "texture_coverage": 0.81966,
+          "median_rotation_error_deg": 1.1384,
+          "targets": [
+            {
+              "frame": 48,
+              "iou": 0.65061
+            },
+            {
+              "frame": 176,
+              "iou": 0.65296
+            },
+            {
+              "frame": 302,
+              "iou": 0.77707
+            },
+            {
+              "frame": 430,
+              "iou": 0.814
+            }
+          ],
+          "cloud_median_distance": 0.03271,
+          "cloud_within_5pct": 0.75121
+        },
+        {
+          "category": "dog_collar",
+          "sequence": "57-41030-21122",
+          "views": 16,
+          "triangles": 12874,
+          "texture_coverage": 0.70581,
+          "median_rotation_error_deg": 2.4465,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.30202
+            },
+            {
+              "frame": 409,
+              "iou": 0.79644
+            },
+            {
+              "frame": 707,
+              "iou": 0.35107
+            },
+            {
+              "frame": 1004,
+              "iou": 0.57523
+            }
+          ],
+          "cloud_median_distance": 0.02203,
+          "cloud_within_5pct": 0.89279
+        },
+        {
+          "category": "dustpan",
+          "sequence": "26-14460-30571",
+          "views": 16,
+          "triangles": 10064,
+          "texture_coverage": 0.60244,
+          "median_rotation_error_deg": 2.1813,
+          "targets": [
+            {
+              "frame": 173,
+              "iou": 0.7303
+            },
+            {
+              "frame": 634,
+              "iou": 0.72641
+            },
+            {
+              "frame": 1087,
+              "iou": 0.72969
+            },
+            {
+              "frame": 1549,
+              "iou": 0.78364
+            }
+          ],
+          "cloud_median_distance": 0.03372,
+          "cloud_within_5pct": 0.62953
+        },
+        {
+          "category": "fire_extinguisher",
+          "sequence": "8-20919-19870",
+          "views": 16,
+          "triangles": 6118,
+          "texture_coverage": 0.93191,
+          "median_rotation_error_deg": 0.7019,
+          "targets": [
+            {
+              "frame": 81,
+              "iou": 0.743
+            },
+            {
+              "frame": 298,
+              "iou": 0.81989
+            },
+            {
+              "frame": 511,
+              "iou": 0.70611
+            },
+            {
+              "frame": 728,
+              "iou": 0.82725
+            }
+          ],
+          "cloud_median_distance": 0.01497,
+          "cloud_within_5pct": 0.88457
+        },
+        {
+          "category": "fireplug",
+          "sequence": "65154-22082-61695",
+          "views": 16,
+          "triangles": 10480,
+          "texture_coverage": 0.8778,
+          "median_rotation_error_deg": 0.7966,
+          "targets": [
+            {
+              "frame": 32,
+              "iou": 0.81542
+            },
+            {
+              "frame": 121,
+              "iou": 0.81892
+            },
+            {
+              "frame": 209,
+              "iou": 0.80126
+            },
+            {
+              "frame": 298,
+              "iou": 0.81455
+            }
+          ],
+          "cloud_median_distance": 0.02183,
+          "cloud_within_5pct": 0.86776
+        },
+        {
+          "category": "first-aid_kit",
+          "sequence": "91-56583-481",
+          "views": 16,
+          "triangles": 10908,
+          "texture_coverage": 0.68858,
+          "median_rotation_error_deg": 1.0827,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.82043
+            },
+            {
+              "frame": 621,
+              "iou": 0.78524
+            },
+            {
+              "frame": 1065,
+              "iou": 0.84286
+            },
+            {
+              "frame": 1517,
+              "iou": 0.79673
+            }
+          ],
+          "cloud_median_distance": 0.04752,
+          "cloud_within_5pct": 0.54077
+        },
+        {
+          "category": "flashlight",
+          "sequence": "494-29795-17364",
+          "views": 16,
+          "triangles": 8852,
+          "texture_coverage": 0.84965,
+          "median_rotation_error_deg": 1.1392,
+          "targets": [
+            {
+              "frame": 178,
+              "iou": 0.8683
+            },
+            {
+              "frame": 655,
+              "iou": 0.91342
+            },
+            {
+              "frame": 1132,
+              "iou": 0.92153
+            },
+            {
+              "frame": 1608,
+              "iou": 0.92174
+            }
+          ],
+          "cloud_median_distance": 0.01189,
+          "cloud_within_5pct": 0.94934
+        },
+        {
+          "category": "flowerpot",
+          "sequence": "401-36913-71936",
+          "views": 16,
+          "triangles": 11412,
+          "texture_coverage": 0.95351,
+          "median_rotation_error_deg": 2.9273,
+          "targets": [
+            {
+              "frame": 121,
+              "iou": 0.84735
+            },
+            {
+              "frame": 445,
+              "iou": 0.86802
+            },
+            {
+              "frame": 763,
+              "iou": 0.82935
+            },
+            {
+              "frame": 1088,
+              "iou": 0.86856
+            }
+          ],
+          "cloud_median_distance": 0.02675,
+          "cloud_within_5pct": 0.70599
+        },
+        {
+          "category": "fruit_juice",
+          "sequence": "1-95979-13606",
+          "views": 15,
+          "triangles": 14520,
+          "texture_coverage": 0.88336,
+          "median_rotation_error_deg": 1.4945,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.87519
+            },
+            {
+              "frame": 312,
+              "iou": 0.8792
+            },
+            {
+              "frame": 540,
+              "iou": 0.83869
+            },
+            {
+              "frame": 768,
+              "iou": 0.86062
+            }
+          ],
+          "cloud_median_distance": 0.02521,
+          "cloud_within_5pct": 0.79513
+        },
+        {
+          "category": "funnel",
+          "sequence": "156-6699-92799",
+          "views": 16,
+          "triangles": 12304,
+          "texture_coverage": 0.75017,
+          "median_rotation_error_deg": 3.8855,
+          "targets": [
+            {
+              "frame": 112,
+              "iou": 0.8049
+            },
+            {
+              "frame": 410,
+              "iou": 0.66677
+            },
+            {
+              "frame": 710,
+              "iou": 0.70535
+            },
+            {
+              "frame": 1004,
+              "iou": 0.84341
+            }
+          ],
+          "cloud_median_distance": 0.05355,
+          "cloud_within_5pct": 0.46706
+        },
+        {
+          "category": "hand_towel",
+          "sequence": "117-3686-24815",
+          "views": 15,
+          "triangles": 10412,
+          "texture_coverage": 0.77803,
+          "median_rotation_error_deg": 3.924,
+          "targets": [
+            {
+              "frame": 125,
+              "iou": 0.8348
+            },
+            {
+              "frame": 454,
+              "iou": 0.87971
+            },
+            {
+              "frame": 779,
+              "iou": 0.69393
+            },
+            {
+              "frame": 1110,
+              "iou": 0.70688
+            }
+          ],
+          "cloud_median_distance": 0.05916,
+          "cloud_within_5pct": 0.43014
+        },
+        {
+          "category": "handbag",
+          "sequence": "42033-32228-40100",
+          "views": 11,
+          "triangles": 7020,
+          "texture_coverage": 0.77601,
+          "median_rotation_error_deg": 2.4946,
+          "targets": [
+            {
+              "frame": 75,
+              "iou": 0.33399
+            },
+            {
+              "frame": 277,
+              "iou": 0.35299
+            },
+            {
+              "frame": 476,
+              "iou": 0.43838
+            },
+            {
+              "frame": 678,
+              "iou": 0.34979
+            }
+          ],
+          "cloud_median_distance": 0.08617,
+          "cloud_within_5pct": 0.35963
+        },
+        {
+          "category": "helicopter",
+          "sequence": "90-44074-92954",
+          "views": 16,
+          "triangles": 8228,
+          "texture_coverage": 0.7861,
+          "median_rotation_error_deg": 1.7927,
+          "targets": [
+            {
+              "frame": 80,
+              "iou": 0.80064
+            },
+            {
+              "frame": 295,
+              "iou": 0.81681
+            },
+            {
+              "frame": 506,
+              "iou": 0.76328
+            },
+            {
+              "frame": 721,
+              "iou": 0.83323
+            }
+          ],
+          "cloud_median_distance": 0.01966,
+          "cloud_within_5pct": 0.92759
+        },
+        {
+          "category": "matchbox",
+          "sequence": "654-18524-38608",
+          "views": 14,
+          "triangles": 14334,
+          "texture_coverage": 0.68119,
+          "median_rotation_error_deg": 1.852,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.80986
+            },
+            {
+              "frame": 346,
+              "iou": 0.68791
+            },
+            {
+              "frame": 598,
+              "iou": 0.6286
+            },
+            {
+              "frame": 846,
+              "iou": 0.84978
+            }
+          ],
+          "cloud_median_distance": 0.05505,
+          "cloud_within_5pct": 0.45885
+        },
+        {
+          "category": "motor",
+          "sequence": "20-38390-68010",
+          "views": 16,
+          "triangles": 7038,
+          "texture_coverage": 0.84707,
+          "median_rotation_error_deg": 2.5043,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.76642
+            },
+            {
+              "frame": 346,
+              "iou": 0.77609
+            },
+            {
+              "frame": 594,
+              "iou": 0.76663
+            },
+            {
+              "frame": 846,
+              "iou": 0.80068
+            }
+          ],
+          "cloud_median_distance": 0.02015,
+          "cloud_within_5pct": 0.86458
+        },
+        {
+          "category": "motor_vehicle",
+          "sequence": "13-68075-18110",
+          "views": 16,
+          "triangles": 13570,
+          "texture_coverage": 0.84248,
+          "median_rotation_error_deg": 1.1791,
+          "targets": [
+            {
+              "frame": 79,
+              "iou": 0.88021
+            },
+            {
+              "frame": 292,
+              "iou": 0.86817
+            },
+            {
+              "frame": 501,
+              "iou": 0.85527
+            },
+            {
+              "frame": 714,
+              "iou": 0.87865
+            }
+          ],
+          "cloud_median_distance": 0.01671,
+          "cloud_within_5pct": 0.79527
+        },
+        {
+          "category": "mouse_computer_equipment",
+          "sequence": "62387-12826-25112",
+          "views": 15,
+          "triangles": 8586,
+          "texture_coverage": 0.64767,
+          "median_rotation_error_deg": 1.8308,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.86882
+            },
+            {
+              "frame": 619,
+              "iou": 0.87791
+            },
+            {
+              "frame": 1060,
+              "iou": 0.9115
+            },
+            {
+              "frame": 1510,
+              "iou": 0.89801
+            }
+          ],
+          "cloud_median_distance": 0.01782,
+          "cloud_within_5pct": 0.86899
+        },
+        {
+          "category": "muffin",
+          "sequence": "7-88671-19551",
+          "views": 13,
+          "triangles": 6866,
+          "texture_coverage": 0.77473,
+          "median_rotation_error_deg": 2.0244,
+          "targets": [
+            {
+              "frame": 141,
+              "iou": 0.03573
+            },
+            {
+              "frame": 519,
+              "iou": 0.02473
+            },
+            {
+              "frame": 897,
+              "iou": 0.19137
+            },
+            {
+              "frame": 1274,
+              "iou": 0.12171
+            }
+          ],
+          "cloud_median_distance": 0.81559,
+          "cloud_within_5pct": 0.0
+        },
+        {
+          "category": "onion",
+          "sequence": "767-14445-38072",
+          "views": 15,
+          "triangles": 11844,
+          "texture_coverage": 0.72899,
+          "median_rotation_error_deg": 2.3557,
+          "targets": [
+            {
+              "frame": 117,
+              "iou": 0.79117
+            },
+            {
+              "frame": 430,
+              "iou": 0.73642
+            },
+            {
+              "frame": 737,
+              "iou": 0.75827
+            },
+            {
+              "frame": 1050,
+              "iou": 0.68892
+            }
+          ],
+          "cloud_median_distance": 0.03185,
+          "cloud_within_5pct": 0.75027
+        },
+        {
+          "category": "orange_fruit",
+          "sequence": "54207-48862-40002",
+          "views": 16,
+          "triangles": 15152,
+          "texture_coverage": 0.7279,
+          "median_rotation_error_deg": 1.3977,
+          "targets": [
+            {
+              "frame": 221,
+              "iou": 0.80406
+            },
+            {
+              "frame": 809,
+              "iou": 0.71117
+            },
+            {
+              "frame": 1387,
+              "iou": 0.69245
+            },
+            {
+              "frame": 1977,
+              "iou": 0.74357
+            }
+          ],
+          "cloud_median_distance": 0.04491,
+          "cloud_within_5pct": 0.57437
+        },
+        {
+          "category": "pacifier",
+          "sequence": "102-9427-57213",
+          "views": 16,
+          "triangles": 12470,
+          "texture_coverage": 0.71074,
+          "median_rotation_error_deg": 1.5737,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.76541
+            },
+            {
+              "frame": 333,
+              "iou": 0.68547
+            },
+            {
+              "frame": 570,
+              "iou": 0.59768
+            },
+            {
+              "frame": 813,
+              "iou": 0.72948
+            }
+          ],
+          "cloud_median_distance": 0.02605,
+          "cloud_within_5pct": 0.75327
+        },
+        {
+          "category": "perfume",
+          "sequence": "605-31775-92635",
+          "views": 15,
+          "triangles": 6016,
+          "texture_coverage": 0.95847,
+          "median_rotation_error_deg": 0.8827,
+          "targets": [
+            {
+              "frame": 56,
+              "iou": 0.86937
+            },
+            {
+              "frame": 207,
+              "iou": 0.83603
+            },
+            {
+              "frame": 355,
+              "iou": 0.78796
+            },
+            {
+              "frame": 506,
+              "iou": 0.82846
+            }
+          ],
+          "cloud_median_distance": 0.01786,
+          "cloud_within_5pct": 0.91265
+        },
+        {
+          "category": "pillow",
+          "sequence": "475-99485-99578",
+          "views": 16,
+          "triangles": 6988,
+          "texture_coverage": 0.64097,
+          "median_rotation_error_deg": 0.7984,
+          "targets": [
+            {
+              "frame": 68,
+              "iou": 0.83995
+            },
+            {
+              "frame": 249,
+              "iou": 0.8664
+            },
+            {
+              "frame": 427,
+              "iou": 0.84163
+            },
+            {
+              "frame": 608,
+              "iou": 0.86178
+            }
+          ],
+          "cloud_median_distance": 0.02287,
+          "cloud_within_5pct": 0.92685
+        },
+        {
+          "category": "pinecone",
+          "sequence": "38-75852-49792",
+          "views": 14,
+          "triangles": 19440,
+          "texture_coverage": 0.65643,
+          "median_rotation_error_deg": 1.7126,
+          "targets": [
+            {
+              "frame": 78,
+              "iou": 0.79285
+            },
+            {
+              "frame": 288,
+              "iou": 0.84306
+            },
+            {
+              "frame": 498,
+              "iou": 0.80047
+            },
+            {
+              "frame": 705,
+              "iou": 0.87207
+            }
+          ],
+          "cloud_median_distance": 0.02077,
+          "cloud_within_5pct": 0.90582
+        },
+        {
+          "category": "pot",
+          "sequence": "16-11679-97735",
+          "views": 16,
+          "triangles": 10976,
+          "texture_coverage": 0.70414,
+          "median_rotation_error_deg": 1.9185,
+          "targets": [
+            {
+              "frame": 84,
+              "iou": 0.83687
+            },
+            {
+              "frame": 307,
+              "iou": 0.84807
+            },
+            {
+              "frame": 527,
+              "iou": 0.8624
+            },
+            {
+              "frame": 751,
+              "iou": 0.82881
+            }
+          ],
+          "cloud_median_distance": 0.02445,
+          "cloud_within_5pct": 0.71721
+        },
+        {
+          "category": "scraper",
+          "sequence": "4-91751-93241",
+          "views": 16,
+          "triangles": 3804,
+          "texture_coverage": 0.74269,
+          "median_rotation_error_deg": 1.8211,
+          "targets": [
+            {
+              "frame": 98,
+              "iou": 0.70897
+            },
+            {
+              "frame": 360,
+              "iou": 0.66086
+            },
+            {
+              "frame": 618,
+              "iou": 0.80293
+            },
+            {
+              "frame": 880,
+              "iou": 0.81825
+            }
+          ],
+          "cloud_median_distance": 0.01871,
+          "cloud_within_5pct": 0.83697
+        },
+        {
+          "category": "sculpture",
+          "sequence": "267-59948-42658",
+          "views": 16,
+          "triangles": 6552,
+          "texture_coverage": 0.8887,
+          "median_rotation_error_deg": 1.7242,
+          "targets": [
+            {
+              "frame": 162,
+              "iou": 0.92482
+            },
+            {
+              "frame": 594,
+              "iou": 0.80057
+            },
+            {
+              "frame": 1018,
+              "iou": 0.85259
+            },
+            {
+              "frame": 1449,
+              "iou": 0.89259
+            }
+          ],
+          "cloud_median_distance": 0.01826,
+          "cloud_within_5pct": 0.94108
+        },
+        {
+          "category": "sharpener",
+          "sequence": "4-91634-39388",
+          "views": 16,
+          "triangles": 13228,
+          "texture_coverage": 0.75916,
+          "median_rotation_error_deg": 1.7868,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.88506
+            },
+            {
+              "frame": 418,
+              "iou": 0.88958
+            },
+            {
+              "frame": 717,
+              "iou": 0.84862
+            },
+            {
+              "frame": 1021,
+              "iou": 0.88668
+            }
+          ],
+          "cloud_median_distance": 0.03153,
+          "cloud_within_5pct": 0.64912
+        },
+        {
+          "category": "shirt",
+          "sequence": "305-68822-66727",
+          "views": 16,
+          "triangles": 15664,
+          "texture_coverage": 0.59009,
+          "median_rotation_error_deg": 1.2967,
+          "targets": [
+            {
+              "frame": 34,
+              "iou": 0.91607
+            },
+            {
+              "frame": 128,
+              "iou": 0.8789
+            },
+            {
+              "frame": 222,
+              "iou": 0.87269
+            },
+            {
+              "frame": 316,
+              "iou": 0.88606
+            }
+          ],
+          "cloud_median_distance": 0.05476,
+          "cloud_within_5pct": 0.46879
+        },
+        {
+          "category": "shoe",
+          "sequence": "732-27981-57173",
+          "views": 16,
+          "triangles": 4876,
+          "texture_coverage": 0.73263,
+          "median_rotation_error_deg": 1.1947,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.78811
+            },
+            {
+              "frame": 312,
+              "iou": 0.86861
+            },
+            {
+              "frame": 536,
+              "iou": 0.82845
+            },
+            {
+              "frame": 763,
+              "iou": 0.88833
+            }
+          ],
+          "cloud_median_distance": 0.01636,
+          "cloud_within_5pct": 0.92894
+        },
+        {
+          "category": "shopping_cart",
+          "sequence": "12-10308-28681",
+          "views": 14,
+          "triangles": 12736,
+          "texture_coverage": 0.80486,
+          "median_rotation_error_deg": 1.1385,
+          "targets": [
+            {
+              "frame": 185,
+              "iou": 0.8234
+            },
+            {
+              "frame": 680,
+              "iou": 0.53296
+            },
+            {
+              "frame": 1174,
+              "iou": 0.39941
+            },
+            {
+              "frame": 1658,
+              "iou": 0.83378
+            }
+          ],
+          "cloud_median_distance": 0.10133,
+          "cloud_within_5pct": 0.25117
+        },
+        {
+          "category": "soap",
+          "sequence": "411-19840-28276",
+          "views": 16,
+          "triangles": 7780,
+          "texture_coverage": 0.62759,
+          "median_rotation_error_deg": 2.8551,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.84042
+            },
+            {
+              "frame": 407,
+              "iou": 0.85499
+            },
+            {
+              "frame": 698,
+              "iou": 0.81313
+            },
+            {
+              "frame": 995,
+              "iou": 0.86803
+            }
+          ],
+          "cloud_median_distance": 0.03996,
+          "cloud_within_5pct": 0.58869
+        },
+        {
+          "category": "sour_cream",
+          "sequence": "10-81738-74119",
+          "views": 16,
+          "triangles": 13330,
+          "texture_coverage": 0.77953,
+          "median_rotation_error_deg": 1.8315,
+          "targets": [
+            {
+              "frame": 74,
+              "iou": 0.91916
+            },
+            {
+              "frame": 273,
+              "iou": 0.88179
+            },
+            {
+              "frame": 469,
+              "iou": 0.88204
+            },
+            {
+              "frame": 668,
+              "iou": 0.92963
+            }
+          ],
+          "cloud_median_distance": 0.02432,
+          "cloud_within_5pct": 0.75468
+        },
+        {
+          "category": "speaker_stero_equipment",
+          "sequence": "1-89973-52840",
+          "views": 16,
+          "triangles": 17592,
+          "texture_coverage": 0.83128,
+          "median_rotation_error_deg": 1.6134,
+          "targets": [
+            {
+              "frame": 105,
+              "iou": 0.86018
+            },
+            {
+              "frame": 381,
+              "iou": 0.84015
+            },
+            {
+              "frame": 662,
+              "iou": 0.83803
+            },
+            {
+              "frame": 943,
+              "iou": 0.83158
+            }
+          ],
+          "cloud_median_distance": 0.03987,
+          "cloud_within_5pct": 0.6599
+        },
+        {
+          "category": "teddy_bear",
+          "sequence": "47480-57073-46870",
+          "views": 16,
+          "triangles": 12236,
+          "texture_coverage": 0.81285,
+          "median_rotation_error_deg": 1.5512,
+          "targets": [
+            {
+              "frame": 172,
+              "iou": 0.67295
+            },
+            {
+              "frame": 634,
+              "iou": 0.74119
+            },
+            {
+              "frame": 1095,
+              "iou": 0.78238
+            },
+            {
+              "frame": 1548,
+              "iou": 0.69667
+            }
+          ],
+          "cloud_median_distance": 0.03898,
+          "cloud_within_5pct": 0.63022
+        },
+        {
+          "category": "telephone",
+          "sequence": "96-692-17773",
+          "views": 16,
+          "triangles": 14224,
+          "texture_coverage": 0.62091,
+          "median_rotation_error_deg": 1.3091,
+          "targets": [
+            {
+              "frame": 36,
+              "iou": 0.69485
+            },
+            {
+              "frame": 130,
+              "iou": 0.72337
+            },
+            {
+              "frame": 226,
+              "iou": 0.8458
+            },
+            {
+              "frame": 320,
+              "iou": 0.74113
+            }
+          ],
+          "cloud_median_distance": 0.06381,
+          "cloud_within_5pct": 0.42526
+        },
+        {
+          "category": "thread",
+          "sequence": "69-40182-31015",
+          "views": 16,
+          "triangles": 12678,
+          "texture_coverage": 0.72235,
+          "median_rotation_error_deg": 1.4087,
+          "targets": [
+            {
+              "frame": 106,
+              "iou": 0.70279
+            },
+            {
+              "frame": 387,
+              "iou": 0.78787
+            },
+            {
+              "frame": 664,
+              "iou": 0.79131
+            },
+            {
+              "frame": 945,
+              "iou": 0.77771
+            }
+          ],
+          "cloud_median_distance": 0.02714,
+          "cloud_within_5pct": 0.82404
+        },
+        {
+          "category": "truck",
+          "sequence": "27-92237-65486",
+          "views": 16,
+          "triangles": 17524,
+          "texture_coverage": 0.83287,
+          "median_rotation_error_deg": 1.53,
+          "targets": [
+            {
+              "frame": 86,
+              "iou": 0.89387
+            },
+            {
+              "frame": 315,
+              "iou": 0.82486
+            },
+            {
+              "frame": 539,
+              "iou": 0.89922
+            },
+            {
+              "frame": 768,
+              "iou": 0.87836
+            }
+          ],
+          "cloud_median_distance": 0.02285,
+          "cloud_within_5pct": 0.77118
+        },
+        {
+          "category": "vase",
+          "sequence": "47433-58842-22217",
+          "views": 16,
+          "triangles": 12764,
+          "texture_coverage": 0.89754,
+          "median_rotation_error_deg": 1.2876,
+          "targets": [
+            {
+              "frame": 63,
+              "iou": 0.85512
+            },
+            {
+              "frame": 233,
+              "iou": 0.89292
+            },
+            {
+              "frame": 402,
+              "iou": 0.88215
+            },
+            {
+              "frame": 568,
+              "iou": 0.86073
+            }
+          ],
+          "cloud_median_distance": 0.04888,
+          "cloud_within_5pct": 0.5095
+        },
+        {
+          "category": "water_bottle",
+          "sequence": "70-1164-44120",
+          "views": 16,
+          "triangles": 5904,
+          "texture_coverage": 0.95563,
+          "median_rotation_error_deg": 3.057,
+          "targets": [
+            {
+              "frame": 134,
+              "iou": 0.56427
+            },
+            {
+              "frame": 492,
+              "iou": 0.68941
+            },
+            {
+              "frame": 850,
+              "iou": 0.56161
+            },
+            {
+              "frame": 1208,
+              "iou": 0.6285
+            }
+          ],
+          "cloud_median_distance": 0.03784,
+          "cloud_within_5pct": 0.69885
+        },
+        {
+          "category": "wineglass",
+          "sequence": "27-79013-34290",
+          "views": 15,
+          "triangles": 7558,
+          "texture_coverage": 0.92378,
+          "median_rotation_error_deg": 1.3995,
+          "targets": [
+            {
+              "frame": 92,
+              "iou": 0.82916
+            },
+            {
+              "frame": 338,
+              "iou": 0.61499
+            },
+            {
+              "frame": 580,
+              "iou": 0.67153
+            },
+            {
+              "frame": 826,
+              "iou": 0.67349
+            }
+          ],
+          "cloud_median_distance": 0.02786,
+          "cloud_within_5pct": 0.75379
+        }
+      ]
+    },
+    {
+      "mode": "calibrated",
+      "summary": {
+        "clips": 52,
+        "loaded": 52,
+        "test_views": 208,
+        "views_at_50": 198,
+        "views_at_75": 191,
+        "objects_at_50": 50,
+        "median_iou": 0.90569,
+        "cloud_median_distance": 0.01764,
+        "cloud_within_5pct": 0.85839,
+        "median_rotation_error_deg": 0.0,
+        "texture_coverage": 0.77018
+      },
+      "rows": [
+        {
+          "category": "aerosol_can",
+          "sequence": "153-67003-22766",
+          "views": 16,
+          "triangles": 4920,
+          "texture_coverage": 0.93533,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.94881
+            },
+            {
+              "frame": 420,
+              "iou": 0.95299
+            },
+            {
+              "frame": 720,
+              "iou": 0.93339
+            },
+            {
+              "frame": 1026,
+              "iou": 0.95972
+            }
+          ],
+          "cloud_median_distance": 0.00751,
+          "cloud_within_5pct": 0.9911
+        },
+        {
+          "category": "ashtray",
+          "sequence": "33-11430-17759",
+          "views": 16,
+          "triangles": 19296,
+          "texture_coverage": 0.69107,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 182,
+              "iou": 0.95267
+            },
+            {
+              "frame": 669,
+              "iou": 0.94334
+            },
+            {
+              "frame": 1147,
+              "iou": 0.88063
+            },
+            {
+              "frame": 1633,
+              "iou": 0.86333
+            }
+          ],
+          "cloud_median_distance": 0.05585,
+          "cloud_within_5pct": 0.45813
+        },
+        {
+          "category": "bagel",
+          "sequence": "10-78890-3542",
+          "views": 15,
+          "triangles": 12008,
+          "texture_coverage": 0.76402,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 99,
+              "iou": 0.84924
+            },
+            {
+              "frame": 362,
+              "iou": 0.73172
+            },
+            {
+              "frame": 621,
+              "iou": 0.94302
+            },
+            {
+              "frame": 885,
+              "iou": 0.86405
+            }
+          ],
+          "cloud_median_distance": 0.01513,
+          "cloud_within_5pct": 0.88139
+        },
+        {
+          "category": "bait",
+          "sequence": "21-1781-33291",
+          "views": 16,
+          "triangles": 3092,
+          "texture_coverage": 0.70196,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 500,
+              "iou": 0.85092
+            },
+            {
+              "frame": 1824,
+              "iou": 0.73879
+            },
+            {
+              "frame": 3146,
+              "iou": 0.86806
+            },
+            {
+              "frame": 4470,
+              "iou": 0.87251
+            }
+          ],
+          "cloud_median_distance": 0.01948,
+          "cloud_within_5pct": 0.88805
+        },
+        {
+          "category": "ball",
+          "sequence": "60458-35176-64843",
+          "views": 16,
+          "triangles": 21900,
+          "texture_coverage": 0.55166,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 27,
+              "iou": 0.97619
+            },
+            {
+              "frame": 98,
+              "iou": 0.94889
+            },
+            {
+              "frame": 168,
+              "iou": 0.96021
+            },
+            {
+              "frame": 240,
+              "iou": 0.96678
+            }
+          ],
+          "cloud_median_distance": 0.01072,
+          "cloud_within_5pct": 0.87144
+        },
+        {
+          "category": "bass_horn",
+          "sequence": "3-9266-65507",
+          "views": 16,
+          "triangles": 5176,
+          "texture_coverage": 0.88291,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 118,
+              "iou": 0.91316
+            },
+            {
+              "frame": 432,
+              "iou": 0.846
+            },
+            {
+              "frame": 741,
+              "iou": 0.90158
+            },
+            {
+              "frame": 1055,
+              "iou": 0.88175
+            }
+          ],
+          "cloud_median_distance": 0.01244,
+          "cloud_within_5pct": 0.99281
+        },
+        {
+          "category": "battery",
+          "sequence": "538-38847-906",
+          "views": 15,
+          "triangles": 9084,
+          "texture_coverage": 0.92591,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 321,
+              "iou": 0.93013
+            },
+            {
+              "frame": 1167,
+              "iou": 0.93974
+            },
+            {
+              "frame": 2015,
+              "iou": 0.8937
+            },
+            {
+              "frame": 2846,
+              "iou": 0.95932
+            }
+          ],
+          "cloud_median_distance": 0.0121,
+          "cloud_within_5pct": 0.90726
+        },
+        {
+          "category": "binoculars",
+          "sequence": "27-34327-21011",
+          "views": 16,
+          "triangles": 11080,
+          "texture_coverage": 0.72009,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 403,
+              "iou": 0.89336
+            },
+            {
+              "frame": 1479,
+              "iou": 0.86234
+            },
+            {
+              "frame": 2556,
+              "iou": 0.88422
+            },
+            {
+              "frame": 3632,
+              "iou": 0.92878
+            }
+          ],
+          "cloud_median_distance": 0.03093,
+          "cloud_within_5pct": 0.78178
+        },
+        {
+          "category": "book",
+          "sequence": "28006-14019-9638",
+          "views": 16,
+          "triangles": 12292,
+          "texture_coverage": 0.62821,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 42,
+              "iou": 0.8704
+            },
+            {
+              "frame": 156,
+              "iou": 0.90045
+            },
+            {
+              "frame": 268,
+              "iou": 0.87567
+            },
+            {
+              "frame": 381,
+              "iou": 0.9003
+            }
+          ],
+          "cloud_median_distance": 0.05061,
+          "cloud_within_5pct": 0.4961
+        },
+        {
+          "category": "cap_headwear",
+          "sequence": "1-90320-26441",
+          "views": 16,
+          "triangles": 15916,
+          "texture_coverage": 0.58715,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.96069
+            },
+            {
+              "frame": 332,
+              "iou": 0.94136
+            },
+            {
+              "frame": 569,
+              "iou": 0.96234
+            },
+            {
+              "frame": 811,
+              "iou": 0.96332
+            }
+          ],
+          "cloud_median_distance": 0.01262,
+          "cloud_within_5pct": 0.93295
+        },
+        {
+          "category": "chair",
+          "sequence": "2017-26879-34905",
+          "views": 16,
+          "triangles": 7108,
+          "texture_coverage": 0.87351,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 144,
+              "iou": 0.88397
+            },
+            {
+              "frame": 530,
+              "iou": 0.83536
+            },
+            {
+              "frame": 916,
+              "iou": 0.86126
+            },
+            {
+              "frame": 1295,
+              "iou": 0.896
+            }
+          ],
+          "cloud_median_distance": 0.01279,
+          "cloud_within_5pct": 0.94023
+        },
+        {
+          "category": "cooker",
+          "sequence": "533-16958-69462",
+          "views": 16,
+          "triangles": 16914,
+          "texture_coverage": 0.80397,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 48,
+              "iou": 0.70977
+            },
+            {
+              "frame": 176,
+              "iou": 0.69506
+            },
+            {
+              "frame": 302,
+              "iou": 0.83273
+            },
+            {
+              "frame": 430,
+              "iou": 0.84884
+            }
+          ],
+          "cloud_median_distance": 0.01648,
+          "cloud_within_5pct": 0.7787
+        },
+        {
+          "category": "dog_collar",
+          "sequence": "57-41030-21122",
+          "views": 16,
+          "triangles": 16924,
+          "texture_coverage": 0.67388,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.41756
+            },
+            {
+              "frame": 409,
+              "iou": 0.84953
+            },
+            {
+              "frame": 707,
+              "iou": 0.41178
+            },
+            {
+              "frame": 1004,
+              "iou": 0.74687
+            }
+          ],
+          "cloud_median_distance": 0.0233,
+          "cloud_within_5pct": 0.87227
+        },
+        {
+          "category": "dustpan",
+          "sequence": "26-14460-30571",
+          "views": 16,
+          "triangles": 10620,
+          "texture_coverage": 0.57532,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 173,
+              "iou": 0.8532
+            },
+            {
+              "frame": 634,
+              "iou": 0.84331
+            },
+            {
+              "frame": 1087,
+              "iou": 0.77194
+            },
+            {
+              "frame": 1549,
+              "iou": 0.81248
+            }
+          ],
+          "cloud_median_distance": 0.04401,
+          "cloud_within_5pct": 0.53743
+        },
+        {
+          "category": "fire_extinguisher",
+          "sequence": "8-20919-19870",
+          "views": 16,
+          "triangles": 6120,
+          "texture_coverage": 0.93626,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 81,
+              "iou": 0.78471
+            },
+            {
+              "frame": 298,
+              "iou": 0.82051
+            },
+            {
+              "frame": 511,
+              "iou": 0.76769
+            },
+            {
+              "frame": 728,
+              "iou": 0.91283
+            }
+          ],
+          "cloud_median_distance": 0.01295,
+          "cloud_within_5pct": 0.89823
+        },
+        {
+          "category": "fireplug",
+          "sequence": "65154-22082-61695",
+          "views": 16,
+          "triangles": 8354,
+          "texture_coverage": 0.88915,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 32,
+              "iou": 0.92867
+            },
+            {
+              "frame": 121,
+              "iou": 0.92718
+            },
+            {
+              "frame": 209,
+              "iou": 0.92285
+            },
+            {
+              "frame": 298,
+              "iou": 0.9206
+            }
+          ],
+          "cloud_median_distance": 0.01291,
+          "cloud_within_5pct": 0.95911
+        },
+        {
+          "category": "first-aid_kit",
+          "sequence": "91-56583-481",
+          "views": 16,
+          "triangles": 13580,
+          "texture_coverage": 0.71294,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.96321
+            },
+            {
+              "frame": 621,
+              "iou": 0.87948
+            },
+            {
+              "frame": 1065,
+              "iou": 0.95884
+            },
+            {
+              "frame": 1517,
+              "iou": 0.90251
+            }
+          ],
+          "cloud_median_distance": 0.01353,
+          "cloud_within_5pct": 0.79829
+        },
+        {
+          "category": "flashlight",
+          "sequence": "494-29795-17364",
+          "views": 16,
+          "triangles": 7472,
+          "texture_coverage": 0.84437,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 178,
+              "iou": 0.90322
+            },
+            {
+              "frame": 655,
+              "iou": 0.92317
+            },
+            {
+              "frame": 1132,
+              "iou": 0.94895
+            },
+            {
+              "frame": 1608,
+              "iou": 0.93512
+            }
+          ],
+          "cloud_median_distance": 0.01185,
+          "cloud_within_5pct": 0.94644
+        },
+        {
+          "category": "flowerpot",
+          "sequence": "401-36913-71936",
+          "views": 16,
+          "triangles": 13608,
+          "texture_coverage": 0.93047,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 121,
+              "iou": 0.90936
+            },
+            {
+              "frame": 445,
+              "iou": 0.95663
+            },
+            {
+              "frame": 763,
+              "iou": 0.88562
+            },
+            {
+              "frame": 1088,
+              "iou": 0.94278
+            }
+          ],
+          "cloud_median_distance": 0.01378,
+          "cloud_within_5pct": 0.74312
+        },
+        {
+          "category": "fruit_juice",
+          "sequence": "1-95979-13606",
+          "views": 16,
+          "triangles": 12204,
+          "texture_coverage": 0.89423,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.97266
+            },
+            {
+              "frame": 312,
+              "iou": 0.94489
+            },
+            {
+              "frame": 540,
+              "iou": 0.91788
+            },
+            {
+              "frame": 768,
+              "iou": 0.97523
+            }
+          ],
+          "cloud_median_distance": 0.01631,
+          "cloud_within_5pct": 0.82094
+        },
+        {
+          "category": "funnel",
+          "sequence": "156-6699-92799",
+          "views": 16,
+          "triangles": 13556,
+          "texture_coverage": 0.66876,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 112,
+              "iou": 0.97573
+            },
+            {
+              "frame": 410,
+              "iou": 0.87966
+            },
+            {
+              "frame": 710,
+              "iou": 0.88906
+            },
+            {
+              "frame": 1004,
+              "iou": 0.96738
+            }
+          ],
+          "cloud_median_distance": 0.02939,
+          "cloud_within_5pct": 0.75432
+        },
+        {
+          "category": "hand_towel",
+          "sequence": "117-3686-24815",
+          "views": 11,
+          "triangles": 9382,
+          "texture_coverage": 0.85079,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 125,
+              "iou": 0.28074
+            },
+            {
+              "frame": 454,
+              "iou": 0.46357
+            },
+            {
+              "frame": 779,
+              "iou": 0.07062
+            },
+            {
+              "frame": 1110,
+              "iou": 0.10286
+            }
+          ],
+          "cloud_median_distance": 0.23989,
+          "cloud_within_5pct": 0.00047
+        },
+        {
+          "category": "handbag",
+          "sequence": "42033-32228-40100",
+          "views": 16,
+          "triangles": 11558,
+          "texture_coverage": 0.77634,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 75,
+              "iou": 0.92548
+            },
+            {
+              "frame": 277,
+              "iou": 0.7975
+            },
+            {
+              "frame": 476,
+              "iou": 0.73951
+            },
+            {
+              "frame": 678,
+              "iou": 0.95951
+            }
+          ],
+          "cloud_median_distance": 0.01872,
+          "cloud_within_5pct": 0.89282
+        },
+        {
+          "category": "helicopter",
+          "sequence": "90-44074-92954",
+          "views": 16,
+          "triangles": 9436,
+          "texture_coverage": 0.74664,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 80,
+              "iou": 0.85462
+            },
+            {
+              "frame": 295,
+              "iou": 0.92497
+            },
+            {
+              "frame": 506,
+              "iou": 0.82052
+            },
+            {
+              "frame": 721,
+              "iou": 0.93327
+            }
+          ],
+          "cloud_median_distance": 0.01734,
+          "cloud_within_5pct": 0.92893
+        },
+        {
+          "category": "matchbox",
+          "sequence": "654-18524-38608",
+          "views": 16,
+          "triangles": 12248,
+          "texture_coverage": 0.68879,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.95752
+            },
+            {
+              "frame": 346,
+              "iou": 0.87778
+            },
+            {
+              "frame": 598,
+              "iou": 0.91289
+            },
+            {
+              "frame": 846,
+              "iou": 0.94609
+            }
+          ],
+          "cloud_median_distance": 0.03045,
+          "cloud_within_5pct": 0.65788
+        },
+        {
+          "category": "motor",
+          "sequence": "20-38390-68010",
+          "views": 16,
+          "triangles": 7304,
+          "texture_coverage": 0.84474,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.84562
+            },
+            {
+              "frame": 346,
+              "iou": 0.84418
+            },
+            {
+              "frame": 594,
+              "iou": 0.84981
+            },
+            {
+              "frame": 846,
+              "iou": 0.89264
+            }
+          ],
+          "cloud_median_distance": 0.01713,
+          "cloud_within_5pct": 0.93044
+        },
+        {
+          "category": "motor_vehicle",
+          "sequence": "13-68075-18110",
+          "views": 16,
+          "triangles": 12970,
+          "texture_coverage": 0.8498,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 79,
+              "iou": 0.94437
+            },
+            {
+              "frame": 292,
+              "iou": 0.91189
+            },
+            {
+              "frame": 501,
+              "iou": 0.89613
+            },
+            {
+              "frame": 714,
+              "iou": 0.93489
+            }
+          ],
+          "cloud_median_distance": 0.01394,
+          "cloud_within_5pct": 0.81975
+        },
+        {
+          "category": "mouse_computer_equipment",
+          "sequence": "62387-12826-25112",
+          "views": 16,
+          "triangles": 12184,
+          "texture_coverage": 0.58694,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.97077
+            },
+            {
+              "frame": 619,
+              "iou": 0.91686
+            },
+            {
+              "frame": 1060,
+              "iou": 0.96985
+            },
+            {
+              "frame": 1510,
+              "iou": 0.9848
+            }
+          ],
+          "cloud_median_distance": 0.02071,
+          "cloud_within_5pct": 0.74724
+        },
+        {
+          "category": "muffin",
+          "sequence": "7-88671-19551",
+          "views": 14,
+          "triangles": 4630,
+          "texture_coverage": 0.78889,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 141,
+              "iou": 0.00661
+            },
+            {
+              "frame": 519,
+              "iou": 0.06406
+            },
+            {
+              "frame": 897,
+              "iou": 0.08191
+            },
+            {
+              "frame": 1274,
+              "iou": 0.03982
+            }
+          ],
+          "cloud_median_distance": 1.11373,
+          "cloud_within_5pct": 0.0
+        },
+        {
+          "category": "onion",
+          "sequence": "767-14445-38072",
+          "views": 16,
+          "triangles": 15832,
+          "texture_coverage": 0.78324,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 117,
+              "iou": 0.89673
+            },
+            {
+              "frame": 430,
+              "iou": 0.84378
+            },
+            {
+              "frame": 737,
+              "iou": 0.93639
+            },
+            {
+              "frame": 1050,
+              "iou": 0.84879
+            }
+          ],
+          "cloud_median_distance": 0.01289,
+          "cloud_within_5pct": 0.99525
+        },
+        {
+          "category": "orange_fruit",
+          "sequence": "54207-48862-40002",
+          "views": 16,
+          "triangles": 19472,
+          "texture_coverage": 0.75624,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 221,
+              "iou": 0.96236
+            },
+            {
+              "frame": 809,
+              "iou": 0.95691
+            },
+            {
+              "frame": 1387,
+              "iou": 0.96356
+            },
+            {
+              "frame": 1977,
+              "iou": 0.94613
+            }
+          ],
+          "cloud_median_distance": 0.01625,
+          "cloud_within_5pct": 0.92604
+        },
+        {
+          "category": "pacifier",
+          "sequence": "102-9427-57213",
+          "views": 16,
+          "triangles": 17710,
+          "texture_coverage": 0.69499,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.92996
+            },
+            {
+              "frame": 333,
+              "iou": 0.80238
+            },
+            {
+              "frame": 570,
+              "iou": 0.67533
+            },
+            {
+              "frame": 813,
+              "iou": 0.89487
+            }
+          ],
+          "cloud_median_distance": 0.02617,
+          "cloud_within_5pct": 0.80145
+        },
+        {
+          "category": "perfume",
+          "sequence": "605-31775-92635",
+          "views": 15,
+          "triangles": 6084,
+          "texture_coverage": 0.94384,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 56,
+              "iou": 0.88901
+            },
+            {
+              "frame": 207,
+              "iou": 0.94358
+            },
+            {
+              "frame": 355,
+              "iou": 0.80133
+            },
+            {
+              "frame": 506,
+              "iou": 0.96437
+            }
+          ],
+          "cloud_median_distance": 0.02288,
+          "cloud_within_5pct": 0.878
+        },
+        {
+          "category": "pillow",
+          "sequence": "475-99485-99578",
+          "views": 16,
+          "triangles": 8632,
+          "texture_coverage": 0.61922,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 68,
+              "iou": 0.97325
+            },
+            {
+              "frame": 249,
+              "iou": 0.9525
+            },
+            {
+              "frame": 427,
+              "iou": 0.96267
+            },
+            {
+              "frame": 608,
+              "iou": 0.95254
+            }
+          ],
+          "cloud_median_distance": 0.00736,
+          "cloud_within_5pct": 0.97115
+        },
+        {
+          "category": "pinecone",
+          "sequence": "38-75852-49792",
+          "views": 14,
+          "triangles": 17988,
+          "texture_coverage": 0.69129,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 78,
+              "iou": 0.7801
+            },
+            {
+              "frame": 288,
+              "iou": 0.89476
+            },
+            {
+              "frame": 498,
+              "iou": 0.84957
+            },
+            {
+              "frame": 705,
+              "iou": 0.91688
+            }
+          ],
+          "cloud_median_distance": 0.01982,
+          "cloud_within_5pct": 0.85898
+        },
+        {
+          "category": "pot",
+          "sequence": "16-11679-97735",
+          "views": 16,
+          "triangles": 10656,
+          "texture_coverage": 0.67124,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 84,
+              "iou": 0.8932
+            },
+            {
+              "frame": 307,
+              "iou": 0.90219
+            },
+            {
+              "frame": 527,
+              "iou": 0.90816
+            },
+            {
+              "frame": 751,
+              "iou": 0.88281
+            }
+          ],
+          "cloud_median_distance": 0.03071,
+          "cloud_within_5pct": 0.64189
+        },
+        {
+          "category": "scraper",
+          "sequence": "4-91751-93241",
+          "views": 16,
+          "triangles": 4460,
+          "texture_coverage": 0.72135,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 98,
+              "iou": 0.92934
+            },
+            {
+              "frame": 360,
+              "iou": 0.77426
+            },
+            {
+              "frame": 618,
+              "iou": 0.91657
+            },
+            {
+              "frame": 880,
+              "iou": 0.91965
+            }
+          ],
+          "cloud_median_distance": 0.01853,
+          "cloud_within_5pct": 0.8578
+        },
+        {
+          "category": "sculpture",
+          "sequence": "267-59948-42658",
+          "views": 16,
+          "triangles": 7024,
+          "texture_coverage": 0.86272,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 162,
+              "iou": 0.91695
+            },
+            {
+              "frame": 594,
+              "iou": 0.84197
+            },
+            {
+              "frame": 1018,
+              "iou": 0.87507
+            },
+            {
+              "frame": 1449,
+              "iou": 0.92499
+            }
+          ],
+          "cloud_median_distance": 0.01934,
+          "cloud_within_5pct": 0.94034
+        },
+        {
+          "category": "sharpener",
+          "sequence": "4-91634-39388",
+          "views": 16,
+          "triangles": 14172,
+          "texture_coverage": 0.73703,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.93596
+            },
+            {
+              "frame": 418,
+              "iou": 0.91542
+            },
+            {
+              "frame": 717,
+              "iou": 0.86439
+            },
+            {
+              "frame": 1021,
+              "iou": 0.9477
+            }
+          ],
+          "cloud_median_distance": 0.03593,
+          "cloud_within_5pct": 0.61797
+        },
+        {
+          "category": "shirt",
+          "sequence": "305-68822-66727",
+          "views": 16,
+          "triangles": 15966,
+          "texture_coverage": 0.5645,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 34,
+              "iou": 0.9811
+            },
+            {
+              "frame": 128,
+              "iou": 0.96636
+            },
+            {
+              "frame": 222,
+              "iou": 0.96181
+            },
+            {
+              "frame": 316,
+              "iou": 0.95432
+            }
+          ],
+          "cloud_median_distance": 0.04896,
+          "cloud_within_5pct": 0.50662
+        },
+        {
+          "category": "shoe",
+          "sequence": "732-27981-57173",
+          "views": 16,
+          "triangles": 6096,
+          "texture_coverage": 0.69274,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.83173
+            },
+            {
+              "frame": 312,
+              "iou": 0.96036
+            },
+            {
+              "frame": 536,
+              "iou": 0.88681
+            },
+            {
+              "frame": 763,
+              "iou": 0.93607
+            }
+          ],
+          "cloud_median_distance": 0.01462,
+          "cloud_within_5pct": 0.93406
+        },
+        {
+          "category": "shopping_cart",
+          "sequence": "12-10308-28681",
+          "views": 16,
+          "triangles": 10688,
+          "texture_coverage": 0.88124,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 185,
+              "iou": 0.89339
+            },
+            {
+              "frame": 680,
+              "iou": 0.89506
+            },
+            {
+              "frame": 1174,
+              "iou": 0.90322
+            },
+            {
+              "frame": 1658,
+              "iou": 0.89748
+            }
+          ],
+          "cloud_median_distance": 0.0173,
+          "cloud_within_5pct": 0.92794
+        },
+        {
+          "category": "soap",
+          "sequence": "411-19840-28276",
+          "views": 16,
+          "triangles": 10456,
+          "texture_coverage": 0.6319,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.97225
+            },
+            {
+              "frame": 407,
+              "iou": 0.91052
+            },
+            {
+              "frame": 698,
+              "iou": 0.93361
+            },
+            {
+              "frame": 995,
+              "iou": 0.97136
+            }
+          ],
+          "cloud_median_distance": 0.04587,
+          "cloud_within_5pct": 0.5434
+        },
+        {
+          "category": "sour_cream",
+          "sequence": "10-81738-74119",
+          "views": 16,
+          "triangles": 16264,
+          "texture_coverage": 0.77763,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 74,
+              "iou": 0.92373
+            },
+            {
+              "frame": 273,
+              "iou": 0.86393
+            },
+            {
+              "frame": 469,
+              "iou": 0.88235
+            },
+            {
+              "frame": 668,
+              "iou": 0.9712
+            }
+          ],
+          "cloud_median_distance": 0.02329,
+          "cloud_within_5pct": 0.70331
+        },
+        {
+          "category": "speaker_stero_equipment",
+          "sequence": "1-89973-52840",
+          "views": 16,
+          "triangles": 15276,
+          "texture_coverage": 0.81971,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 105,
+              "iou": 0.94214
+            },
+            {
+              "frame": 381,
+              "iou": 0.95965
+            },
+            {
+              "frame": 662,
+              "iou": 0.95999
+            },
+            {
+              "frame": 943,
+              "iou": 0.96754
+            }
+          ],
+          "cloud_median_distance": 0.01664,
+          "cloud_within_5pct": 0.76673
+        },
+        {
+          "category": "teddy_bear",
+          "sequence": "47480-57073-46870",
+          "views": 16,
+          "triangles": 11180,
+          "texture_coverage": 0.822,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 172,
+              "iou": 0.82089
+            },
+            {
+              "frame": 634,
+              "iou": 0.89892
+            },
+            {
+              "frame": 1095,
+              "iou": 0.91706
+            },
+            {
+              "frame": 1548,
+              "iou": 0.80891
+            }
+          ],
+          "cloud_median_distance": 0.01011,
+          "cloud_within_5pct": 0.95125
+        },
+        {
+          "category": "telephone",
+          "sequence": "96-692-17773",
+          "views": 16,
+          "triangles": 13908,
+          "texture_coverage": 0.58066,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 36,
+              "iou": 0.76978
+            },
+            {
+              "frame": 130,
+              "iou": 0.77555
+            },
+            {
+              "frame": 226,
+              "iou": 0.85053
+            },
+            {
+              "frame": 320,
+              "iou": 0.78909
+            }
+          ],
+          "cloud_median_distance": 0.05227,
+          "cloud_within_5pct": 0.48622
+        },
+        {
+          "category": "thread",
+          "sequence": "69-40182-31015",
+          "views": 16,
+          "triangles": 13008,
+          "texture_coverage": 0.71331,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 106,
+              "iou": 0.88088
+            },
+            {
+              "frame": 387,
+              "iou": 0.92574
+            },
+            {
+              "frame": 664,
+              "iou": 0.91443
+            },
+            {
+              "frame": 945,
+              "iou": 0.88731
+            }
+          ],
+          "cloud_median_distance": 0.02414,
+          "cloud_within_5pct": 0.82149
+        },
+        {
+          "category": "truck",
+          "sequence": "27-92237-65486",
+          "views": 16,
+          "triangles": 18200,
+          "texture_coverage": 0.85953,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 86,
+              "iou": 0.9344
+            },
+            {
+              "frame": 315,
+              "iou": 0.87214
+            },
+            {
+              "frame": 539,
+              "iou": 0.94678
+            },
+            {
+              "frame": 768,
+              "iou": 0.9228
+            }
+          ],
+          "cloud_median_distance": 0.01511,
+          "cloud_within_5pct": 0.85221
+        },
+        {
+          "category": "vase",
+          "sequence": "47433-58842-22217",
+          "views": 16,
+          "triangles": 12344,
+          "texture_coverage": 0.86453,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 63,
+              "iou": 0.94769
+            },
+            {
+              "frame": 233,
+              "iou": 0.94943
+            },
+            {
+              "frame": 402,
+              "iou": 0.94002
+            },
+            {
+              "frame": 568,
+              "iou": 0.95574
+            }
+          ],
+          "cloud_median_distance": 0.05405,
+          "cloud_within_5pct": 0.46781
+        },
+        {
+          "category": "water_bottle",
+          "sequence": "70-1164-44120",
+          "views": 16,
+          "triangles": 6496,
+          "texture_coverage": 0.93281,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 134,
+              "iou": 0.95545
+            },
+            {
+              "frame": 492,
+              "iou": 0.94528
+            },
+            {
+              "frame": 850,
+              "iou": 0.94446
+            },
+            {
+              "frame": 1208,
+              "iou": 0.90032
+            }
+          ],
+          "cloud_median_distance": 0.01166,
+          "cloud_within_5pct": 0.94424
+        },
+        {
+          "category": "wineglass",
+          "sequence": "27-79013-34290",
+          "views": 16,
+          "triangles": 7036,
+          "texture_coverage": 0.94747,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 92,
+              "iou": 0.89987
+            },
+            {
+              "frame": 338,
+              "iou": 0.83453
+            },
+            {
+              "frame": 580,
+              "iou": 0.83628
+            },
+            {
+              "frame": 826,
+              "iou": 0.78976
+            }
+          ],
+          "cloud_median_distance": 0.01793,
+          "cloud_within_5pct": 0.90488
+        }
+      ]
+    },
+    {
+      "mode": "masks",
+      "summary": {
+        "clips": 52,
+        "loaded": 52,
+        "test_views": 208,
+        "views_at_50": 208,
+        "views_at_75": 205,
+        "objects_at_50": 52,
+        "median_iou": 0.92803,
+        "cloud_median_distance": 0.01892,
+        "cloud_within_5pct": 0.87446,
+        "median_rotation_error_deg": 0.0,
+        "texture_coverage": 0.76032
+      },
+      "rows": [
+        {
+          "category": "aerosol_can",
+          "sequence": "153-67003-22766",
+          "views": 16,
+          "triangles": 5636,
+          "texture_coverage": 0.93166,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.93713
+            },
+            {
+              "frame": 420,
+              "iou": 0.93711
+            },
+            {
+              "frame": 720,
+              "iou": 0.90503
+            },
+            {
+              "frame": 1026,
+              "iou": 0.95139
+            }
+          ],
+          "cloud_median_distance": 0.01,
+          "cloud_within_5pct": 0.99028
+        },
+        {
+          "category": "ashtray",
+          "sequence": "33-11430-17759",
+          "views": 16,
+          "triangles": 18292,
+          "texture_coverage": 0.66142,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 182,
+              "iou": 0.94598
+            },
+            {
+              "frame": 669,
+              "iou": 0.95176
+            },
+            {
+              "frame": 1147,
+              "iou": 0.88039
+            },
+            {
+              "frame": 1633,
+              "iou": 0.90017
+            }
+          ],
+          "cloud_median_distance": 0.05628,
+          "cloud_within_5pct": 0.45592
+        },
+        {
+          "category": "bagel",
+          "sequence": "10-78890-3542",
+          "views": 16,
+          "triangles": 10800,
+          "texture_coverage": 0.74541,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 99,
+              "iou": 0.90031
+            },
+            {
+              "frame": 362,
+              "iou": 0.87079
+            },
+            {
+              "frame": 621,
+              "iou": 0.9228
+            },
+            {
+              "frame": 885,
+              "iou": 0.95694
+            }
+          ],
+          "cloud_median_distance": 0.01342,
+          "cloud_within_5pct": 0.97824
+        },
+        {
+          "category": "bait",
+          "sequence": "21-1781-33291",
+          "views": 16,
+          "triangles": 3084,
+          "texture_coverage": 0.7143,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 500,
+              "iou": 0.84107
+            },
+            {
+              "frame": 1824,
+              "iou": 0.71304
+            },
+            {
+              "frame": 3146,
+              "iou": 0.87956
+            },
+            {
+              "frame": 4470,
+              "iou": 0.87343
+            }
+          ],
+          "cloud_median_distance": 0.01874,
+          "cloud_within_5pct": 0.86832
+        },
+        {
+          "category": "ball",
+          "sequence": "60458-35176-64843",
+          "views": 16,
+          "triangles": 21884,
+          "texture_coverage": 0.55411,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 27,
+              "iou": 0.97441
+            },
+            {
+              "frame": 98,
+              "iou": 0.9425
+            },
+            {
+              "frame": 168,
+              "iou": 0.95518
+            },
+            {
+              "frame": 240,
+              "iou": 0.96379
+            }
+          ],
+          "cloud_median_distance": 0.01066,
+          "cloud_within_5pct": 0.86698
+        },
+        {
+          "category": "bass_horn",
+          "sequence": "3-9266-65507",
+          "views": 16,
+          "triangles": 5600,
+          "texture_coverage": 0.8807,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 118,
+              "iou": 0.93426
+            },
+            {
+              "frame": 432,
+              "iou": 0.88558
+            },
+            {
+              "frame": 741,
+              "iou": 0.90164
+            },
+            {
+              "frame": 1055,
+              "iou": 0.90822
+            }
+          ],
+          "cloud_median_distance": 0.01099,
+          "cloud_within_5pct": 0.99242
+        },
+        {
+          "category": "battery",
+          "sequence": "538-38847-906",
+          "views": 16,
+          "triangles": 9636,
+          "texture_coverage": 0.93281,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 321,
+              "iou": 0.94258
+            },
+            {
+              "frame": 1167,
+              "iou": 0.93952
+            },
+            {
+              "frame": 2015,
+              "iou": 0.8972
+            },
+            {
+              "frame": 2846,
+              "iou": 0.94165
+            }
+          ],
+          "cloud_median_distance": 0.01348,
+          "cloud_within_5pct": 0.90035
+        },
+        {
+          "category": "binoculars",
+          "sequence": "27-34327-21011",
+          "views": 16,
+          "triangles": 11192,
+          "texture_coverage": 0.7042,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 403,
+              "iou": 0.89677
+            },
+            {
+              "frame": 1479,
+              "iou": 0.84499
+            },
+            {
+              "frame": 2556,
+              "iou": 0.88524
+            },
+            {
+              "frame": 3632,
+              "iou": 0.92382
+            }
+          ],
+          "cloud_median_distance": 0.0313,
+          "cloud_within_5pct": 0.77228
+        },
+        {
+          "category": "book",
+          "sequence": "28006-14019-9638",
+          "views": 16,
+          "triangles": 12228,
+          "texture_coverage": 0.61544,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 42,
+              "iou": 0.95287
+            },
+            {
+              "frame": 156,
+              "iou": 0.92527
+            },
+            {
+              "frame": 268,
+              "iou": 0.93382
+            },
+            {
+              "frame": 381,
+              "iou": 0.9594
+            }
+          ],
+          "cloud_median_distance": 0.04676,
+          "cloud_within_5pct": 0.52252
+        },
+        {
+          "category": "cap_headwear",
+          "sequence": "1-90320-26441",
+          "views": 16,
+          "triangles": 15980,
+          "texture_coverage": 0.57654,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.9557
+            },
+            {
+              "frame": 332,
+              "iou": 0.92543
+            },
+            {
+              "frame": 569,
+              "iou": 0.95276
+            },
+            {
+              "frame": 811,
+              "iou": 0.95425
+            }
+          ],
+          "cloud_median_distance": 0.01475,
+          "cloud_within_5pct": 0.92127
+        },
+        {
+          "category": "chair",
+          "sequence": "2017-26879-34905",
+          "views": 16,
+          "triangles": 7304,
+          "texture_coverage": 0.87269,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 144,
+              "iou": 0.89425
+            },
+            {
+              "frame": 530,
+              "iou": 0.82678
+            },
+            {
+              "frame": 916,
+              "iou": 0.85476
+            },
+            {
+              "frame": 1295,
+              "iou": 0.89733
+            }
+          ],
+          "cloud_median_distance": 0.01304,
+          "cloud_within_5pct": 0.93997
+        },
+        {
+          "category": "cooker",
+          "sequence": "533-16958-69462",
+          "views": 16,
+          "triangles": 10972,
+          "texture_coverage": 0.79491,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 48,
+              "iou": 0.94842
+            },
+            {
+              "frame": 176,
+              "iou": 0.95185
+            },
+            {
+              "frame": 302,
+              "iou": 0.94819
+            },
+            {
+              "frame": 430,
+              "iou": 0.93265
+            }
+          ],
+          "cloud_median_distance": 0.01446,
+          "cloud_within_5pct": 0.94024
+        },
+        {
+          "category": "dog_collar",
+          "sequence": "57-41030-21122",
+          "views": 16,
+          "triangles": 8228,
+          "texture_coverage": 0.91367,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.72617
+            },
+            {
+              "frame": 409,
+              "iou": 0.86635
+            },
+            {
+              "frame": 707,
+              "iou": 0.73939
+            },
+            {
+              "frame": 1004,
+              "iou": 0.90765
+            }
+          ],
+          "cloud_median_distance": 0.01575,
+          "cloud_within_5pct": 0.8969
+        },
+        {
+          "category": "dustpan",
+          "sequence": "26-14460-30571",
+          "views": 16,
+          "triangles": 8072,
+          "texture_coverage": 0.57179,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 173,
+              "iou": 0.90898
+            },
+            {
+              "frame": 634,
+              "iou": 0.8956
+            },
+            {
+              "frame": 1087,
+              "iou": 0.78573
+            },
+            {
+              "frame": 1549,
+              "iou": 0.85757
+            }
+          ],
+          "cloud_median_distance": 0.04434,
+          "cloud_within_5pct": 0.5361
+        },
+        {
+          "category": "fire_extinguisher",
+          "sequence": "8-20919-19870",
+          "views": 16,
+          "triangles": 7608,
+          "texture_coverage": 0.92941,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 81,
+              "iou": 0.90902
+            },
+            {
+              "frame": 298,
+              "iou": 0.86699
+            },
+            {
+              "frame": 511,
+              "iou": 0.87102
+            },
+            {
+              "frame": 728,
+              "iou": 0.9312
+            }
+          ],
+          "cloud_median_distance": 0.01103,
+          "cloud_within_5pct": 0.9908
+        },
+        {
+          "category": "fireplug",
+          "sequence": "65154-22082-61695",
+          "views": 16,
+          "triangles": 9090,
+          "texture_coverage": 0.88441,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 32,
+              "iou": 0.93049
+            },
+            {
+              "frame": 121,
+              "iou": 0.92143
+            },
+            {
+              "frame": 209,
+              "iou": 0.92011
+            },
+            {
+              "frame": 298,
+              "iou": 0.9136
+            }
+          ],
+          "cloud_median_distance": 0.014,
+          "cloud_within_5pct": 0.95612
+        },
+        {
+          "category": "first-aid_kit",
+          "sequence": "91-56583-481",
+          "views": 16,
+          "triangles": 13532,
+          "texture_coverage": 0.70926,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.95394
+            },
+            {
+              "frame": 621,
+              "iou": 0.86989
+            },
+            {
+              "frame": 1065,
+              "iou": 0.95024
+            },
+            {
+              "frame": 1517,
+              "iou": 0.89574
+            }
+          ],
+          "cloud_median_distance": 0.01521,
+          "cloud_within_5pct": 0.78619
+        },
+        {
+          "category": "flashlight",
+          "sequence": "494-29795-17364",
+          "views": 16,
+          "triangles": 7228,
+          "texture_coverage": 0.82804,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 178,
+              "iou": 0.87128
+            },
+            {
+              "frame": 655,
+              "iou": 0.91675
+            },
+            {
+              "frame": 1132,
+              "iou": 0.94191
+            },
+            {
+              "frame": 1608,
+              "iou": 0.93906
+            }
+          ],
+          "cloud_median_distance": 0.01314,
+          "cloud_within_5pct": 0.93674
+        },
+        {
+          "category": "flowerpot",
+          "sequence": "401-36913-71936",
+          "views": 16,
+          "triangles": 14364,
+          "texture_coverage": 0.92752,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 121,
+              "iou": 0.90961
+            },
+            {
+              "frame": 445,
+              "iou": 0.96108
+            },
+            {
+              "frame": 763,
+              "iou": 0.85953
+            },
+            {
+              "frame": 1088,
+              "iou": 0.94457
+            }
+          ],
+          "cloud_median_distance": 0.01555,
+          "cloud_within_5pct": 0.7742
+        },
+        {
+          "category": "fruit_juice",
+          "sequence": "1-95979-13606",
+          "views": 16,
+          "triangles": 12372,
+          "texture_coverage": 0.88682,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.97304
+            },
+            {
+              "frame": 312,
+              "iou": 0.93352
+            },
+            {
+              "frame": 540,
+              "iou": 0.90608
+            },
+            {
+              "frame": 768,
+              "iou": 0.9767
+            }
+          ],
+          "cloud_median_distance": 0.01896,
+          "cloud_within_5pct": 0.8186
+        },
+        {
+          "category": "funnel",
+          "sequence": "156-6699-92799",
+          "views": 16,
+          "triangles": 13172,
+          "texture_coverage": 0.66582,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 112,
+              "iou": 0.97658
+            },
+            {
+              "frame": 410,
+              "iou": 0.86552
+            },
+            {
+              "frame": 710,
+              "iou": 0.87369
+            },
+            {
+              "frame": 1004,
+              "iou": 0.96145
+            }
+          ],
+          "cloud_median_distance": 0.03196,
+          "cloud_within_5pct": 0.72752
+        },
+        {
+          "category": "hand_towel",
+          "sequence": "117-3686-24815",
+          "views": 16,
+          "triangles": 12632,
+          "texture_coverage": 0.69179,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 125,
+              "iou": 0.97769
+            },
+            {
+              "frame": 454,
+              "iou": 0.97016
+            },
+            {
+              "frame": 779,
+              "iou": 0.93669
+            },
+            {
+              "frame": 1110,
+              "iou": 0.94799
+            }
+          ],
+          "cloud_median_distance": 0.02222,
+          "cloud_within_5pct": 0.8806
+        },
+        {
+          "category": "handbag",
+          "sequence": "42033-32228-40100",
+          "views": 16,
+          "triangles": 11242,
+          "texture_coverage": 0.77609,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 75,
+              "iou": 0.93073
+            },
+            {
+              "frame": 277,
+              "iou": 0.85726
+            },
+            {
+              "frame": 476,
+              "iou": 0.79803
+            },
+            {
+              "frame": 678,
+              "iou": 0.96128
+            }
+          ],
+          "cloud_median_distance": 0.01645,
+          "cloud_within_5pct": 0.93911
+        },
+        {
+          "category": "helicopter",
+          "sequence": "90-44074-92954",
+          "views": 16,
+          "triangles": 8732,
+          "texture_coverage": 0.74847,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 80,
+              "iou": 0.87252
+            },
+            {
+              "frame": 295,
+              "iou": 0.93661
+            },
+            {
+              "frame": 506,
+              "iou": 0.81791
+            },
+            {
+              "frame": 721,
+              "iou": 0.948
+            }
+          ],
+          "cloud_median_distance": 0.01764,
+          "cloud_within_5pct": 0.92881
+        },
+        {
+          "category": "matchbox",
+          "sequence": "654-18524-38608",
+          "views": 16,
+          "triangles": 12196,
+          "texture_coverage": 0.68138,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.95955
+            },
+            {
+              "frame": 346,
+              "iou": 0.89312
+            },
+            {
+              "frame": 598,
+              "iou": 0.9135
+            },
+            {
+              "frame": 846,
+              "iou": 0.96878
+            }
+          ],
+          "cloud_median_distance": 0.02685,
+          "cloud_within_5pct": 0.66572
+        },
+        {
+          "category": "motor",
+          "sequence": "20-38390-68010",
+          "views": 16,
+          "triangles": 7580,
+          "texture_coverage": 0.83966,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 94,
+              "iou": 0.89345
+            },
+            {
+              "frame": 346,
+              "iou": 0.86213
+            },
+            {
+              "frame": 594,
+              "iou": 0.89089
+            },
+            {
+              "frame": 846,
+              "iou": 0.93594
+            }
+          ],
+          "cloud_median_distance": 0.01756,
+          "cloud_within_5pct": 0.95706
+        },
+        {
+          "category": "motor_vehicle",
+          "sequence": "13-68075-18110",
+          "views": 16,
+          "triangles": 14654,
+          "texture_coverage": 0.83019,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 79,
+              "iou": 0.93427
+            },
+            {
+              "frame": 292,
+              "iou": 0.90763
+            },
+            {
+              "frame": 501,
+              "iou": 0.92214
+            },
+            {
+              "frame": 714,
+              "iou": 0.93898
+            }
+          ],
+          "cloud_median_distance": 0.01779,
+          "cloud_within_5pct": 0.78967
+        },
+        {
+          "category": "mouse_computer_equipment",
+          "sequence": "62387-12826-25112",
+          "views": 16,
+          "triangles": 11988,
+          "texture_coverage": 0.58054,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 169,
+              "iou": 0.97232
+            },
+            {
+              "frame": 619,
+              "iou": 0.90422
+            },
+            {
+              "frame": 1060,
+              "iou": 0.95551
+            },
+            {
+              "frame": 1510,
+              "iou": 0.97874
+            }
+          ],
+          "cloud_median_distance": 0.02388,
+          "cloud_within_5pct": 0.72884
+        },
+        {
+          "category": "muffin",
+          "sequence": "7-88671-19551",
+          "views": 16,
+          "triangles": 18448,
+          "texture_coverage": 0.7908,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 141,
+              "iou": 0.96074
+            },
+            {
+              "frame": 519,
+              "iou": 0.95166
+            },
+            {
+              "frame": 897,
+              "iou": 0.94687
+            },
+            {
+              "frame": 1274,
+              "iou": 0.95594
+            }
+          ],
+          "cloud_median_distance": 0.02695,
+          "cloud_within_5pct": 0.73361
+        },
+        {
+          "category": "onion",
+          "sequence": "767-14445-38072",
+          "views": 16,
+          "triangles": 15116,
+          "texture_coverage": 0.81203,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 117,
+              "iou": 0.9348
+            },
+            {
+              "frame": 430,
+              "iou": 0.91935
+            },
+            {
+              "frame": 737,
+              "iou": 0.95835
+            },
+            {
+              "frame": 1050,
+              "iou": 0.92122
+            }
+          ],
+          "cloud_median_distance": 0.01232,
+          "cloud_within_5pct": 0.99678
+        },
+        {
+          "category": "orange_fruit",
+          "sequence": "54207-48862-40002",
+          "views": 16,
+          "triangles": 19624,
+          "texture_coverage": 0.7503,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 221,
+              "iou": 0.94557
+            },
+            {
+              "frame": 809,
+              "iou": 0.94303
+            },
+            {
+              "frame": 1387,
+              "iou": 0.95177
+            },
+            {
+              "frame": 1977,
+              "iou": 0.94021
+            }
+          ],
+          "cloud_median_distance": 0.01911,
+          "cloud_within_5pct": 0.9143
+        },
+        {
+          "category": "pacifier",
+          "sequence": "102-9427-57213",
+          "views": 16,
+          "triangles": 14308,
+          "texture_coverage": 0.65778,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 90,
+              "iou": 0.96177
+            },
+            {
+              "frame": 333,
+              "iou": 0.92167
+            },
+            {
+              "frame": 570,
+              "iou": 0.78799
+            },
+            {
+              "frame": 813,
+              "iou": 0.95265
+            }
+          ],
+          "cloud_median_distance": 0.02447,
+          "cloud_within_5pct": 0.85587
+        },
+        {
+          "category": "perfume",
+          "sequence": "605-31775-92635",
+          "views": 16,
+          "triangles": 5848,
+          "texture_coverage": 0.93925,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 56,
+              "iou": 0.90153
+            },
+            {
+              "frame": 207,
+              "iou": 0.94979
+            },
+            {
+              "frame": 355,
+              "iou": 0.82275
+            },
+            {
+              "frame": 506,
+              "iou": 0.9629
+            }
+          ],
+          "cloud_median_distance": 0.02353,
+          "cloud_within_5pct": 0.88426
+        },
+        {
+          "category": "pillow",
+          "sequence": "475-99485-99578",
+          "views": 16,
+          "triangles": 8604,
+          "texture_coverage": 0.62222,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 68,
+              "iou": 0.96568
+            },
+            {
+              "frame": 249,
+              "iou": 0.9465
+            },
+            {
+              "frame": 427,
+              "iou": 0.95899
+            },
+            {
+              "frame": 608,
+              "iou": 0.94655
+            }
+          ],
+          "cloud_median_distance": 0.00794,
+          "cloud_within_5pct": 0.96646
+        },
+        {
+          "category": "pinecone",
+          "sequence": "38-75852-49792",
+          "views": 16,
+          "triangles": 17060,
+          "texture_coverage": 0.71746,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 78,
+              "iou": 0.81848
+            },
+            {
+              "frame": 288,
+              "iou": 0.90895
+            },
+            {
+              "frame": 498,
+              "iou": 0.88664
+            },
+            {
+              "frame": 705,
+              "iou": 0.94988
+            }
+          ],
+          "cloud_median_distance": 0.01908,
+          "cloud_within_5pct": 0.8824
+        },
+        {
+          "category": "pot",
+          "sequence": "16-11679-97735",
+          "views": 16,
+          "triangles": 8900,
+          "texture_coverage": 0.65934,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 84,
+              "iou": 0.87566
+            },
+            {
+              "frame": 307,
+              "iou": 0.8867
+            },
+            {
+              "frame": 527,
+              "iou": 0.90433
+            },
+            {
+              "frame": 751,
+              "iou": 0.89401
+            }
+          ],
+          "cloud_median_distance": 0.03748,
+          "cloud_within_5pct": 0.58946
+        },
+        {
+          "category": "scraper",
+          "sequence": "4-91751-93241",
+          "views": 16,
+          "triangles": 4480,
+          "texture_coverage": 0.69114,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 98,
+              "iou": 0.93009
+            },
+            {
+              "frame": 360,
+              "iou": 0.76497
+            },
+            {
+              "frame": 618,
+              "iou": 0.9397
+            },
+            {
+              "frame": 880,
+              "iou": 0.93144
+            }
+          ],
+          "cloud_median_distance": 0.02092,
+          "cloud_within_5pct": 0.8384
+        },
+        {
+          "category": "sculpture",
+          "sequence": "267-59948-42658",
+          "views": 16,
+          "triangles": 7092,
+          "texture_coverage": 0.861,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 162,
+              "iou": 0.9092
+            },
+            {
+              "frame": 594,
+              "iou": 0.83572
+            },
+            {
+              "frame": 1018,
+              "iou": 0.86773
+            },
+            {
+              "frame": 1449,
+              "iou": 0.92259
+            }
+          ],
+          "cloud_median_distance": 0.02054,
+          "cloud_within_5pct": 0.93409
+        },
+        {
+          "category": "sharpener",
+          "sequence": "4-91634-39388",
+          "views": 16,
+          "triangles": 14148,
+          "texture_coverage": 0.73204,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 114,
+              "iou": 0.9276
+            },
+            {
+              "frame": 418,
+              "iou": 0.91511
+            },
+            {
+              "frame": 717,
+              "iou": 0.86186
+            },
+            {
+              "frame": 1021,
+              "iou": 0.94402
+            }
+          ],
+          "cloud_median_distance": 0.03788,
+          "cloud_within_5pct": 0.60623
+        },
+        {
+          "category": "shirt",
+          "sequence": "305-68822-66727",
+          "views": 16,
+          "triangles": 15300,
+          "texture_coverage": 0.55983,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 34,
+              "iou": 0.97753
+            },
+            {
+              "frame": 128,
+              "iou": 0.96583
+            },
+            {
+              "frame": 222,
+              "iou": 0.9544
+            },
+            {
+              "frame": 316,
+              "iou": 0.94922
+            }
+          ],
+          "cloud_median_distance": 0.05838,
+          "cloud_within_5pct": 0.45286
+        },
+        {
+          "category": "shoe",
+          "sequence": "732-27981-57173",
+          "views": 16,
+          "triangles": 6704,
+          "texture_coverage": 0.68724,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 85,
+              "iou": 0.8351
+            },
+            {
+              "frame": 312,
+              "iou": 0.95472
+            },
+            {
+              "frame": 536,
+              "iou": 0.88957
+            },
+            {
+              "frame": 763,
+              "iou": 0.94651
+            }
+          ],
+          "cloud_median_distance": 0.01278,
+          "cloud_within_5pct": 0.93576
+        },
+        {
+          "category": "shopping_cart",
+          "sequence": "12-10308-28681",
+          "views": 16,
+          "triangles": 11712,
+          "texture_coverage": 0.87048,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 185,
+              "iou": 0.93103
+            },
+            {
+              "frame": 680,
+              "iou": 0.91374
+            },
+            {
+              "frame": 1174,
+              "iou": 0.91521
+            },
+            {
+              "frame": 1658,
+              "iou": 0.92854
+            }
+          ],
+          "cloud_median_distance": 0.01673,
+          "cloud_within_5pct": 0.95779
+        },
+        {
+          "category": "soap",
+          "sequence": "411-19840-28276",
+          "views": 16,
+          "triangles": 10372,
+          "texture_coverage": 0.62627,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 111,
+              "iou": 0.97483
+            },
+            {
+              "frame": 407,
+              "iou": 0.90208
+            },
+            {
+              "frame": 698,
+              "iou": 0.92872
+            },
+            {
+              "frame": 995,
+              "iou": 0.96142
+            }
+          ],
+          "cloud_median_distance": 0.04632,
+          "cloud_within_5pct": 0.53875
+        },
+        {
+          "category": "sour_cream",
+          "sequence": "10-81738-74119",
+          "views": 16,
+          "triangles": 16692,
+          "texture_coverage": 0.77035,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 74,
+              "iou": 0.92792
+            },
+            {
+              "frame": 273,
+              "iou": 0.86304
+            },
+            {
+              "frame": 469,
+              "iou": 0.90125
+            },
+            {
+              "frame": 668,
+              "iou": 0.96998
+            }
+          ],
+          "cloud_median_distance": 0.02242,
+          "cloud_within_5pct": 0.70898
+        },
+        {
+          "category": "speaker_stero_equipment",
+          "sequence": "1-89973-52840",
+          "views": 16,
+          "triangles": 15144,
+          "texture_coverage": 0.8119,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 105,
+              "iou": 0.92389
+            },
+            {
+              "frame": 381,
+              "iou": 0.94842
+            },
+            {
+              "frame": 662,
+              "iou": 0.94797
+            },
+            {
+              "frame": 943,
+              "iou": 0.95956
+            }
+          ],
+          "cloud_median_distance": 0.02002,
+          "cloud_within_5pct": 0.75596
+        },
+        {
+          "category": "teddy_bear",
+          "sequence": "47480-57073-46870",
+          "views": 16,
+          "triangles": 13340,
+          "texture_coverage": 0.84054,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 172,
+              "iou": 0.9528
+            },
+            {
+              "frame": 634,
+              "iou": 0.9117
+            },
+            {
+              "frame": 1095,
+              "iou": 0.92665
+            },
+            {
+              "frame": 1548,
+              "iou": 0.93249
+            }
+          ],
+          "cloud_median_distance": 0.01137,
+          "cloud_within_5pct": 0.96739
+        },
+        {
+          "category": "telephone",
+          "sequence": "96-692-17773",
+          "views": 16,
+          "triangles": 14436,
+          "texture_coverage": 0.6032,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 36,
+              "iou": 0.94413
+            },
+            {
+              "frame": 130,
+              "iou": 0.92495
+            },
+            {
+              "frame": 226,
+              "iou": 0.8924
+            },
+            {
+              "frame": 320,
+              "iou": 0.93794
+            }
+          ],
+          "cloud_median_distance": 0.03227,
+          "cloud_within_5pct": 0.62618
+        },
+        {
+          "category": "thread",
+          "sequence": "69-40182-31015",
+          "views": 16,
+          "triangles": 13068,
+          "texture_coverage": 0.71197,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 106,
+              "iou": 0.88188
+            },
+            {
+              "frame": 387,
+              "iou": 0.92994
+            },
+            {
+              "frame": 664,
+              "iou": 0.9087
+            },
+            {
+              "frame": 945,
+              "iou": 0.88438
+            }
+          ],
+          "cloud_median_distance": 0.02562,
+          "cloud_within_5pct": 0.79959
+        },
+        {
+          "category": "truck",
+          "sequence": "27-92237-65486",
+          "views": 16,
+          "triangles": 18000,
+          "texture_coverage": 0.83682,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 86,
+              "iou": 0.92182
+            },
+            {
+              "frame": 315,
+              "iou": 0.85372
+            },
+            {
+              "frame": 539,
+              "iou": 0.92815
+            },
+            {
+              "frame": 768,
+              "iou": 0.90319
+            }
+          ],
+          "cloud_median_distance": 0.0217,
+          "cloud_within_5pct": 0.75844
+        },
+        {
+          "category": "vase",
+          "sequence": "47433-58842-22217",
+          "views": 16,
+          "triangles": 12460,
+          "texture_coverage": 0.86445,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 63,
+              "iou": 0.93821
+            },
+            {
+              "frame": 233,
+              "iou": 0.94765
+            },
+            {
+              "frame": 402,
+              "iou": 0.93442
+            },
+            {
+              "frame": 568,
+              "iou": 0.95193
+            }
+          ],
+          "cloud_median_distance": 0.05482,
+          "cloud_within_5pct": 0.4606
+        },
+        {
+          "category": "water_bottle",
+          "sequence": "70-1164-44120",
+          "views": 16,
+          "triangles": 6524,
+          "texture_coverage": 0.92981,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 134,
+              "iou": 0.94784
+            },
+            {
+              "frame": 492,
+              "iou": 0.93034
+            },
+            {
+              "frame": 850,
+              "iou": 0.93603
+            },
+            {
+              "frame": 1208,
+              "iou": 0.88466
+            }
+          ],
+          "cloud_median_distance": 0.01282,
+          "cloud_within_5pct": 0.93744
+        },
+        {
+          "category": "wineglass",
+          "sequence": "27-79013-34290",
+          "views": 16,
+          "triangles": 7536,
+          "texture_coverage": 0.88747,
+          "median_rotation_error_deg": 0.0,
+          "targets": [
+            {
+              "frame": 92,
+              "iou": 0.89343
+            },
+            {
+              "frame": 338,
+              "iou": 0.8945
+            },
+            {
+              "frame": 580,
+              "iou": 0.9123
+            },
+            {
+              "frame": 826,
+              "iou": 0.88869
+            }
+          ],
+          "cloud_median_distance": 0.01888,
+          "cloud_within_5pct": 0.88123
+        }
+      ]
+    }
+  ]
+}

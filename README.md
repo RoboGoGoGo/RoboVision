@@ -10,7 +10,7 @@
 
 ### How well does it work on real images and videos?
 
-[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)
+[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [52 real object sweeps](#how-well-does-an-object-sweep-reconstruct-the-shape) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)
 
 Unzip the report and open `index.html`. Switch between **Centered models** to examine shape and **Original placement** to see the errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The report runs locally.
 
@@ -873,6 +873,31 @@ scan.save("build/tool")
 - [DA3 Base](#predict-cameras-from-a-short-sweep) predicts cameras. SlimSAM uses one image encoding per frame and proposes masks from several points and boxes. The scanner projects them into a coarse 3D volume, checks their agreement from each viewpoint and drops inconsistent views. It then carves a higher-resolution surface and bakes the selected images into a texture. A supplied `--label` describes the object and informs density estimates. It has no effect on segmentation or geometry.
 - With existing pinhole poses, pass `rv.Frame` objects and `rv.Registration` to `scanner.scan(views, alignment)`. To review the selection first, call `scanner.foreground(views, alignment)`. Supply masks on every view to bypass segmentation. Supply `--up X Y Z` in first-camera coordinates when image vertical is unreliable.
 - Mask agreement measures internal consistency. A table or stand can be selected consistently. Silhouettes alone can fill holes and concavities, miss thin parts or warp shiny and transparent objects. The result is a rigid approximation. Hidden functions, joints and material properties require additional observations or authoring.
+
+### How well does an object sweep reconstruct the shape?
+
+We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/facebook/uco3d) through `rv.ObjectScanner`. Each run sampled 16 evenly spaced input frames. We reloaded each saved GLB, checked that its bounds matched the GGG and rendered its silhouette at four intermediate video frames omitted from the input. The RGB run uses the original MP4 with no lens correction, reference masks or known camera poses. The category supplies the catalog label and density prior.
+
+| Input for reconstruction | Views with IoU ≥ 0.50 | Views with IoU ≥ 0.75 | Median IoU | Objects with median IoU ≥ 0.50 | Nearby cloud points |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original RGB video | 193/208 | 145/208 | 0.818 | 48/52 | 75.4% |
+| RGB + dataset cameras, distortion correction and up direction | 198/208 | 191/208 | 0.906 | 50/52 | 85.8% |
+| Same cameras + dataset masks | 208/208 | 205/208 | 0.928 | 52/52 | 87.4% |
+
+The RGB run produced 52 loadable assets. Median time was 2.87 seconds per clip on an RTX A6000, including sampling and export. The flashlight reached 0.917 median IoU. A muffin, handbag, fishing lure and dog collar fell below 0.50. In the muffin video the scanner picked the support. Thin parts and print can look rough even when the projected outline is close.
+
+**What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
+
+The last column measures proximity to the provided segmented point cloud. For each object, count cloud points within 5% of its robust bounding-box diagonal from the nearest of 32,768 sampled mesh points. Use the 2nd and 98th coordinate percentiles for that box. Report the median fraction across objects. The cloud is itself a reconstruction, so this is an additional consistency check. [Per-clip results](docs/uco3d.json) include every test frame, rotation error, texture coverage and cloud distances.
+
+```bash
+python examples/huggingface_data.py build/hub --uco3d 52 --max-gib 6
+python examples/evaluate_uco3d.py build/hub/uco3d build/rgb --device cuda
+python examples/evaluate_uco3d.py build/hub/uco3d build/calibrated --mode calibrated --device cuda
+python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --device cuda
+```
+
+Use `--resume` after interruption or `--score-only` to rescore existing scans. Each mode has a separate output directory with a scan for each category and a `scores.json` report. A missing scan counts as four zero overlaps. Use `--category flashlight` in the downloader with a clean directory for a one-video trial. Keep the [source attribution and license](NOTICE) with any shared derivatives.
 
 ## Start with a video
 

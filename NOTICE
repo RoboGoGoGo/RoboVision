@@ -56,3 +56,12 @@ authors, Apache 2.0, https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d8
 RoboVision uses a camera-only implementation. No weights are redistributed.
 https://huggingface.co/depth-anything/DA3-BASE/tree/f4a6c9b3c95e41c82048423d3493a81ec3fa810e
 https://huggingface.co/depth-anything/DA3-SMALL/tree/e08cab65ca0ec38e7826075418411ab90cab4da3
+
+The object sweep evaluation (docs/uco3d.json) reports measurements derived
+from the 52-video preview of UnCommon Objects in 3D (uCO3D), Liu, Xingchen
+et al., 2025. Data released by Meta under CC BY 4.0. Changes include
+video sampling, camera interpolation, reconstruction and numerical analysis.
+https://arxiv.org/abs/2501.07574
+https://github.com/facebookresearch/uco3d
+https://huggingface.co/datasets/facebook/uco3d/tree/56f6662a6aada86f8da7a6087330ba46e7e48dd3
+https://creativecommons.org/licenses/by/4.0/
