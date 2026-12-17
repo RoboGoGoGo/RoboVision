@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import action, movie, scene_cli, video
+from . import action, movie, scene_cli, sweep, video
 from .convert import fit, revolve
 from .demonstration import export_demonstration
 from .depth import DepthFrame
@@ -124,6 +124,7 @@ def main(argv=None):
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    sweep.register_cli(commands)
     asset = commands.add_parser(
         "asset", help="Export GGG or a catalog from photos, scans or saved recordings"
     )
@@ -352,6 +353,9 @@ def main(argv=None):
     try:
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
+            return
+        if command == "object":
+            print(json.dumps(sweep.run(output=output, **options), indent=2))
             return
         if command == "lerobot":
             from .lerobot import convert_lerobot

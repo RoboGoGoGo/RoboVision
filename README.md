@@ -4,7 +4,7 @@
 
 | Goal | Command | Result |
 | --- | --- | --- |
-| [Grow an asset library](#enrich-an-asset-library) | `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
+| [Grow an asset library](#enrich-an-asset-library) | [`robovision object`](#scan-one-object-from-an-ordinary-video) or `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
@@ -836,6 +836,43 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - With `wall`, the visual shell and segmented collision walls follow the same profile. The supplied thickness applies to both walls and base. In the physics test a bead of radius 14 mm falls through the opening and settles with its center 18 mm above ground on the 4 mm floor.
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
+
+## Scan one object from an ordinary video
+
+Walk around one stationary object, keeping it near the middle of the frame. Leave some space around it. Keep the phone upright, the zoom fixed and the background still. A short, continuous shot is better than several cuts. The scanner accepts a video or 3 to 32 ordered, equal-size photos. It needs no clicks, boxes, depth sensor, camera file or category prompt.
+
+Try a real water bottle from [uCO3D](https://huggingface.co/datasets/facebook/uco3d). Run from a checkout. The example sets the longest side to **25 cm as an example size**. The data do not specify its physical dimensions.
+
+```bash
+python -m pip install -e '.[metric,vision,mesh]'
+python examples/huggingface_data.py build/hub --category water_bottle
+robovision object build/hub/uco3d/containers_and_storage/water_bottle/70-1164-44120/rgb_video.mp4 \
+  --device cuda --label "water bottle" --extent 0.25 -o build/bottle
+robovision asset build/bottle -o build/bottles
+```
+
+Open `build/bottle/model.glb` to inspect the textured mesh. `model.ggg` contains the rigid simulation proxy. `scan.json` records the selected frames, per-view mask agreement, camera poses, size, physical assumptions and checksums. The last command puts both models in a [RoboAssets catalog](#enrich-an-asset-library). Pass multiple scan directories to build one catalog.
+
+```python
+import roboassets as ra
+import robovision as rv
+
+with ra.ObservationLibrary("build/bottles") as library:
+    bottle, = list(library)
+    print(bottle.label, bottle.asset.bounds)
+    print(bottle.data["evidence"]["scale_source"])
+
+# Load the models once and process more videos.
+scanner = rv.ObjectScanner(device="cuda")
+scan = scanner.video("my-sweep.mp4", samples=16, label="tool", mass=0.34)
+scan.save("build/tool")
+```
+
+- `--extent` measures the longest edge of the aligned bounding box in metres. `--baseline` measures the distance between the first two **sampled** camera centers. With neither option, the scanner estimates size from DA3 Metric Large. Use a measurement when fit, mass or placement matters.
+- `--start 30 --stop 210 --samples 16` takes 16 evenly spaced frames in the range 30 through 209. `--long-edge` defaults to 640 pixels. For photographs, pass file names in view order. CPU is the default. Models download on first use. `--pose-dir`, `--sam-dir` and `--depth-dir` accept local checkpoints.
+- [DA3 Base](#predict-cameras-from-a-short-sweep) predicts cameras. SlimSAM uses one image encoding per frame and proposes masks from several points and boxes. The scanner projects them into a coarse 3D volume, checks their agreement from each viewpoint and drops inconsistent views. It then carves a higher-resolution surface and bakes the selected images into a texture. A supplied `--label` describes the object and informs density estimates. It has no effect on segmentation or geometry.
+- With existing pinhole poses, pass `rv.Frame` objects and `rv.Registration` to `scanner.scan(views, alignment)`. To review the selection first, call `scanner.foreground(views, alignment)`. Supply masks on every view to bypass segmentation. Supply `--up X Y Z` in first-camera coordinates when image vertical is unreliable.
+- Mask agreement measures internal consistency. A table or stand can be selected consistently. Silhouettes alone can fill holes and concavities, miss thin parts or warp shiny and transparent objects. The result is a rigid approximation. Hidden functions, joints and material properties require additional observations or authoring.
 
 ## Start with a video
 

@@ -1,0 +1,148 @@
+"""Central object segmentation and independent metric scan output."""
+
+import json
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+import robovision as rv
+from robovision.__main__ import main
+from robovision.subject import _Candidates, _choose, _rank
+
+pytest.importorskip("skimage")
+pytest.importorskip("trimesh")
+
+
+@pytest.fixture
+def orbit():
+    v, u = np.indices((128, 165))
+    mask = (u - 82) ** 2 + (v - 64) ** 2 <= 30**2
+    frames = []
+    poses = []
+    for angle in np.linspace(0, 1.8, 8):
+        rgb = np.zeros((*mask.shape, 3), np.uint8)
+        rgb[mask] = [175, 115, 50]
+        frames.append(rv.Frame(rgb, (180, 180, 82, 64), mask=mask))
+        c, s = np.cos(angle), np.sin(angle)
+        pose = np.eye(4)
+        pose[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+        pose[:3, 3] = [-s, 0, 1 - c]
+        poses.append(pose)
+    return tuple(frames), rv.Registration(tuple(poses), (), "arbitrary")
+
+
+def test_center_masks_and_geometry(orbit):
+    frames, alignment = orbit
+    fg = frames[0].mask
+    boxes = np.stack([fg, ~fg, np.zeros_like(fg)] * 15)
+    scores = _rank(boxes, np.ones(len(boxes)))
+    assert scores.argmax() == 0 and np.isfinite(scores).all()
+    options = []
+    for i in range(len(frames)):
+        wrong = np.roll(fg, (-1) ** i * 55, axis=1)
+        masks = np.stack([fg, wrong]) if i else np.stack([wrong, wrong])
+        item = _Candidates(
+            np.packbits(masks, axis=2), fg.shape[1], np.array([0.8, 0.85 if i == 3 else 0.2])
+        )
+        assert np.array_equal(masks[0], item.mask(0, fg.shape))
+        options.append(item)
+    result = _choose(frames, alignment, options)
+    assert result.retained == tuple(range(1, 8))
+    assert result.agreement[0] < 0.25 < min(result.agreement[1:])
+    assert np.array_equal(result.masks[3], fg)
+    scanner = rv.ObjectScanner()
+    scan = scanner.scan(frames, alignment, foreground=result, extent=0.32)
+    assert scan.fusion["sweep"]["retained"] == list(range(1, 8))
+    assert scan.fusion["sweep"]["masks"] == "provided_selection"
+    assert np.isclose(scan.mesh.extents.max(), 0.32)
+    assert np.allclose(scan.fusion["camera_from_first"][0], np.eye(4))
+
+
+def test_scan_without_model_or_download(orbit, tmp_path):
+    frames, alignment = orbit
+    scanner = rv.ObjectScanner()
+    scan = scanner.scan(frames, alignment, extent=0.4, label="orb", mass=0.25)
+    assert scanner.masker is scanner.motion is scanner.scale_predictor is None
+    assert scan.fusion["sweep"]["masks"] == "supplied"
+    assert np.allclose(scan.fusion["sweep"]["up_in_retained_camera"], [0, -1, 0])
+    assert scan.mesh.is_watertight
+    scan.save(tmp_path / "scan")
+    assert rv.Node.from_scan(tmp_path / "scan").label == "orb"
+    assert scan.asset.parts[0].mass == pytest.approx(0.25)
+    with pytest.raises(ValueError, match="every view"):
+        scanner.scan([replace(frames[0], mask=None), *frames[1:]], alignment)
+    with pytest.raises(ValueError, match="3 to 32"):
+        scanner.scan(frames[:1], alignment)
+    with pytest.raises(ValueError, match="extent"):
+        scanner(frames, extent=0.25, baseline=0.04)
+    with pytest.raises(ValueError, match="up vector"):
+        scanner.scan(frames, alignment, up=[0, 0, 0], extent=0.5)
+
+
+def test_estimated_input_path(orbit):
+    frames, alignment = orbit
+
+    def motion(images, *, baseline):
+        assert baseline is None
+        return [replace(frame, mask=None) for frame in frames], alignment
+
+    def masks(views, registration):
+        assert len(views) == len(frames) and registration == alignment
+        return rv.ObjectMasks(tuple(f.mask for f in frames), tuple(range(8)), (0.9,) * 8)
+
+    scanner = rv.ObjectScanner(
+        motion=motion, masker=masks, scale_predictor=lambda x: np.full(x.shape[:2], 0.44)
+    )
+    scan = scanner([f.rgb for f in frames])
+    assert scan.fusion["scale_source"] == "estimated"
+    assert scan.fusion["sweep"]["masks"] == "custom"
+    assert 0.4 < scan.fusion["meters_per_unit"] < 0.6
+
+
+def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
+    cv = pytest.importorskip("cv2")
+    path = tmp_path / "short.avi"
+    writer = cv.VideoWriter(str(path), cv.VideoWriter_fourcc(*"MJPG"), 10.0, (256, 128))
+    if not writer.isOpened():
+        pytest.skip("Video encoder unavailable")
+    for i in range(20):
+        writer.write(np.full((128, 256, 3), [50, 21, i * 10], np.uint8))
+    writer.release()
+    images, ids = rv.sweep_frames(path, samples=4, long_edge=128, start=5, stop=18)
+    assert ids == (5, 9, 13, 17)
+    assert all(image.shape == (64, 128, 3) for image in images)
+    for i, image in zip(ids, images, strict=True):
+        assert np.allclose(image[12, 28], [i * 10, 21, 50], atol=5)
+    with pytest.raises(ValueError, match="interval"):
+        rv.sweep_frames(path, samples=8, start=14)
+    with pytest.raises(ValueError, match="samples"):
+        rv.sweep_frames(path, samples=34)
+    frames, registration = orbit
+
+    def predict(self, images, *, baseline):
+        assert len(images) == len(frames) and baseline is None
+        return frames, registration
+
+    monkeypatch.setattr(rv.CameraMotion, "__init__", lambda self, **kw: None)
+    monkeypatch.setattr(rv.CameraMotion, "__call__", predict)
+    output = tmp_path / "out"
+    main(
+        [
+            "object",
+            str(path),
+            "--extent",
+            ".24",
+            "--samples",
+            "8",
+            "--label",
+            "orb",
+            "-o",
+            str(output),
+        ]
+    )
+    assert json.loads(capsys.readouterr().out)["views"] == 8
+    report = json.loads((output / "scan.json").read_text())
+    assert max(report["size_m"]) == pytest.approx(0.24)
+    assert report["fusion"]["sweep"]["video_frames"] == np.linspace(0, 19, 8).round().tolist()
+    assert rv.Node.from_scan(output).label == "orb"

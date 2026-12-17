@@ -31,6 +31,8 @@ from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 from .stroke import Stroke, track_stroke
+from .subject import ObjectMasker, ObjectMasks
+from .sweep import ObjectScanner, sweep_frames
 from .tracking import Track, associate, detections, sample_video
 from .validation import refine, validate
 from .video import Keyframe, keyframes
@@ -75,6 +77,10 @@ __all__ = [
     "IndoorDepth",
     "MetricDepth",
     "CameraMotion",
+    "ObjectScanner",
+    "ObjectMasker",
+    "ObjectMasks",
+    "sweep_frames",
     "propose",
     "Prediction",
     "Recognizer",
