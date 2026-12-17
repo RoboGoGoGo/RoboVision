@@ -36,6 +36,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 | Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
 | A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
 | Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
+| Fixed camera, moving control | [`mechanism`](#turn-a-control-video-into-a-working-asset) | Travel, moving region, interactive template and optional physics check |
 | Two part scans and a metric point track | `articulate` | A GGG fixture with a simulated slide or hinge |
 | One photo, cutout or render | `rank` | A shortlist of distinct designs with similarity scores and nearest reference angles |
 | A design you want to reuse | `fit` | A pinned GGG recipe with the design's parts, joints, materials and behavior |
@@ -694,6 +695,42 @@ Inspect `fusion.appearance` for scores and `physics` for the local center of mas
 Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied volume by `density_kg_m3` or a material prior. The [simulation priors](src/robovision/proposals.py) include solid and effective density presets. Specify `friction` to override the generic contact estimate. A visual hull can fill cavities, and using solid density for a hollow appliance can greatly overestimate mass. The GGG collider and `scan.json` retain the input source for each assumption. Values are classified as estimates until independently verified.
 
 `segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
+
+## Turn a control video into a working asset
+
+Film **one opening stroke** from a fixed camera. Start closed, keep a textured handle in view and stop before closing. Give RoboVision a rectangle around the handle in frame zero, a scale calibration and a compatible template. Install the `camera` extra for tracking and `physics` for the optional stop test.
+
+Try [ArtModeling's cabinet 17](https://artmodeling-iclr.github.io/artmodeling-iclr/) with the [example calibration](examples/drawer.json). The source video stays local. Only the left camera view enters tracking.
+
+```bash
+mkdir -p build/drawer
+cp examples/drawer.json build/drawer/
+curl -fL https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4 -o build/drawer/cabinet17.mp4
+robovision mechanism build/drawer/drawer.json -o build/drawer/result --validate
+```
+
+With the assumed 36 × 38 × 46 cm cabinet and approximate affine projection, the handle moves **25.6 cm** along a slide. The path has 4.2 mm RMS fit error at an 18 mm tolerance. There are only three distinct poses at this tolerance. The error measures agreement with the fitted path. The video does not establish absolute accuracy or the drawer's mechanical limit.
+
+* `moving.png` marks the connected region moving with the handle in frame zero. It can miss textureless panels or include nearby moving pixels.
+* `motion.json` records pixels, filtered metric points, joint coordinates, fit errors, template alignment, control sites, sampled colors and simulation results. `alignment.origin_m` places the exported asset in the calibration frame.
+* `mechanism.ggg` carries the hollow tray, physical pull, fitted travel and grasp, pull and push sites. The command reloads the file before driving both stops under direct joint effort with `--validate`. This check runs unloaded.
+
+### Configure another recording
+
+Coordinates are relative to the optional `crop_xywh`. Supply `roi_xywh` in pixels. Paths resolve relative to the manifest. Use one calibration method.
+
+- **RGB**. Pair `plane.pixels` with `plane.xyz_m` on the control's plane of motion. Three noncollinear pairs give an affine approximation. Four or more give a homography. Use the asset's axis directions in the calibration frame.
+- **RGB-D**. Replace `plane` with `depth`, a list of aligned 2D NumPy `.npy` depth files in metres, one per frame. Supply a 3 × 3 `intrinsics` matrix and a rigid 4 × 4 `world_from_camera` pose. Depth is along camera Z. The tracker samples a 5 × 5 patch at the tracked control.
+
+The tracker checks forward and backward corner motion and tests background stability where enough features exist. Slides require three distinct poses and hinges require five. A short arc can look straight. Inspect the path and choose `tolerance_m` for the recording noise. The motion mask and observed median RGB guide appearance. Storage geometry, hidden surfaces, roughness and friction come from the template.
+
+`template.storage` accepts RoboAssets case dimensions in metres. Omit `drawers` for a single drawer or hinged door selected by motion. For multiple drawers set `joint` explicitly, counting from `drawer_0` at the bottom. For an existing catalog control use e.g. `"template": {"reference": "cooling_fan", "joint": "control"}`. The full switch stroke must agree within 1% and needs submillimetre calibration. RoboVision preserves the existing switch behavior. Incompatible directions, lever paths and travel fail export.
+
+### Calibrate effort separately
+
+Video supplies motion. To identify passive drag add `calibration` with a nonempty measurement `reference`, an effort `max_rmse` and `rows`. Each row has a unique `trial` string, `split` of `fit` or `check`, signed nonzero `velocity` and gravity-compensated `effort`. Use m/s and N for slides or rad/s and N·m for hinges. Supply at least two distinct steady speed magnitudes plus a held-out trial.
+
+Include `acceleration` in every row for a dynamic fit. Vary acceleration and speed independently over at least three fit trials. The solver fits nonnegative inertia, viscous drag and dry resistance and scales link masses in template proportions. Held-out error above the supplied limit blocks export. Without trials the file keeps template dynamics. See [tests with synthetic effort data](tests/test_mechanism.py).
 
 ## Recover a slide or hinge from observed motion
 

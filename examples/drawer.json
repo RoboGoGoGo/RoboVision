@@ -1,0 +1,15 @@
+{
+  "video": "cabinet17.mp4",
+  "source": "ArtModeling cabinet17, left camera only. Approximate affine calibration and assumed cabinet dimensions.",
+  "crop_xywh": [0, 0, 1280, 720],
+  "roi_xywh": [741, 236, 46, 21],
+  "plane": {
+    "pixels": [[764, 246.5], [906, 193.5], [487, 207.5]],
+    "xyz_m": [[0, -0.232, 0.3585], [0.36, -0.232, 0.3585], [0, 0.148, 0.3585]]
+  },
+  "tolerance_m": 0.018,
+  "template": {
+    "storage": {"width": 0.36, "depth": 0.38, "height": 0.46, "drawers": 2},
+    "joint": "drawer_1"
+  }
+}

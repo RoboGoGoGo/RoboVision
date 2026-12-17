@@ -8,6 +8,7 @@ from .depth import DepthFrame, Measurement
 from .fusion import fuse
 from .image import Subject, isolate
 from .materials import MaterialEstimator
+from .mechanism import calibrate_drive, exercise, export_mechanism, transfer
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
@@ -51,6 +52,10 @@ __all__ = [
     "Recognizer",
     "Stroke",
     "track_stroke",
+    "transfer",
+    "exercise",
+    "calibrate_drive",
+    "export_mechanism",
     "Motion",
     "articulate",
     "marker_path",

@@ -11,6 +11,7 @@ from . import movie, scene_cli, video
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
+from .mechanism import export_mechanism
 from .monocular import IndoorDepth
 from .motion import export_motion
 from .recognition import Recognizer, propose
@@ -57,6 +58,14 @@ def main(argv=None):
     identify.add_argument("--device", default="cpu")
     identify.add_argument("--model-dir", type=Path)
     identify.add_argument("--label", action="append", default=[])
+    mechanism = commands.add_parser(
+        "mechanism", help="Track a control in video and fit a functional template"
+    )
+    mechanism.add_argument("manifest", type=Path)
+    mechanism.add_argument("-o", "--output", required=True, type=Path)
+    mechanism.add_argument(
+        "--validate", action="store_true", help="Exercise both stops in RoboPhysics"
+    )
     motion = commands.add_parser(
         "articulate", help="Propose a GGG mechanism from two scans and an XYZ track"
     )
@@ -218,6 +227,18 @@ def main(argv=None):
             hits = detector.rank(**options)
             print(
                 json.dumps({"proposal": propose(hits), "hits": [asdict(h) for h in hits]}, indent=2)
+            )
+            return
+        if command == "mechanism":
+            report = export_mechanism(directory=output, **options)
+            print(
+                json.dumps(
+                    {
+                        k: report[k]
+                        for k in ("link", "observed", "rms_m", "distinct_poses", "validation")
+                    },
+                    indent=2,
+                )
             )
             return
         if command == "articulate":
