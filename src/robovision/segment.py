@@ -38,16 +38,23 @@ class Segmenter:
     ):
         self.device = device
         self.backend = backend
-        if backend in ("grounded", "hybrid"):
-            from .grounded import Grounded
+        if backend in ("grounded", "hybrid", "consensus"):
+            from .grounded import SHARED_LABELS, Grounded
+
+            if backend == "consensus" and labels is None:
+                labels = SHARED_LABELS
 
             self.model = Grounded(labels, device, detector_dir, sam_dir)
-            if backend == "hybrid":
+            if backend in ("hybrid", "consensus"):
                 self.known = Segmenter(device=device)
+                if backend == "consensus" and not set(self.model.labels).issubset(
+                    self.known.labels
+                ):
+                    raise ValueError("Consensus requires COCO names understood by both detectors")
             return
         if any(x is not None for x in (labels, detector_dir, sam_dir)):
             raise ValueError(
-                "Labels and detector/SAM directories require --backend grounded or hybrid"
+                "Labels and detector/SAM directories require --backend grounded, hybrid or consensus"
             )
         if backend == "components":
             if device != "cpu":
@@ -70,20 +77,25 @@ class Segmenter:
         self.model = model.eval().to(device)
 
     def __call__(self, image, *, threshold=None, min_area=64):
+        cutoff = 0.0
+        if self.backend == "consensus" and threshold is not None:
+            cutoff, threshold = threshold, 0.30
         if threshold is None:
-            threshold = 0.30 if self.backend in ("grounded", "hybrid") else 0.65
-        if not 0 <= threshold <= 1 or min_area < 1:
+            threshold = 0.30 if self.backend in ("grounded", "hybrid", "consensus") else 0.65
+        if not 0 <= threshold <= 1 or not 0 <= cutoff <= 1 or min_area < 1:
             raise ValueError("Use a threshold in [0,1] and positive pixel area")
         rgba = np.asarray(_read(image).convert("RGBA"))
         rgb = rgba[:, :, :3]
         alpha = rgba[:, :, 3] >= 128
-        if self.backend in ("grounded", "hybrid"):
+        if self.backend in ("grounded", "hybrid", "consensus"):
             prompted = self.model(np.where(alpha[:, :, None], rgb, 255), alpha, threshold, min_area)
             if self.backend == "grounded":
                 return prompted
-            from .grounded import combine
+            from .grounded import combine, consensus
 
             known = self.known(image, threshold=max(0.65, threshold), min_area=min_area)
+            if self.backend == "consensus":
+                return [item for item in consensus(known, prompted) if item.score >= cutoff]
             return combine(known, prompted, self.model.labels)
         if self.backend == "components":
             fg = _foreground(rgb) if alpha.all() else alpha

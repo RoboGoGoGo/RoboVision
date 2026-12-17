@@ -10,6 +10,32 @@ DETECTOR_REV = "a2bb814dd30d776dcf7e30523b00659f4f141c71"
 MASKER = "Zigeng/SlimSAM-uniform-77"
 MASKER_REV = "79c09c1ce6b4ae51f00634ed171d9b8e888f6911"
 
+SHARED_LABELS = (
+    "bottle",
+    "wine glass",
+    "cup",
+    "fork",
+    "knife",
+    "spoon",
+    "bowl",
+    "banana",
+    "apple",
+    "orange",
+    "chair",
+    "laptop",
+    "mouse",
+    "remote",
+    "keyboard",
+    "cell phone",
+    "microwave",
+    "toaster",
+    "oven",
+    "refrigerator",
+    "book",
+    "scissors",
+)
+
+
 DEFAULT_LABELS = (
     "box",
     "bottle",
@@ -72,6 +98,34 @@ def combine(known, prompted, labels):
     """Prefer vocabulary-matched COCO masks without comparing uncalibrated scores."""
     preferred = suppress([it for it in known if it.label in labels])
     return suppress(prompted, overlap=0.50, priority=preferred)
+
+
+def consensus(known, prompted):
+    """Require agreement on the label and at least half mask IoU, once per instance."""
+    from scipy.optimize import linear_sum_assignment
+
+    if not known or not prompted:
+        return []
+    scores = np.zeros((len(known), len(prompted)))
+    for i, a in enumerate(known):
+        for j, b in enumerate(prompted):
+            if a.label != b.label:
+                continue
+            intersection = np.count_nonzero(a.mask & b.mask)
+            union = np.count_nonzero(a.mask | b.mask)
+            if intersection and intersection >= union * 0.5:
+                scores[i, j] = np.sqrt(a.score * b.score) * intersection / union
+    # Prefer the largest one-to-one set, then the strongest joint evidence.
+    cost = np.where(scores > 0, 1 + scores / (1 + min(scores.shape)), 0)
+    rows, cols = linear_sum_assignment(cost, maximize=True)
+    return suppress(
+        [
+            Instance(prompted[j].label, float(scores[i, j]), prompted[j].mask)
+            for i, j in zip(rows, cols, strict=True)
+            if scores[i, j] > 0
+        ],
+        overlap=0.50,
+    )
 
 
 class Grounded:

@@ -1,0 +1,871 @@
+{
+  "images": 5000,
+  "categories": [
+    "bottle",
+    "wine glass",
+    "cup",
+    "fork",
+    "knife",
+    "spoon",
+    "bowl",
+    "banana",
+    "apple",
+    "orange",
+    "chair",
+    "laptop",
+    "mouse",
+    "remote",
+    "keyboard",
+    "cell phone",
+    "microwave",
+    "toaster",
+    "oven",
+    "refrigerator",
+    "book",
+    "scissors"
+  ],
+  "maskrcnn": {
+    "coco_ap": 0.2678808853958478,
+    "coco_ap50": 0.40909367892596965,
+    "at_iou_50": {
+      "true_positive": 3901,
+      "false_positive": 3294,
+      "targets": 8860,
+      "precision": 0.5421820708825573,
+      "recall": 0.440293453724605
+    },
+    "per_category": {
+      "bottle": {
+        "true_positive": 564,
+        "false_positive": 364,
+        "targets": 1013,
+        "precision": 0.6077586206896551,
+        "recall": 0.5567620927936822
+      },
+      "wine glass": {
+        "true_positive": 159,
+        "false_positive": 54,
+        "targets": 341,
+        "precision": 0.7464788732394366,
+        "recall": 0.4662756598240469
+      },
+      "cup": {
+        "true_positive": 481,
+        "false_positive": 320,
+        "targets": 895,
+        "precision": 0.6004993757802747,
+        "recall": 0.5374301675977654
+      },
+      "fork": {
+        "true_positive": 74,
+        "false_positive": 42,
+        "targets": 215,
+        "precision": 0.6379310344827587,
+        "recall": 0.34418604651162793
+      },
+      "knife": {
+        "true_positive": 77,
+        "false_positive": 97,
+        "targets": 325,
+        "precision": 0.4425287356321839,
+        "recall": 0.23692307692307693
+      },
+      "spoon": {
+        "true_positive": 66,
+        "false_positive": 98,
+        "targets": 253,
+        "precision": 0.4024390243902439,
+        "recall": 0.2608695652173913
+      },
+      "bowl": {
+        "true_positive": 344,
+        "false_positive": 292,
+        "targets": 623,
+        "precision": 0.5408805031446541,
+        "recall": 0.5521669341894061
+      },
+      "banana": {
+        "true_positive": 140,
+        "false_positive": 152,
+        "targets": 370,
+        "precision": 0.4794520547945205,
+        "recall": 0.3783783783783784
+      },
+      "apple": {
+        "true_positive": 75,
+        "false_positive": 109,
+        "targets": 236,
+        "precision": 0.4076086956521739,
+        "recall": 0.3177966101694915
+      },
+      "orange": {
+        "true_positive": 132,
+        "false_positive": 145,
+        "targets": 285,
+        "precision": 0.47653429602888087,
+        "recall": 0.4631578947368421
+      },
+      "chair": {
+        "true_positive": 658,
+        "false_positive": 600,
+        "targets": 1771,
+        "precision": 0.5230524642289348,
+        "recall": 0.3715415019762846
+      },
+      "laptop": {
+        "true_positive": 168,
+        "false_positive": 41,
+        "targets": 231,
+        "precision": 0.8038277511961722,
+        "recall": 0.7272727272727273
+      },
+      "mouse": {
+        "true_positive": 78,
+        "false_positive": 24,
+        "targets": 106,
+        "precision": 0.7647058823529411,
+        "recall": 0.7358490566037735
+      },
+      "remote": {
+        "true_positive": 137,
+        "false_positive": 100,
+        "targets": 283,
+        "precision": 0.5780590717299579,
+        "recall": 0.4840989399293286
+      },
+      "keyboard": {
+        "true_positive": 110,
+        "false_positive": 71,
+        "targets": 153,
+        "precision": 0.6077348066298343,
+        "recall": 0.7189542483660131
+      },
+      "cell phone": {
+        "true_positive": 138,
+        "false_positive": 109,
+        "targets": 262,
+        "precision": 0.5587044534412956,
+        "recall": 0.5267175572519084
+      },
+      "microwave": {
+        "true_positive": 40,
+        "false_positive": 17,
+        "targets": 55,
+        "precision": 0.7017543859649122,
+        "recall": 0.7272727272727273
+      },
+      "toaster": {
+        "true_positive": 3,
+        "false_positive": 3,
+        "targets": 9,
+        "precision": 0.5,
+        "recall": 0.3333333333333333
+      },
+      "oven": {
+        "true_positive": 71,
+        "false_positive": 55,
+        "targets": 143,
+        "precision": 0.5634920634920635,
+        "recall": 0.4965034965034965
+      },
+      "refrigerator": {
+        "true_positive": 86,
+        "false_positive": 49,
+        "targets": 126,
+        "precision": 0.6370370370370371,
+        "recall": 0.6825396825396826
+      },
+      "book": {
+        "true_positive": 286,
+        "false_positive": 544,
+        "targets": 1129,
+        "precision": 0.344578313253012,
+        "recall": 0.2533215234720992
+      },
+      "scissors": {
+        "true_positive": 14,
+        "false_positive": 8,
+        "targets": 36,
+        "precision": 0.6363636363636364,
+        "recall": 0.3888888888888889
+      }
+    },
+    "score_cutoffs": {
+      "0.4": {
+        "true_positive": 3901,
+        "false_positive": 3294,
+        "targets": 8860,
+        "precision": 0.5421820708825573,
+        "recall": 0.440293453724605
+      },
+      "0.5": {
+        "true_positive": 3901,
+        "false_positive": 3294,
+        "targets": 8860,
+        "precision": 0.5421820708825573,
+        "recall": 0.440293453724605
+      },
+      "0.6": {
+        "true_positive": 3901,
+        "false_positive": 3294,
+        "targets": 8860,
+        "precision": 0.5421820708825573,
+        "recall": 0.440293453724605
+      },
+      "0.7": {
+        "true_positive": 3699,
+        "false_positive": 2696,
+        "targets": 8860,
+        "precision": 0.5784206411258795,
+        "recall": 0.4174943566591422
+      },
+      "0.8": {
+        "true_positive": 3198,
+        "false_positive": 1615,
+        "targets": 8860,
+        "precision": 0.6644504467068356,
+        "recall": 0.3609480812641084
+      },
+      "0.9": {
+        "true_positive": 2477,
+        "false_positive": 696,
+        "targets": 8860,
+        "precision": 0.7806492278600693,
+        "recall": 0.2795711060948081
+      }
+    }
+  },
+  "grounded": {
+    "coco_ap": 0.25987665988827907,
+    "coco_ap50": 0.435851844712978,
+    "at_iou_50": {
+      "true_positive": 4607,
+      "false_positive": 6667,
+      "targets": 8860,
+      "precision": 0.4086393471704807,
+      "recall": 0.5199774266365689
+    },
+    "per_category": {
+      "bottle": {
+        "true_positive": 747,
+        "false_positive": 1122,
+        "targets": 1013,
+        "precision": 0.3996789727126806,
+        "recall": 0.7374136229022705
+      },
+      "wine glass": {
+        "true_positive": 202,
+        "false_positive": 170,
+        "targets": 341,
+        "precision": 0.543010752688172,
+        "recall": 0.592375366568915
+      },
+      "cup": {
+        "true_positive": 629,
+        "false_positive": 706,
+        "targets": 895,
+        "precision": 0.47116104868913855,
+        "recall": 0.7027932960893855
+      },
+      "fork": {
+        "true_positive": 106,
+        "false_positive": 117,
+        "targets": 215,
+        "precision": 0.47533632286995514,
+        "recall": 0.4930232558139535
+      },
+      "knife": {
+        "true_positive": 116,
+        "false_positive": 203,
+        "targets": 325,
+        "precision": 0.36363636363636365,
+        "recall": 0.3569230769230769
+      },
+      "spoon": {
+        "true_positive": 91,
+        "false_positive": 190,
+        "targets": 253,
+        "precision": 0.3238434163701068,
+        "recall": 0.35968379446640314
+      },
+      "bowl": {
+        "true_positive": 371,
+        "false_positive": 636,
+        "targets": 623,
+        "precision": 0.3684210526315789,
+        "recall": 0.5955056179775281
+      },
+      "banana": {
+        "true_positive": 157,
+        "false_positive": 230,
+        "targets": 370,
+        "precision": 0.40568475452196384,
+        "recall": 0.4243243243243243
+      },
+      "apple": {
+        "true_positive": 123,
+        "false_positive": 644,
+        "targets": 236,
+        "precision": 0.16036505867014342,
+        "recall": 0.5211864406779662
+      },
+      "orange": {
+        "true_positive": 139,
+        "false_positive": 184,
+        "targets": 285,
+        "precision": 0.43034055727554177,
+        "recall": 0.48771929824561405
+      },
+      "chair": {
+        "true_positive": 886,
+        "false_positive": 1301,
+        "targets": 1771,
+        "precision": 0.4051211705532693,
+        "recall": 0.5002823263692829
+      },
+      "laptop": {
+        "true_positive": 180,
+        "false_positive": 97,
+        "targets": 231,
+        "precision": 0.6498194945848376,
+        "recall": 0.7792207792207793
+      },
+      "mouse": {
+        "true_positive": 90,
+        "false_positive": 63,
+        "targets": 106,
+        "precision": 0.5882352941176471,
+        "recall": 0.8490566037735849
+      },
+      "remote": {
+        "true_positive": 94,
+        "false_positive": 83,
+        "targets": 283,
+        "precision": 0.5310734463276836,
+        "recall": 0.3321554770318021
+      },
+      "keyboard": {
+        "true_positive": 105,
+        "false_positive": 54,
+        "targets": 153,
+        "precision": 0.660377358490566,
+        "recall": 0.6862745098039216
+      },
+      "cell phone": {
+        "true_positive": 178,
+        "false_positive": 209,
+        "targets": 262,
+        "precision": 0.4599483204134367,
+        "recall": 0.6793893129770993
+      },
+      "microwave": {
+        "true_positive": 46,
+        "false_positive": 52,
+        "targets": 55,
+        "precision": 0.46938775510204084,
+        "recall": 0.8363636363636363
+      },
+      "toaster": {
+        "true_positive": 8,
+        "false_positive": 89,
+        "targets": 9,
+        "precision": 0.08247422680412371,
+        "recall": 0.8888888888888888
+      },
+      "oven": {
+        "true_positive": 53,
+        "false_positive": 89,
+        "targets": 143,
+        "precision": 0.3732394366197183,
+        "recall": 0.3706293706293706
+      },
+      "refrigerator": {
+        "true_positive": 90,
+        "false_positive": 66,
+        "targets": 126,
+        "precision": 0.5769230769230769,
+        "recall": 0.7142857142857143
+      },
+      "book": {
+        "true_positive": 176,
+        "false_positive": 262,
+        "targets": 1129,
+        "precision": 0.4018264840182648,
+        "recall": 0.15589016829052257
+      },
+      "scissors": {
+        "true_positive": 20,
+        "false_positive": 100,
+        "targets": 36,
+        "precision": 0.16666666666666666,
+        "recall": 0.5555555555555556
+      }
+    },
+    "score_cutoffs": {
+      "0.4": {
+        "true_positive": 3558,
+        "false_positive": 2395,
+        "targets": 8860,
+        "precision": 0.5976818410885268,
+        "recall": 0.40158013544018056
+      },
+      "0.5": {
+        "true_positive": 2435,
+        "false_positive": 906,
+        "targets": 8860,
+        "precision": 0.7288237054774019,
+        "recall": 0.2748306997742664
+      },
+      "0.6": {
+        "true_positive": 1473,
+        "false_positive": 289,
+        "targets": 8860,
+        "precision": 0.8359818388195233,
+        "recall": 0.1662528216704289
+      },
+      "0.7": {
+        "true_positive": 717,
+        "false_positive": 87,
+        "targets": 8860,
+        "precision": 0.8917910447761194,
+        "recall": 0.08092550790067721
+      },
+      "0.8": {
+        "true_positive": 234,
+        "false_positive": 12,
+        "targets": 8860,
+        "precision": 0.9512195121951219,
+        "recall": 0.026410835214446954
+      },
+      "0.9": {
+        "true_positive": 8,
+        "false_positive": 0,
+        "targets": 8860,
+        "precision": 1.0,
+        "recall": 0.0009029345372460496
+      }
+    }
+  },
+  "hybrid": {
+    "coco_ap": 0.3071220364755642,
+    "coco_ap50": 0.4861984707801532,
+    "at_iou_50": {
+      "true_positive": 5247,
+      "false_positive": 8516,
+      "targets": 8860,
+      "precision": 0.38123955532950665,
+      "recall": 0.5922121896162528
+    },
+    "per_category": {
+      "bottle": {
+        "true_positive": 786,
+        "false_positive": 1191,
+        "targets": 1013,
+        "precision": 0.3975720789074355,
+        "recall": 0.7759131293188549
+      },
+      "wine glass": {
+        "true_positive": 216,
+        "false_positive": 170,
+        "targets": 341,
+        "precision": 0.5595854922279793,
+        "recall": 0.6334310850439883
+      },
+      "cup": {
+        "true_positive": 637,
+        "false_positive": 849,
+        "targets": 895,
+        "precision": 0.4286675639300135,
+        "recall": 0.711731843575419
+      },
+      "fork": {
+        "true_positive": 105,
+        "false_positive": 136,
+        "targets": 215,
+        "precision": 0.43568464730290457,
+        "recall": 0.4883720930232558
+      },
+      "knife": {
+        "true_positive": 128,
+        "false_positive": 268,
+        "targets": 325,
+        "precision": 0.32323232323232326,
+        "recall": 0.39384615384615385
+      },
+      "spoon": {
+        "true_positive": 99,
+        "false_positive": 243,
+        "targets": 253,
+        "precision": 0.2894736842105263,
+        "recall": 0.391304347826087
+      },
+      "bowl": {
+        "true_positive": 434,
+        "false_positive": 790,
+        "targets": 623,
+        "precision": 0.3545751633986928,
+        "recall": 0.6966292134831461
+      },
+      "banana": {
+        "true_positive": 184,
+        "false_positive": 329,
+        "targets": 370,
+        "precision": 0.3586744639376218,
+        "recall": 0.4972972972972973
+      },
+      "apple": {
+        "true_positive": 137,
+        "false_positive": 683,
+        "targets": 236,
+        "precision": 0.16707317073170733,
+        "recall": 0.5805084745762712
+      },
+      "orange": {
+        "true_positive": 159,
+        "false_positive": 250,
+        "targets": 285,
+        "precision": 0.38875305623471884,
+        "recall": 0.5578947368421052
+      },
+      "chair": {
+        "true_positive": 1010,
+        "false_positive": 1685,
+        "targets": 1771,
+        "precision": 0.3747680890538033,
+        "recall": 0.5702992659514399
+      },
+      "laptop": {
+        "true_positive": 192,
+        "false_positive": 125,
+        "targets": 231,
+        "precision": 0.6056782334384858,
+        "recall": 0.8311688311688312
+      },
+      "mouse": {
+        "true_positive": 92,
+        "false_positive": 74,
+        "targets": 106,
+        "precision": 0.5542168674698795,
+        "recall": 0.8679245283018868
+      },
+      "remote": {
+        "true_positive": 156,
+        "false_positive": 152,
+        "targets": 283,
+        "precision": 0.5064935064935064,
+        "recall": 0.5512367491166078
+      },
+      "keyboard": {
+        "true_positive": 124,
+        "false_positive": 104,
+        "targets": 153,
+        "precision": 0.543859649122807,
+        "recall": 0.8104575163398693
+      },
+      "cell phone": {
+        "true_positive": 177,
+        "false_positive": 249,
+        "targets": 262,
+        "precision": 0.4154929577464789,
+        "recall": 0.6755725190839694
+      },
+      "microwave": {
+        "true_positive": 48,
+        "false_positive": 62,
+        "targets": 55,
+        "precision": 0.43636363636363634,
+        "recall": 0.8727272727272727
+      },
+      "toaster": {
+        "true_positive": 8,
+        "false_positive": 85,
+        "targets": 9,
+        "precision": 0.08602150537634409,
+        "recall": 0.8888888888888888
+      },
+      "oven": {
+        "true_positive": 84,
+        "false_positive": 122,
+        "targets": 143,
+        "precision": 0.4077669902912621,
+        "recall": 0.5874125874125874
+      },
+      "refrigerator": {
+        "true_positive": 102,
+        "false_positive": 106,
+        "targets": 126,
+        "precision": 0.49038461538461536,
+        "recall": 0.8095238095238095
+      },
+      "book": {
+        "true_positive": 349,
+        "false_positive": 739,
+        "targets": 1129,
+        "precision": 0.32077205882352944,
+        "recall": 0.3091231178033658
+      },
+      "scissors": {
+        "true_positive": 20,
+        "false_positive": 104,
+        "targets": 36,
+        "precision": 0.16129032258064516,
+        "recall": 0.5555555555555556
+      }
+    },
+    "score_cutoffs": {
+      "0.4": {
+        "true_positive": 4649,
+        "false_positive": 4896,
+        "targets": 8860,
+        "precision": 0.487061288632792,
+        "recall": 0.5247178329571106
+      },
+      "0.5": {
+        "true_positive": 4203,
+        "false_positive": 3797,
+        "targets": 8860,
+        "precision": 0.525375,
+        "recall": 0.47437923250564334
+      },
+      "0.6": {
+        "true_positive": 4005,
+        "false_positive": 3389,
+        "targets": 8860,
+        "precision": 0.5416553962672437,
+        "recall": 0.4520316027088036
+      },
+      "0.7": {
+        "true_positive": 3713,
+        "false_positive": 2668,
+        "targets": 8860,
+        "precision": 0.5818837172856919,
+        "recall": 0.4190744920993228
+      },
+      "0.8": {
+        "true_positive": 3196,
+        "false_positive": 1590,
+        "targets": 8860,
+        "precision": 0.6677810279983285,
+        "recall": 0.3607223476297968
+      },
+      "0.9": {
+        "true_positive": 2477,
+        "false_positive": 692,
+        "targets": 8860,
+        "precision": 0.7816345850426002,
+        "recall": 0.2795711060948081
+      }
+    }
+  },
+  "consensus": {
+    "coco_ap": 0.23965777286131673,
+    "coco_ap50": 0.35797302286306626,
+    "at_iou_50": {
+      "true_positive": 3085,
+      "false_positive": 1139,
+      "targets": 8860,
+      "precision": 0.7303503787878788,
+      "recall": 0.3481941309255079
+    },
+    "per_category": {
+      "bottle": {
+        "true_positive": 509,
+        "false_positive": 236,
+        "targets": 1013,
+        "precision": 0.6832214765100671,
+        "recall": 0.5024679170779862
+      },
+      "wine glass": {
+        "true_positive": 133,
+        "false_positive": 29,
+        "targets": 341,
+        "precision": 0.8209876543209876,
+        "recall": 0.39002932551319647
+      },
+      "cup": {
+        "true_positive": 446,
+        "false_positive": 145,
+        "targets": 895,
+        "precision": 0.754653130287648,
+        "recall": 0.4983240223463687
+      },
+      "fork": {
+        "true_positive": 66,
+        "false_positive": 5,
+        "targets": 215,
+        "precision": 0.9295774647887324,
+        "recall": 0.30697674418604654
+      },
+      "knife": {
+        "true_positive": 57,
+        "false_positive": 22,
+        "targets": 325,
+        "precision": 0.7215189873417721,
+        "recall": 0.1753846153846154
+      },
+      "spoon": {
+        "true_positive": 53,
+        "false_positive": 31,
+        "targets": 253,
+        "precision": 0.6309523809523809,
+        "recall": 0.20948616600790515
+      },
+      "bowl": {
+        "true_positive": 258,
+        "false_positive": 126,
+        "targets": 623,
+        "precision": 0.671875,
+        "recall": 0.41412520064205455
+      },
+      "banana": {
+        "true_positive": 106,
+        "false_positive": 45,
+        "targets": 370,
+        "precision": 0.7019867549668874,
+        "recall": 0.2864864864864865
+      },
+      "apple": {
+        "true_positive": 59,
+        "false_positive": 60,
+        "targets": 236,
+        "precision": 0.4957983193277311,
+        "recall": 0.25
+      },
+      "orange": {
+        "true_positive": 106,
+        "false_positive": 73,
+        "targets": 285,
+        "precision": 0.5921787709497207,
+        "recall": 0.3719298245614035
+      },
+      "chair": {
+        "true_positive": 508,
+        "false_positive": 185,
+        "targets": 1771,
+        "precision": 0.733044733044733,
+        "recall": 0.2868435911914173
+      },
+      "laptop": {
+        "true_positive": 148,
+        "false_positive": 12,
+        "targets": 231,
+        "precision": 0.925,
+        "recall": 0.6406926406926406
+      },
+      "mouse": {
+        "true_positive": 76,
+        "false_positive": 10,
+        "targets": 106,
+        "precision": 0.8837209302325582,
+        "recall": 0.7169811320754716
+      },
+      "remote": {
+        "true_positive": 68,
+        "false_positive": 12,
+        "targets": 283,
+        "precision": 0.85,
+        "recall": 0.24028268551236748
+      },
+      "keyboard": {
+        "true_positive": 89,
+        "false_positive": 17,
+        "targets": 153,
+        "precision": 0.839622641509434,
+        "recall": 0.5816993464052288
+      },
+      "cell phone": {
+        "true_positive": 134,
+        "false_positive": 44,
+        "targets": 262,
+        "precision": 0.7528089887640449,
+        "recall": 0.5114503816793893
+      },
+      "microwave": {
+        "true_positive": 36,
+        "false_positive": 6,
+        "targets": 55,
+        "precision": 0.8571428571428571,
+        "recall": 0.6545454545454545
+      },
+      "toaster": {
+        "true_positive": 3,
+        "false_positive": 3,
+        "targets": 9,
+        "precision": 0.5,
+        "recall": 0.3333333333333333
+      },
+      "oven": {
+        "true_positive": 35,
+        "false_positive": 16,
+        "targets": 143,
+        "precision": 0.6862745098039216,
+        "recall": 0.24475524475524477
+      },
+      "refrigerator": {
+        "true_positive": 74,
+        "false_positive": 6,
+        "targets": 126,
+        "precision": 0.925,
+        "recall": 0.5873015873015873
+      },
+      "book": {
+        "true_positive": 110,
+        "false_positive": 55,
+        "targets": 1129,
+        "precision": 0.6666666666666666,
+        "recall": 0.09743135518157661
+      },
+      "scissors": {
+        "true_positive": 11,
+        "false_positive": 1,
+        "targets": 36,
+        "precision": 0.9166666666666666,
+        "recall": 0.3055555555555556
+      }
+    },
+    "score_cutoffs": {
+      "0.4": {
+        "true_positive": 2858,
+        "false_positive": 925,
+        "targets": 8860,
+        "precision": 0.7554850647634153,
+        "recall": 0.3225733634311512
+      },
+      "0.5": {
+        "true_positive": 2339,
+        "false_positive": 523,
+        "targets": 8860,
+        "precision": 0.8172606568832984,
+        "recall": 0.26399548532731376
+      },
+      "0.6": {
+        "true_positive": 1565,
+        "false_positive": 208,
+        "targets": 8860,
+        "precision": 0.8826847151720248,
+        "recall": 0.17663656884875847
+      },
+      "0.7": {
+        "true_positive": 798,
+        "false_positive": 61,
+        "targets": 8860,
+        "precision": 0.9289871944121071,
+        "recall": 0.09006772009029346
+      },
+      "0.8": {
+        "true_positive": 238,
+        "false_positive": 11,
+        "targets": 8860,
+        "precision": 0.9558232931726908,
+        "recall": 0.026862302483069977
+      },
+      "0.9": {
+        "true_positive": 6,
+        "false_positive": 0,
+        "targets": 8860,
+        "precision": 1.0,
+        "recall": 0.0006772009029345372
+      }
+    }
+  }
+}

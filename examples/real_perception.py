@@ -41,7 +41,9 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--backend", choices=("grounded", "maskrcnn", "hybrid"), default="hybrid")
+    parser.add_argument(
+        "--backend", choices=("grounded", "maskrcnn", "hybrid", "consensus"), default="hybrid"
+    )
     parser.add_argument("--threshold", type=float)
     for name in ("detector", "sam", "depth"):
         parser.add_argument("--" + name + "-dir", type=Path)

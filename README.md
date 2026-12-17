@@ -1095,6 +1095,28 @@ This works on a single joint with known part masks and a supplied track. It does
 
 ## Real-image checks
 
+### Can it name and outline the object?
+
+The [COCO evaluation](https://cocodataset.org/#detection-eval) uses **all 5,000 validation images from 2017**, including images with no relevant objects. We measured 22 [shared categories](src/robovision/grounded.py), from bottles and tools to electronics and appliances. A correct result needs the right class and a mask covering the object with at least 0.50 IoU. Precision is the fraction of predictions that were correct. Recall is the fraction of 8,860 target instances found.
+
+| Detector | Correct | False positives | Precision | Recall | Mask AP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mask R-CNN | 3,901 | 3,294 | 54.2% | 44.0% | 26.8 |
+| Grounding DINO + SlimSAM | 4,607 | 6,667 | 40.9% | 52.0% | 26.0 |
+| Hybrid | 5,247 | 8,516 | 38.1% | 59.2% | 30.7 |
+| Consensus | 3,085 | 1,139 | 73.0% | 34.8% | 24.0 |
+| Consensus at 0.50 | 2,339 | 523 | 81.7% | 26.4% | — |
+
+For a shorter review queue, use `--backend consensus`. It requires the same label from both detectors and pairs masks one to one at IoU ≥ 0.50. The returned mask comes from SlimSAM. Its ranking score multiplies mask agreement by the geometric mean of the detector scores. `--threshold` sets a final cutoff on that score. It is not a calibrated probability. Shared labels are required. To find objects outside Mask R-CNN's vocabulary, use `grounded` or `hybrid`.
+
+```bash
+robovision segment bench.jpg --backend consensus --threshold .5 -o build/review-masks
+python -m pip install '.[vision]' pycocotools
+python examples/coco_detection.py build/real build/coco-masks --device cuda
+```
+
+[Per-class results and cutoffs](docs/coco-detection.json) · [Evaluation code](examples/coco_detection.py). Mask AP uses the COCO API over IoU 0.50–0.95 with our application thresholds and the 22-category vocabulary. Those thresholds discard low scores before evaluation. This is a development comparison, including a consensus rule added after seeing the detector results. Default hybrid uses a broader household prompt. To repeat these numbers use the script with the COCO archives linked below. The script caches per-image predictions. Choose an empty folder after changing models or categories.
+
 ### Measure detection separately from reconstruction
 
 The following development checks count **all** first-frame objects with at least 50% visibility. They use one-to-one mask matches at intersection over union (IoU) ≥ 0.50, regardless of the predicted label. The hybrid detector uses its standard vocabulary. The [HOPE](https://huggingface.co/datasets/bop-benchmark/hope) images show toy groceries. [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) includes household objects and tools on tables.

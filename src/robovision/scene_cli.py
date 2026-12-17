@@ -18,10 +18,14 @@ from .validation import refine, validate
 
 def detector_options(cmd):
     cmd.add_argument(
-        "--backend", choices=["maskrcnn", "components", "grounded", "hybrid"], default="maskrcnn"
+        "--backend",
+        choices=["maskrcnn", "components", "grounded", "hybrid", "consensus"],
+        default="maskrcnn",
     )
     cmd.add_argument(
-        "--threshold", type=float, help="Default 0.30 for grounded and hybrid, 0.65 otherwise"
+        "--threshold",
+        type=float,
+        help="0.30 for grounded or hybrid, 0.65 for Mask R-CNN. Consensus uses a final agreement score (default 0)",
     )
     cmd.add_argument(
         "--label", dest="labels", action="append", help="Repeat to replace the grounded vocabulary"
