@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>RoboVision · Real object review</title>
+<style>
+:root { --ink:#132537;--slate:#53687a;--accent:#007563;--rust:#a83f14;--line:#d7e0e5;--paper:white;--back:#f4f6f8 }
+*{box-sizing:border-box} body{color:var(--ink);background:var(--back);margin:0;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1380px;margin:auto;padding:22px 3% 42px} h1,h2,h3,p,figure{margin:0} h1{font-size:clamp(24px,3vw,38px);line-height:1.16;margin:8px 0 10px;letter-spacing:-.04em}
+small,.soft,footer{color:var(--slate)} small{font-size:13px} strong{font-weight:680} header,.bar,nav,.tabs,figcaption,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar,figcaption,.row{justify-content:space-between}header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:15px}
+.brand{font-size:19px;letter-spacing:-.04em;font-weight:740}.brand span{color:var(--accent)}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.125em;color:var(--accent);font-weight:700}
+button,select{font:inherit;font-weight:590;color:var(--ink);background:var(--paper);border:1px solid #bdcbd3;padding:8px 13px;border-radius:7px;cursor:pointer} button:hover,select:hover{border-color:var(--accent)} button:focus-visible,select:focus-visible{outline:3px solid #10ae97;outline-offset:2px}
+button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}button:disabled{cursor:default;opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+#summary{margin:21px 0 15px} #summary>div,article,.photo{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#summary>div{padding:11px 16px} #summary b{font-size:25px;line-height:1.45;letter-spacing:-.04em;font-variant-numeric:tabular-nums} #summary .row{gap:2px 12px}
+.line{border-radius:6px;height:5px;background:var(--line);margin:6px 0}.fill{height:100%;background:var(--accent);border-radius:6px}
+.controls{margin:20px 0 13px;gap:14px}nav,.tabs{gap:6px} #count{min-width:65px;text-align:center;font-variant-numeric:tabular-nums}
+.stage{display:grid;grid-template-columns:1fr 2.12fr;gap:16px;align-items:start}.photos{display:grid;grid-template-columns:1fr;gap:14px}
+.photo{padding:12px}figcaption{gap:4px;margin-bottom:9px;font-weight:650}.photo img{display:block;margin:auto;width:100%;max-width:320px;border-radius:5px}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+h3{font-size:17px;letter-spacing:-.02em}article .row{padding:12px 14px;gap:4px} .tag{font-size:13px;padding:3px 7px;border-radius:4px;font-weight:700;background:#e2f4ed;color:var(--accent)}
+.tag.low{background:#ffebe1;color:var(--rust)}.visual{background:#eef2f4;display:flex;align-items:center;justify-content:center;min-height:clamp(175px,19vw,252px);color:var(--slate);text-align:center}
+.visual img{display:block;max-width:100%;height:clamp(175px,19vw,252px);object-fit:contain}.overlay .visual{background:#1c2b3a;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:10px;gap:5px}.stats strong{display:block; font-size:18px;font-variant-numeric:tabular-nums}.prediction{padding:0 12px 11px;display:block;text-align:center}
+#caption{font-size:14px;color:var(--slate);margin:0 0 16px}#caption b{font-size:inherit} #caption span{color:#945013}
+#strip{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}#strip button{padding:5px 9px;font:13px ui-monospace,monospace} details{margin:16px 0;border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer;font-weight:650} details p{margin:.6em 0}
+footer{margin-top:20px;font-size:13px}footer pre{white-space:pre-wrap;font:inherit}
+@media(max-width:900px){.stage{grid-template-columns:1fr}.photos{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr 1fr}.controls{display:grid;gap:9px}.photo img{max-width:100%}.visual img,.visual{height:220px}}
+@media(max-width:560px){main{padding:14px}.grid,.photos,#cards{gap:7px}.photo,#summary>div{padding:9px}#summary strong{display:block;min-height:45px}small{font-size:12px}.photo small{display:block}.stage{gap:10px}.visual img,.visual{height:158px;min-height:140px}article .row{display:grid;padding:10px;gap:4px 0}.stats{display:block;text-align:left;padding:7px 10px}.stats div{display:flex;align-items:center;justify-content:space-between}.stats strong{font-size:14px}.row small{line-height:1.3}.prediction{text-align:left}h3{font-size:15px}button,select{font-size:14px;padding:9px}.tag{justify-self:start}header{gap:0}#summary b{font-size:21px}}
+</style>
+<main>
+<header><div class="brand">Robo<span>Vision</span></div><span class="eyebrow">YCB-Video &nbsp; / &nbsp; Asset evaluation</span></header>
+<h1>What survives a change of viewpoint?</h1>
+<p class="soft">Each count shows how many models reached a silhouette intersection over union (IoU) of at least 0.50 in an unseen view. Missed objects count as failures.</p>
+<div id="summary" class="grid"></div>
+<div class="bar controls">
+<nav><button id="prev" aria-label="Previous object">←</button><span id="count"></span><button id="next" aria-label="Next object">→</button>
+<select id="target" aria-label="Object and scene"></select></nav>
+<div class="tabs"><button id="shape" aria-pressed="true">Centered models</button><button id="overlay" aria-pressed="false">Original placement</button></div>
+</div>
+<div id="caption"></div>
+<div class="stage">
+<div class="photos">
+<figure class="photo"><figcaption>Input photo <small id="source"></small></figcaption><img id="photo" alt="Real source photo with the target outlined in green"></figure>
+<figure class="photo"><figcaption>Unseen photo <small id="angle"></small></figcaption><img id="held" alt="Photo withheld from reconstruction at the measured angle"></figure>
+</div>
+<div id="cards" aria-live="polite"></div>
+</div>
+<details><summary>Choose any test case</summary><div id="strip"></div></details>
+<details open><summary>How to read the scores</summary>
+<p>The first photo marks the visible reference object in green. Its mask must match one exported track at IoU ≥ 0.50, regardless of the predicted label. The label below each model is the detector's guess. A missing asset can indicate a missed detection, a fragmented track or a rejected reconstruction.</p>
+<p>Each test view is at least 15° away and was excluded from the inputs. The asset is rendered alone against its full reference mask, including any occluded portions. Center error is measured from the exported bounding-box center to the annotated model origin. Size error compares the largest 3D span. Surface F1 checks bidirectional surface agreement within 10 mm. No test pose or size was used to align the assets for scoring.</p>
+<p>RGB uses Depth Anything 3 Metric Large. The one-range method adds the camera intrinsics and a single measured axial distance at the center pixel. RGB-D uses registered depth and intrinsics. The video additionally uses the initial up direction. Photo assets are scanned individually. Video uses tabletop placement and at least five views per track. A good silhouette can still hide holes, wrong backs, inaccurate textures or unusable physics.</p>
+</details>
+<footer>RoboVision development measurements · YCB-Video images and derived textures © 2017 Yu Xiang · MIT License
+<details><summary>Image license</summary><pre id="license"></pre></details>
+</footer></main>
+<script id="report" type="application/json">__GALLERY_JSON__</script>
+<script>
+"use strict";
+const {labels,rows,license}=JSON.parse(document.getElementById("report").textContent);
+const el=id=>document.getElementById(id);
+const add=(parent,tag,text,cls)=>{
+ const n=document.createElement(tag);
+ if(cls)n.className=cls;
+ if(text!==null)n.textContent=text;
+ parent.appendChild(n);
+ return n;
+};
+el('license').textContent=license;
+let index=0,overlay=false;
+for (let j=0;j<labels.length;j++){
+ const results=rows.map(row=>row.results[j]).filter(Boolean);
+ const hit=results.filter(x=>x.test_iou>=.50).length;
+ const summary=add(el('summary'),'div',null);
+ add(summary,'strong',labels[j]);
+ const counts=add(summary,'div',null,'row');
+ add(counts,'b',hit+' / '+rows.length);
+ add(counts,'small',results.length+' matched');
+ const line=add(summary,'div',null,'line');
+ add(line,'div',null,'fill').style.width=(100*hit/rows.length)+'%';
+}
+for(const [i,r] of rows.entries()){
+ const name='Scene '+r.scene+' · ID '+r.id;
+ add(el("target"),"option",name).value=i;
+ const link=add(el("strip"),"button",r.scene+' / '+r.id);
+ link.onclick=()=>show(i);
+}
+function show(n){
+ index=(n+rows.length)%rows.length;
+ const r=rows[index];
+ el('target').value=index;
+ el('count').textContent=(index+1)+' / '+rows.length;
+ el('photo').src=r.photo;
+ el('held').src=r.held;
+ el('source').textContent='Frame '+r.source;
+ el('angle').textContent='Frame '+r.other+' · '+r.angle+'°';
+ el('caption').textContent=overlay?'Full camera view. White pixels overlap, blue pixels are missing and orange pixels are extra. The target may be partly outside the frame.':'Models are centered and resized to show their shape from the unseen direction. All scores use the original placement.';
+ el('shape').setAttribute('aria-pressed',!overlay);
+ el('overlay').setAttribute('aria-pressed',overlay);
+ el('cards').classList.toggle('overlay',overlay);
+ el('cards').replaceChildren();
+ [...el('strip').children].forEach((item,i)=>item.setAttribute('aria-pressed',i===index));
+ for(const [i,t] of r.results.entries()){
+  const card=add(el("cards"),'article',null);
+  const head=add(card,'div',null,'row');
+  add(head,'h3',labels[i]);
+  add(head,'span',t?'IoU '+t.test_iou.toFixed(2):'Missed',t&&t.test_iou>=.5?'tag':'tag low');
+  const box=add(card,'div',t?null:'No matched asset','visual');
+  if(!t)continue;
+  const image=add(box,'img',null);
+  image.src=overlay?t.overlay:t.shape;
+  image.alt=labels[i]+(overlay?' mask overlap':' 3D render');
+  const stats=add(card,'div',null,'stats');
+  for (const [title,val] of [['Size error',Math.round(t.size_error*100)+'%'],['Center',Math.round(t.center_mm)+' mm'],['Surface F1',t.surface_f1.toFixed(2)]]){
+   const cell=add(stats,'div',null); add(cell,'small',title);add(cell,'strong',val);
+  }
+  add(card,'small','Predicted “'+t.label+'” · Mask IoU '+t.mask_iou.toFixed(2),'prediction');
+ }
+}
+el('prev').onclick=()=>show(index-1);
+el('next').onclick=()=>show(index+1);
+el('target').onchange=e=>show(Number(e.target.value));
+el('shape').onclick=()=>{overlay=false;show(index)};
+el('overlay').onclick=()=>{overlay=true;show(index)};
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowLeft')show(index-1);
+ if(e.key==='ArrowRight')show(index+1);
+});
+show(Math.max(0,rows.findIndex(r=>r.scene===50&&r.id===15)));
+</script>
+</html>

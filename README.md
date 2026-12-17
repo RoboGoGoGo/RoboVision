@@ -8,7 +8,19 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**New in 0.13** · [Recover a moving object after occlusion](#track-through-occlusion-and-camera-motion), [retry saved tracks without a neural model](#track-through-occlusion-and-camera-motion) or [fit an opening drawer or door from video and one distance](#fit-storage-from-a-video-and-one-distance).
+### How well does it work on real images and videos?
+
+[**Download the offline comparison of all 52 objects**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Reproduce the tests](#real-image-checks)
+
+Unzip the report and open `index.html`. Switch between **Centered models** to examine shape and **Original placement** to see the errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The report runs locally.
+
+![A power drill, sugar box, bowl and marker photographed from two viewpoints and reconstructed by four methods](docs/real-objects.webp)
+
+In 12 real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) sequences, the photo pipeline matched 51 of 52 visible targets by mask. The RGB-only DA3 model got 38 diameters within 20% of the reference, yet only one object reached 0.50 silhouette IoU at its original placement in the unseen view. Camera calibration and one center-pixel range raised that to 39, full aligned depth to 45. Depth video reached 35 with a median 4.9% diameter error among its 41 matches. The initial RGB-only video pipeline reached 3. Use measured depth when placement matters. Treat RGB-only scans as editable drafts.
+
+These are selected examples of both successes and failures. The video can lose the front of the drill. The marker can acquire a wedge of background in a single view. Texture can smear across unseen sides. The meshes carry estimated collision shapes. A scan of a drill does not identify the trigger mechanism or motor behavior.
+
+**Earlier in 0.13** · [Recover a moving object after occlusion](#track-through-occlusion-and-camera-motion), [retry saved tracks without a neural model](#track-through-occlusion-and-camera-motion) or [fit an opening drawer or door from video and one distance](#fit-storage-from-a-video-and-one-distance).
 
 ![The camera pans across two cups. ID 2 disappears behind two cartons, then returns with the same ID. The display compares raw and stabilized motion of the stationary blue cup.](docs/occlusion.webp)
 
@@ -1161,6 +1173,20 @@ python examples/real_capture.py build/real/ycbv_test_bop19.zip build/models-chec
   --allow-unanchored --as-captured --steps 0 --mode rgb rgb-k rgb-k-anchor depth
 python examples/real_score.py build/real build/models-check build/geometry
 ```
+
+### Rebuild the visual comparison
+
+The [gallery generator](examples/real_gallery.py) reads both sets of exports above. It re-renders each observation through RoboAssets and checks that the unseen silhouette score agrees before writing a centered preview, a full-frame projection comparison and a self-contained HTML report.
+
+```bash
+python examples/real_gallery.py build/real/ycbv_test_bop19.zip build/review-images \
+  --run build/models-check build/geometry rgb "RGB photo" \
+  --run build/models-check build/geometry rgb-k-anchor "RGB + one range" \
+  --run build/models-check build/geometry depth "RGB-D photo" \
+  --run build/takes build/results video-depth "RGB-D video"
+```
+
+The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
 
 ### Earlier sampled checks
 
