@@ -18,6 +18,7 @@ from .monocular import IndoorDepth
 from .registration import Registration, register
 from .scene import Scene
 from .segment import Segmenter
+from .support import distinct, seat
 from .tracking import associate, detections, sample_video
 from .validation import refine, validate
 from .video import decode
@@ -133,6 +134,7 @@ def assemble(
             nodes.append(_scan(track, views, registration, camera, options))
         except ValueError as error:
             rejected[track.name] = str(error)
+    nodes = distinct(nodes, tracks, rejected)
     if not nodes:
         raise ValueError(f"No usable tracks. Check detections and camera motion. {rejected}")
     if height is None:
@@ -145,16 +147,7 @@ def assemble(
             replace(n, translation=(*n.translation[:2], n.translation[2] - offset)) for n in nodes
         ]
     if tabletop:
-        seated = []
-        for node in nodes:
-            if height is not None and abs(node.translation[2]) > 0.06:
-                rejected[node.name] = "outside_support_height"
-                continue
-            node.evidence.update(tabletop_shift_m=-node.translation[2])
-            seated.append(replace(node, translation=(*node.translation[:2], 0.0)))
-        if not seated:
-            raise ValueError("No objects near the tabletop")
-        nodes = seated
+        nodes = seat(nodes, tracks, camera, registration, height is not None, rejected)
     scene = Scene(
         camera,
         tuple(nodes),

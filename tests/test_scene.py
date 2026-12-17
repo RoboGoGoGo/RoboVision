@@ -130,3 +130,14 @@ def test_compound_gap_can_be_cleared_inside_outer_bounds():
     repaired = rv.refine(scene, limit=0.008)
     assert rv.validate(repaired)["ok"]
     assert all(np.linalg.norm(n.evidence["adjustment_m"]) <= 0.008 for n in repaired.nodes)
+
+
+def test_bridge_supported_by_disjoint_contacts():
+    legs = [
+        block(f"leg{i}", (x, 0, 0), (0.04, 0.15, 0.1), role="support", mass=0)
+        for i, x in enumerate([-0.11, 0.11])
+    ]
+    plank = block("plank", (0, 0, 0.1), (0.30, 0.1, 0.03))
+    assert rv.validate(rv.Scene(CAM, (*legs, plank)))["ok"]
+    one = rv.validate(rv.Scene(CAM, (legs[0], plank)))
+    assert [x["kind"] for x in one["issues"]] == ["overhang"]

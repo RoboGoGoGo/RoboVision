@@ -5,6 +5,7 @@ from itertools import combinations
 
 import numpy as np
 import roboassets as ra
+from scipy.spatial import ConvexHull
 
 from .spatial import box
 
@@ -13,6 +14,37 @@ def _shapes(place):
     if place.asset.compound:
         return [box(place, p) for p in place.asset.parts if p.visible]
     return [box(place, p) for p in place.asset.parts if p.collision]
+
+
+def _patch(a, b):
+    """Intersect the XY projections of two contact boxes by clipping four sides."""
+    points = (
+        np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * a.half[:2]
+    ) @ a.rotation.T + a.center[:2]
+    for axis in (0, 1):
+        for sign in (-1, 1):
+            if not len(points):
+                return []
+            d = (points - b.center[:2]) @ b.rotation[:, axis] * sign - b.half[axis]
+            clipped = []
+            for i, x in enumerate(points):
+                if (d[i - 1] > 0) != (d[i] > 0):
+                    clipped.append(x + (points[i - 1] - x) * d[i] / (d[i] - d[i - 1]))
+                if d[i] <= 0:
+                    clipped.append(x)
+            points = np.asarray(clipped)
+    return points
+
+
+def _balanced(patches, center, tolerance):
+    # A body can bridge independent support patches even if its center is
+    # above empty space. The net force must lie in their convex hull.
+    if len(patches) < 3:
+        return False
+    data = np.array(patches) - center[:2]
+    if np.linalg.matrix_rank(data - data[0]) < 2:
+        return False
+    return bool((ConvexHull(data).equations[:, 2] <= tolerance).all())
 
 
 def _probe(places, steps, tolerance):
@@ -83,6 +115,7 @@ def validate(scene, *, tolerance=0.003, steps=0):
     bounds = {n: box(p) for n, p in places.items()}
     supported = set()
     centered = set()
+    patches = {n: [] for n in places}
     issues = []
     bottoms = {n: min(b.bottom for b in parts) for n, parts in shapes.items()}
     for name, bottom in bottoms.items():
@@ -116,13 +149,7 @@ def validate(scene, *, tolerance=0.003, steps=0):
                             and top.center[2] > base.center[2]
                         ):
                             supported.add(name)
-                            center = (
-                                shapes[name][0].center
-                                if places[name].asset.movable and not places[name].asset.compound
-                                else bounds[name].center
-                            )
-                            if base.contains_xy(center, tolerance):
-                                centered.add(name)
+                            patches[name].extend(_patch(top, base))
             if deepest > tolerance:
                 issues.append(
                     {"kind": "intersection", "object": a, "other": b, "penetration_m": deepest}
@@ -130,6 +157,22 @@ def validate(scene, *, tolerance=0.003, steps=0):
     for name in places:
         if name in mounted:
             continue
+        if patches[name]:
+            body = places[name].asset
+            center = (
+                shapes[name][0].center
+                if body.movable and not body.compound
+                else bounds[name].center
+            )
+            if body.compound and scene.evidence.get("source") == "video":
+                # Scan proxy blocks are disjoint and homogeneous.
+                center = np.average(
+                    [b.center for b in shapes[name]],
+                    axis=0,
+                    weights=[np.prod(b.half) for b in shapes[name]],
+                )
+            if _balanced(patches[name], center, tolerance):
+                centered.add(name)
         if name not in supported:
             issues.append({"kind": "unsupported", "object": name})
         elif name not in centered:
@@ -160,7 +203,9 @@ def _compound_shifts(a, b):
         ]
     )
     candidates = []
-    for direction in np.unique(np.vstack([axes.T, -axes.T]).round(12), axis=0):
+    angles = np.arange(16) * np.pi / 8
+    radial = np.column_stack((np.cos(angles), np.sin(angles)))
+    for direction in np.unique(np.vstack([axes.T, -axes.T, radial]).round(12), axis=0):
         rates = direction @ axes
         moving = abs(rates) > 1e-9
         possible = (abs(distances[:, ~moving]) < widths[:, ~moving]).all(1)
@@ -219,7 +264,8 @@ def _corrections(scene, issues):
                 for shift in _compound_shifts(a, b):
                     delta = np.r_[shift, 0.0]
                     if movable(name) and movable(key):
-                        yield {name: delta / 2, key: -delta / 2}
+                        for share in (0.5, 0.25, 0.75, 0.1, 0.9):
+                            yield {name: delta * share, key: -delta * (1 - share)}
                     if movable(name):
                         yield {name: delta}
                     if movable(key):

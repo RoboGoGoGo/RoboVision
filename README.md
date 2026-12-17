@@ -481,7 +481,7 @@ robovision video desk.mp4 -o desk-scan --sensor-dir depth --depth-scale 0.001 \
 robovision validate desk-scan --steps 100
 ```
 
-The render extra needs Rust and a supported graphics driver. With `--tabletop` the detected table defines the ground plane and objects are seated on it. Use this only for objects resting directly on one surface. When available, measured table depth sets camera height. Otherwise the median recovered object base sets zero unless `--camera-height` is supplied. With measured height, objects further than 6 cm from the plane are excluded. Seating offsets are recorded separately from contact corrections. The latter are limited to 3 cm per object by default. Set `--refine 0` to disable contact corrections.
+The render extra needs Rust and a supported graphics driver. With `--tabletop` the detected table defines the ground plane. A scan whose base lies within 25 mm of a lower object's top, with its center above that object, can also be seated on that object. Review `support_candidate` before using a stack. When available, measured table depth sets camera height. Otherwise the median recovered object base sets zero unless `--camera-height` is supplied. With measured height, scans over 6 cm from an eligible support or more than 25 mm below the table are rejected. Multi-view table outlines help reject background objects. Nested masks and spatially overlapping reappearances can indicate duplicate tracks. Inspect `rejected_tracks` for every exclusion. Seating offsets are recorded separately from contact corrections. The latter are limited to 3 cm per object by default. Set `--refine 0` to disable contact corrections.
 
 ### What gets saved
 
@@ -499,7 +499,7 @@ Keep at least three observations per object by default. `--min-views` increases 
 
 ### Real video results
 
-The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
+For comparison, the original 0.8 run used a single support level. The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
 
 | Check | Result |
 | --- | ---: |

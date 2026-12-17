@@ -120,6 +120,37 @@ def test_support_plane_and_late_track():
         resolution=40,
     )
     assert scene.evidence["rejected_tracks"]["table"] == "reference_surface"
-    assert len(scene.nodes) == 2
-    np.testing.assert_allclose(scene.nodes[0].translation, scene.nodes[1].translation, atol=0.012)
-    assert not rv.validate(scene)["ok"]
+    assert len(scene.nodes) == 1
+    assert scene.evidence["rejected_tracks"]["late"] == "duplicate_of_early"
+    late = rv.assemble(
+        views,
+        [b],
+        rv.Registration(poses, (), "depth"),
+        up=(0, -1, 0),
+        height=scene.camera.height_m,
+        budget=0,
+        resolution=40,
+    )
+    np.testing.assert_allclose(scene.nodes[0].translation, late.nodes[0].translation, atol=0.012)
+
+
+def test_tabletop_stack_and_contact_evidence():
+    import roboassets as ra
+
+    from robovision.support import seat
+
+    def node(name, z):
+        part = ra.Part(
+            "body", (0, 0, 0.04), (0.18, 0.16, 0.08), ra.Finish((120, 40, 80)), "body", 0.2
+        )
+        data = ra.ggg.dumps(ra.Asset(name, (part,)), inline=True)
+        return rv.Node(name, name, data, (0, 0.6, z), evidence={"view_indices": [0]})
+
+    top, base = node("top", 0.081), node("base", 0.001)
+    camera = rv.Camera((300, 300, 160, 120), (0, -0.8, -0.6), 0.5)
+    rejected = {}
+    result = seat([top, base, node("outlier", 0.4)], [], camera, None, True, rejected)
+    assert result[0].translation[2] == pytest.approx(0.08)
+    assert result[0].evidence["support_candidate"] == "base"
+    assert rejected == {"outlier": "outside_support_height"}
+    assert rv.validate(rv.Scene(camera, result))["ok"]
