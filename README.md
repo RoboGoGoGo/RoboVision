@@ -2,13 +2,13 @@
 
 **Build editable 3D scenes and simulation assets from photos and video.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**New in 0.8** · [Reconstruct multiple objects from one video](#start-with-a-video). A moving camera, a stationary scene and overlapping views are enough to try it. RoboVision detects objects, estimates camera poses and saves separate textured GLBs and GGG collision models in a shared coordinate system.
+**New in 0.9** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, 11 recovered scenes passed contact checks and 100 gravity steps, up from 6 in 0.8. [See the full results](#real-video-results).
 
-[![Real tabletop keyframes, reconstructed meshes and simulated collision blocks dropping onto the support plane](docs/video.webp)](docs/ycbv-52.mp4)
+[![A real box resting on another object, its reconstructed stack and a simulated drop of the collision blocks](docs/stack.webp)](docs/stack.mp4)
 
-[Watch the tabletop reconstruction](docs/ycbv-52.mp4) · [See a failed stacked arrangement](docs/ycbv-49.mp4) · [Run the evaluation](#real-video-results)
+[Watch the corrected stack](docs/stack.mp4) · [Compare the overlap in 0.8](docs/ycbv-49.mp4) · [Watch another tabletop example](docs/ycbv-52.mp4)
 
-The comparison uses real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) frames with aligned depth, camera intrinsics and a supplied up direction. RoboVision estimates the masks and camera motion. The right panel drops the **collision blocks** from 8 cm above their recovered positions in RoboPhysics. The recording itself contains stationary objects. The handle and fine surface details remain approximate.
+In this [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) sequence the yellow box rests on the red object. The solver uses their recovered heights and contact patches to place the box. The largest displacement in the 0.5-second stability test was 1.1 mm. The right panel shows a separate experiment dropping the collision blocks from 8 cm above the recovered layout. The original objects are stationary. The inputs include aligned depth, camera intrinsics and an up direction. RoboVision estimates masks and camera motion.
 
 For still images, [fuse overlapping photographs](#fuse-photographs-of-one-object) or [rebuild the carton on CPU](#rebuild-the-carton-on-cpu) without downloading neural models.
 
@@ -501,19 +501,22 @@ Keep at least three observations per object by default. `--min-views` increases 
 
 For comparison, the original 0.8 run used a single support level. The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
 
-| Check | Result |
-| --- | ---: |
-| Scenes exported | 12 / 12 |
-| Selected views | 139 |
-| Annotated objects matched | 51 / 55 |
-| Exported objects | 69 |
-| Scenes passing contact checks and 100 gravity steps | 6 / 12 |
+| Check | 0.8 | 0.9 |
+| --- | ---: | ---: |
+| Scenes exported | 12 / 12 | 12 / 12 |
+| Selected views | 139 | 139 |
+| Annotated objects matched | 51 / 55 | 51 / 55 |
+| Exported objects | 69 | 62 |
+| Unique matches per export | 73.9% | 82.3% |
+| Scenes passing contact checks and 100 gravity steps | 6 / 12 | 11 / 12 |
 
-A match requires median visible-mask IoU of at least 0.50 against the same target across the track's observed views. We count each target once per scene. Of 69 exports, 17 fell below threshold and one repeated a matched target. This check does not evaluate label accuracy, unseen geometry or RGB-only metric accuracy. The gravity check runs for 0.5 s. Stacked objects, fragmented tracks and false detections remain failure cases. In [sequence 49](docs/ycbv-49.mp4), tabletop placement puts a box through the object underneath it. Review the overlap before simulation.
+A match requires median visible-mask IoU of at least 0.50 against the same target across a track's observed views. We count each target once per scene. Of the 62 exports in 0.9, 11 did not match an annotation. These can include real background objects. The test measures neither label accuracy nor unseen geometry. Sequence 58 still has intersecting objects. Check each scene before simulation. These figures use the standard contact assumptions, without optional material inference.
+
+The contact test clips pairs of collision blocks to their common horizontal footprint and checks whether the projected center lies in the convex hull of all supporting patches. This accounts for a box resting across several distinct blocks. The separate gravity check runs for 0.5 s. The older [0.8 replay](docs/ycbv-49.mp4) shows the box penetrating its support. In the [0.9 replay](docs/stack.mp4) the stack stays upright.
 
 ```bash
 python examples/evaluate_video.py build/real build/video-results --device cuda --steps 100
-python examples/replay_video.py build/video-results/000052/scene build/video-results/000052/source.avi
+python examples/replay_video.py build/video-results/000049/scene build/video-results/000049/source.avi
 ```
 
 ### Use the tracking API
@@ -583,7 +586,7 @@ The [training script](examples/train_completion.py) generates boxes, curved soli
 
 For an experimental alternative, use `--detailed` with `video` or `fuse`, or `completion="detailed"` in Python. It adds a second channel for voxels near measured surfaces. Training includes cup handles, open containers, narrow webs and through-holes. Run `python examples/train_completion.py build/detailed.npz --detailed --steps 3200` to train on 38,400 procedural examples. Mean occupancy IoU on 256 additional generated shapes went from 0.516 to 0.748. The test distribution differs from the original model.
 
-On real YCB-V images the alternative reached median silhouette IoU of 0.867 with sensor depth and 0.563 with RGB alone. Both results were below the original prior, so `--complete` still selects the original. Add `--detailed` to the fusion benchmark to reproduce the alternative.
+On real YCB-V images the alternative reached median silhouette IoU of 0.867 with sensor depth and 0.608 with RGB alone. The RGB result was similar to the original prior and the RGB-D result was lower, so `--complete` still selects the original. Add `--detailed` to the fusion benchmark to reproduce the alternative.
 
 ### Real multi-view results
 
@@ -591,14 +594,14 @@ The [fusion benchmark](examples/evaluate_fusion.py) uses the same 53 YCB-V targe
 
 | Inputs | One view from v0.6 | Multi-view geometry | With learned completion |
 | --- | ---: | ---: | ---: |
-| RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.577** | 0.568 |
+| RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.608** | 0.608 |
 | RGB-D | 0.819 | 0.873 | **0.880** |
 
-Use `--complete` selectively. It improved 24 of 53 RGB-D fits and 29 of 53 RGB fits. The median barely changed for RGB-D and fell slightly for RGB, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
+Use `--complete` selectively. It improved 24 of 53 RGB-D fits and 28 of 53 RGB fits. The median moved less than one percentage point in either setting, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
 
 These are development measurements. We used the results to improve camera fitting and training. Each trial uses 8–10 visible masks of the same instance, calibrated intrinsics and an up direction. Annotated camera positions select input viewpoints and give the RGB run one baseline length. Registration itself estimates relative poses from the images and available depth. All evaluation frames are excluded from the inputs for that sequence. The score includes placement error and compares each object rendered alone to its full annotated silhouette. It does not measure autonomous detection or motion tracking.
 
-On the local RTX A6000 run, median per-object fusion with completion took 38 ms for RGB-D after registration. Camera registration took a median of 467 ms across RGB-D trials. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
+On the 0.8 RTX A6000 run, median per-object fusion with completion took 38 ms for RGB-D after registration. Camera registration took a median of 467 ms across RGB-D trials. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
 
 ```bash
 python examples/evaluate_fusion.py build/real build/fusion-results --device cuda
@@ -619,7 +622,7 @@ print(alignment.report())
 
 Here `0.12` is the measured distance in metres between the first two camera centers. With aligned axial depth, pass `depth=depth_m` into `Frame.capture` and omit the baseline. Supply `mask=mask_path` and use `foreground=True` to restrict matching to one rigid object against a changing background. Full-frame matching assumes a static scene.
 
-Registration matches local features. The first RGB pair estimates an essential matrix and triangulates landmarks. Depth observations supply metric landmarks directly. Subsequent views use robust perspective-n-point fitting with recent frames and the first frame as references. On a revisit, the solver checks up to two older views for at least 20 geometrically consistent landmark matches. The `loop_views` entries identify accepted constraints by zero-based view index. Sparse bundle adjustment jointly refines camera poses and shared landmarks using a robust reprojection loss, optional depth residuals and a fixed scale. The final camera system is still dense, so use keyframes for long recordings. Inspect the initial per-view inlier counts, reprojection errors and the adjustment summary in the first registration entry. A small pixel error can coexist with an incorrect pose on repeated patterns. Pure rotation, motion blur, weak texture and large jumps can prevent alignment.
+Registration matches local features. The first RGB pair estimates an essential matrix and triangulates landmarks. RGB-only adjustment uses a Cauchy loss with a 0.65 pixel scale to downweight mismatched landmarks. Depth observations supply metric landmarks directly. Subsequent views use robust perspective-n-point fitting with recent frames and the first frame as references. On a revisit, the solver checks up to two older views for at least 20 geometrically consistent landmark matches. The `loop_views` entries identify accepted constraints by zero-based view index. Sparse bundle adjustment jointly refines camera poses and shared landmarks using a robust reprojection loss, optional depth residuals and a fixed scale. The final camera system is still dense, so use keyframes for long recordings. Inspect the initial per-view inlier counts, reprojection errors and the adjustment summary in the first registration entry. A small pixel error can coexist with an incorrect pose on repeated patterns. Pure rotation, motion blur, weak texture and large jumps can prevent alignment.
 
 ## Reconstruct a shape outside the catalog
 

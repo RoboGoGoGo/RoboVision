@@ -53,6 +53,12 @@ def _duplicate(left, right, tracks):
     a, b = tracks[left.name].observations, tracks[right.name].observations
     common = a.keys() & b.keys()
     if len(common) >= 2:
+        # A small object may be entirely in front of a large one. Image
+        # containment alone cannot identify physically separate scans.
+        lo, hi = left.place.bounds
+        other_lo, other_hi = right.place.bounds
+        if np.any(np.minimum(hi, other_hi) - np.maximum(lo, other_lo) <= 0.001):
+            return False
         overlap = []
         for i in common:
             x, y = a[i].mask, b[i].mask

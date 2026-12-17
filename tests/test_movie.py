@@ -137,7 +137,7 @@ def test_support_plane_and_late_track():
 def test_tabletop_stack_and_contact_evidence():
     import roboassets as ra
 
-    from robovision.support import seat
+    from robovision.support import distinct, seat
 
     def node(name, z):
         part = ra.Part(
@@ -150,6 +150,10 @@ def test_tabletop_stack_and_contact_evidence():
     camera = rv.Camera((300, 300, 160, 120), (0, -0.8, -0.6), 0.5)
     rejected = {}
     result = seat([top, base, node("outlier", 0.4)], [], camera, None, True, rejected)
+    mask = np.ones((64, 64), bool)
+    item = rv.Instance("cup", 0.9, mask)
+    tracks = [rv.Track(n.name, {0: item, 1: item}) for n in (top, base)]
+    assert len(distinct([top, base], tracks, {})) == 2
     assert result[0].translation[2] == pytest.approx(0.08)
     assert result[0].evidence["support_candidate"] == "base"
     assert rejected == {"outlier": "outside_support_height"}

@@ -83,6 +83,7 @@ def test_refine_shared_landmarks():
     updated, report = refine_cameras(
         poses, frames, features, [(0, 1, idx, idx), (1, 2, idx, idx)], 0.1
     )
+    assert report["loss"] == "cauchy"
     assert report["final_median_px"] < report["initial_median_px"] * 0.1
     np.testing.assert_allclose(updated[:, 1, 3], 0.0, atol=0.0001)
     assert np.linalg.norm(updated[1, :3, 3]) == pytest.approx(0.1)
@@ -112,6 +113,7 @@ def test_loop_and_adjustment_beyond_sixteen_views():
     ]
     result = rv.register(frames)
     assert result.diagnostics[0]["bundle_adjustment"]["landmarks"] > 20
+    assert result.diagnostics[0]["bundle_adjustment"]["loss"] == "soft_l1"
     assert 0 in result.diagnostics[-1]["loop_views"]
     assert 5 in result.diagnostics[13]["loop_views"]
     np.testing.assert_allclose(result.poses[-1], np.eye(4), atol=0.003)

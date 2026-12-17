@@ -83,20 +83,28 @@ def refine_cameras(poses, frames, features, edges, baseline):
     ptr = np.r_[0, np.cumsum(np.bincount(ids[active], minlength=len(xyz)))]
     shape = (3 * len(xyz), 6 * n)
 
+    # RGB has no independent axial constraints. Reduce the influence of
+    # isolated mismatches with a Cauchy loss below one pixel. Retain the
+    # softer loss for metric tracks with noisier depth residuals.
+    rgb_only = baseline is not None and not np.any(z)
+    width = 0.65
+
     # Each camera has six increments. Keep the first camera fixed.
     def loss(e):
+        if rgb_only:
+            return np.log1p((e / width) ** 2).sum()
         return np.sum(np.sqrt(1 + e**2) - 1)
 
     p, e = _project(poses, xyz, ids, views, uv, k, z)
     initial = float(np.median(np.linalg.norm(e[:, :2], axis=1)))
     damping = 1e-4
-    for _ in range(12):
+    for _ in range(20 if rgb_only else 12):
         j = np.zeros((len(ids), 3, 3))
         j[:, 0, 0] = k[:, 0] / p[:, 2]
         j[:, 1, 1] = k[:, 1] / p[:, 2]
         j[:, :2, 2] = -k[:, :2] * p[:, :2] / p[:, 2:] ** 2
         j[:, 2, 2] = 180 * (z > 0)
-        weight = (1 + e * e) ** -0.25
+        weight = (1 + (e / width) ** 2) ** -0.5 if rgb_only else (1 + e * e) ** -0.25
         j *= weight[:, :, None]
         err = (e * weight)[:, :, None]
         ja = j @ poses[views, :3, :3]
@@ -146,6 +154,7 @@ def refine_cameras(poses, frames, features, edges, baseline):
             damping *= 10
     return poses, {
         "landmarks": len(xyz),
+        "loss": "cauchy" if rgb_only else "soft_l1",
         "initial_median_px": initial,
         "final_median_px": float(np.median(np.linalg.norm(e[:, :2], axis=1))),
     }
