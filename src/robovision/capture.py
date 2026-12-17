@@ -203,6 +203,48 @@ def _build_node(name, item, rgb, depth, camera, supports, recognizer, snap):
     return Node.aligned(name, label, data, xyz, yaw, role=role, evidence=evidence)
 
 
+def _is_support(item):
+    return item.role == "support" or (item.role is None and item.label in SUPPORTS)
+
+
+def _support_region(mask, depth, camera, snap):
+    from scipy.spatial import ConvexHull, QhullError
+
+    v, u = np.nonzero(np.asarray(mask, bool) & np.isfinite(depth) & (depth > 0))
+    xyz = camera.unproject(u, v, depth[v, u])
+    points = xyz[np.abs(xyz[:, 2]) <= max(snap, 0.015), :2]
+    if len(points) < 32:
+        raise ValueError("Not enough surface points near the tabletop plane")
+    try:
+        return ConvexHull(points).equations
+    except QhullError as exc:
+        raise ValueError("Tabletop points do not span a surface") from exc
+
+
+def _seat(node, footprint, snap):
+    """Tabletop mode assumes each retained object rests directly on the reference plane."""
+    from dataclasses import replace
+
+    bounds = node.place.bounds
+    xy = bounds.mean(axis=0)[:2]
+    base = bounds[0, 2]
+    if (
+        node.role == "wall"
+        or np.any(footprint[:, :2] @ xy + footprint[:, 2] > snap)
+        or bounds[1, 2] <= 0
+        or abs(base) > max(2 * snap, 0.5 * np.ptp(bounds, axis=0).max())
+    ):
+        raise ValueError("outside_tabletop")
+    if base == 0:
+        return node
+    evidence = dict(node.evidence, support="ground", tabletop_shift_m=float(-base))
+    evidence["warnings"] = [w for w in evidence["warnings"] if w != "unverified_support"]
+    evidence["warnings"].append("assumed_tabletop_contact")
+    return replace(
+        node, translation=tuple(np.asarray(node.translation) - [0, 0, base]), evidence=evidence
+    )
+
+
 def capture(
     image,
     *,
@@ -215,6 +257,8 @@ def capture(
     up=None,
     height=None,
     plane_mask=None,
+    anchors=None,
+    tabletop=False,
     device="cpu",
     snap=0.03,
 ):
@@ -237,10 +281,19 @@ def capture(
     if predicted:
         depth = (predictor or IndoorDepth(device=device))(frame)
     plane_source = "supplied" if plane_mask is not None else "full_frame"
+    if tabletop and plane_mask is None:
+        surfaces = [it for it in instances if _is_support(it)]
+        if not surfaces:
+            raise ValueError("Tabletop mode needs a visible table or a supplied plane mask")
+        plane_mask = max(surfaces, key=lambda it: it.mask.sum()).mask.astype(bool).copy()
+        for item in instances:
+            if not _is_support(item):
+                plane_mask &= ~np.asarray(item.mask, bool)
+        plane_source = "detected_tabletop"
     if plane_mask is None:
         remaining = np.ones(rgb.shape[:2], bool)
         for item in instances:
-            if item.label not in SUPPORTS and item.role != "support":
+            if not _is_support(item):
                 remaining &= ~np.asarray(item.mask, bool)
         if remaining.mean() > 0.12:
             plane_mask = remaining
@@ -263,24 +316,36 @@ def capture(
         height=height,
         plane_mask=plane_mask,
         monocular=predicted,
+        anchors=anchors,
     )
     evidence["plane_mask"] = plane_source
+    if tabletop:
+        evidence["placement"] = "tabletop"
+        if not np.any(plane_mask):
+            raise ValueError("Tabletop mask is empty")
+        footprint = _support_region(plane_mask, depth, camera, snap)
     evidence.update(image_size=list(frame.size), snap_m=snap, skipped=[])
     nodes = []
     supports = []
     ordered = sorted(
         enumerate(instances),
-        key=lambda pair: not (pair[1].role == "support" or pair[1].label in SUPPORTS),
+        key=lambda pair: not _is_support(pair[1]),
     )
     for i, item in ordered:
         name = f"object_{i:03d}"
         try:
+            if tabletop and _is_support(item):
+                raise ValueError("reference_surface")
             node = _build_node(name, item, rgb, depth, camera, supports, recognizer, snap)
+            if tabletop:
+                node = _seat(node, footprint, snap)
         except ValueError as error:
             if str(error) not in {
                 "coincident_with_ground",
                 "insufficient_depth",
                 "insufficient_depth_inliers",
+                "reference_surface",
+                "outside_tabletop",
             }:
                 raise
             evidence["skipped"].append({"name": name, "label": item.label, "reason": str(error)})

@@ -85,6 +85,19 @@ Review the mask list before fitting. Each entry supplies a `label`, a full-frame
 
 The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
 
+### Improve scale with sparse measurements
+
+If you have a few axial depth measurements, use `--anchor U V Z` once per pixel. Replace the examples with integer pixel coordinates measured from the upper left and camera-axis depth in metres. Avoid silhouettes and mixed-depth pixels. For a calibrated camera also pass `--intrinsics FX FY CX CY`.
+
+```bash
+robovision scene bench.jpg --backend grounded --device cuda -o measured \
+  --anchor 120 170 0.85 --anchor 310 245 0.92 --anchor 430 290 0.78
+```
+
+The scale is the median ratio of measured depth to the predicted median over each 5×5 patch. `scene.json` records the measurements, scale and a disagreement flag when any ratio differs by more than 15% from the median. This adjusts global scale only. Use anchors with monocular depth and omit `--camera-height`. Python accepts `rv.capture(image, anchors=[(120, 170, 0.85), ...])`.
+
+**For a single work surface**, add `--tabletop` or pass `tabletop=True`. This uses the largest detected table or a supplied `--plane-mask` as Z=0 and omits the table itself. It filters centers outside the convex hull of the observed surface, checks height plausibility, then seats retained items on that plane. The scene records skipped objects and extra vertical shifts. Camera height now means height above the table. This mode assumes direct contact and can misplace stacked or suspended objects. Use the full scene mode for shelving and multi-level layouts.
+
 ### What works on complete photographs?
 
 [The scene benchmark](examples/evaluate_scene.py) uses the earliest available BOP test frame from each of 12 YCB-V scenes and 52 targets at least half visible. A target matches a node by one-to-one mask overlap of at least 0.50, irrespective of predicted class. Center error compares the recovered box center with the annotated model origin in camera coordinates. These can differ even for a good visible surface fit.

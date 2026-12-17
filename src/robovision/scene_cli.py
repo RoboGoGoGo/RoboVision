@@ -41,6 +41,20 @@ def register(commands):
     )
     cmd.add_argument("--plane-mask", type=Path)
     cmd.add_argument(
+        "--anchor",
+        dest="anchors",
+        action="append",
+        type=float,
+        nargs=3,
+        metavar=("U", "V", "Z"),
+        help="Measured axial depth in metres at a pixel, repeatable",
+    )
+    cmd.add_argument(
+        "--tabletop",
+        action="store_true",
+        help="Keep objects resting on a table, use its top as Z=0",
+    )
+    cmd.add_argument(
         "--refine", dest="budget", type=float, help="Maximum scene repair translation in metres"
     )
     cmd.add_argument("--snap", type=float, default=0.03)
@@ -92,6 +106,8 @@ def run(
 ):
     if output.exists():
         raise ValueError("Use a new scene directory")
+    if options.get("anchors") and (depth is not None or options.get("height") is not None):
+        raise ValueError("Choose --anchor, --depth or --camera-height for metric scale")
     if depth is not None and depth_dir is not None:
         raise ValueError("Choose sensor depth or a monocular model directory")
     if depth_scale is not None and (depth is None or not 0 < depth_scale < np.inf):

@@ -171,3 +171,33 @@ def test_packaged_desk_command(tmp_path):
     assert scene.nodes[4].place.asset.behavior == "powered"
     assert scene.nodes[1].place.asset.behavior == "keyboard"
     assert scene.nodes[6].place.asset.radial.capacity > 0
+
+
+def test_tabletop_uses_detected_surface_as_ground():
+    rgb, depth, items = frame()
+    camera = {"intrinsics": K, "up": (0, 0, -1)}
+    background = np.zeros(depth.shape, bool)
+    background[60:100, :8] = True
+    items.append(rv.Instance("shelf", 0.8, background))
+    scene = rv.capture(
+        rgb,
+        instances=items,
+        tabletop=True,
+        **camera,
+        predictor=lambda _: depth * 2,
+        anchors=[(90, 110, 1.0)],
+    )
+    assert scene.camera.height_m == pytest.approx(1.0)
+    assert scene.evidence["plane_mask"] == "detected_tabletop"
+    assert len(scene.nodes) == 2
+    assert rv.validate(scene)["ok"]
+    assert {s["reason"] for s in scene.evidence["skipped"]} == {
+        "reference_surface",
+        "outside_tabletop",
+    }
+    with pytest.raises(ValueError, match="visible table"):
+        rv.capture(rgb, depth=depth, instances=items[:2], tabletop=True, **camera)
+    manual = rv.capture(
+        rgb, depth=depth, instances=items[:2], tabletop=True, plane_mask=items[2].mask, **camera
+    )
+    assert manual.places == scene.places

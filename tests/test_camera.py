@@ -50,3 +50,21 @@ def test_weak_cues_and_invalid_input():
     np.testing.assert_allclose(cam.unproject(1, 1, 0.5), [0, 0, 0])
     with pytest.raises(ValueError):
         cam.project([0, 0, 2])
+
+
+def test_sparse_anchor_scale():
+    frame = np.zeros((80, 120, 3), np.uint8)
+    d = np.full(frame.shape[:2], 2.0)
+    d[5, 5] = 4
+    anchors = [(5, 5, 1.0), (60, 40, 1.0), (119, 79, 3.0)]
+    cam, depth, evidence = rv.calibrate(frame, d, up=(0, 0, -1), anchors=anchors, monocular=True)
+    assert cam.height_m == pytest.approx(1.0)
+    assert evidence["depth_multiplier"] == pytest.approx(0.5)
+    assert evidence["depth_anchors"]["disagreement"]
+    assert depth[0, 0] == 1.0 and d[0, 0] == 2.0
+    for bad in [[], [(0.1, 1, 1)], [(120, 0, 1)], [(10, 1, 0)], [(0, 0, np.nan)], [(1, 1, 1)] * 2]:
+        with pytest.raises(ValueError):
+            rv.calibrate(frame, d, monocular=True, anchors=bad)
+    for options in ({"height": 1.0, "monocular": True}, {"monocular": False}):
+        with pytest.raises(ValueError, match="anchors"):
+            rv.calibrate(frame, d, anchors=anchors, **options)
