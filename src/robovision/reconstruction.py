@@ -232,7 +232,7 @@ def _base_color(views):
     return tuple(np.median(samples, axis=0))
 
 
-def _surface(grid, views, size, resolution, mass, density, friction, finish):
+def _surface(grid, views, size, resolution, mass, density, friction, finish, metric_scale=None):
     import trimesh
     from skimage.measure import marching_cubes
 
@@ -255,6 +255,16 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish):
         raise SurfaceError("Surface is too thin at this resolution")
     vertices, faces, field_normals, _ = marching_cubes(field, 0.5, allow_degenerate=False)
     vertices = (vertices - 1.5) * step
+    if metric_scale is not None:
+        # Scale once before computing normals, volume, mass and proxy boxes.
+        # The rotation is unchanged. K t scales with the metric coordinates.
+        factor = metric_scale(vertices, views)
+        if not 0 < factor < np.inf:
+            raise ValueError("Invalid scale for the reconstructed surface")
+        size = size * factor
+        step = step * factor
+        vertices *= factor
+        views = tuple(View(v.rgb, v.mask, v.projection * [1, 1, 1, factor]) for v in views)
     low = vertices.min(axis=0)
     extent = np.ptp(vertices, axis=0)
     origin = low + extent * [0.5, 0.5, 0]

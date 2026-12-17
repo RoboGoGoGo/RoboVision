@@ -163,3 +163,50 @@ def test_fusion_basis_for_oblique_thin_boxes():
     np.testing.assert_allclose(basis.T @ basis, np.eye(3), atol=1e-8)
     t = np.linspace(0, 2 * np.pi, 1000)
     np.testing.assert_allclose(_horizontal_basis(np.c_[np.cos(t), np.sin(t), t]), np.eye(3))
+
+
+def test_unitless_sweep_with_measured_extent():
+    frames, poses = sphere(False)
+    unscaled = rv.Registration(poses.poses, (), "arbitrary")
+    options = {"resolution": 40, "density": 400}
+    base = rv.fuse(frames, alignment=poses, **options)
+    measured = rv.fuse(frames, alignment=unscaled, extent=0.20, **options)
+    assert measured.fusion["scale_source"] == "extent"
+    assert measured.mesh.extents.max() == pytest.approx(0.20)
+    factor = 0.20 / base.mesh.extents.max()
+    assert measured.fusion["meters_per_unit"] == pytest.approx(factor)
+    assert measured.volume == pytest.approx(base.volume * factor**3)
+    assert measured.asset.parts[0].mass == pytest.approx(400.0 * measured.volume)
+    assert np.allclose(measured.mesh.vertices, factor * base.mesh.vertices)
+    assert np.allclose(measured.origin, factor * base.origin)
+    for original, scaled in zip(base.views, measured.views, strict=True):
+        assert np.allclose(scaled.projection, original.projection * [1, 1, 1, factor])
+    for field in ("camera_from_first", "first_camera_from_asset"):
+        a = np.array(base.fusion[field])
+        a[..., :3, 3] *= factor
+        assert np.allclose(a, measured.fusion[field])
+    with pytest.raises(ValueError, match="unscaled"):
+        rv.fuse(frames, alignment=poses, extent=0.4)
+    with pytest.raises(ValueError, match="positive extent"):
+        rv.fuse(frames, alignment=unscaled, extent=-1)
+    with pytest.raises(ValueError, match="positive extent"):
+        rv.fuse(frames, alignment=unscaled, extent=0.1, scale_predictor=lambda x: x)
+
+
+def test_scale_by_visible_surface_depth():
+    frames, poses = sphere(False)
+    metric, _ = sphere(True)
+    hints = iter([metric[i].depth * 0.5 for i in (0, 2, 4)])
+    unscaled = rv.Registration(poses.poses, (), "arbitrary")
+    scan = rv.fuse(frames, alignment=unscaled, scale_predictor=lambda _: next(hints), resolution=48)
+    assert scan.fusion["scale_source"] == "estimated"
+    assert scan.fusion["depth_model"] == "custom"
+    assert len(scan.fusion["scale_samples"]) == 3
+    assert scan.fusion["meters_per_unit"] == pytest.approx(0.5, abs=0.06)
+    with pytest.raises(ValueError, match="valid depth samples"):
+        rv.fuse(
+            frames,
+            alignment=unscaled,
+            scale_predictor=lambda x: np.zeros(x.shape[:2]),
+            resolution=32,
+        )

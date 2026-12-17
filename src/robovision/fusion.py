@@ -152,12 +152,47 @@ def _integrate(views, size, resolution, device, misses):
     return flat.reshape(shape), protected.reshape(shape)
 
 
+def _depth_scale(frames, vertices, views, predictor):
+    """Use the nearest projected surface in each coarse pixel cell as the scale reference."""
+    from .monocular import estimate_depth
+
+    factors = []
+    for i in np.linspace(0, len(frames) - 1, min(3, len(frames))).round().astype(int):
+        frame, view = frames[i], views[i]
+        p = vertices @ view.projection[:, :3].T + view.projection[:, 3]
+        uv = np.rint(p[:, :2] / np.maximum(p[:, 2:], 1e-8))
+        h, w = frame.mask.shape
+        valid = (p[:, 2] > 0) & (uv >= 0).all(1) & (uv < [w, h]).all(1)
+        u, v = uv[valid].astype(int).T
+        z = p[valid, 2]
+        # Retain the first surface per cell even when the rear has more triangles.
+        cell = max(1, round(max(h, w) / 96))
+        order = np.argsort(z)
+        _, first = np.unique((v[order] // cell) * w + u[order] // cell, return_index=True)
+        ids = order[first]
+        ids = ids[frame.mask[v[ids], u[ids]]]
+        if len(ids) < 16:
+            continue
+        depth = np.asarray(estimate_depth(predictor, frame.rgb, frame.intrinsics))
+        if depth.shape != (h, w):
+            raise ValueError("Depth prediction must match the input resolution")
+        ratio = depth[v[ids], u[ids]] / z[ids]
+        ratio = ratio[np.isfinite(ratio) & (ratio > 0)]
+        if len(ratio) >= 16:
+            factors.append(float(np.median(ratio)))
+    if not factors:
+        raise ValueError("No valid depth samples for scale. Supply the object extent or a baseline")
+    return factors
+
+
 def fuse(
     frames,
     *,
     alignment=None,
     baseline=None,
     scale_depth=None,
+    extent=None,
+    scale_predictor=None,
     up=(0, -1, 0),
     foreground=False,
     orient=False,
@@ -186,13 +221,23 @@ def fuse(
         friction is not None and not 0 <= friction < np.inf
     ):
         raise ValueError("Use positive mass and nonnegative friction")
+    rescale = extent is not None or scale_predictor is not None
+    if rescale:
+        if (
+            alignment is None
+            or alignment.scale_source != "arbitrary"
+            or any(f.depth is not None for f in frames)
+        ):
+            raise ValueError("Extent or predicted scale requires an unscaled RGB alignment")
+        if extent is not None and (scale_predictor is not None or not 0 < extent < np.inf):
+            raise ValueError("Choose a positive extent in metres or a scale predictor")
     if alignment is None:
         alignment = register(
             frames, baseline=baseline, foreground=foreground, scale_depth=scale_depth
         )
     elif baseline is not None or scale_depth is not None:
         raise ValueError("An existing alignment already supplies scale")
-    if alignment.scale_source == "arbitrary":
+    if alignment.scale_source == "arbitrary" and not rescale:
         raise ValueError(
             "Supply a measured baseline or scale the camera poses before metric fusion"
         )
@@ -237,7 +282,30 @@ def fuse(
         density = bulk_density(finish, label)
     if mass is None and density is None and finish == "matte":
         density = 300.0
-    surface_args = (tuple(views), size, resolution, mass, density, friction, finish)
+    scale_info = {}
+
+    def metric_scale(vertices, projections):
+        if extent is not None:
+            scale_info.update(scale_source="extent", extent_m=float(extent))
+            return float(extent / np.ptp(vertices, axis=0).max())
+        factors = _depth_scale(frames, vertices, projections, scale_predictor)
+        scale_info.update(
+            scale_source="estimated",
+            depth_model=getattr(scale_predictor, "backend", "custom"),
+            scale_samples=factors,
+        )
+        return float(np.median(factors))
+
+    surface_args = (
+        tuple(views),
+        size,
+        resolution,
+        mass,
+        density,
+        friction,
+        finish,
+        metric_scale if rescale else None,
+    )
     status = "off"
     scan = None
     if completion:
@@ -257,11 +325,18 @@ def fuse(
                 status = "synthetic_v2" if completion == "detailed" else "synthetic_v1"
     if scan is None:
         scan = _surface(grid, *surface_args)
+    registration = alignment.report()
+    if rescale:
+        factor = float(scan.size[0] / size[0])
+        low = low * factor
+        scaled = np.array(poses, dtype=float)
+        scaled[:, :3, 3] *= factor
+        registration.update(**scale_info, meters_per_unit=factor, camera_from_first=scaled.tolist())
     first = np.eye(4)
     first[:3, :3] = basis.T
     first[:3, 3] = basis.T @ (low + scan.origin)
     scan.fusion = {
-        **alignment.report(),
+        **registration,
         "first_camera_from_asset": first.tolist(),
         "device": device,
         "completion": status,
