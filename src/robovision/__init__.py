@@ -10,10 +10,13 @@ from .motion import Motion, articulate, fit_joint, marker_path
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
+from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 
 __all__ = [
+    "Scene",
+    "Node",
     "Camera",
     "calibrate",
     "estimate_intrinsics",

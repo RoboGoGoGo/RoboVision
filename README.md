@@ -100,6 +100,28 @@ Repeat `--view` for more angles. Each image gets its own closest camera for ever
 
 In Python use `matcher.rank_views([front, side])` or `rv.fit(front, views=[side], matcher=matcher)`. Extra views may be pre-masked with `rv.isolate(image, mask)`. For different objects use `rank_batch`.
 
+## Save a reusable 3D scene
+
+```python
+import roboassets as ra
+import robovision as rv
+
+camera = rv.Camera((600, 600, 319.5, 239.5), (0, -0.8, -0.6), 1.1)
+mug = ra.ggg.recipe(reference="mug")
+scene = rv.Scene(camera, (
+    rv.Node.aligned("cup_a", "mug", mug, (-0.2, 1, 0), yaw=0.5),
+    rv.Node.aligned("cup_b", "mug", mug, (0.2, 1, 0)),
+))
+scene.save("desk")
+loaded = rv.Scene.load("desk")
+print(loaded.relations())
+world = ra.make_world(loaded.places)  # requires the physics extra
+```
+
+The `robovision/scene/1` directory contains `scene.json` plus one `assets/<sha256>.ggg` per distinct payload. Nodes name their asset, label, role, local origin translation in metres, yaw in radians and evidence. `Node.aligned` accepts a bottom-center position and compensates for asymmetric local bounds. The scene stores a Z-up pose with yaw only. Loading checks asset digests, and live relations are recomputed after pose edits. Recipes need a compatible RoboAssets installation. No model weights or source photos are embedded.
+
+Relations describe the initial pose. `on` uses horizontal footprint overlap and vertical proximity. `inside` uses the cavity radius of an open radial vessel or the oriented envelope of a node marked `container`. A wall contact can be `against` or a `mounted_candidate` for a fixed object. Wall contact alone cannot establish how an object is fastened. These are geometric candidates and need physical checks.
+
 ## Predict indoor depth from RGB
 
 ```bash
