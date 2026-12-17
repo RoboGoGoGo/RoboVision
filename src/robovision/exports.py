@@ -10,7 +10,7 @@ from roboassets.solids import body_frame
 from .graph import SceneGraph
 from .proposals import describe_controls
 from .recording import Recording, _digest, encode, publish
-from .scene import Scene
+from .scene import Node, Scene
 from .validation import validate
 
 
@@ -85,18 +85,31 @@ def export_assets(recordings, output, *, select=None, graph=None):
 
     def collect(root):
         for source in recordings:
-            take = Recording.load(source)
-            annotation = SceneGraph.load(graph, take).data if graph is not None else None
-            key = take.id
+            path = Path(source)
+            if (path / "scan.json").is_file() and not (path / "recording.json").exists():
+                if graph is not None:
+                    raise ValueError("Graph annotations require a recording")
+                node = Node.from_scan(path)
+                report = node.evidence["scan"]
+                # Include the skin and report so multiple observations of one GGG
+                # can share the proxy while keeping different visual evidence.
+                key = _digest(encode([_digest(node.record), _digest(node.visual), report]))
+                kind, annotation, nodes = "scan", None, [node]
+                fusion = report.get("fusion", {})
+                context = {"scale_source": fusion.get("scale_source", "unknown")}
+            else:
+                take = Recording.load(source)
+                annotation = SceneGraph.load(graph, take).data if graph is not None else None
+                key = take.id
+                kind = take.data["kind"]
+                if kind == "mechanism":
+                    context, nodes = json.loads(take.read("motion.json")), take.nodes()
+                else:
+                    scene = take.scene()
+                    context, nodes = scene.evidence, scene.nodes
             if key in seen:
                 continue
             seen.add(key)
-            kind = take.data["kind"]
-            if kind == "mechanism":
-                context, nodes = json.loads(take.read("motion.json")), take.nodes()
-            else:
-                scene = take.scene()
-                context, nodes = scene.evidence, scene.nodes
             for node in nodes:
                 if select is not None and node.name != select:
                     continue

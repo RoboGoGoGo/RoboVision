@@ -212,3 +212,42 @@ def test_multiview_finish_rejects_first_frame_color_cast():
         image[mask] = color
         views.append(rv.View(image, mask, projection))
     assert _base_color(views) == (125, 90, 90)
+
+
+def test_load_scan_and_export_observation_library(tmp_path):
+    from robovision.__main__ import main
+
+    front, side = arch()
+    scan = rv.reconstruct(
+        [rv.View.capture(front, "front"), rv.View.capture(side, "right")],
+        size=[0.16] * 3,
+        resolution=32,
+        mass=0.4,
+    )
+    scan.fusion = {"scale_source": "estimated", "object_label": "arch"}
+    directory = tmp_path / "scan"
+    report = scan.save(directory)
+    assert set(report["sha256"]) == {"model.ggg", "model.glb"}
+    node = rv.Node.from_scan(directory, name="bridge", bottom=(1, 2, 0))
+    assert node.name == "bridge" and node.label == "arch"
+    assert node.record == (directory / "model.ggg").read_bytes()
+    assert node.visual == (directory / "model.glb").read_bytes()
+    output = tmp_path / "library"
+    main(["asset", str(directory), str(directory), "-o", str(output)])
+    with ra.ObservationLibrary(output) as library:
+        (item,) = list(library)
+        assert item.label == "arch"
+        assert item.record() == node.record and item.visual() == node.visual
+        assert "estimated_scale" in item.data["evidence"]["warnings"]
+    (directory / "model.glb").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="checksum"):
+        rv.export_assets(directory, tmp_path / "bad")
+    assert not (tmp_path / "bad").exists()
+    (directory / "model.glb").write_bytes(node.visual)
+    del report["sha256"]
+    (directory / "scan.json").write_text(json.dumps(report))
+    assert rv.Node.from_scan(directory).evidence["warnings"] == ["unverified_scan_files"]
+    report["size_m"] = [1, 2, 3]
+    (directory / "scan.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="dimensions"):
+        rv.Node.from_scan(directory)

@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -158,12 +159,19 @@ class Scan:
 
     def save(self, directory, *, texture=True):
         """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
+        from .recording import publish
+
         path = Path(directory)
+        if path.exists():
+            raise FileExistsError(path)
         data, glb, report = self._encode(texture)
-        path.mkdir(parents=True, exist_ok=False)
-        (path / "model.glb").write_bytes(glb)
-        (path / "model.ggg").write_bytes(data)
-        (path / "scan.json").write_text(json.dumps(report, indent=2) + "\n")
+
+        payloads = {"model.glb": glb, "model.ggg": data}
+        report["sha256"] = {key: sha256(raw).hexdigest() for key, raw in payloads.items()}
+        with publish(path) as root:
+            for name, raw in payloads.items():
+                (root / name).write_bytes(raw)
+            (root / "scan.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
         return report
 
 

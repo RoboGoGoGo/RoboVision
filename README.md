@@ -238,6 +238,8 @@ robovision asset build/desk-take --select object_001 -o build/item.ggg
 robovision asset build/desk-take build/scan -o build/combined
 ```
 
+A saved `rv.Scan` directory containing `model.ggg`, `model.glb` and `scan.json` can be combined with other scans and recordings. The catalog retains the visual skin, scale source and physical assumptions. New scans include SHA-256 checksums for both models. Older scans without these digests are marked `unverified_scan_files`. Place a saved scan directly in a scene with `rv.Node.from_scan("build/scan", name="item", bottom=(0.3, 0.1, 0))`. No neural inference or mesh baking is repeated.
+
 To scan what is visible, including objects with familiar labels, use `--scan-all`. For a photo with registered sensor depth, pass the pinhole intrinsics and the unit conversion. This example uses only included data and the `mesh` extra.
 
 ```bash

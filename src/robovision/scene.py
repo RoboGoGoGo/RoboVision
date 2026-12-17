@@ -62,6 +62,45 @@ class Node:
         return ra.Place(self.name, ra.ggg.loads(self.record), self.translation, self.yaw)
 
     @classmethod
+    def from_scan(cls, directory, *, name="object", bottom=(0, 0, 0), yaw=0.0, label=None):
+        """Place a saved scan without repeating reconstruction or texture baking."""
+        root = Path(directory).resolve()
+
+        def read(filename):
+            path = (root / filename).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError("Scan file outside the scan directory")
+            return path.read_bytes()
+
+        report = json.loads(read("scan.json"))
+        if report.get("schema") != "robovision/scan/1":
+            raise ValueError("Unsupported scan schema")
+        files = {key: read(key) for key in ("model.ggg", "model.glb")}
+        actual = {key: sha256(raw).hexdigest() for key, raw in files.items()}
+        warnings = []
+        if "sha256" in report:
+            if actual != report["sha256"]:
+                raise ValueError("Scan checksum mismatch")
+        else:
+            warnings.append("unverified_scan_files")
+        record = files["model.ggg"]
+        asset = ra.ggg.loads(record)
+        if not np.allclose(np.ptp(asset.bounds, axis=0), report["size_m"], rtol=1e-5, atol=1e-6):
+            raise ValueError("Scan dimensions disagree with the GGG asset")
+        label = label or report.get("fusion", {}).get("object_label") or name
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("Invalid object label")
+        return cls.aligned(
+            name,
+            label,
+            record,
+            bottom,
+            yaw,
+            visual=files["model.glb"],
+            evidence={"geometry": "scan", "scan": report, "warnings": warnings},
+        )
+
+    @classmethod
     def aligned(cls, name, label, record, bottom, yaw=0.0, **kwargs):
         """Align the center of the asset's bottom bounds to a world XYZ target."""
         origin = ra.Place(name, ra.ggg.loads(record), yaw=yaw)
