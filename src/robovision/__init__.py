@@ -9,6 +9,7 @@ from .fusion import fuse
 from .image import Subject, isolate
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
+from .movie import assemble, video_scene
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
@@ -21,6 +22,8 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "assemble",
+    "video_scene",
     "Track",
     "associate",
     "detections",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import scene_cli, video
+from . import movie, scene_cli, video
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
@@ -28,6 +28,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     scene_cli.register(commands)
     video.register_cli(commands)
+    movie.register_cli(commands)
     preview = commands.add_parser(
         "preview", help="Render a saved scene from its camera or an overview"
     )
@@ -153,6 +154,11 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "video":
+            if options["preview"] == "none":
+                options["preview"] = None
+            print(json.dumps(movie.video_scene(output=output, **options), indent=2))
+            return
         if command == "keyframes":
             print(json.dumps(video.extract(output=output, **options), indent=2))
             return

@@ -151,3 +151,24 @@ def test_visual_scene_roundtrip(tmp_path):
     assert visuals["arch"].asset == node.place.asset
     assert visuals["arch"].skin.parts[0].mesh.triangles == len(scan.mesh.faces)
     assert b"baseColorTexture" in node.visual
+
+
+def test_missing_normals_use_field_gradient(monkeypatch):
+    import trimesh
+
+    original = trimesh.geometry.weighted_vertex_normals
+
+    def missing(*args, **kwargs):
+        normals = original(*args, **kwargs).copy()
+        normals[0] = 0
+        return normals
+
+    front, side = arch()
+    monkeypatch.setattr(trimesh.geometry, "weighted_vertex_normals", missing)
+    scan = rv.reconstruct(
+        [rv.View.capture(front, "front"), rv.View.capture(side, "right")],
+        size=[0.16, 0.16, 0.16],
+        resolution=32,
+        mass=0.4,
+    )
+    np.testing.assert_allclose(np.linalg.norm(scan.mesh.vertex_normals, axis=1), 1, atol=1e-6)

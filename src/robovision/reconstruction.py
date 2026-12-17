@@ -226,7 +226,7 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish):
     field = ndimage.gaussian_filter(field, sigma, mode="constant")
     if field.max() <= 0.5:
         raise SurfaceError("Surface is too thin at this resolution")
-    vertices, faces, _, _ = marching_cubes(field, 0.5, allow_degenerate=False)
+    vertices, faces, field_normals, _ = marching_cubes(field, 0.5, allow_degenerate=False)
     vertices = (vertices - 1.5) * step
     low = vertices.min(axis=0)
     extent = np.ptp(vertices, axis=0)
@@ -236,6 +236,18 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish):
         mesh.invert()
     if not mesh.is_watertight:
         raise SurfaceError("Inconsistent surface at this resolution")
+    # Tiny facets can fall below the area tolerance used for angle-weighted
+    # normals. Recover their direction from the volume gradient in metric axes.
+    normals = mesh.vertex_normals
+    missing = np.linalg.norm(normals, axis=1) < 1e-8
+    if missing.any():
+        corrected = normals.copy()
+        gradient = field_normals[missing] / step
+        length = np.linalg.norm(gradient, axis=1, keepdims=True)
+        if np.any(length < 1e-10):
+            raise SurfaceError("Undefined surface normal at this resolution")
+        corrected[missing] = gradient / length
+        mesh.vertex_normals = corrected
     color = tuple(np.median(views[0].rgb[views[0].mask], axis=0))
     if finish not in FINISHES:
         raise ValueError("Unknown finish preset")
