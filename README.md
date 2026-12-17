@@ -1,6 +1,6 @@
 # RoboVision
 
-**Turn one or more views of an object into a 3D object a robot can interact with.** Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
+**Turn photographs and calibrated views into simulation assets.** [Detect objects](#extract-objects-from-a-cluttered-image), [reconstruct a textured mesh](#reconstruct-a-shape-outside-the-catalog), or [fit a working joint](#recover-a-slide-or-hinge-from-observed-motion). Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
 
 ![Four rendered inputs and one drawn silhouette above new camera views of the five exported GGG objects](docs/gallery.png)
 
@@ -8,6 +8,9 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 | What you have | Command | What you get |
 | --- | --- | --- |
+| A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
+| Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
+| Two part scans and a metric point track | `articulate` | A GGG fixture with a simulated slide or hinge |
 | One photo, cutout or render | `rank` | A shortlist of distinct designs with similarity scores and nearest reference angles |
 | A design you want to reuse | `fit` | A pinned GGG recipe with the design's parts, joints, materials and behavior |
 | Side view, height and mass | `revolve` | A self-contained GGG body with generated geometry and optional interior walls |
@@ -226,6 +229,22 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 
 `segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
 
+## Recover a slide or hinge from observed motion
+
+```bash
+python -m pip install '.[mesh,physics]'
+robovision articulate examples/images/fixture/stroke.json -o fixture
+python examples/fixture.py build/hinge-demo
+```
+
+The first command takes two scan manifests, `fixed` and `moving`, plus `trace_m`, a sequence of XYZ positions in metres. Both scans show the starting pose in the same Z-up volume. Supply at least five ordered samples of one point on the moving part, from closed toward open. See the [included stroke](examples/images/fixture/stroke.json). The second command regenerates the example, reloads `mechanism.ggg` and drives the hinge to 1.35 radians and back to zero in RoboPhysics.
+
+For **registered RGB-D frames** that already have marker masks, use `points = rv.marker_path(views)`. Each `rv.View.capture(rgb, projection, mask=marker_mask, depth=depth_m)` must identify the same small physical feature. Pass `rv.fit_joint(points)` to `rv.articulate(fixed_scan, moving_scan, motion)` as the motion argument. A changing silhouette centroid is unreliable as a feature track.
+
+The fitter first tries a straight path. It then fits a circle in a best-fit plane if the line residual exceeds `tolerance_m` (default 0.001). It rejects short, reversing or inconsistent strokes. Small arcs can resemble slides. The generated fixture uses the scan envelopes for contact and the box approximations for visuals. `motion.json` includes the fit residual, axis, handle point, pivot for a hinge, and observed range. A short slide of at most 12 mm proposes a press action. Longer slides and hinges propose grasp and pull. Review these suggestions, clearances, damping, resistance and travel before using them. The measured range can be smaller than the actual limit.
+
+This works on a single joint with known part masks and a supplied track. It does not track arbitrary video, determine internal wiring or infer powered behavior. For working electronics use a validated template.
+
 ## Real-image checks
 
 The [benchmark script](examples/evaluate_real.py) reads public archives locally without extracting or distributing photos. Results use sampled targets, not official leaderboard metrics.
@@ -258,7 +277,7 @@ This measures **synthetic viewpoint transfer for known designs**. The two backgr
 ## Reproduce locally
 
 ```bash
-python -m pip install -e '.[test,physics,ml,render]'
+python -m pip install -e '.[test,physics,ml,render,mesh]'
 python -m pytest -q
 ROBOVISION_DEVICE=cpu python -m pytest -q
 python examples/render_views.py build/views

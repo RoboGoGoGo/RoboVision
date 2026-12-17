@@ -10,6 +10,7 @@ import numpy as np
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
+from .motion import export_motion
 from .reconstruction import from_manifest
 from .search import Matcher
 from .segment import Segmenter
@@ -20,6 +21,11 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    motion = commands.add_parser(
+        "articulate", help="Propose a GGG mechanism from two scans and an XYZ track"
+    )
+    motion.add_argument("manifest", type=Path)
+    motion.add_argument("-o", "--output", required=True, type=Path)
     scan = commands.add_parser(
         "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
     )
@@ -97,6 +103,9 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "articulate":
+            print(json.dumps(export_motion(options["manifest"], output), indent=2))
+            return
         if command == "reconstruct":
             print(
                 json.dumps(
@@ -172,7 +181,7 @@ def main(argv=None):
                 indent=2,
             )
         )
-    except (ValueError, OSError, ImportError, RuntimeError) as exc:
+    except (ValueError, KeyError, OSError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
 
 
