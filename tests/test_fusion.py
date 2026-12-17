@@ -86,6 +86,8 @@ def test_learned_hull_completion():
     result = rv.fuse(frames, alignment=alignment, device=device, completion=True, resolution=48)
     assert result.mesh.is_watertight
     assert result.fusion["completion"] == "synthetic_v1"
+    detail = complete(grid, locked, device, detailed=True)
+    assert (detail <= grid).all() and detail[locked].all() and not np.array_equal(detail, refined)
     assert result.fusion["prior_removed_voxels"] > 0
 
 

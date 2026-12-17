@@ -73,7 +73,15 @@ def main(argv=None):
     )
     fusion.add_argument("--depth-dir", type=Path, help="Local model for estimating RGB scale")
     fusion.add_argument("--no-texture", action="store_true")
-    fusion.add_argument(
+    priors = fusion.add_mutually_exclusive_group()
+    priors.add_argument(
+        "--detailed",
+        dest="complete",
+        action="store_const",
+        const="detailed",
+        help="Experimental depth-conditioned completion",
+    )
+    priors.add_argument(
         "--complete",
         action="store_true",
         help="Apply the learned shape prior to uncertain occupancy",

@@ -421,7 +421,15 @@ def register_cli(commands):
     cmd.add_argument("--resolution", type=int, default=64)
     cmd.add_argument("--batch-size", type=int, default=2)
     cmd.add_argument("--cache", type=Path)
-    cmd.add_argument("--complete", dest="completion", action="store_true")
+    priors = cmd.add_mutually_exclusive_group()
+    priors.add_argument("--complete", dest="completion", action="store_true")
+    priors.add_argument(
+        "--detailed",
+        dest="completion",
+        action="store_const",
+        const="detailed",
+        help="Experimental depth-conditioned completion",
+    )
     cmd.add_argument("--refine", dest="budget", type=float, default=0.03)
     cmd.add_argument(
         "--tabletop", action="store_true", help="Use a shared support plane for isolated objects"

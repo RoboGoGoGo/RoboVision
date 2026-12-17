@@ -130,7 +130,9 @@ def benchmark(args):
                                 alignment=subset,
                                 up=up,
                                 device=args.device,
-                                completion=use_prior,
+                                completion=("detailed" if args.detailed else True)
+                                if use_prior
+                                else False,
                             )
                             if use_prior:
                                 row["prior"] = scan.fusion["completion"]
@@ -151,6 +153,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--detailed", action="store_true")
     parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)

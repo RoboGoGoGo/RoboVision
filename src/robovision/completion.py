@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 
-def network():
+def network(channels=1):
     import torch
     from torch import nn
 
@@ -16,7 +16,7 @@ def network():
     class Completion(nn.Module):
         def __init__(self):
             super().__init__()
-            self.local = layer(1, 8)
+            self.local = layer(channels, 8)
             self.half_grid = nn.Sequential(nn.AvgPool3d(2), layer(8, 12))
             self.context = nn.Sequential(
                 nn.AvgPool3d(2), layer(12, 24), layer(24, 24), layer(24, 16)
@@ -58,17 +58,20 @@ def normalize(x):
 
 
 @lru_cache(maxsize=2)
-def _model(device):
+def _model(device, detailed=False):
     import torch
 
     with torch.random.fork_rng(devices=[]):
-        model = network()
-    with np.load(Path(__file__).with_name("data") / "completion.npz", allow_pickle=False) as data:
+        model = network(2 if detailed else 1)
+    with np.load(
+        Path(__file__).with_name("data") / ("detailed.npz" if detailed else "completion.npz"),
+        allow_pickle=False,
+    ) as data:
         model.load_state_dict({k: torch.from_numpy(v) for k, v in data.items()})
     return model.eval().to(device)
 
 
-def complete(grid, protected, device):
+def complete(grid, protected, device, *, detailed=False):
     """Select plausible interior occupancy. Never add voxels outside the visual hull."""
     try:
         import torch
@@ -79,8 +82,14 @@ def complete(grid, protected, device):
         return grid
     with torch.inference_mode():
         x = torch.as_tensor(grid, dtype=torch.float32, device=device)[None, None]
-        inputs, _, (span, center) = normalize(x)
-        logits = _model(device)(inputs)
+        inputs, forward, (span, center) = normalize(x)
+        if detailed:
+            observations = torch.as_tensor(protected, dtype=torch.float32, device=device)[
+                None, None
+            ]
+            seen = F.grid_sample(observations, forward, mode="nearest", align_corners=False)
+            inputs = torch.cat((inputs, seen), dim=1)
+        logits = _model(device, detailed)(inputs)
         theta = torch.cat(
             (torch.diag_embed(1 / span.flip(1)), (-center / span).flip(1)[:, :, None]), 2
         )

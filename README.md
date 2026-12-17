@@ -581,6 +581,10 @@ Use `--complete` or `completion=True` to infer which parts of the silhouette vol
 
 The [training script](examples/train_completion.py) generates boxes, curved solids, cylinders, rings, arches and other shapes, then projects them from several angles. The 189 KiB checkpoint was trained for 1,800 updates with 12 synthetic examples per update. On 256 additional samples from the same generator, mean voxel IoU was 0.492 for the input volume and 0.753 after completion. This measures a synthetic task. Reproduce the training run with `python examples/train_completion.py build/prior.npz --device cuda`. Training requires a CUDA device with bfloat16 support or `--device cpu`.
 
+For an experimental alternative, use `--detailed` with `video` or `fuse`, or `completion="detailed"` in Python. It adds a second channel for voxels near measured surfaces. Training includes cup handles, open containers, narrow webs and through-holes. Run `python examples/train_completion.py build/detailed.npz --detailed --steps 3200` to train on 38,400 procedural examples. Mean occupancy IoU on 256 additional generated shapes went from 0.516 to 0.748. The test distribution differs from the original model.
+
+On real YCB-V images the alternative reached median silhouette IoU of 0.867 with sensor depth and 0.563 with RGB alone. Both results were below the original prior, so `--complete` still selects the original. Add `--detailed` to the fusion benchmark to reproduce the alternative.
+
 ### Real multi-view results
 
 The [fusion benchmark](examples/evaluate_fusion.py) uses the same 53 YCB-V targets and held-out cameras as the single-view check above. The median viewing angle relative to the first input is 29.7°. Each row shows median silhouette IoU in the held-out view. An overlap of 1 would mean identical projected silhouettes.

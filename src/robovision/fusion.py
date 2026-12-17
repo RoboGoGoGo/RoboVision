@@ -202,7 +202,9 @@ def fuse(
     if completion:
         from .completion import complete
 
-        candidate = complete(grid, protected, device)
+        if completion not in (True, "detailed"):
+            raise ValueError("Use True or 'detailed' for completion")
+        candidate = complete(grid, protected, device, detailed=completion == "detailed")
         status = "fallback"
         if candidate.sum() >= max(16, before * 0.15):
             try:
@@ -211,7 +213,7 @@ def fuse(
                 pass
             else:
                 grid = candidate
-                status = "synthetic_v1"
+                status = "synthetic_v2" if completion == "detailed" else "synthetic_v1"
     if scan is None:
         scan = _surface(grid, *surface_args)
     first = np.eye(4)
