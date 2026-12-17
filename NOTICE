@@ -1,7 +1,7 @@
 RoboVision
 
 The bundled search index (src/robovision/data/references.npz), fan, microwave,
-shirt and flan examples, and gallery incorporate rendered and transformed
+shirt, flan and RGB-D examples, and gallery incorporate rendered and transformed
 RoboAssets v0.15.0 models and semantic metadata. Attribution to RoboGoGoGo /
 RoboAssets contributors, https://github.com/RoboGoGoGo/RoboAssets/tree/8e37c582a31b61fc6fbaecc9a961c272dcc6d55c
 under Creative Commons Attribution 4.0 International (see LICENSE-CONTENT).

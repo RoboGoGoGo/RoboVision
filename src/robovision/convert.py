@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import roboassets as ra
 
+from .depth import DepthFrame, Measurement
 from .image import isolate
 from .search import Match, Matcher
 
@@ -33,6 +34,7 @@ class Conversion:
     foreground: str
     matches: tuple[Match, ...]
     parameters: dict
+    measurement: Measurement | None = None
 
     @property
     def asset(self):
@@ -52,6 +54,7 @@ def fit(
     matcher=None,
     reference=None,
     height=None,
+    depth: DepthFrame | None = None,
     color=None,
     views=(),
     limit=5,
@@ -59,6 +62,15 @@ def fit(
 ):
     """Fit the first match, or explicitly choose an allowed reference. Height is world Z."""
     subject = isolate(image, mask)
+    if height is not None and depth is not None:
+        raise ValueError("Choose a supplied height or calibrated depth")
+    measurement = depth.measure(subject) if depth is not None else None
+    if measurement is not None:
+        if measurement.underresolved:
+            raise ValueError(
+                "Insufficient vertical resolution for scaling. Supply a measured height or use a closer view"
+            )
+        height = measurement.height_m
     matcher = matcher or Matcher()
     if reference is not None:
         allowed = matcher.candidates(**filters)
@@ -81,6 +93,7 @@ def fit(
         subject.method,
         tuple(hits),
         parameters,
+        measurement,
     )
 
 

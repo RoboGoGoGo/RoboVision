@@ -39,6 +39,8 @@ class Subject:
     rgb: np.ndarray
     mask: np.ndarray
     method: str
+    origin: tuple[int, int] = (0, 0)
+    frame_size: tuple[int, int] | None = None
 
     @property
     def color(self):
@@ -74,7 +76,7 @@ def isolate(image, mask=None):
     x, y, r, b = box
     if min(r - x, b - y) < 3:
         raise ValueError("Object is too thin to resolve")
-    return Subject(rgb[y:b, x:r].copy(), fg[y:b, x:r].copy(), method)
+    return Subject(rgb[y:b, x:r].copy(), fg[y:b, x:r].copy(), method, (x, y), im.size)
 
 
 def descriptors(squares):

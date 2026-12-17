@@ -54,7 +54,7 @@ The first MobileNet call downloads [TorchVision's pretrained weights](https://do
 | `--height 0.40` | Uniformly scale to a **world Z** extent of 40 cm. Without it, `fit` keeps the catalog size |
 | `--color '#315e83'` or `--color sample` | Override the design's tint or sample the median foreground RGB. Omit to preserve the catalog finish |
 
-A score measures similarity. It is **not a calibrated probability**. An unfamiliar item still has a nearest neighbor. The returned azimuth and elevation identify an indexed camera view and give only a coarse orientation cue. Review alternatives before accepting the top hit. A single photo cannot establish absolute size, hidden joints, mass, friction or internal electronics. A matched object inherits the design's simulation assumptions, including its physical parameters and any controls.
+A score measures similarity. It is **not a calibrated probability**. An unfamiliar item still has a nearest neighbor. The returned azimuth and elevation identify an indexed camera view and give only a coarse orientation cue. Review alternatives before accepting the top hit. A single uncalibrated RGB photo cannot establish absolute size, hidden joints, mass, friction or internal electronics. A matched object inherits the design's simulation assumptions, including its physical parameters and any controls.
 
 ## Combine views of the same object
 
@@ -66,6 +66,45 @@ robovision fit examples/images/fan.png --view examples/images/fan-side.png --acc
 Repeat `--view` for more angles. Each image gets its own closest camera for every allowed design. RoboVision averages those scores **before** selecting the top designs. The output includes each observation under `views`. The main angles and sampled color refer to the first image. For explicit masks, use `--mask` for the first photo and one `--view-mask` per additional photo in order. Use equally clear views of the same subject. Repeated frames add weight to that viewpoint.
 
 In Python use `matcher.rank_views([front, side])` or `rv.fit(front, views=[side], matcher=matcher)`. Extra views may be pre-masked with `rv.isolate(image, mask)`. For different objects use `rank_batch`.
+
+## Estimate size from a calibrated depth camera
+
+If you have aligned RGB and depth, `fit` can estimate the height of an upright design and scale it uniformly. The [sample capture](examples/images/rgbd) is synthetic. The fan is 271.2 mm tall. The following command estimates 271.7 mm from depth quantized to millimetres.
+
+```bash
+robovision fit examples/images/rgbd/rgb.png --mask examples/images/rgbd/mask.png \
+  --depth examples/images/rgbd/depth.png --depth-scale 0.001 \
+  --intrinsics 440 440 191.5 191.5 --up 0 -0.8660254 -0.5 \
+  --camera-height 0.3954258 --accept-best -o measured-fan.ggg
+```
+
+```python
+import robovision as rv
+
+base = "examples/images/rgbd/"
+frame = rv.DepthFrame.read(
+    base + "depth.png", (440, 440, 191.5, 191.5),
+    up=(0, -0.8660254, -0.5), scale=0.001, camera_height=0.3954258,
+)
+result = rv.fit(base + "rgb.png", mask=base + "mask.png", depth=frame)
+print(result.measurement, result.parameters)
+```
+
+- Use rectified **axial Z depth** aligned with the first full RGB image after orientation correction. Pass a numeric NumPy array to `rv.DepthFrame(array, intrinsics, ...)` or load a 2D `.npy` or 16-bit grayscale PNG. Scale means metres per unit and defaults to 1. Use 0.001 for millimetres. A distance along the viewing ray must be converted to axial depth first.
+- Supply `fx fy cx cy` in pixels, with the top-left pixel center at (0, 0). World up is expressed in camera axes (right, down, forward). The default `0 -1 0` assumes a level camera. The example looks down 30 degrees.
+- If the object rests on a horizontal surface, give the vertical distance in metres from the camera center to that surface as `--camera-height`. Otherwise the estimate covers only visible surfaces. An occluded base can shorten the result. Near-overhead views require the support height.
+- The estimator projects foreground depth onto world up, includes the projected pixel footprint and trims 0.25% from each end. It rejects clipped subjects, fewer than 32 valid samples or less than half the foreground with valid depth. `fit` declines automatic scaling below five projected vertical pixel widths. Use `frame.measure(rv.isolate(image, mask))` to inspect a measurement, including its `underresolved` flag. Supply `--height` instead of depth when you have a better measurement.
+
+### Synthetic sizing check
+
+[Reproduce the depth experiment](examples/evaluate_depth.py) with `python examples/evaluate_depth.py` after installing the render extra. It renders one scaled instance of each reference at 384 × 384 from 30 degrees above the horizon, with renderer masks and floating-point depth. It compares estimated height directly to model bounds, independently of recognition. Errors below are absolute relative errors among accepted measurements.
+
+| Base used | Accepted | Median | 90th percentile | Worst |
+| --- | ---: | ---: | ---: | ---: |
+| Lowest visible points | 250 / 261 | 1.74% | 5.76% | 47.38% |
+| Known support plane | 251 / 261 | 0.50% | 2.70% | 15.53% |
+
+Thin garments can be below the camera resolution. The loading ramp hides its lowest points from this viewpoint. Real depth noise, registration error and inaccurate camera poses can increase the errors. Only the scale comes from the depth frame. Geometry, proportions and behavior still come from the selected reference.
 
 ## Python and simulation
 

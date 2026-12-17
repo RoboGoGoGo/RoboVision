@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .convert import fit, revolve
+from .depth import DepthFrame
 from .image import isolate
 from .search import Matcher
 
@@ -53,6 +54,15 @@ def main(argv=None):
         cmd.add_argument(
             "--color", default="sample" if cmd is lathe else None, help="#RRGGBB or sample"
         )
+    export.add_argument("--depth", type=Path, help="Aligned axial depth (.npy or 16-bit .png)")
+    export.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
+    export.add_argument(
+        "--up", nargs=3, type=float, help="World up in camera coordinates (right, down, forward)"
+    )
+    export.add_argument("--depth-scale", type=float, help="Metres per depth unit, default 1")
+    export.add_argument(
+        "--camera-height", type=float, help="Camera height in metres above the supporting plane"
+    )
     select = export.add_mutually_exclusive_group(required=True)
     select.add_argument("--reference")
     select.add_argument(
@@ -71,6 +81,7 @@ def main(argv=None):
             for p in [
                 options["image"],
                 options["mask"],
+                options.get("depth"),
                 *options.get("view", []),
                 *options.get("view_mask", []),
             ]
@@ -80,6 +91,21 @@ def main(argv=None):
         if command == "revolve":
             result = revolve(**options)
         else:
+            if command == "fit":
+                calibration = {
+                    k: options.pop(k) for k in ("intrinsics", "up", "depth_scale", "camera_height")
+                }
+                if options["depth"] is not None:
+                    if calibration["intrinsics"] is None:
+                        raise ValueError("--depth requires --intrinsics FX FY CX CY")
+                    if options["height"] is not None:
+                        raise ValueError("Choose --height or --depth")
+                    calibration["scale"] = calibration.pop("depth_scale")
+                    options["depth"] = DepthFrame.read(
+                        options["depth"], **{k: v for k, v in calibration.items() if v is not None}
+                    )
+                elif any(v is not None for v in calibration.values()):
+                    raise ValueError("Depth calibration requires --depth")
             views = options.pop("view")
             masks = options.pop("view_mask")
             if masks and len(masks) != len(views):
@@ -101,6 +127,7 @@ def main(argv=None):
                     "method": result.method,
                     "foreground": result.foreground,
                     "parameters": result.parameters,
+                    "measurement": asdict(result.measurement) if result.measurement else None,
                     "dimensions_m": np.ptp(asset.bounds, axis=0).tolist(),
                     "fidelity": asset.fidelity,
                     "bytes": len(result.ggg),
