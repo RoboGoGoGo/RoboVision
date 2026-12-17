@@ -98,6 +98,35 @@ The scale is the median ratio of measured depth to the predicted median over eac
 
 **For a single work surface**, add `--tabletop` or pass `tabletop=True`. This uses the largest detected table or a supplied `--plane-mask` as Z=0 and omits the table itself. It filters centers outside the convex hull of the observed surface, checks height plausibility, then seats retained items on that plane. The scene records skipped objects and extra vertical shifts. Camera height now means height above the table. This mode assumes direct contact and can misplace stacked or suspended objects. Use the full scene mode for shelving and multi-level layouts.
 
+### Which detector should I use?
+
+Use the default Mask R-CNN for fast COCO-class detection. Try `--backend grounded` for a custom task vocabulary or to recover more objects in tabletop clutter. [On 168 COCO photos](examples/benchmark_labels.py), the best-overlapping detection had the correct class and IoU ≥ 0.50 on 136 targets with Mask R-CNN and 128 with Grounding DINO + SlimSAM. At IoU ≥ 0.75 the counts were 111 and 100. The latter received the same list of 14 category names for every photo. Neither method saw the target mask.
+
+**Placement and GPU measurements.** We used the middle available BOP frame of each of the 12 YCB-V test sequences, separate frames from the first-frame development set below. These are different views of the same scenes. Targets are at least half visible. One-to-one mask IoU ≥ 0.50 counts a match regardless of class. Other nodes are unmatched objects and containers, including real items outside the target set. They are not all false detections.
+
+| Input and detector | Matched / 53 | Other nodes | Median / p90 center error | Median capture | Peak GPU memory | Clean after repair |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| RGB, Mask R-CNN | 24 | 22 | 146 / 248 mm | 145 ms | 1,259 MiB | 1/12 |
+| RGB, grounded | 49 | 62 | 149 / 361 mm | 428 ms | 3,957 MiB | 0/12 |
+| RGB + sparse depth, grounded | 49 | 62 | 82 / 179 mm | 427 ms | 3,957 MiB | 0/12 |
+| Same + camera intrinsics | 49 | 62 | 50 / 107 mm | 410 ms | 3,957 MiB | 1/12 |
+| RGB tabletop mode, grounded | 41 | 24 | 165 / 580 mm | 415 ms | 3,957 MiB | 2/12 |
+
+The grounded backend met the targets of 80% mask coverage, median error under 100 mm with sparse input and median RGB capture under one second. **Review before simulation.** Overlap and support failures remain common. Mask R-CNN and tabletop mode each failed plane estimation once. These failures count as misses. Center error uses matched objects before repair and compares predicted box centers to annotated model origins. The groups of matched objects can differ. Clean means no geometric findings after up to 3 cm of translation per movable object. It does not certify dynamics.
+
+The [benchmark](examples/benchmark_photo.py) measures warmed capture on one RTX A6000 at 640×480, including segmentation, depth, CLIP fallback and scene construction. It excludes model loading, archive access, repair, scoring and export. Peak memory is PyTorch allocated memory including resident weights. The sparse runs use median valid sensor depth in 5×5 patches at the center and four quadrant centers, skipping empty patches. No masks or object poses are supplied.
+
+After installing `.[vision,camera]` and fetching the [public archives](#real-image-checks), use these commands.
+
+```bash
+python examples/benchmark_labels.py build/real build/labels.json --device cuda
+python examples/benchmark_photo.py build/real build/rgb --device cuda
+python examples/benchmark_photo.py build/real build/sparse --device cuda --assistance sparse
+python examples/benchmark_photo.py build/real build/calibrated --device cuda --assistance calibrated
+```
+
+Use fresh output paths with `--backend maskrcnn` or `--tabletop` for the other rows. Each photo run saves the recovered scenes and `benchmark.json`. A nonzero exit after reporting flags any capture failures.
+
 ### What works on complete photographs?
 
 [The scene benchmark](examples/evaluate_scene.py) uses the earliest available BOP test frame from each of 12 YCB-V scenes and 52 targets at least half visible. A target matches a node by one-to-one mask overlap of at least 0.50, irrespective of predicted class. Center error compares the recovered box center with the annotated model origin in camera coordinates. These can differ even for a good visible surface fit.

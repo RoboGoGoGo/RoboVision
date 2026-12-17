@@ -30,6 +30,31 @@ def score(scene, observations, truth):
     return distances
 
 
+def frames(directory, *, middle=False):
+    with ZipFile(directory / "ycbv_test_bop19.zip") as data:
+        for path in sorted(n for n in data.namelist() if n.endswith("/scene_camera.json")):
+            root = path.rsplit("/", 1)[0]
+            camera, poses, info = [
+                json.loads(data.read(f"{root}/{n}.json"))
+                for n in ("scene_camera", "scene_gt", "scene_gt_info")
+            ]
+            keys = sorted(camera, key=int)
+            key = keys[len(keys) // 2 if middle else 0]
+            frame = f"{int(key):06d}"
+            c = camera[key]
+            rgb = photo(data, f"{root}/rgb/{frame}.png")
+            depth = np.asarray(photo(data, f"{root}/depth/{frame}.png")) * c["depth_scale"] * 0.001
+            k = np.array(c["cam_K"])[[0, 4, 2, 5]]
+            up = np.array(c["cam_R_w2c"]).reshape(3, 3)[:, 2]
+            truth = []
+            for i, p in enumerate(poses[key]):
+                if info[key][i]["visib_fract"] < 0.5:
+                    continue
+                mask = np.asarray(photo(data, f"{root}/mask_visib/{frame}_{i:06d}.png")) > 0
+                truth.append((mask, np.array(p["cam_t_m2c"]) * 0.001))
+            yield root, frame, rgb, depth, k, up, truth
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -43,58 +68,39 @@ def main():
     predictor = rv.IndoorDepth(device=args.device, model_dir=args.depth_dir)
     clip = rv.Recognizer(device=args.device, model_dir=args.clip_dir)
     rows = []
-    with ZipFile(args.directory / "ycbv_test_bop19.zip") as data:
-        for path in sorted(n for n in data.namelist() if n.endswith("/scene_camera.json")):
-            root = path.rsplit("/", 1)[0]
-            camera, poses, info = [
-                json.loads(data.read(f"{root}/{n}.json"))
-                for n in ("scene_camera", "scene_gt", "scene_gt_info")
-            ]
-            key = min(camera, key=int)
-            frame = f"{int(key):06d}"
-            c = camera[key]
-            rgb = photo(data, f"{root}/rgb/{frame}.png")
-            depth = np.asarray(photo(data, f"{root}/depth/{frame}.png")) * c["depth_scale"] * 0.001
-            k = np.array(c["cam_K"])[[0, 4, 2, 5]]
-            up = np.array(c["cam_R_w2c"]).reshape(3, 3)[:, 2]
-            truth = []
-            for i, p in enumerate(poses[key]):
-                if info[key][i]["visib_fract"] < 0.5:
-                    continue
-                mask = np.asarray(photo(data, f"{root}/mask_visib/{frame}_{i:06d}.png")) > 0
-                truth.append((mask, np.array(p["cam_t_m2c"]) * 0.001))
-            supplied = [rv.Instance("object", 1.0, mask) for mask, _ in truth]
-            automatic = model(rgb)
-            for mode, observations, options in (
-                ("sensor", supplied, {"intrinsics": k, "up": up, "depth": depth}),
-                ("rgb", automatic, {"predictor": predictor, "recognizer": clip}),
-            ):
-                result = {"scene": root, "mode": mode, "targets": len(truth), "errors_m": []}
-                rows.append(result)
-                try:
-                    scene = rv.capture(rgb, instances=observations, **options)
-                except ValueError as error:
-                    result["failure"] = str(error)
-                    print(root, mode, error, flush=True)
-                    continue
-                scene.save(args.output / mode / root.split("/")[-1])
-                result["errors_m"] = score(scene, observations, truth)
-                result["findings"] = rv.validate(scene)["issues"]
-                result["nodes"] = len(scene.nodes)
-                refined = rv.refine(scene)
-                result["refined_errors_m"] = score(refined, observations, truth)
-                result["refined_findings"] = rv.validate(refined)["issues"]
-                print(
-                    root,
-                    mode,
-                    len(scene.nodes),
-                    "nodes",
-                    len(result["errors_m"]),
-                    "matches",
-                    len(result["findings"]),
-                    "findings",
-                    flush=True,
-                )
+    for root, _frame, rgb, depth, k, up, truth in frames(args.directory):
+        supplied = [rv.Instance("object", 1.0, mask) for mask, _ in truth]
+        automatic = model(rgb)
+        for mode, observations, options in (
+            ("sensor", supplied, {"intrinsics": k, "up": up, "depth": depth}),
+            ("rgb", automatic, {"predictor": predictor, "recognizer": clip}),
+        ):
+            result = {"scene": root, "mode": mode, "targets": len(truth), "errors_m": []}
+            rows.append(result)
+            try:
+                scene = rv.capture(rgb, instances=observations, **options)
+            except ValueError as error:
+                result["failure"] = str(error)
+                print(root, mode, error, flush=True)
+                continue
+            scene.save(args.output / mode / root.split("/")[-1])
+            result["errors_m"] = score(scene, observations, truth)
+            result["findings"] = rv.validate(scene)["issues"]
+            result["nodes"] = len(scene.nodes)
+            refined = rv.refine(scene)
+            result["refined_errors_m"] = score(refined, observations, truth)
+            result["refined_findings"] = rv.validate(refined)["issues"]
+            print(
+                root,
+                mode,
+                len(scene.nodes),
+                "nodes",
+                len(result["errors_m"]),
+                "matches",
+                len(result["findings"]),
+                "findings",
+                flush=True,
+            )
     (args.output / "evaluation.json").write_text(json.dumps(rows, indent=2))
     for mode in ("sensor", "rgb"):
         cohort = [r for r in rows if r["mode"] == mode]
