@@ -17,9 +17,10 @@ from robovision.recording import Writer, entities_for, world_from_first
 from robovision.registration import _cv
 
 
-def save_photo(root, image, instances, depth, options):
+def save_photo(root, image, instances, depth, options, *, adjust=True):
     scene = rv.capture(image, instances=instances, depth=depth, mesh=True, **options)
-    scene = rv.refine(scene, limit=0.03, joint=True)
+    if adjust and not scene.evidence.get("unanchored"):
+        scene = rv.refine(scene, limit=0.03, joint=True)
     scene.save(root)
     writer = Writer(root, "photo")
     row = writer.frame(0, np.asarray(image), depth=depth, pose=world_from_first(scene.camera))
@@ -66,6 +67,13 @@ def main():
     parser.add_argument("--mode", nargs="+", choices=["rgb", "depth", "video", "video-depth"])
     parser.add_argument("--scenes", nargs="+", type=int)
     parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--allow-unanchored", action="store_true")
+    parser.add_argument("--scan-all", action="store_true")
+    parser.add_argument(
+        "--as-captured",
+        action="store_true",
+        help="Keep original photo placements without joint scene refinement",
+    )
     parser.add_argument(
         "--perception", type=Path, help="Cached first-frame predictions from real_perception.py"
     )
@@ -87,7 +95,14 @@ def main():
         if "rgb" in modes and not args.perception
         else None
     )
-    results = {"archive": args.archive.name, "rows": []}
+    results = {
+        "archive": args.archive.name,
+        "steps": args.steps,
+        "refine_photos": not args.as_captured,
+        "allow_unanchored": args.allow_unanchored,
+        "scan_all": args.scan_all,
+        "rows": [],
+    }
     with ZipFile(args.archive) as z:
         for file in sorted(f for f in z.namelist() if f.endswith("/scene_camera.json")):
             root = file.rsplit("/", 1)[0]
@@ -162,7 +177,16 @@ def main():
                                 image,
                                 instances,
                                 measured if mode == "depth" else None,
-                                {"intrinsics": k} if mode == "depth" else {"predictor": predictor},
+                                {
+                                    "allow_unanchored": args.allow_unanchored,
+                                    "scan_all": args.scan_all,
+                                    **(
+                                        {"intrinsics": k}
+                                        if mode == "depth"
+                                        else {"predictor": predictor}
+                                    ),
+                                },
+                                adjust=not args.as_captured,
                             )
                         scene = rv.Scene.load(scene_dir)
                         row["validation"] = rv.validate(scene, steps=args.steps)

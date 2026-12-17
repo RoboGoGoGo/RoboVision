@@ -96,7 +96,9 @@ def _table(size, rgb):
     return ra.ggg.dumps(ra.Asset("observed_table", tuple(parts)), inline=True)
 
 
-def _build_node(name, item, rgb, depth, camera, supports, recognizer, snap):
+def _build_node(
+    name, item, rgb, depth, camera, supports, recognizer, snap, *, unanchored=False, scan_all=False
+):
     mask = np.asarray(item.mask, bool)
     center, extent, yaw, lo, hi, pixel, count, median_z = _measure(mask, depth, camera)
     tint = np.median(rgb[mask], axis=0)
@@ -128,7 +130,11 @@ def _build_node(name, item, rgb, depth, camera, supports, recognizer, snap):
         extent = np.maximum(extent, short)
         evidence["warnings"].append("assumed_hidden_width")
     base = lo
-    if role in ("support", "wall"):
+    if unanchored:
+        if role in ("support", "wall"):
+            raise ValueError("reference_surface")
+        evidence["warnings"].append("unanchored")
+    elif role in ("support", "wall"):
         if hi <= max(snap, 2 * pixel) or (role == "support" and abs(median_z) <= max(0.015, snap)):
             raise ValueError("coincident_with_ground")
         base = 0.0
@@ -164,6 +170,8 @@ def _build_node(name, item, rgb, depth, camera, supports, recognizer, snap):
     elif role == "wall":
         data = _proxy(size, tint, True)
         source = "wall_proxy"
+    elif scan_all and not item.reference:
+        data = _proxy(size, tint, False)
     else:
         reference = item.reference or classify(label, item.score).reference
         design = label if label in DESIGNS and item.score >= 0.90 and reference is None else None
@@ -259,14 +267,19 @@ def capture(
     height=None,
     plane_mask=None,
     anchors=None,
+    allow_unanchored=False,
     tabletop=False,
     mesh=False,
+    scan_all=False,
     material_estimator=None,
     resolution=48,
     device="cpu",
     snap=0.03,
 ):
     """Build an editable object graph. Pass sensor depth in metres or infer indoor depth."""
+    if scan_all and recognizer is not None:
+        raise ValueError("Choose observed meshes or automatic template recognition")
+    mesh = mesh or scan_all
     if material_estimator is not None and not mesh:
         raise ValueError("Enable mesh reconstruction to estimate material")
     if mesh:
@@ -331,6 +344,7 @@ def capture(
         plane_mask=plane_mask,
         monocular=predicted,
         anchors=anchors,
+        allow_unanchored=allow_unanchored and not tabletop and plane_source != "supplied",
     )
     evidence["plane_mask"] = plane_source
     if mesh:
@@ -352,7 +366,18 @@ def capture(
         try:
             if tabletop and _is_support(item):
                 raise ValueError("reference_surface")
-            node = _build_node(name, item, rgb, depth, camera, supports, recognizer, snap)
+            node = _build_node(
+                name,
+                item,
+                rgb,
+                depth,
+                camera,
+                supports,
+                recognizer,
+                snap,
+                unanchored=evidence.get("unanchored", False),
+                scan_all=scan_all,
+            )
             if mesh and node.evidence["geometry"] == "box_proxy":
                 node = fit_surface(
                     node, item.mask, rgb, depth, camera, resolution, material_estimator

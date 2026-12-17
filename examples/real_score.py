@@ -165,7 +165,7 @@ def scores(ref, row, objects, frames, directory, renderer, preview):
 def evaluate(args):
     meta = json.loads((args.capture / "capture.json").read_bytes())
     hope = meta["archive"] == "hope_val_realsense.zip"
-    renderer = rg.Renderer(960 if hope else 640, 540 if hope else 480, shadow_size=512)
+    renderer = None
     with (
         ZipFile(args.directory / meta["archive"]) as archive,
         ZipFile(args.directory / ("hope_models.zip" if hope else "ycbv_models.zip")) as models,
@@ -174,6 +174,8 @@ def evaluate(args):
             mode = row["mode"]
             name = Path(row["scene"]).name
             ref = Reference(archive, models, row["scene"], 0.5 if hope else 1.0)
+            if renderer is None and any("held_out" in t for t in ref.targets(row)):
+                renderer = rg.Renderer(960 if hope else 640, 540 if hope else 480, shadow_size=512)
             if set(row["inputs"]) & set(row["held_out"]):
                 raise ValueError("Input and test frames overlap")
             source = args.capture / name / mode

@@ -116,7 +116,7 @@ For a single output, give the exporter raw input directly. `--keep-recording` sa
 
 ```bash
 python -m pip install '.[vision,camera,mesh]'
-robovision asset examples/images/desk/rgb.png --keep-recording build/photo -o build/photo-library
+robovision asset examples/images/desk/rgb.png --scan-all --keep-recording build/photo -o build/photo-library
 robovision scenario build/photo -o build/photo-workspace
 robovision scenario walkaround.mp4 --keep-recording build/scan -o build/layout
 robovision demonstration transfer.mp4 --instruction "Move the carton to the tray" -o build/episode
@@ -225,6 +225,20 @@ The fitter compares sampled surface points against 161 positions of a rectangula
 robovision asset build/desk-take --select object_001 -o build/item.ggg
 robovision asset build/desk-take build/scan -o build/combined
 ```
+
+To scan what is visible, including objects with familiar labels, use `--scan-all`. For a photo with registered sensor depth, pass the pinhole intrinsics and the unit conversion. This example uses only included data and the `mesh` extra.
+
+```bash
+robovision asset examples/images/desk/rgb.png --scan-all \
+  --instances examples/images/desk/instances.json \
+  --depth examples/images/desk/depth.png --depth-scale .001 \
+  --intrinsics 697 697 479.5 319.5 --up 0 -.8 -.6 --camera-height 1.54 \
+  --keep-recording build/measured -o build/measured-library
+```
+
+- `--mesh` scans unknown objects and permits label-based templates. `--scan-all` skips automatic template substitution. Explicit reference overrides still take precedence. A failed mesh fit keeps a box with a warning. Unseen backs and collision shapes are estimates.
+- On a raw photo, `asset` can retain objects even without a dominant supporting plane. It uses image vertical and an arbitrary origin in that case. `unanchored` means the placement is unsuitable for scene physics. Scenario export refuses it. Supply a measured up vector and camera height to establish the frame. `scene` keeps strict calibration by default and supports `--allow-unanchored` for extraction.
+- Depth, reviewed masks and anchors are per-photo inputs. Use separate recordings to combine different calibrations in one catalog.
 
 A `.ggg` destination requires one distinct definition. A directory produces a native clustered [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) catalog, a `library.json` occurrence list and available GLB skins. Identical binary definitions share one key. Different scans of the same physical item can produce different definitions. The library keeps labels and source track IDs for review. Nothing is published automatically.
 
@@ -1075,6 +1089,8 @@ The following development checks count **all** first-frame objects with at least
 | YCB-V BOP19 test, 640 × 480 | 12 | 52 | 51 / 108 | 51 / 163 |
 
 Extra masks can include partially visible objects and unannotated background items. Lower thresholds can also introduce duplicates. The default is 0.30 for Grounding DINO with a 0.65 floor for Mask R-CNN. The lower threshold was tried after inspecting these images.
+
+The default 3D scene path initially rejected five RGB images and four depth images in HOPE because no dominant plane was visible. With `--allow-unanchored --as-captured --steps 0` all ten images exported. At the lower detection threshold, 155 of 174 targets matched a depth-based asset and 135 were within 20% of the reference diameter. RGB alone produced 156 matches with only 16 within 20% using the small indoor depth model. These are individual asset checks. Multiple supports, occlusion and misleading scale remain important limitations.
 
 To reproduce, put the original BOP zip files (`hope_val_realsense.zip` and `hope_models.zip` or the YCB-V pair below) in `build/real`. Use the `vision,camera,mesh,physics,render` extras for the complete check. Use separate output folders for each run.
 

@@ -30,15 +30,8 @@ def detector_options(cmd):
     cmd.add_argument("--sam-dir", type=Path)
 
 
-def register(commands):
-    cmd = commands.add_parser("scene", help="Build a Z-up scene with reusable GGG objects")
-    cmd.add_argument("image", type=Path)
-    cmd.add_argument(
-        "--record", action="store_true", help="Keep the source photo and aligned masks for reuse"
-    )
-    cmd.add_argument("--output", "-o", type=Path, required=True)
+def photo_options(cmd):
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
-    detector_options(cmd)
     cmd.add_argument("--materials", action="store_true")
     cmd.add_argument("--depth", type=Path, help="Aligned sensor depth .npy or 16-bit PNG")
     cmd.add_argument("--depth-scale", type=float, help="Metres per sensor unit")
@@ -58,6 +51,35 @@ def register(commands):
         help="Measured axial depth in metres at a pixel, repeatable",
     )
     cmd.add_argument(
+        "--mesh",
+        action="store_true",
+        help="Reconstruct unknown objects as textured meshes with GGG contact shapes",
+    )
+    cmd.add_argument(
+        "--scan-all",
+        action="store_true",
+        help="Fit textured meshes even for recognized labels. Explicit reference overrides still win",
+    )
+    cmd.add_argument(
+        "--resolution", type=int, help="Mesh voxels along the longest axis, 16–160 (default 48)"
+    )
+
+
+def register(commands):
+    cmd = commands.add_parser("scene", help="Build a Z-up scene with reusable GGG objects")
+    cmd.add_argument("image", type=Path)
+    cmd.add_argument(
+        "--record", action="store_true", help="Keep the source photo and aligned masks for reuse"
+    )
+    cmd.add_argument("--output", "-o", type=Path, required=True)
+    photo_options(cmd)
+    detector_options(cmd)
+    cmd.add_argument(
+        "--allow-unanchored",
+        action="store_true",
+        help="Retain individual assets if support fitting fails. No scene physics without a ground frame",
+    )
+    cmd.add_argument(
         "--tabletop",
         action="store_true",
         help="Keep objects resting on a table, use its top as Z=0",
@@ -69,14 +91,6 @@ def register(commands):
         "--joint",
         action="store_true",
         help="Also try simultaneous horizontal repairs with --refine",
-    )
-    cmd.add_argument(
-        "--mesh",
-        action="store_true",
-        help="Reconstruct unknown objects as textured meshes with GGG contact shapes",
-    )
-    cmd.add_argument(
-        "--resolution", type=int, help="Mesh voxels along the longest axis, 16–160 (default 48)"
     )
     cmd.add_argument("--snap", type=float, default=0.03)
     cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
@@ -128,6 +142,10 @@ def run(
     joint=False,
     **options,
 ):
+    if options.get("scan_all"):
+        options["mesh"] = True
+        if clip or (clip_dir and not materials):
+            raise ValueError("Choose --scan-all or CLIP template recognition")
     if materials and not options.get("mesh"):
         raise ValueError("Use --materials with --mesh")
     if options.get("resolution") is None:

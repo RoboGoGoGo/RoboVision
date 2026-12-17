@@ -37,6 +37,36 @@ def _convert(command, output, options):
     }
     if command != "demonstration":
         detector["depth_dir"] = options.pop("depth_dir")
+    photo = {}
+    extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+    if command == "asset":
+        photo = {
+            key: options.pop(key)
+            for key in (
+                "mesh",
+                "scan_all",
+                "materials",
+                "resolution",
+                "depth",
+                "depth_scale",
+                "intrinsics",
+                "up",
+                "height",
+                "plane_mask",
+                "anchors",
+                "instances",
+            )
+        }
+        if any(val is not None and val is not False for val in photo.values()):
+            if any(not p.is_file() or p.suffix.lower() not in extensions for p in sources):
+                raise ValueError("Raw photo options require image inputs")
+            if len(sources) > 1 and any(
+                photo[k] is not None for k in ("depth", "anchors", "instances", "plane_mask")
+            ):
+                raise ValueError("Use one photo per depth image, mask or set of anchors")
+        if detector["backend"] is None:
+            detector["backend"] = "maskrcnn" if photo["instances"] else "hybrid"
+        photo["allow_unanchored"] = True
     if output.exists():
         raise ValueError("Use a new output path")
     if keep and (
@@ -54,10 +84,10 @@ def _convert(command, output, options):
             dest = keep or Path(folder) / str(index)
             if path.suffix.lower() == ".json":
                 export_mechanism(path, dest, record=True)
-            elif path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}:
+            elif path.suffix.lower() in extensions:
                 if command == "demonstration":
                     raise ValueError("Supply video for a demonstration")
-                scene_cli.run(path, dest, record=True, **detector)
+                scene_cli.run(path, dest, record=True, **detector, **photo)
             elif command == "demonstration":
                 action.record_actions(path, dest, **detector)
             else:
@@ -80,6 +110,7 @@ def main(argv=None):
     )
     asset.add_argument("recordings", nargs="+", type=Path)
     asset.add_argument("--select", help="One track name")
+    scene_cli.photo_options(asset.add_argument_group("Raw photo options"))
     asset.add_argument("-o", "--output", type=Path, required=True)
     scenario = commands.add_parser(
         "scenario", help="Export placements and task goals from a recording"
@@ -102,6 +133,7 @@ def main(argv=None):
         cmd.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="For raw input")
         scene_cli.detector_options(cmd)
         cmd.set_defaults(backend="hybrid")
+    asset.set_defaults(backend=None)
     for cmd in (asset, scenario):
         cmd.add_argument("--depth-dir", type=Path, help="Local indoor model for raw inputs")
     graph = commands.add_parser("graph", help="Build a time-indexed scene graph from a recording")

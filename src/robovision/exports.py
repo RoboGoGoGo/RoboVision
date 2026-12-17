@@ -225,6 +225,10 @@ def export_scenario(recording, output, *, steps=0, graph=None):
                 doc["validation"] = {"steps": steps, "rest_q": float(q), "ok": abs(q) < 1e-5}
         else:
             scene = take.scene()
+            if scene.evidence.get("unanchored"):
+                raise ValueError(
+                    "Asset-only recording has no support frame. Supply up and camera height for a scenario"
+                )
             scene._write(root)
             nodes = scene.nodes
             doc["validation"] = validate(scene, steps=steps)

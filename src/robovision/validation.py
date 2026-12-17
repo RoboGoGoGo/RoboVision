@@ -105,6 +105,13 @@ def validate(scene, *, tolerance=0.003, steps=0):
     """Return review findings. Conservative oriented boxes approximate round parts."""
     if not 0 <= tolerance < np.inf or type(steps) is not int or steps < 0:
         raise ValueError("Use a nonnegative tolerance and integer step count")
+    if scene.evidence.get("unanchored"):
+        return {
+            "ok": False,
+            "issues": [{"kind": "unanchored"}],
+            "simulation": {"status": "missing_support", "steps": 0},
+            "tolerance_m": tolerance,
+        }
     places = {p.name: p for p in scene.places}
     shapes = {n: _shapes(p) for n, p in places.items()}
     if any(not s for s in shapes.values()):

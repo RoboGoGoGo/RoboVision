@@ -88,10 +88,14 @@ def _points(u, v, z, k):
     return np.stack(np.broadcast_arrays((u - cx) * z / fx, (v - cy) * z / fy, z), axis=-1)
 
 
+class MissingSupport(ValueError):
+    """No reliable ground plane could be estimated from an otherwise valid depth image."""
+
+
 def _plane(points):
     """Robust dominant plane below the camera, excluding near-vertical walls."""
     if len(points) < 64:
-        raise ValueError("Insufficient depth to estimate support. Supply up and camera height")
+        raise MissingSupport("Insufficient depth to estimate support. Supply up and camera height")
     rng = np.random.default_rng(0)
     p = points[rng.choice(len(points), min(len(points), 5000), replace=False)]
     a, b, c = p[rng.integers(0, len(p), (3, 480))]
@@ -101,13 +105,13 @@ def _plane(points):
     height = -(a * normals).sum(axis=1)
     valid = (height > 0.01) & (normals[:, 1] < -0.22) & (normals[:, 2] < 0.12)
     if not valid.any():
-        raise ValueError("No horizontal support found. Supply up and camera height")
+        raise MissingSupport("No horizontal support found. Supply up and camera height")
     normals, height = normals[valid], height[valid]
     tolerance = max(0.004, 0.012 * np.median(p[:, 2]))
     residual = np.abs(normals @ p.T + height[:, None])
     mask = residual[(residual < tolerance).sum(axis=1).argmax()] < tolerance
     if mask.mean() < 0.18:
-        raise ValueError("No dominant support. Supply up and camera height or a plane mask")
+        raise MissingSupport("No dominant support. Supply up and camera height or a plane mask")
     inliers = p[mask]
     center = inliers.mean(axis=0)
     _, singular, vectors = np.linalg.svd(inliers - center, full_matrices=False)
@@ -115,7 +119,7 @@ def _plane(points):
     if n[1] > 0:
         n = -n
     if singular[1] < 1e-6 or singular[2] > 0.35 * singular[1] or n[1] > -0.18 or -n @ center <= 0:
-        raise ValueError("Ambiguous support geometry")
+        raise MissingSupport("Ambiguous support geometry")
     return tuple(n.tolist()), float(-n @ center), float(mask.mean())
 
 
@@ -221,6 +225,7 @@ def calibrate(
     plane_mask=None,
     monocular=False,
     anchors=None,
+    allow_unanchored=False,
 ):
     """Return camera, aligned depth in metres and evidence. Scale only predicted depth."""
     im = _read(image)
@@ -258,7 +263,19 @@ def calibrate(
         v, u = np.nonzero(valid)
         points = _points(u, v, d[v, u], k)
         if up is None:
-            up, estimated, fraction = _plane(points)
+            try:
+                up, estimated, fraction = _plane(points)
+            except MissingSupport:
+                if not allow_unanchored or height is not None:
+                    raise
+                # The offset only positions the camera coordinate frame. It does not
+                # measure the ground. Keep camera-space points and skip support fitting.
+                evidence.update(up="image_vertical", height="arbitrary_origin", unanchored=True)
+                return (
+                    Camera(k, (0, -1, 0), float(np.median(d[np.isfinite(d) & (d > 0)]))),
+                    d,
+                    evidence,
+                )
             evidence.update(up="support_plane", plane_inlier_fraction=fraction)
         else:
             normal = Camera(k, up, 1).up

@@ -201,3 +201,100 @@ def test_tabletop_uses_detected_surface_as_ground():
         rgb, depth=depth, instances=items[:2], tabletop=True, plane_mask=items[2].mask, **camera
     )
     assert manual.places == scene.places
+
+
+def test_clutter_without_a_support_keeps_individual_assets(tmp_path):
+    import roboassets as ra
+
+    rgb = np.full((160, 200, 3), 170, dtype=np.uint8)
+    d = np.full(rgb.shape[:2], 1.2)
+    mask = np.zeros(d.shape, dtype=bool)
+    mask[60:120, 50:140] = True
+    instances = [rv.Instance("block", 0.92, mask)]
+    # A flat front wall supplies no ground normal. Arbitrary height must not become a floor.
+    with pytest.raises(ValueError, match="support"):
+        rv.capture(rgb, instances=instances, depth=d, intrinsics=K)
+    with pytest.raises(ValueError, match="support"):
+        rv.capture(
+            rgb, instances=instances, depth=d, intrinsics=K, allow_unanchored=True, plane_mask=~mask
+        )
+    with pytest.raises(ValueError, match="positive depth"):
+        rv.capture(rgb, instances=instances, depth=d * 0, intrinsics=K, allow_unanchored=True)
+    take = tmp_path / "take"
+    lib = tmp_path / "assets"
+    Image.fromarray(rgb).save(tmp_path / "rgb.png")
+    Image.fromarray(mask).save(tmp_path / "object.png")
+    np.save(tmp_path / "d.npy", d)
+    (tmp_path / "instances.json").write_text(json.dumps([{"label": "block", "mask": "object.png"}]))
+    main(
+        [
+            "asset",
+            str(tmp_path / "rgb.png"),
+            "--instances",
+            str(tmp_path / "instances.json"),
+            "--depth",
+            str(tmp_path / "d.npy"),
+            "--intrinsics",
+            *map(str, K),
+            "--keep-recording",
+            str(take),
+            "-o",
+            str(lib),
+        ]
+    )
+    scene = rv.Recording.load(take).scene()
+    assert scene.evidence["unanchored"] and scene.evidence["height"] == "arbitrary_origin"
+    assert "support" not in scene.nodes[0].evidence
+    report = rv.validate(scene, steps=10)
+    assert not report["ok"] and report["simulation"]["steps"] == 0
+    with ra.ObservationLibrary(lib) as library:
+        (item,) = library
+        assert "unanchored" in item.data["evidence"]["warnings"]
+        assert item.asset == scene.nodes[0].place.asset
+    with pytest.raises(ValueError, match="support frame"):
+        rv.export_scenario(take, tmp_path / "room")
+    assert not (tmp_path / "room").exists()
+    with pytest.raises(SystemExit):
+        main(["asset", str(take), "--mesh", "-o", str(tmp_path / "bad")])
+
+
+def test_asset_mesh_direct_from_photo(tmp_path):
+    pytest.importorskip("trimesh")
+    pytest.importorskip("skimage")
+    from pathlib import Path
+
+    import roboassets as ra
+
+    desk = Path(__file__).resolve().parents[1] / "examples/images/desk"
+    lib = tmp_path / "library"
+    main(
+        [
+            "asset",
+            str(desk / "rgb.png"),
+            "--instances",
+            str(desk / "instances.json"),
+            "--depth",
+            str(desk / "depth.png"),
+            "--depth-scale",
+            "0.001",
+            "--intrinsics",
+            "697",
+            "697",
+            "479.5",
+            "319.5",
+            "--up",
+            "0",
+            "-.8",
+            "-.6",
+            "--camera-height",
+            "1.54",
+            "--scan-all",
+            "-o",
+            str(lib),
+        ]
+    )
+    with ra.ObservationLibrary(lib) as library:
+        skins = [item for item in library if item.visual() is not None]
+        assert skins
+        assert all(x.data["evidence"]["views"] == 1 for x in skins)
+        assert all("unanchored" not in x.data["evidence"]["warnings"] for x in library)
