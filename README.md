@@ -121,6 +121,28 @@ The fitter projects a local voxel grid into the source image, removes empty rays
 
 Only visible pixels supply color. The hidden side uses a median color, and the hidden volume is an estimate bounded by the fitted shape. A photo cannot establish wall thickness, openings on the far side, mass, moving links or friction. Check `scene.json` for the fraction of depth samples near the mesh, projected texture coverage and `assumed_hidden_surface`. Objects with too little evidence or a failed surface fit keep their box with a `mesh_fallback` reason. For more reliable hidden geometry use [registered views](#reconstruct-a-shape-outside-the-catalog).
 
+### How well does the shape survive a camera change?
+
+[The surface benchmark](examples/evaluate_surfaces.py) reconstructs 53 objects in the 12 middle YCB-V frames. All runs receive visible masks, camera intrinsics and the up direction. Each target is labeled `object` to bypass the catalog. The table reports median intersection over union (IoU) between the rendered silhouette and the full annotated object silhouette. Higher is better. The mesh column includes box fallbacks.
+
+| Depth input | Meshes built | Input view, box | Input view, mesh | Second view, box | Second view, mesh |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Predicted from RGB | 52/53 | 0.447 | 0.902 | 0.268 | 0.271 |
+| Predicted + sparse measurements | 52/53 | 0.447 | 0.896 | 0.358 | 0.573 |
+| Aligned sensor depth | 53/53 | 0.742 | 0.928 | 0.692 | **0.819** |
+
+Each recovered object is rendered in isolation at its estimated position. The second view is the eligible frame closest to 30° away, with at least 15° separation and at least half the object visible. Median separation was 29.7°. Annotated poses transfer the viewpoint for scoring only. No second-view pixels enter reconstruction. The sensor-depth mesh beat the box on 47 of 53 second views. With predicted depth alone a good front silhouette often hides a large position error. This check measures projected geometry and placement. It does not test recognition, color accuracy or contact reliability.
+
+At resolution 48 the sensor run used a median 9,440 triangles and 374,380 GLB bytes per object. Median capture time for an entire frame was 168 ms locally, including mesh construction and GLB encoding, excluding segmentation, disk access, scoring and rendering. Actual times vary by hardware. The [sparse calibration](#improve-scale-with-sparse-measurements) run samples the center and four quadrant centers.
+
+Use the [BOP test archive](#real-image-checks) and install `.[mesh,render,vision]`. Each command writes editable scenes and per-object measurements in `surfaces.json`.
+
+```bash
+python examples/evaluate_surfaces.py build/real build/sensor
+python examples/evaluate_surfaces.py build/real build/predicted --monocular --device cuda
+python examples/evaluate_surfaces.py build/real build/anchored --monocular --anchors --device cuda
+```
+
 ### Improve scale with sparse measurements
 
 If you have a few axial depth measurements, use `--anchor U V Z` once per pixel. Replace the examples with integer pixel coordinates measured from the upper left and camera-axis depth in metres. Avoid silhouettes and mixed-depth pixels. For a calibrated camera also pass `--intrinsics FX FY CX CY`.

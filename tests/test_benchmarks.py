@@ -22,3 +22,25 @@ def test_sparse_sampling_and_failure_accounting(monkeypatch):
     assert report["clean_after_refine"] == 1
     assert report["capture_ms_p50_p90"] == [250.0, 250.0]
     assert report["center_mm_p50_p90"] == [100.0, 100.0]
+
+
+def test_camera_transfer_uses_relative_pose(monkeypatch):
+    import pytest
+
+    import robovision as rv
+
+    pytest.importorskip("robographics")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    from evaluate_surfaces import target_camera
+
+    cam = rv.Camera((450, 460, 319.5, 239.5), (0, -0.8, -0.6), 0.98)
+    source = {"cam_R_m2c": np.eye(3).flatten(), "cam_t_m2c": [-80, 110, 720]}
+    b = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    target = {"cam_R_m2c": b.flatten(), "cam_t_m2c": [115, -20, 810]}
+    view = target_camera(cam, source, target, cam.intrinsics)
+    point = np.array([0.01, 0.04, 0.075])
+    world = cam.basis @ (point + [-0.080, 0.110, 0.720]) + [0, 0, 0.98]
+    forward = np.asarray(view.target) - view.eye
+    down = -np.asarray(view.up)
+    local = np.stack([np.cross(down, forward), down, forward]) @ (world - view.eye)
+    np.testing.assert_allclose(local, b @ point + [0.115, -0.020, 0.810], atol=1e-8)

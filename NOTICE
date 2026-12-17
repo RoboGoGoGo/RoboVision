@@ -22,3 +22,8 @@ https://huggingface.co/openai/clip-vit-base-patch32/tree/3d74acf9a28c67741b2f4f2
 
 Optional Depth Anything V2 Metric Indoor Small from the Depth Anything authors.
 Downloaded separately from https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf/tree/8078d68a9c75a972131914f6afd0c1723be0da7f .
+
+Optional text-guided segmentation uses Grounding DINO Tiny and SlimSAM.
+Checkpoints are downloaded separately from the following revisions.
+https://huggingface.co/IDEA-Research/grounding-dino-tiny/tree/a2bb814dd30d776dcf7e30523b00659f4f141c71
+https://huggingface.co/Zigeng/SlimSAM-uniform-77/tree/79c09c1ce6b4ae51f00634ed171d9b8e888f6911
