@@ -321,3 +321,50 @@ def test_marking_vs_raised_object_on_tilted_plane():
     assert not _unresolved(views(None), a, b)
     assert not _unresolved(views(depth), a, track("panel", host & ~patch))
     assert not _unresolved(views(depth), b, a)
+
+
+def test_native_rgb_revisits_use_depth_in_the_registered_frame(tmp_path):
+    path = tmp_path / "two-depths.avi"
+    writer = cv.VideoWriter(str(path), cv.VideoWriter_fourcc(*"MJPG"), 12, (512, 256))
+    if not writer.isOpened():
+        pytest.skip("MJPEG unavailable")
+    rng = np.random.default_rng(77)
+    tiles = rng.integers(30, 185, (2, 166, 138, 3), dtype=np.uint8)
+    for i in range(6):
+        image = np.full((256, 512, 3), 245, np.uint8)
+        for tile, x in zip(tiles, [20 + i * 16, 249 + i * 20], strict=True):
+            image[40:206, x : x + 138] = tile
+        writer.write(image)
+    writer.release()
+    calls = []
+
+    def depth(image):
+        calls.append(True)
+        z = np.ones(image.shape[:2])
+        z[:, 240:] = 0.8
+        return z * (1.7 + len(calls) * 0.11)
+
+    root = tmp_path / "guided"
+    rv.video_scene(
+        path,
+        root,
+        backend="components",
+        intrinsics=(400, 400, 255.5, 127.5),
+        baseline=16 / 400,
+        up=(0, -1, 0),
+        height=0.2,
+        tracking="revisit",
+        predictor=depth,
+        min_motion=0.02,
+        resolution=32,
+        record=True,
+        preview=None,
+    )
+    scene = rv.Scene.load(root)
+    assert len(calls) == 6 and len(scene.nodes) == 2
+    assert scene.evidence["scale_source"] == "baseline"
+    assert scene.evidence["tracking"] == "revisit" and scene.evidence["depth"] == "monocular"
+    assert min(d["samples"] for d in scene.evidence["depth_guidance"]) >= 12
+    for f in rv.Recording.load(root).data["frames"]:
+        z = np.load(root / f["depth_m"])
+        np.testing.assert_allclose([z[124, 150], z[124, 370]], [1.0, 0.8], atol=0.05)

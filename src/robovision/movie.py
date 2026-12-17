@@ -244,19 +244,45 @@ def _retry_contacts(initial, result, views, tracks, registration, options, budge
     return replace(alternate, evidence={**initial.evidence, "oriented_refit": sorted(active)})
 
 
-def _aligned(views, baseline, depth):
+def _aligned(views, baseline, depth, *, dense=False):
     # With unknown baseline the second selected view can be too close for
     # triangulation. Never silently change the pair a user measured.
     attempts = min(5, len(views)) if depth is not None else 2
     for second in range(1, attempts):
         sample = (views[0], *views[second:])
         try:
-            registration = register([k.frame for k in sample], baseline=baseline, scale_depth=depth)
+            registration = register(
+                [k.frame for k in sample],
+                baseline=baseline,
+                scale_depth=depth,
+                return_samples=dense,
+            )
             return sample, registration
         except ValueError:
             if second == attempts - 1:
                 raise
     raise ValueError("Need overlapping images")
+
+
+def _guided_views(views, samples, predictor, first_depth):
+    from .photogrammetry import _guided_depth
+
+    result = []
+    details = []
+    for i, (v, points) in enumerate(zip(views, samples, strict=True)):
+        f = v.frame
+        raw = (
+            first_depth
+            if i == 0 and first_depth is not None
+            else estimate_depth(predictor, f.rgb, f.intrinsics)
+        )
+        try:
+            z, stats = _guided_depth(raw, points)
+        except ValueError as error:
+            raise ValueError(f"Cannot align depth at video frame {v.index}: {error}") from error
+        result.append(replace(v, frame=replace(f, depth=z.astype(np.float32))))
+        details.append(stats)
+    return tuple(result), details
 
 
 def _sensor(views, folder, scale):
@@ -418,7 +444,8 @@ def video_scene(
         raise ValueError("Choose one baseline, sensor depth, depth anchors or measured distances")
     if sensor_dir is not None and registration == "colmap":
         raise ValueError("Use native registration with sensor depth")
-    predict = sensor_dir is None and (registration == "colmap" or baseline is None)
+    dense = tracking == "revisit" and sensor_dir is None and registration == "native"
+    predict = sensor_dir is None and (dense or registration == "colmap" or baseline is None)
     if not predict and any(x is not None for x in (depth_model, depth_dir, predictor)):
         raise ValueError("A depth model cannot be used with sensor depth or a native baseline")
     if predictor is not None and (depth_dir is not None or depth_model is not None):
@@ -459,7 +486,7 @@ def video_scene(
         predicted = None
         if sensor_dir is not None:
             views = _sensor(views, sensor_dir, depth_scale)
-        elif predict:
+        elif predict and baseline is None:
             frame = views[0].frame
             predicted = estimate_depth(predictor, frame.rgb, frame.intrinsics)
             evidence["depth_model"] = getattr(predictor, "backend", "custom")
@@ -469,10 +496,18 @@ def video_scene(
                 )
                 predicted = predicted * factor
                 evidence.update(depth_multiplier=factor, **reference)
-        views, alignment = _aligned(views, baseline, predicted)
+        views, alignment = _aligned(views, baseline, predicted, dense=dense)
+        if dense:
+            alignment, samples = alignment
+            views, stats = _guided_views(views, samples, predictor, predicted)
+            evidence.update(
+                depth="monocular",
+                depth_model=getattr(predictor, "backend", "custom"),
+                depth_guidance=stats,
+            )
         if anchors is not None or distances is not None:
             alignment = replace(alignment, scale_source=next(iter(reference)))
-        depth = predicted if predict else views[0].frame.depth
+        depth = views[0].frame.depth if dense or not predict else predicted
     # Release any locally loaded depth weights before allocating the detector.
     del predictor
     first = views[0].frame

@@ -271,16 +271,16 @@ def _revisits(j, signatures, features, landmarks, target):
     return found
 
 
-def register(frames, *, baseline=None, foreground=False, scale_depth=None):
-    """Register ordered views. RGB-only scale uses the first pair's camera spacing in metres."""
+def register(frames, *, baseline=None, foreground=False, scale_depth=None, return_samples=False):
+    """Register ordered views. Optionally also return sparse (u, v, axial depth) per frame."""
     cv = _cv()
     try:
-        return _register(frames, baseline, foreground, scale_depth)
+        return _register(frames, baseline, foreground, scale_depth, return_samples)
     except cv.error as exc:
         raise ValueError("OpenCV could not register the supplied views") from exc
 
 
-def _register(frames, baseline, foreground, scale_depth):
+def _register(frames, baseline, foreground, scale_depth, return_samples=False):
     frames = tuple(frames)
     if len(frames) < 2:
         raise ValueError("Supply at least two frames")
@@ -358,8 +358,28 @@ def _register(frames, baseline, foreground, scale_depth):
     poses, detail = refine_cameras(poses, frames, features, edges, baseline)
     if detail:
         stats[0]["bundle_adjustment"] = detail
-    return Registration(
+    result = Registration(
         tuple(poses),
         tuple(stats),
         "estimated" if scale_depth is not None else "depth" if metric else "baseline",
+    )
+
+    if not return_samples:
+        return result
+    # Re-triangulate after adjustment. Prefer the widest valid ray angle
+    # for each keypoint, so repeated matches cannot dominate a depth map.
+    samples = [np.zeros((len(xy), 2)) for xy, _ in features]
+    for i, j, a, b in edges:
+        if not len(a):
+            continue
+        xyz, valid, _, angle = _triangulate(
+            features[i][0][a], features[j][0][b], frames[i].k, frames[j].k, poses[i], poses[j]
+        )
+        for k, ids in ((i, a), (j, b)):
+            use = valid & (angle > samples[k][ids, 0])
+            depth = xyz[use] @ poses[k][2, :3] + poses[k][2, 3]
+            samples[k][ids[use]] = np.column_stack([angle[use], depth])
+    return result, tuple(
+        np.column_stack([xy, s[:, 1]])[s[:, 0] > 0]
+        for (xy, _), s in zip(features, samples, strict=True)
     )
