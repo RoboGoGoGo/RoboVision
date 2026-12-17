@@ -210,6 +210,20 @@ def reconstruct(
     return _surface(flat.reshape(shape), views, size, resolution, mass, density, friction, finish)
 
 
+def _base_color(views):
+    """Use independent view medians so one close or tinted frame cannot dominate."""
+    if len(views) < 3 or any(isinstance(v.projection, str) for v in views):
+        return tuple(np.median(views[0].rgb[views[0].mask], axis=0))
+    samples = []
+    for i in np.linspace(0, len(views) - 1, min(9, len(views)), dtype=int):
+        view = views[i]
+        valid = np.flatnonzero(view.mask)
+        if valid.size:
+            indices = valid[:: max(1, valid.size // 4096)]
+            samples.append(np.median(view.rgb.reshape(-1, 3)[indices], axis=0))
+    return tuple(np.median(samples, axis=0))
+
+
 def _surface(grid, views, size, resolution, mass, density, friction, finish):
     import trimesh
     from skimage.measure import marching_cubes
@@ -253,7 +267,7 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish):
             raise SurfaceError("Undefined surface normal at this resolution")
         corrected[missing] = gradient / length
         mesh.vertex_normals = corrected
-    color = tuple(np.median(views[0].rgb[views[0].mask], axis=0))
+    color = _base_color(views)
     if finish not in FINISHES:
         raise ValueError("Unknown finish preset")
     preset = finish

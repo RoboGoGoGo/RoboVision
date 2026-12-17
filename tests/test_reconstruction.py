@@ -184,3 +184,31 @@ def test_shared_exposure_excludes_clipped_pixels():
     assert gains[0] > 1 and gains[1] < 1
     assert gains[0] * 80 == pytest.approx(gains[1] * 120)
     np.testing.assert_allclose(_gains([a, np.zeros_like(b)]), 1)
+
+
+def test_color_balance_needs_consistent_shared_surface():
+    from robovision.visibility import _balance
+
+    base = np.random.default_rng(15).integers(55, 185, (256, 3))
+    tinted = base * [1.09, 0.94, 1.0]
+    gains = _balance([base, base, tinted])
+    np.testing.assert_allclose(gains[:2], 1)
+    corrected = tinted * gains[2]
+    assert np.mean(abs(corrected - base)) < 0.25 * np.mean(abs(tinted - base))
+    np.testing.assert_allclose(_balance([base, base, tinted * 0]), 1)
+    tinted[1::2] = base[1::2]
+    np.testing.assert_allclose(_balance([base, base, tinted]), 1)
+
+
+def test_multiview_finish_rejects_first_frame_color_cast():
+    from robovision.reconstruction import _base_color
+
+    projection = np.array([[200, 0, 31, 0], [0, 200, 31, 0], [0, 0, 1, 0]])
+    mask = np.zeros((64, 64), bool)
+    mask[16:48, 16:48] = True
+    views = []
+    for color in [(220, 150, 150), (125, 90, 90), (125, 90, 90)]:
+        image = np.full((64, 64, 3), 255, np.uint8)
+        image[mask] = color
+        views.append(rv.View(image, mask, projection))
+    assert _base_color(views) == (125, 90, 90)

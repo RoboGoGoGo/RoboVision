@@ -51,7 +51,7 @@ def bake(scan, *, stats=None):
     finish = scan.asset.parts[0].finish
     atlas = np.full((width, width, 3), finish.rgb, np.uint8)
     device = (scan.fusion or {}).get("device", "cpu")
-    owner, gains, backend = select(scan, device)
+    owner, gains, backend, balance = select(scan, device, color=True)
     uv = np.full((len(owner), 3, 2), [(count % cols + 0.5) / cols, (count // cols + 0.5) / cols])
     for i, view in enumerate(scan.views):
         use = owner == i
@@ -59,9 +59,13 @@ def bake(scan, *, stats=None):
             continue
         matrix = view.matrix(scan.size)
         patch, corner, extent = _tile(view, edge)
-        if gains[i] != 1.0:
-            lut = np.rint(np.arange(256) * gains[i]).clip(0, 255).astype(np.uint8)
-            patch = lut[patch]
+        if gains[i] != 1.0 or np.any(balance[i] != 1):
+            lut = (
+                np.rint(np.arange(256)[:, None] * gains[i] * balance[i])
+                .clip(0, 255)
+                .astype(np.uint8)
+            )
+            patch = lut[patch, np.arange(3)]
         offset = np.array([i % cols, i // cols]) * edge
         x, y = offset
         atlas[y : y + edge, x : x + edge] = patch
@@ -90,6 +94,7 @@ def bake(scan, *, stats=None):
         stats.update(
             visibility_device=backend,
             exposure_gains=gains.tolist(),
+            color_gains=balance.tolist(),
             extended_area_fraction=float(mesh.area_faces[filled].sum() / mesh.area),
         )
     # Share vertices inside each camera patch but split at camera transitions.

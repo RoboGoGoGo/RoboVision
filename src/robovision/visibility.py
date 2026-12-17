@@ -95,7 +95,38 @@ def _gains(samples):
     return np.array(gains)
 
 
-def select(scan, device):
+def _balance(samples):
+    """Bound channel corrections and require improvement on held-out shared faces."""
+    values = np.stack(samples).astype(float)
+    valid = (values.min(2) > 12) & (values.max(2) < 242)
+    shared = valid.sum(0) >= 2
+    balance = np.ones((len(samples), 3))
+    if shared.sum() < 96:
+        return balance
+    good = valid[:, shared]
+    colors = values[:, shared]
+    log = np.log(np.maximum(colors, 1))
+    chroma = log - log.mean(2, keepdims=True)
+    target = np.nanmedian(np.where(good[:, :, None], chroma, np.nan), axis=0)
+    for i, seen in enumerate(good):
+        if seen.sum() < 96:
+            continue
+        delta = (target - chroma[i])[seen]
+        train = np.median(delta[::2], axis=0)
+        shift = np.clip(train - train.mean(), -0.12, 0.12)
+        test = delta[1::2]
+        before = np.median(np.linalg.norm(test, axis=1))
+        after = np.median(np.linalg.norm(test - shift, axis=1))
+        if before > 0.025 and after < 0.75 * before:
+            # Keep the luminance scale already chosen by the exposure fit.
+            gain = np.exp(shift)
+            channel_mean = colors[i, seen][::2].mean(0) * [0.299, 0.587, 0.114]
+            gain *= channel_mean.sum() / (gain @ channel_mean)
+            balance[i] = np.clip(gain, 0.88, 1.14)
+    return balance
+
+
+def select(scan, device, *, color=False):
     mesh = scan.mesh
     views = scan.views
     matrices = np.stack([view.matrix(scan.size) for view in views])
@@ -114,12 +145,16 @@ def select(scan, device):
     best = np.full(len(centers), 0.08)
     owner = np.full(len(centers), len(views))
     samples = []
+    colors = []
     stride = max(1, len(centers) // 4096)
     # Prefer neighboring triangles from the same camera, without blending the
     # high-frequency source pixels that carry lettering and small markings.
     a, b = mesh.face_adjacency.T
     for i, (score, pixel) in enumerate(results):
-        luminance = views[i].rgb.reshape(-1, 3)[pixel[::stride]] @ np.array([0.299, 0.587, 0.114])
+        rgb = views[i].rgb.reshape(-1, 3)[pixel[::stride]]
+        if color:
+            colors.append(np.where((score[::stride] > 0.35)[:, None], rgb, 0))
+        luminance = rgb @ np.array([0.299, 0.587, 0.114])
         samples.append(np.where(score[::stride] > 0.35, luminance, 0))
         neighbor = np.bincount(a, weights=score[b], minlength=len(centers))
         neighbor += np.bincount(b, weights=score[a], minlength=len(centers))
@@ -132,4 +167,10 @@ def select(scan, device):
         if any(isinstance(v.projection, str) for v in views)
         else _gains(samples)
     )
-    return owner, gains, "cuda" if gpu else "cpu"
+    backend = "cuda" if gpu else "cpu"
+    if color:
+        balance = np.ones((len(views), 3))
+        if len(views) > 1 and all(not isinstance(v.projection, str) for v in views):
+            balance = _balance(colors)
+        return owner, gains, backend, balance
+    return owner, gains, backend
