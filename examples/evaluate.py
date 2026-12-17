@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--encoder", choices=("shape", "mobilenet"), default="shape")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--background", help="Replace alpha with a solid CSS color")
+    parser.add_argument("--paired", action="store_true", help="Fuse both held-out views per design")
     args = parser.parse_args()
     matcher = Matcher(args.encoder, device=args.device)
     paths = sorted((args.directory / "test").glob("*/*.png"))
@@ -33,22 +34,33 @@ def main():
     }:
         raise ValueError("Render all test identities first")
     top1 = top5 = failed = 0
-    for i in range(0, len(paths), 32):
+    count = len(matcher.names) if args.paired else len(paths)
+    size = len(TEST) if args.paired else 32
+    for i in range(0, len(paths), size):
         batch = []
         labels = []
-        for path in paths[i : i + 32]:
+        for path in paths[i : i + size]:
             try:
                 batch.append(subject(path, args.background))
             except ValueError:
                 failed += 1
                 continue
             labels.append(path.parent.name)
-        for label, hits in zip(labels, matcher.rank_batch(batch), strict=True):
+        if args.paired:
+            if len(batch) != len(TEST):
+                continue
+            if len(set(labels)) != 1:
+                raise ValueError("Paired views must show the same identity")
+            labels = labels[:1]
+            rankings = [matcher.rank_views(batch)]
+        else:
+            rankings = matcher.rank_batch(batch)
+        for label, hits in zip(labels, rankings, strict=True):
             top1 += hits[0].name == label
             top5 += any(h.name == label for h in hits)
     print(
-        f"{args.encoder} {args.background or 'alpha'}: {len(paths)} views, "
-        f"top-1 {top1} ({top1 / len(paths):.1%}), top-5 {top5} ({top5 / len(paths):.1%}), "
+        f"{args.encoder} {args.background or 'alpha'}: {len(paths)} views, {count} queries, "
+        f"top-1 {top1} ({top1 / count:.1%}), top-5 {top5} ({top5 / count:.1%}), "
         f"failed isolation {failed}",
         flush=True,
     )

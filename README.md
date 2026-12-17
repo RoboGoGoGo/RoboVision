@@ -1,6 +1,6 @@
 # RoboVision
 
-**Turn one object image into a 3D object a robot can interact with.** Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
+**Turn one or more views of an object into a 3D object a robot can interact with.** Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
 
 ![Four rendered inputs and one drawn silhouette above new camera views of the five exported GGG objects](docs/gallery.png)
 
@@ -55,6 +55,17 @@ The first MobileNet call downloads [TorchVision's pretrained weights](https://do
 | `--color '#315e83'` or `--color sample` | Override the design's tint or sample the median foreground RGB. Omit to preserve the catalog finish |
 
 A score measures similarity. It is **not a calibrated probability**. An unfamiliar item still has a nearest neighbor. The returned azimuth and elevation identify an indexed camera view and give only a coarse orientation cue. Review alternatives before accepting the top hit. A single photo cannot establish absolute size, hidden joints, mass, friction or internal electronics. A matched object inherits the design's simulation assumptions, including its physical parameters and any controls.
+
+## Combine views of the same object
+
+```bash
+robovision rank examples/images/fan.png --view examples/images/fan-side.png --limit 3
+robovision fit examples/images/fan.png --view examples/images/fan-side.png --accept-best -o fan.ggg
+```
+
+Repeat `--view` for more angles. Each image gets its own closest camera for every allowed design. RoboVision averages those scores **before** selecting the top designs. The output includes each observation under `views`. The main angles and sampled color refer to the first image. For explicit masks, use `--mask` for the first photo and one `--view-mask` per additional photo in order. Use equally clear views of the same subject. Repeated frames add weight to that viewpoint.
+
+In Python use `matcher.rank_views([front, side])` or `rv.fit(front, views=[side], matcher=matcher)`. Extra views may be pre-masked with `rv.isolate(image, mask)`. For different objects use `rank_batch`.
 
 ## Python and simulation
 
@@ -113,6 +124,8 @@ We used [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) to render 2,0
 | MobileNet + shape | Alpha | 454 / 522 (87.0%) | 506 / 522 (96.9%) |
 | MobileNet + shape | White background | 454 / 522 (87.0%) | 506 / 522 (96.9%) |
 
+**Two views per object.** Pairing the same 522 alpha images into 261 queries gave MobileNet 256/261 top 1 (98.1%) and 260/261 top 5 (99.6%). The shape matcher reached 125/261 (47.9%) and 187/261 (71.6%) respectively.
+
 This measures **synthetic viewpoint transfer for known designs**. The two background runs reuse the same image content. Real camera accuracy, unseen object categories, general 3D reconstruction and unknown-object rejection remain unmeasured. For example, the shape matcher ranks a power bank first for the foreshortened shirt in the gallery. MobileNet retrieves the shirt.
 
 ## Reproduce locally
@@ -126,6 +139,7 @@ python examples/build_index.py build/views src/robovision/data/references.npz
 python examples/evaluate.py build/views
 python examples/evaluate.py build/views --encoder mobilenet
 python examples/evaluate.py build/views --encoder mobilenet --background white
+python examples/evaluate.py build/views --encoder mobilenet --paired
 python examples/gallery.py build/gallery
 ```
 

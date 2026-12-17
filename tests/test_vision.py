@@ -180,3 +180,26 @@ def test_pretrained():
         "striped_tee",
         "custard_flan",
     ]
+
+
+def test_multi_view(matcher, tmp_path, capsys):
+    side = IMAGES / "fan-side.png"
+    with pytest.raises(ValueError, match="at least one"):
+        matcher.rank_views([])
+    assert matcher.rank_views([FAN]) == matcher.rank(FAN)
+    pair = matcher.rank_views([FAN, rv.isolate(side)], limit=1)[0]
+    assert pair.name == "cooling_fan"
+    assert len(pair.views) == 2
+    assert pair.score == pytest.approx(sum(view.score for view in pair.views) / 2)
+    assert pair.score == pytest.approx(matcher.rank_views([side, FAN])[0].score)
+    for path, view in zip((FAN, side), pair.views, strict=True):
+        assert view.score == pytest.approx(
+            matcher.rank(path, candidates=pair.name)[0].score, abs=2e-6
+        )
+    assert matcher.rank(FAN, views=[side], candidates="mug")[0].name == "mug"
+    dest = tmp_path / "fan.ggg"
+    main(["fit", str(FAN), "--view", str(side), "--accept-best", "-o", str(dest)])
+    assert ra.import_asset(dest).name == pair.name
+    assert len(json.loads(capsys.readouterr().out)["matches"][0]["views"]) == 2
+    with pytest.raises(SystemExit):
+        main(["rank", str(FAN), "--view-mask", str(side)])

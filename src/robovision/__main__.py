@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .convert import fit, revolve
+from .image import isolate
 from .search import Matcher
 
 
@@ -23,6 +24,20 @@ def main(argv=None):
         cmd.add_argument("image", type=Path)
         cmd.add_argument("--mask", type=Path, help="White object on black")
     for cmd in (rank, export):
+        cmd.add_argument(
+            "--view",
+            action="append",
+            type=Path,
+            default=[],
+            help="Another view of this object (repeatable)",
+        )
+        cmd.add_argument(
+            "--view-mask",
+            action="append",
+            type=Path,
+            default=[],
+            help="Supply one mask for each additional view, in order",
+        )
         cmd.add_argument("--encoder", choices=("shape", "mobilenet"), default="shape")
         cmd.add_argument("--device", default="cpu")
         cmd.add_argument("--query", default="")
@@ -52,12 +67,26 @@ def main(argv=None):
     output = options.pop("output", None)
     try:
         if output is not None and output.resolve() in {
-            p.resolve() for p in [options["image"], options["mask"]] if p
+            p.resolve()
+            for p in [
+                options["image"],
+                options["mask"],
+                *options.get("view", []),
+                *options.get("view_mask", []),
+            ]
+            if p
         }:
             raise ValueError("Choose an output different from your inputs")
         if command == "revolve":
             result = revolve(**options)
         else:
+            views = options.pop("view")
+            masks = options.pop("view_mask")
+            if masks and len(masks) != len(views):
+                raise ValueError("Provide one --view-mask per --view or omit all additional masks")
+            options["views"] = (
+                [isolate(v, m) for v, m in zip(views, masks, strict=True)] if masks else views
+            )
             matcher = Matcher(options.pop("encoder"), device=options.pop("device"))
             if command == "rank":
                 print(json.dumps([asdict(h) for h in matcher.rank(**options)], indent=2))

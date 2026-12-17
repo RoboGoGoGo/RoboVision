@@ -46,7 +46,16 @@ class Conversion:
 
 
 def fit(
-    image, *, mask=None, matcher=None, reference=None, height=None, color=None, limit=5, **filters
+    image,
+    *,
+    mask=None,
+    matcher=None,
+    reference=None,
+    height=None,
+    color=None,
+    views=(),
+    limit=5,
+    **filters,
 ):
     """Fit the first match, or explicitly choose an allowed reference. Height is world Z."""
     subject = isolate(image, mask)
@@ -56,7 +65,7 @@ def fit(
         if reference not in allowed:
             raise ValueError("Reference is unknown or excluded by the filters")
         filters = {"candidates": allowed}
-    hits = matcher.rank_batch([subject], limit=limit, **filters)[0]
+    hits = matcher.rank_views([subject, *views], limit=limit, **filters)
     name = hits[0].name if reference is None else reference
     parameters = {"reference": name}
     if height is not None:
