@@ -3,7 +3,7 @@
 import numpy as np
 
 from .camera import Camera
-from .reconstruction import View, _surface
+from .reconstruction import SurfaceError, View, _surface
 from .registration import register
 
 
@@ -80,6 +80,7 @@ def _integrate(views, size, resolution, device, misses):
         prepared.append((p, array(view.mask), depth))
     count = int(np.prod(shape))
     flat = np.empty(count, bool)
+    protected = np.empty(count, bool)
     stride = 262144 if gpu else 65536
     scale = array(step.astype(np.float32))
     nx, ny, nz = map(int, shape)
@@ -119,7 +120,9 @@ def _integrate(views, size, resolution, device, misses):
         inside = (votes + hidden >= needed) & (votes >= min(2, needed)) & (free <= misses)
         inside &= (weight == 0) | (total >= -0.18 * weight)
         flat[start:stop] = inside.cpu().numpy() if gpu else inside
-    return flat.reshape(shape)
+        observed = (weight > 0) & inside
+        protected[start:stop] = observed.cpu().numpy() if gpu else observed
+    return flat.reshape(shape), protected.reshape(shape)
 
 
 def fuse(
@@ -129,6 +132,7 @@ def fuse(
     baseline=None,
     up=(0, -1, 0),
     foreground=False,
+    completion=False,
     resolution=64,
     device="cpu",
     max_misses=None,
@@ -176,10 +180,28 @@ def fuse(
         rotation = p[:3, :3] @ basis.T
         projection = frame.k @ np.column_stack((rotation, rotation @ low + p[:3, 3]))
         views.append(View(frame.rgb, frame.mask, projection, frame.depth))
-    grid = _integrate(views, size, resolution, device, max_misses)
+    grid, protected = _integrate(views, size, resolution, device, max_misses)
+    before = int(grid.sum())
     if mass is None and density is None and finish == "matte":
         density = 300.0
-    scan = _surface(grid, tuple(views), size, resolution, mass, density, friction, finish)
+    surface_args = (tuple(views), size, resolution, mass, density, friction, finish)
+    status = "off"
+    scan = None
+    if completion:
+        from .completion import complete
+
+        candidate = complete(grid, protected, device)
+        status = "fallback"
+        if candidate.sum() >= max(16, before * 0.15):
+            try:
+                scan = _surface(candidate, *surface_args)
+            except SurfaceError:
+                pass
+            else:
+                grid = candidate
+                status = "synthetic_v1"
+    if scan is None:
+        scan = _surface(grid, *surface_args)
     first = np.eye(4)
     first[:3, :3] = basis.T
     first[:3, 3] = basis.T @ (low + scan.origin)
@@ -187,6 +209,8 @@ def fuse(
         **alignment.report(),
         "first_camera_from_asset": first.tolist(),
         "device": device,
+        "completion": status,
+        "prior_removed_voxels": before - int(grid.sum()),
         "resolution": resolution,
         "max_misses": max_misses,
         "intrinsics": [list(f.intrinsics) for f in frames],
@@ -195,7 +219,7 @@ def fuse(
     return scan
 
 
-def fuse_manifest(path, *, device="cpu"):
+def fuse_manifest(path, *, device="cpu", completion=False):
     """Read one masked object from a relative-path view list without camera extrinsics."""
     import json
     from pathlib import Path
@@ -222,6 +246,7 @@ def fuse_manifest(path, *, device="cpu"):
         frames,
         device=device,
         baseline=doc.get("baseline_m"),
+        completion=completion,
         foreground=doc.get("foreground", False),
         up=doc.get("up", (0, -1, 0)),
         resolution=doc.get("resolution", 64),

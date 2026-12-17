@@ -65,3 +65,24 @@ def test_gpu_fusion():
     gpu = rv.fuse(frames, alignment=alignment, resolution=48, device="cuda")
     assert cpu.volume == pytest.approx(gpu.volume, rel=0.001)
     np.testing.assert_allclose(cpu.mesh.extents, gpu.mesh.extents, atol=0.001)
+
+
+def test_learned_hull_completion():
+    torch = pytest.importorskip("torch")
+    from robovision.completion import complete
+
+    device = os.getenv("ROBOVISION_DEVICE", "cpu")
+    if device == "cuda" and not torch.cuda.is_available():
+        pytest.skip("CUDA is unavailable")
+    grid = np.zeros((26, 34, 28), bool)
+    grid[2:22, 2:32, 3:23] = True
+    locked = np.zeros_like(grid)
+    locked[4:12, 8:23, 3:5] = True
+    refined = complete(grid, locked, device)
+    assert (refined <= grid).all() and refined[locked].all()
+    assert 0 < refined.sum() < grid.sum()
+    frames, alignment = sphere(False)
+    result = rv.fuse(frames, alignment=alignment, device=device, completion=True, resolution=48)
+    assert result.mesh.is_watertight
+    assert result.fusion["completion"] == "synthetic_v1"
+    assert result.fusion["prior_removed_voxels"] > 0

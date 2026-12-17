@@ -27,3 +27,7 @@ Optional text-guided segmentation uses Grounding DINO Tiny and SlimSAM.
 Checkpoints are downloaded separately from the following revisions.
 https://huggingface.co/IDEA-Research/grounding-dino-tiny/tree/a2bb814dd30d776dcf7e30523b00659f4f141c71
 https://huggingface.co/Zigeng/SlimSAM-uniform-77/tree/79c09c1ce6b4ae51f00634ed171d9b8e888f6911
+
+The optional occupancy model (src/robovision/data/completion.npz) was trained
+by the RoboVision project on generated geometry with examples/train_completion.py.
+No third-party photos, checkpoints or benchmark meshes were used for training.

@@ -459,6 +459,31 @@ The output contains `model.glb` with an embedded texture atlas, `model.ggg` with
 
 Add `--device cuda` with a CUDA build of PyTorch for GPU voxel integration. Registration, surface extraction and texture baking use the CPU. In Python use `scan = rv.fuse(frames, alignment=alignment, up=up)` to reuse registered poses across masks, or `rv.fuse(frames, baseline=0.12)` to estimate poses during fusion. Use `scan.node("part", (0, 0, 0))` to create a scene node with both geometry representations.
 
+### Experimental learned shape completion
+
+Use `--complete` or `completion=True` to infer which parts of the silhouette volume may belong to the object. The bundled model needs PyTorch. It scores a normalized 32³ grid, then removes unlikely material inside the visual hull while retaining voxels supported by nearby depth during that step. The subsequent surface extractor keeps the largest connected component. The prior cannot add material outside the initial volume, recover an unseen label or verify that a hole is functional.
+
+The [training script](examples/train_completion.py) generates boxes, curved solids, cylinders, rings, arches and other shapes, then projects them from several angles. The 189 KiB checkpoint was trained for 1,800 updates with 12 synthetic examples per update. On 256 additional samples from the same generator, mean voxel IoU was 0.492 for the input volume and 0.753 after completion. This measures a synthetic task. Reproduce the training run with `python examples/train_completion.py build/prior.npz --device cuda`. Training requires a CUDA device with bfloat16 support or `--device cpu`.
+
+### Real multi-view results
+
+The [fusion benchmark](examples/evaluate_fusion.py) uses the same 53 YCB-V targets and held-out cameras as the single-view check above. The median viewing angle relative to the first input is 29.7°. Each row shows median silhouette IoU in the held-out view. An overlap of 1 would mean identical projected silhouettes.
+
+| Inputs | One view from v0.6 | Multi-view geometry | With learned completion |
+| --- | ---: | ---: | ---: |
+| RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.577** | 0.569 |
+| RGB-D | 0.819 | 0.765 | **0.867** |
+
+Use `--complete` selectively. It improved 43 of 53 RGB-D fits, with two automatic fallbacks to the geometric result when too little volume remained. For RGB alone it reduced median accuracy slightly, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
+
+These are development measurements. We used the results to improve camera fitting and training. Each trial uses 8–10 visible masks of the same instance, calibrated intrinsics and an up direction. Annotated camera positions select input viewpoints and give the RGB run one baseline length. Registration itself estimates relative poses from the images and available depth. All evaluation frames are excluded from the inputs for that sequence. The score includes placement error and compares each object rendered alone to its full annotated silhouette. It does not measure autonomous detection or motion tracking.
+
+On the local RTX A6000 run, median per-object fusion with completion took 34 ms for RGB-D after registration. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
+
+```bash
+python examples/evaluate_fusion.py build/real build/fusion-results --device cuda
+```
+
 ## Register photographs automatically
 
 Install `.[camera]`. Take overlapping pictures of a stationary scene with some translation between exposures. Use rectified images. Supply each camera’s `(fx, fy, cx, cy)` in pixels when known. Without these, `Frame.capture` estimates intrinsics. Each pose maps a point in the **first camera** into the current camera, with X right, Y down and Z forward.

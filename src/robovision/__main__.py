@@ -65,6 +65,11 @@ def main(argv=None):
     fusion.add_argument("--output", "-o", type=Path, required=True)
     fusion.add_argument("--device", default="cpu")
     fusion.add_argument("--no-texture", action="store_true")
+    fusion.add_argument(
+        "--complete",
+        action="store_true",
+        help="Apply the learned shape prior to uncertain occupancy",
+    )
     scan = commands.add_parser(
         "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
     )
@@ -197,7 +202,9 @@ def main(argv=None):
 
             if output.exists():
                 raise ValueError("Use a new output directory")
-            scan = fuse_manifest(options["manifest"], device=options["device"])
+            scan = fuse_manifest(
+                options["manifest"], device=options["device"], completion=options["complete"]
+            )
             print(json.dumps(scan.save(output, texture=not options["no_texture"]), indent=2))
             return
         if command == "reconstruct":
