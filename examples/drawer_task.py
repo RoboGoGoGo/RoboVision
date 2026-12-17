@@ -43,7 +43,7 @@ def gantry():
     return load_urdf(ElementTree.fromstring("".join(links) + "</robot>"))
 
 
-def rollout(asset, link, record=None, *, mass=0.035, offset=0):
+def rollout(asset, link, record=None, *, mass=0.035, offset=0, log=None):
     """Use the simulated block position once after opening. Only the robot receives commands."""
     joint = next(j for j in asset.joints if j.name == link)
     if not 0.2 <= joint.travel <= 0.35 or not np.allclose(joint.axis, [0, -1, 0]):
@@ -88,6 +88,8 @@ def rollout(asset, link, record=None, *, mass=0.035, offset=0):
     d = np.array([62, 58, 48, 16, 16])
     gravity = np.array([0, 0, 9.81 * 0.3, 0, 0])
     tick = 0
+    if log:
+        log(places, world, state, None)
 
     def move(label, seconds, x, y, z, close=0):
         nonlocal state, start, tick
@@ -97,7 +99,10 @@ def rollout(asset, link, record=None, *, mass=0.035, offset=0):
             t = (i + 1) / steps
             desired = start + (target - start) * (3 - 2 * t) * t * t
             effort = k * (desired - state["arm.q"]) - d * state["arm.v"] + gravity
-            state = world.step({"arm.effort": np.clip(effort, -robot.effort, robot.effort)})
+            command = np.clip(effort, -robot.effort, robot.effort)
+            state = world.step({"arm.effort": command})
+            if log:
+                log(places, world, state, command)
             tick += 1
             if record and tick % 10 == 0:
                 record(places, world, state, label)
@@ -154,7 +159,8 @@ class Frames:
         self.directory = directory
         self.link = link
         self.index = 0
-        directory.mkdir(parents=True)
+        if directory is not None:
+            directory.mkdir(parents=True)
 
     def setup(self, places):
         import robographics as rg
@@ -202,10 +208,10 @@ class Frames:
             for y in (-0.006, 0.006):
                 attach(rg.sphere(0.005), rubber, (0, y, 0), side)
 
-    def __call__(self, places, world, state, label):
-        from PIL import Image, ImageDraw, ImageFont
+    def render(self, places, world, state):
+        from PIL import Image
 
-        if not self.index:
+        if not hasattr(self, "visuals"):
             self.setup(places)
         self.visuals.update(world, state)
         q = state["arm.q"]
@@ -213,7 +219,12 @@ class Frames:
             matrix[:3, 3] = q[:3] + offset
             if side:
                 matrix[0, 3] += side * (0.036 - q[3 if side < 0 else 4])
-        image = Image.fromarray(self.renderer.rgb(self.visuals.scene, self.camera))
+        return Image.fromarray(self.renderer.rgb(self.visuals.scene, self.camera))
+
+    def __call__(self, places, world, state, label):
+        from PIL import ImageDraw, ImageFont
+
+        image = self.render(places, world, state)
         draw = ImageDraw.Draw(image)
 
         def font(size):
