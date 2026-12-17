@@ -26,11 +26,28 @@ def _projection(doc, bounds, normal, sign):
     return points[:, :2] / points[:, 2, None]
 
 
-def _region(stroke, quad):
+def _depth_support(stroke, doc, depth, normal, front, size):
+    """Reject flow leaking onto the background using closed-frame metric depth."""
+    rows, cols = np.nonzero(stroke.mask)
+    z = depth[rows, cols]
+    rays = np.linalg.solve(
+        np.asarray(doc["intrinsics"]), np.stack([cols, rows, np.ones_like(rows)])
+    )
+    pose = np.asarray(doc["world_from_camera"])
+    axial = (pose[normal, :3] @ rays) * z + pose[normal, 3]
+    valid = np.isfinite(z) & (z > 0) & (abs(axial - front) <= 0.2 * size)
+    if valid.sum() < 0.5 * len(z):
+        raise ValueError("Moving pixels disagree with depth on the opening face")
+    mask = np.zeros_like(stroke.mask)
+    mask[rows[valid], cols[valid]] = True
+    return mask
+
+
+def _region(stroke, quad, mask):
     """Robust bounds in a rectified face. Ignore thin optical flow tails."""
     cv = _cv()
     quad = quad.astype(np.float32)
-    h, w = stroke.mask.shape
+    h, w = mask.shape
     if (
         not np.isfinite(quad).all()
         or (quad < 0).any()
@@ -44,14 +61,12 @@ def _region(stroke, quad):
     size = 256
     target = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]]) * (size - 1)
     warp = cv.getPerspectiveTransform(quad, target)
-    rect = cv.warpPerspective(
-        stroke.mask.astype(np.uint8), warp, (size, size), flags=cv.INTER_NEAREST
-    )
+    rect = cv.warpPerspective(mask.astype(np.uint8), warp, (size, size), flags=cv.INTER_NEAREST)
     rows, cols = np.nonzero(rect)
-    face = np.zeros_like(stroke.mask, dtype=np.uint8)
+    face = np.zeros_like(mask, dtype=np.uint8)
     cv.fillConvexPoly(face, quad.round().astype(np.int32), 1)
-    overlap = stroke.mask & (face > 0)
-    if overlap.sum() < 64 or overlap.sum() < 0.55 * stroke.mask.sum() or len(rows) < 128:
+    overlap = mask & (face > 0)
+    if overlap.sum() < 64 or overlap.sum() < 0.55 * mask.sum() or len(rows) < 128:
         raise ValueError("Insufficient moving pixels on the opening face")
     lo, hi = np.percentile([cols, rows], [1, 99], axis=1).round().astype(int)
     if min(hi - lo) < 8:
@@ -76,7 +91,7 @@ def _region(stroke, quad):
     return low, high, iou, int(overlap.sum())
 
 
-def infer_panel(asset, stroke, doc, *, tray=False):
+def infer_panel(asset, stroke, doc, *, tray=False, depth=None):
     """Return cut bounds, optional clearance voids and evidence for one opening."""
     j = stroke.motion.joint
     hinge = j.pivot is not None
@@ -97,7 +112,10 @@ def infer_panel(asset, stroke, doc, *, tray=False):
     if not -0.000001 <= distance <= 0.2 * size[normal]:
         raise ValueError("Control is not on the expected opening face")
     quad = _projection(doc, extent, normal, sign)
-    low, high, iou, count = _region(stroke, quad)
+    mask = stroke.mask
+    if depth is not None:
+        mask = _depth_support(stroke, doc, depth, normal, extent[front, normal], size[normal])
+    low, high, iou, count = _region(stroke, quad, mask)
     cut = extent.copy()
     cut[:, side] = extent[0, side] + np.array([low, high]) * size[side]
     handle = np.asarray(j.handle)

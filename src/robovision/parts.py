@@ -422,7 +422,15 @@ def prepare_parts(
         else:
             if infer:
                 bounds_m, spec["voids_m"], data["inference"] = infer_panel(
-                    node.place.asset, measured, doc, tray=tray
+                    node.place.asset,
+                    measured,
+                    doc,
+                    tray=tray,
+                    depth=(
+                        np.load(path.parent / doc["depth"][0], allow_pickle=False)
+                        if "depth" in doc
+                        else None
+                    ),
                 )
             data["bounds_m"] = np.asarray(bounds_m).reshape(2, 3).tolist()
             if mass_kg is not None:

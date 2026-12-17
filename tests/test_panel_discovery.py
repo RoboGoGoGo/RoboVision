@@ -75,6 +75,8 @@ def test_depth_projection_without_face_corners():
     }
     n = apply(stroke(), doc)
     assert n.record == apply(stroke(), {"face_pixels": FACE}).record
+    with pytest.raises(ValueError, match="disagree with depth"):
+        infer_panel(fixture().place.asset, stroke(), doc, depth=np.full((240, 240), 1.4))
     doc["world_from_camera"][1][3] = 1.15
     with pytest.raises(ValueError, match="cannot see"):
         apply(stroke(), doc)
@@ -99,3 +101,57 @@ def test_reject_unsupported():
     s.mask[30:70, 30:70] = True
     with pytest.raises(ValueError, match="handle"):
         apply(s, {"face_pixels": FACE})
+
+
+def test_calibrated_depth_video_without_marks(tmp_path):
+    """Pinhole projection of an approaching textured panel seen from off axis."""
+    import json
+
+    import cv2
+
+    from robovision.__main__ import main
+    from robovision.recording import Writer, entities_for
+
+    take = tmp_path / "take"
+    scene = rv.Scene(rv.Camera((400, 400, 490, 150), (0, -1, 0), 1), (fixture(),))
+    scene.save(take)
+    writer = Writer(take, "photo")
+    writer.frame(0, np.zeros((300, 420, 3), np.uint8))
+    writer.finish(entities=entities_for(scene, []))
+    rng = np.random.default_rng(21)
+    background = rng.integers(20, 90, (300, 420), np.uint8)
+    panel = rng.integers(100, 240, (72, 112), np.uint8)
+    video = tmp_path / "slide.avi"
+    stream = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 15, (420, 300))
+    if not stream.isOpened():
+        pytest.skip("Need MJPEG support")
+    names = []
+    for i, z in enumerate(np.linspace(1, 0.82, 21)):
+        image = background.copy()
+        depth = np.full(image.shape, 1.2, dtype=np.float32)
+        # Panel spans x=[-.14,.14] and z=[.18,.36] in object coordinates.
+        x, y = round(490 - 400 * 0.84 / z), round(150 - 400 * 0.16 / z)
+        w, h = round(112 / z), round(72 / z)
+        image[y : y + h, x : x + w] = cv2.resize(panel, (w, h))
+        depth[y : y + h, x : x + w] = z
+        names.append(f"{i}.npy")
+        np.save(tmp_path / names[-1], depth)
+        stream.write(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR))
+    stream.release()
+    calibration = {
+        "video": video.name,
+        "depth": names,
+        "intrinsics": [[400, 0, 490], [0, 400, 150], [0, 0, 1]],
+        "world_from_camera": [[1, 0, 0, 0.7], [0, 0, 1, -1.15], [0, -1, 0, 0.2], [0, 0, 0, 1]],
+        "tolerance_m": 0.006,
+    }
+    path = tmp_path / "opening.json"
+    path.write_text(json.dumps(calibration))
+    plan = tmp_path / "parts.json"
+    main(["parts", str(take), "--stroke", str(path), "--infer-panel", "--tray", "-o", str(plan)])
+    n = rv.functionalize(scene, plan).nodes[0]
+    report = n.evidence["functional"]["motion"]["panel"]
+    assert report["inference"]["projection"] == "depth"
+    assert n.place.asset.joints[0].travel == pytest.approx(0.18, abs=0.005)
+    actual = np.asarray(report["bounds_m"])[:, [0, 2]]
+    np.testing.assert_allclose(actual, [[-0.14, 0.18], [0.14, 0.36]], atol=0.012)
