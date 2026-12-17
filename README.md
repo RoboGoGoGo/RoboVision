@@ -63,6 +63,17 @@ Review the mask list before fitting. Each entry supplies a `label`, a full-frame
 
 The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
 
+### What works on complete photographs?
+
+[The scene benchmark](examples/evaluate_scene.py) uses the earliest available BOP test frame from each of 12 YCB-V scenes and 52 targets at least half visible. A target matches a node by one-to-one mask overlap of at least 0.50, irrespective of predicted class. Center error compares the recovered box center with the annotated model origin in camera coordinates. These can differ even for a good visible surface fit.
+
+| Input | Matched targets | Median center error | 90th percentile | Scenes without geometric findings |
+| --- | ---: | ---: | ---: | ---: |
+| RGB only, automatic detection and CLIP fallback | 29/52 | 149 mm | 305 mm | 3/12 |
+| Sensor depth, supplied masks, intrinsics and up, box proxies | 52/52 supplied | 14 mm | 39 mm | 1/12 |
+
+These are development measurements. The supplied masks remove detection from the second check. Errors cover matched targets only. Fewer detections can hide placement problems. A scene without findings can still be incomplete. Reproduce with `python examples/evaluate_scene.py build/real build/scene-check --device cuda` after installing the vision and camera extras and downloading the [BOP test archive](#real-image-checks). The output includes both sets of editable scenes and per-frame errors.
+
 ## Extract objects from a cluttered image
 
 ```bash
