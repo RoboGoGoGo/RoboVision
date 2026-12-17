@@ -236,6 +236,41 @@ def _estimate_scale(uv, xyz, depth):
     }
 
 
+def _signature(frame):
+    cv = _cv()
+    small = cv.resize(frame.rgb, (20, 15), interpolation=cv.INTER_AREA).astype(float)
+    small -= small.mean(axis=(0, 1))
+    return small.ravel() / max(1, np.linalg.norm(small))
+
+
+def _revisits(j, signatures, features, landmarks, target):
+    # Retrieve two distant views cheaply, then require a geometrically
+    # consistent set of existing 3D points before adding a loop constraint.
+    if j < 7:
+        return {}
+    scores = np.asarray(signatures[: j - 5]) @ signatures[j]
+    found = {}
+    for i in np.argsort(-scores)[:2]:
+        i = int(i)
+        if scores[i] < 0.15:
+            continue
+        a, b = _matches(features[i], features[j])
+        xyz = landmarks[i][a]
+        ok = np.isfinite(xyz).all(axis=1)
+        if ok.sum() < 20:
+            continue
+        check = _pnp(xyz[ok], features[j][0][b[ok]], target.k)
+        if check is None:
+            continue
+        pose, _ = check
+        q = (xyz @ pose[:3, :3].T + pose[:3, 3]) @ target.k.T
+        uv = q[:, :2] / np.maximum(q[:, 2:], 1e-8)
+        keep = (q[:, 2] > 0) & (np.linalg.norm(uv - features[j][0][b], axis=1) < 2.5)
+        if keep.sum() >= max(20, 0.45 * len(a)):
+            found[i] = a[keep], b[keep]
+    return found
+
+
 def register(frames, *, baseline=None, foreground=False, scale_depth=None):
     """Register ordered views. RGB-only scale uses the first pair's camera spacing in metres."""
     cv = _cv()
@@ -261,6 +296,7 @@ def _register(frames, baseline, foreground, scale_depth):
         raise ValueError("Use depth or a baseline for scale")
     if not metric and (baseline is None or not 0 < baseline < np.inf):
         raise ValueError("RGB frames need a positive first-pair baseline in metres")
+    signatures = [_signature(f) for f in frames]
     features = [_features(f, foreground) for f in frames]
     landmarks = [np.full((len(p), 3), np.nan) for p, _ in features]
     poses = [np.eye(4)]
@@ -273,7 +309,10 @@ def _register(frames, baseline, foreground, scale_depth):
         # Retain the first view as an anchor as well as the most recent keyframes.
         refs = sorted({0, *range(max(0, j - 3), j)}, reverse=True)
         matches = {i: _matches(features[i], features[j]) for i in refs}
-        edges.extend((i, j, a, b) for i, (a, b) in matches.items())
+        loops = _revisits(j, signatures, features, landmarks, target)
+        matches.update(loops)
+        refs = list(dict.fromkeys([*loops, *refs]))
+        edges.extend((i, j, *matches[i]) for i in refs)
         if j == 1 and not metric:
             a, b = matches[0]
             pose, xyz, ok, report = _bootstrap(
@@ -299,6 +338,8 @@ def _register(frames, baseline, foreground, scale_depth):
                     f"Frame {j} could not be registered. Include a closer intermediate view"
                 )
             pose, report = solution
+        if loops:
+            report["loop_views"] = list(loops)
         poses.append(pose)
         stats.append(report)
         if target.depth is not None:

@@ -102,3 +102,17 @@ def test_first_frame_scale_estimate():
     frame = rv.Frame.capture(np.zeros((12, 12, 3), np.uint8), intrinsics=K)
     with pytest.raises(ValueError, match="unscaled"):
         rv.register([frame, frame], baseline=0.1, scale_depth=depth)
+
+
+def test_loop_and_adjustment_beyond_sixteen_views():
+    rgb = np.random.default_rng(8).integers(0, 256, (180, 240, 3), dtype=np.uint8)
+    frames = [
+        rv.Frame(np.roll(rgb, x, axis=1), K, depth=np.ones((180, 240)))
+        for x in [*range(0, 46, 5), *range(40, -1, -5)]
+    ]
+    result = rv.register(frames)
+    assert result.diagnostics[0]["bundle_adjustment"]["landmarks"] > 20
+    assert 0 in result.diagnostics[-1]["loop_views"]
+    assert 5 in result.diagnostics[13]["loop_views"]
+    np.testing.assert_allclose(result.poses[-1], np.eye(4), atol=0.003)
+    json.dumps(result.report(), allow_nan=False)

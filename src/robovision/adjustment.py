@@ -1,6 +1,7 @@
 """Robust joint refinement of sparse feature tracks and calibrated camera poses."""
 
 import numpy as np
+from scipy.sparse import bsr_matrix
 from scipy.spatial.transform import Rotation
 
 
@@ -58,9 +59,6 @@ def _project(poses, xyz, ids, views, uv, k, z):
 def refine_cameras(poses, frames, features, edges, baseline):
     """Use block elimination so the dense solve depends on cameras, not landmarks."""
     poses = np.stack(poses)
-    if len(poses) > 16:
-        # Longer streams retain incremental PnP poses without a dense global solve.
-        return poses, {"skipped": "more_than_16_cameras"}
     dataset = _tracks(edges, features, frames, poses)
     if dataset is None:
         return poses, None
@@ -76,6 +74,14 @@ def refine_cameras(poses, frames, features, edges, baseline):
     xyz = xyz[ids]
     ids = index
     n = len(poses) - 1
+
+    # One 3x6 block per observed landmark-camera pair. BSR keeps storage
+    # proportional to observations even on long trajectories with loop closures.
+    active = np.flatnonzero(views > 0)
+    active = active[np.argsort(ids[active], kind="stable")]
+    columns = views[active] - 1
+    ptr = np.r_[0, np.cumsum(np.bincount(ids[active], minlength=len(xyz)))]
+    shape = (3 * len(xyz), 6 * n)
 
     # Each camera has six increments. Keep the first camera fixed.
     def loss(e):
@@ -102,7 +108,7 @@ def refine_cameras(poses, frames, features, edges, baseline):
         at = ja.transpose(0, 2, 1)
         bt = jb.transpose(0, 2, 1)
         aa = np.zeros((len(xyz), 3, 3))
-        ab = np.zeros((len(xyz), 3, 6 * n))
+        blocks = at[active] @ jb[active]
         ag = np.zeros((len(xyz), 3, 1))
         bb = np.zeros((6 * n, 6 * n))
         bg = np.zeros((6 * n, 1))
@@ -111,17 +117,17 @@ def refine_cameras(poses, frames, features, edges, baseline):
         for i in range(n):
             s = slice(i * 6, i * 6 + 6)
             m = views == i + 1
-            ab[ids[m], :, s] = at[m] @ jb[m]
             bb[s, s] = (bt[m] @ jb[m]).sum(0)
             bg[s] = (bt[m] @ err[m]).sum(0)
         inv = np.linalg.inv(aa + np.eye(3) * damping * 1e5)
-        left = ab.transpose(0, 2, 1) @ inv
-        # Sum the landmark blocks without allocating one full camera system per track.
-        system = bb - left.transpose(1, 0, 2).reshape(6 * n, -1) @ ab.reshape(-1, 6 * n)
+        ab = bsr_matrix((blocks, columns, ptr), shape=shape)
+        left = bsr_matrix((inv[ids[active]] @ blocks, columns, ptr), shape=shape).T
+        system = bb - (left @ ab).toarray()
         delta = np.linalg.solve(
-            system + np.diag(np.maximum(1, bb.diagonal()) * damping), (left @ ag).sum(0) - bg
+            system + np.diag(np.maximum(1, bb.diagonal()) * damping),
+            left @ ag.reshape(-1, 1) - bg,
         )
-        landmarks = xyz - (inv @ (ag + ab @ delta))[:, :, 0]
+        landmarks = xyz - (inv @ (ag + (ab @ delta).reshape(-1, 3, 1)))[:, :, 0]
         candidate = poses.copy()
         step = delta.reshape(n, 6)
         candidate[1:, :3] = Rotation.from_rotvec(step[:, :3]).as_matrix() @ poses[1:, :3]
