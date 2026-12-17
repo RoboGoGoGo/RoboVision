@@ -1,0 +1,278 @@
+"""Fit a reviewable upright scene to aligned masks and depth."""
+
+import numpy as np
+import roboassets as ra
+from scipy import ndimage
+
+from .camera import calibrate
+from .decision import classify
+from .image import _read
+from .monocular import IndoorDepth
+from .recognition import propose
+from .scene import Node, Scene
+from .segment import Segmenter
+from .spatial import box
+
+# Category-level rigid shapes, distinct from interactive references.
+DESIGNS = {"bowl", "cup", "chair", "apple", "plate", "book", "mouse", "vase"}
+SUPPORTS = {"table", "dining table", "desk", "countertop"}
+
+
+def _footprint(points, pixel):
+    """Fit robust XY heading and extents, keeping the 180-degree ambiguity explicit."""
+    xy = points[:, :2]
+    center = np.median(xy, axis=0)
+    _, axes = np.linalg.eigh(np.cov((xy - center).T))
+    axis = axes[:, -1]
+    if axis[0] < 0:
+        axis = -axis
+    rotation = np.stack((axis, [-axis[1], axis[0]]), axis=1)
+    lo, hi = np.percentile((xy - center) @ rotation, [1, 99], axis=0)
+    xy_center = center + rotation @ ((lo + hi) / 2)
+    size = hi - lo + pixel
+    yaw = float(np.arctan2(axis[1], axis[0]))
+    return xy_center, size, yaw
+
+
+def _measure(mask, depth, camera):
+    valid = mask & np.isfinite(depth) & (depth > 0)
+    if valid.sum() < max(32, mask.sum() * 0.35):
+        raise ValueError("insufficient_depth")
+    # Ignore a narrow band where color and depth edges often disagree.
+    interior = ndimage.binary_erosion(mask, iterations=1) & valid
+    v, u = np.nonzero(interior if interior.sum() >= max(32, valid.sum() * 0.65) else valid)
+    z = depth[v, u]
+    a, b = np.percentile(z, [25, 75])
+    pad = max(0.01, 1.5 * (b - a))
+    ok = (z >= a - pad) & (z <= b + pad)
+    points = camera.unproject(u[ok], v[ok], z[ok])
+    if len(points) < 32:
+        raise ValueError("insufficient_depth_inliers")
+    pixel = float(np.median(z) / min(camera.intrinsics[:2]))
+    center, size, angle = _footprint(points, pixel)
+    lo, hi = np.percentile(points[:, 2], [0.5, 99.5])
+    return (
+        center,
+        size,
+        angle,
+        float(lo),
+        float(hi),
+        pixel,
+        len(points),
+        float(np.median(points[:, 2])),
+    )
+
+
+def _proxy(size, rgb, fixed):
+    height = float(size[2])
+    mass = float(np.prod(size) * 300) if not fixed else 0.0
+    part = ra.Part(
+        "proxy",
+        (0, 0, height / 2),
+        tuple(size),
+        ra.Finish(tuple(rgb)),
+        "fixed" if fixed else "body",
+        mass,
+        mass_source=ra.Reading(mass, reference="box at assumed 300 kg/m3") if not fixed else None,
+    )
+    return ra.ggg.dumps(ra.Asset("observed_box", (part,)), inline=True)
+
+
+def _table(size, rgb):
+    w, d, h = map(float, size)
+    thickness = min(0.035, h * 0.2)
+    leg = min(0.05, w * 0.10, d * 0.10)
+    finish = ra.Finish(tuple(rgb))
+    parts = [ra.Part("top", (0, 0, h - thickness / 2), (w, d, thickness), finish)]
+    for i, (x, y) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        parts.append(
+            ra.Part(
+                f"leg_{i}",
+                (x * (w / 2 - leg), y * (d / 2 - leg), (h - thickness) / 2),
+                (leg, leg, h - thickness),
+                finish,
+            )
+        )
+    return ra.ggg.dumps(ra.Asset("observed_table", tuple(parts)), inline=True)
+
+
+def _build_node(name, item, rgb, depth, camera, supports, recognizer, snap):
+    mask = np.asarray(item.mask, bool)
+    center, extent, yaw, lo, hi, pixel, count, median_z = _measure(mask, depth, camera)
+    tint = np.median(rgb[mask], axis=0)
+    label = item.label
+    role = item.role or (
+        "support"
+        if label in SUPPORTS
+        else "wall"
+        if label == "wall"
+        else "container"
+        if label in {"bowl", "cup", "mug"}
+        else "object"
+    )
+    evidence = {
+        "mask_xyxy": list(item.box),
+        "score": float(item.score),
+        "depth_points": count,
+        "visible_z_m": [lo, hi],
+        "visible_span_xy_m": extent.tolist(),
+        "yaw_source": "principal_axis_mod_pi",
+        "warnings": [],
+    }
+    if np.any(mask[[0, -1]]) or np.any(mask[:, [0, -1]]):
+        evidence["warnings"].append("clipped_mask")
+    if extent.min() / extent.max() > 0.82:
+        evidence["warnings"].append("ambiguous_yaw")
+    short = max(2 * pixel, 0.12 * extent.max())
+    if extent.min() < short:
+        extent = np.maximum(extent, short)
+        evidence["warnings"].append("assumed_hidden_width")
+    base = lo
+    if role in ("support", "wall"):
+        if hi <= max(snap, 2 * pixel) or (role == "support" and abs(median_z) <= max(0.015, snap)):
+            raise ValueError("coincident_with_ground")
+        base = 0.0
+        evidence["support"] = "ground"
+    else:
+        surfaces = [(0.0, "ground")]
+        for s in supports:
+            surface = box(s.place)
+            if surface.contains_xy(center) and surface.top <= hi + snap:
+                surfaces.append((surface.top, s.name))
+        level, parent = min(surfaces, key=lambda v: abs(lo - v[0]))
+        top_only = hi - lo < 2 * pixel and abs(camera.up[2]) > 0.9 and lo >= level
+        if top_only:
+            evidence["warnings"].append("assumed_support_under_visible_top")
+        if (
+            top_only
+            or abs(lo - level) <= snap
+            or (lo >= level and lo - level < extent.min() * 0.55)
+        ):
+            base = level
+            evidence["support"] = parent
+        else:
+            evidence["warnings"].append("unverified_support")
+    height = max(hi - base, 2 * pixel, 0.003)
+    if hi - base < 2 * pixel:
+        evidence["warnings"].append("unresolved_height")
+    xyz = np.r_[center, base]
+    size = np.r_[extent, height]
+    source = "box_proxy"
+    if role == "support":
+        data = _table(size, tint)
+        source = "assumed_table"
+    elif role == "wall":
+        data = _proxy(size, tint, True)
+        source = "wall_proxy"
+    else:
+        reference = item.reference or classify(label, item.score).reference
+        design = label if label in DESIGNS and item.score >= 0.90 and reference is None else None
+        if reference is not None:
+            source = "manual_reference" if item.reference else "detector_reference"
+        elif design is not None:
+            source = "detector_design"
+        elif recognizer is not None:
+            ranked = recognizer.rank(rgb, mask=mask)
+            evidence["recognition"] = [
+                {"label": r.label, "similarity": r.similarity} for r in ranked
+            ]
+            reference = propose(ranked)
+            if reference:
+                source = "clip_reference"
+        if reference or design:
+            spec = {"reference": reference} if reference else {"design": design}
+            if design in ("cup", "bowl"):
+                spec["fidelity"] = "L1"
+            asset = ra.ggg.loads(ra.ggg.recipe(**spec))
+            native = np.ptp(asset.bounds, axis=0)
+            if native[1] > native[0]:
+                yaw -= np.pi / 2
+            # Scale from the best observed long extent. The back side may be hidden.
+            factor = float(max(size) / max(native))
+            if 0.25 <= factor <= 4 and asset.fidelity != "L3":
+                data = ra.ggg.recipe(**spec, scale=factor)
+                evidence.update(spec, scale=factor)
+            else:
+                if native[1] > native[0]:
+                    yaw += np.pi / 2
+                source = "box_proxy"
+                evidence["warnings"].append("incompatible_template")
+        if source == "box_proxy":
+            data = _proxy(size, tint, False)
+    evidence["geometry"] = source
+    return Node.aligned(name, label, data, xyz, yaw, role=role, evidence=evidence)
+
+
+def capture(
+    image,
+    *,
+    depth=None,
+    instances=None,
+    segmenter=None,
+    predictor=None,
+    recognizer=None,
+    intrinsics=None,
+    up=None,
+    height=None,
+    plane_mask=None,
+    device="cpu",
+    snap=0.03,
+):
+    """Build an editable object graph. Pass sensor depth in metres or infer indoor depth."""
+    if not 0 <= snap < np.inf:
+        raise ValueError("Invalid snap tolerance")
+    frame = _read(image).convert("RGB")
+    rgb = np.asarray(frame)
+    if instances is None:
+        instances = (segmenter or Segmenter(device=device))(frame)
+    instances = list(instances)
+    if not instances:
+        raise ValueError("No instances detected. Supply foreground masks")
+    for item in instances:
+        if item.mask.shape != rgb.shape[:2] or not item.mask.any():
+            raise ValueError("Use nonempty instance masks aligned to the full RGB image")
+        if item.reference and item.reference not in ra.REFERENCES:
+            raise ValueError("Unknown reference override")
+    predicted = depth is None
+    if predicted:
+        depth = (predictor or IndoorDepth(device=device))(frame)
+    if plane_mask is None:
+        remaining = np.ones(rgb.shape[:2], bool)
+        for item in instances:
+            if item.label not in SUPPORTS and item.role != "support":
+                remaining &= ~np.asarray(item.mask, bool)
+        if remaining.mean() > 0.12:
+            plane_mask = remaining
+    camera, depth, evidence = calibrate(
+        frame,
+        depth,
+        intrinsics=intrinsics,
+        up=up,
+        height=height,
+        plane_mask=plane_mask,
+        monocular=predicted,
+    )
+    evidence.update(image_size=list(frame.size), snap_m=snap, skipped=[])
+    nodes = []
+    supports = []
+    ordered = sorted(
+        enumerate(instances),
+        key=lambda pair: not (pair[1].role == "support" or pair[1].label in SUPPORTS),
+    )
+    for i, item in ordered:
+        name = f"object_{i:03d}"
+        try:
+            node = _build_node(name, item, rgb, depth, camera, supports, recognizer, snap)
+        except ValueError as error:
+            if str(error) not in {
+                "coincident_with_ground",
+                "insufficient_depth",
+                "insufficient_depth_inliers",
+            }:
+                raise
+            evidence["skipped"].append({"name": name, "label": item.label, "reason": str(error)})
+            continue
+        if node.role == "support":
+            supports.append(node)
+        nodes.append(node)
+    return Scene(camera, tuple(nodes), evidence)

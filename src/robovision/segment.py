@@ -22,6 +22,8 @@ class Instance:
     label: str
     score: float
     mask: np.ndarray
+    reference: str | None = None
+    role: str | None = None
 
     @property
     def box(self):

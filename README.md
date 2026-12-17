@@ -8,6 +8,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 | What you have | Command | What you get |
 | --- | --- | --- |
+| Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
 | A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
 | Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
 | Two part scans and a metric point track | `articulate` | A GGG fixture with a simulated slide or hinge |
@@ -36,6 +37,31 @@ robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.0
 For a script that already has its own images, install directly with `python -m pip install "git+https://github.com/RoboGoGoGo/RoboVision.git"`.
 
 `fit` requires an explicit choice on the command line. Use `--reference` after review or `--auto` for guarded retrieval. `--accept-best` explicitly bypasses the guard. It prints a JSON report with the dimensions, foreground method, parameters, fidelity, byte count and ranked matches. Output paths are overwritten. A recipe stores its reference and overrides with a content digest. Keep a compatible RoboAssets version to resolve it. Use `ra.ggg.dumps(asset, inline=True)` to store the full definition instead.
+
+## From a photograph to a 3D scene
+
+Install the optional models and line detector in the checkout. Use `--device cpu` for a machine without CUDA.
+
+```bash
+python -m pip install '.[vision,camera,physics]'
+robovision scene room.jpg -o room-scene --device cuda --clip
+robovision validate room-scene --steps 100
+```
+
+This runs Mask R-CNN, indoor monocular depth, camera estimation, placement and geometric checks. `--clip` enables a secondary CLIP proposal for unmatched regions. The first call downloads the model files. The output directory contains `scene.json`, deduplicated GGG objects, and `validation.json`. The command preserves uncertain layouts for editing. Use `validate` to get a nonzero exit status on review findings.
+
+**With RGB-D data**, supply aligned depth in metres (`.npy`) or integer units (16-bit PNG) with a conversion factor. These sample intrinsics, orientation and camera height must be replaced with the calibration of your camera.
+
+```bash
+robovision segment frame.png -o detections
+robovision scene frame.png --instances detections/instances.json \
+  --depth depth.png --depth-scale 0.001 --intrinsics 600 600 319.5 239.5 \
+  --up 0 -0.8 -0.6 --camera-height 1.1 -o measured-scene
+```
+
+Review the mask list before fitting. Each entry supplies a `label`, a full-frame `mask` path relative to the list, and an optional `score` (default 1). Override `reference` with a catalog key, or `role` with `object`, `support`, `container` or `wall`. A `--plane-mask` can identify a visible floor or tabletop. Use `--backend components` for separated objects on a plain background. In Python use `rv.capture(image, depth=metres, instances=objects, intrinsics=k, up=up, height=h)` with a list of `rv.Instance` objects.
+
+The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
 
 ## Extract objects from a cluttered image
 

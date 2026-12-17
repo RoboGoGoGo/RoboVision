@@ -1,6 +1,7 @@
 """Image-guided RoboAssets construction."""
 
 from .camera import Camera, calibrate, estimate_intrinsics
+from .capture import capture
 from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
@@ -16,6 +17,7 @@ from .segment import Instance, Segmenter
 from .validation import validate
 
 __all__ = [
+    "capture",
     "validate",
     "Scene",
     "Node",

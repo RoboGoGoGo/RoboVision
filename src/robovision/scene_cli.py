@@ -1,0 +1,115 @@
+"""Photo-to-scene command and reusable mask-directory reader."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .capture import capture
+from .depth import DepthFrame
+from .image import _read
+from .monocular import IndoorDepth
+from .recognition import Recognizer
+from .segment import Instance, Segmenter
+from .validation import validate
+
+
+def register(commands):
+    cmd = commands.add_parser("scene", help="Build a Z-up scene with reusable GGG objects")
+    cmd.add_argument("image", type=Path)
+    cmd.add_argument("--output", "-o", type=Path, required=True)
+    cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
+    cmd.add_argument("--backend", choices=["maskrcnn", "components"], default="maskrcnn")
+    cmd.add_argument("--threshold", type=float, default=0.65)
+    cmd.add_argument("--depth", type=Path, help="Aligned sensor depth .npy or 16-bit PNG")
+    cmd.add_argument("--depth-scale", type=float, help="Metres per sensor unit")
+    cmd.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
+    cmd.add_argument("--up", nargs=3, type=float)
+    cmd.add_argument(
+        "--camera-height", dest="height", type=float, help="Above the support plane, metres"
+    )
+    cmd.add_argument("--plane-mask", type=Path)
+    cmd.add_argument("--snap", type=float, default=0.03)
+    cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
+    cmd.add_argument("--clip-dir", type=Path)
+    cmd.add_argument("--depth-dir", type=Path)
+    cmd.add_argument("--device", default="cpu")
+    cmd.add_argument("--steps", type=int, default=0, help="Optional physics probe")
+
+
+def read_instances(manifest):
+    path = Path(manifest)
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    result = []
+    for row in rows:
+        mask = np.asarray(_read(path.parent / row["mask"]).convert("L")) >= 128
+        result.append(
+            Instance(
+                row["label"],
+                float(row.get("score", 1)),
+                mask,
+                row.get("reference"),
+                row.get("role"),
+            )
+        )
+    return result
+
+
+def run(
+    image,
+    output,
+    *,
+    instances,
+    backend,
+    threshold,
+    depth,
+    depth_scale,
+    plane_mask,
+    clip,
+    clip_dir,
+    depth_dir,
+    device,
+    steps,
+    **options,
+):
+    if output.exists():
+        raise ValueError("Use a new scene directory")
+    if depth is not None and depth_dir is not None:
+        raise ValueError("Choose sensor depth or a monocular model directory")
+    if depth_scale is not None and (depth is None or not 0 < depth_scale < np.inf):
+        raise ValueError("Specify positive --depth-scale with --depth")
+    if depth is not None:
+        array = DepthFrame.read(depth, None).depth
+        depth = array.astype(float) * (1.0 if depth_scale is None else depth_scale)
+    if plane_mask is not None:
+        plane_mask = np.asarray(_read(plane_mask).convert("L")) >= 128
+    if instances is not None:
+        objects = read_instances(instances)
+    else:
+        detector = Segmenter(backend, device="cpu" if backend == "components" else device)
+        objects = detector(image, threshold=threshold)
+        del detector
+    scene = capture(
+        image,
+        instances=objects,
+        depth=depth,
+        plane_mask=plane_mask,
+        predictor=IndoorDepth(device=device, model_dir=depth_dir) if depth is None else None,
+        recognizer=Recognizer(device=device, model_dir=clip_dir) if clip or clip_dir else None,
+        device=device,
+        **options,
+    )
+    report = validate(scene, steps=steps)
+    manifest = scene.save(output)
+    (output / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    print(
+        json.dumps(
+            {
+                "objects": len(scene.nodes),
+                "relations": manifest["relations"],
+                "evidence": scene.evidence,
+                "validation": report,
+            },
+            indent=2,
+        )
+    )

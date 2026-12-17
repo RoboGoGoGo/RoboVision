@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import scene_cli
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
@@ -25,6 +26,7 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    scene_cli.register(commands)
     check = commands.add_parser("validate", help="Check placement and optionally simulate a scene")
     check.add_argument("directory", type=Path)
     check.add_argument("--steps", type=int, default=0)
@@ -126,6 +128,9 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "scene":
+            scene_cli.run(output=output, **options)
+            return
         if command == "validate":
             report = validate(Scene.load(options.pop("directory")), **options)
             print(json.dumps(report, indent=2))
