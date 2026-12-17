@@ -146,3 +146,49 @@ def test_partial_mask_and_shaded_reappearance():
     matches = list(assign(sequence(), dynamic=True, max_gap=8))
     assert matches[16][1][0][0] == "object_001"
     assert matches[16][1][0][2] and not matches[17][1][0][2]
+
+
+def test_static_surface_across_camera_jump_and_similar_distractor():
+    # Identical pixels and labels. The camera moves 0.40 m left and the
+    # original area now contains a different red object at a different depth.
+    views = []
+    observations = []
+    poses = []
+    for i in range(3):
+        rgb = np.full((120, 200, 3), 155, np.uint8)
+        z = np.full(rgb.shape[:2], np.nan)
+        found = []
+        if i != 1:
+            for start, depth in [(25, 1)] if not i else [(25, 0.65), (105, 1)]:
+                mask = np.zeros_like(z, dtype=bool)
+                mask[32:75, start : start + 25] = True
+                z[mask] = depth
+                found.append(rv.Instance("box", 0.91, mask))
+        views.append(rv.Keyframe(i, rv.Frame(rgb, (200, 200, 100, 60), depth=z), 0, 1))
+        pose = np.eye(4)
+        pose[0, 3] = 0.2 * i
+        poses.append(pose)
+        observations.append(found)
+    registration = rv.Registration(tuple(poses), (), "depth")
+    first, other = associate(views, observations, registration=registration)
+    assert first.observations[2].mask[50, 115] and first.recovered == [2]
+    assert list(other.observations) == [2] and other.observations[2].mask[50, 40]
+    assert len(associate(views, observations, max_gap=0, registration=registration)) == 3
+    with pytest.raises(ValueError, match="one camera"):
+        associate(views[:-1], observations[:-1], registration=registration)
+    poses[-1][0, 0] = -1
+    with pytest.raises(ValueError, match="rigid"):
+        associate(views, observations, registration=registration)
+
+
+def test_registered_views_without_valid_depth_keep_flow():
+    from dataclasses import replace
+
+    views = pair()
+    views = [
+        replace(v, frame=replace(v.frame, depth=np.zeros(v.frame.rgb.shape[:2]))) for v in views
+    ]
+    items = detections(views, rv.Segmenter("components"))
+    reg = rv.Registration(tuple(np.eye(4) for _ in views), (), "depth")
+    with_depth = associate(views, items, registration=reg)
+    assert [list(t.observations) for t in with_depth] == [[0, 2, 3], [0, 1, 2, 3]]

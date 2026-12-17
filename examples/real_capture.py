@@ -73,6 +73,12 @@ def main():
     parser.add_argument("--threshold", type=float)
     parser.add_argument("--scenes", nargs="+", type=int)
     parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument(
+        "--tracking",
+        choices=("flow", "auto"),
+        default="flow",
+        help="The original video benchmark used optical flow",
+    )
     parser.add_argument("--allow-unanchored", action="store_true")
     parser.add_argument("--scan-all", action="store_true")
     parser.add_argument(
@@ -111,6 +117,7 @@ def main():
     results = {
         "archive": args.archive.name,
         "steps": args.steps,
+        "tracking": args.tracking,
         "depth_model": "cached" if use_cache_depth else args.depth_model or "indoor",
         "threshold": args.threshold,
         "refine_photos": not args.as_captured,
@@ -182,6 +189,7 @@ def main():
                                 threshold=args.threshold,
                                 tabletop=True,
                                 min_views=5,
+                                tracking=args.tracking,
                                 limit=12,
                                 record=True,
                                 preview=None,

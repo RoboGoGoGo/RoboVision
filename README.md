@@ -772,6 +772,15 @@ Use an upright side view with little perspective distortion. The algorithm measu
 
 ## Start with a video
 
+For stationary objects seen by a moving RGB-D camera, `video --tracking auto` uses registered 3D surfaces by default. It compares up to 512 foreground samples per detection in a common camera frame. When depth is missing or too sparse, it uses optical flow and appearance. Choose `--tracking flow` to disable the surface comparison. Python callers can pass `registration=` to `rv.associate`. Use `record` for moving objects.
+
+On the [same 138 keyframes](docs/ycbv-tracking.json) from the 12 YCB-V sequences, 577 of 608 eligible object appearances had a mask match. With one fixed mapping from tracks to annotated instances throughout each clip, flow retained 545 of those matches and surface tracking retained 571. ID changes between successive matched appearances dropped from 17 to 2. The scorer did not find a track shared by two matched targets with either method. This test measures continuity on detectable objects and cannot rule out identity errors on unannotated items.
+
+```bash
+# Reuse the recordings from the real-image check. No new neural inference.
+python examples/real_tracks.py build/real/ycbv_test_bop19.zip build/takes
+```
+
 Move the camera sideways or around a stationary group of objects. Keep adjacent views overlapping and the focal length fixed. Include textured surroundings. For a first run from a checkout, use
 
 ```bash
@@ -1186,7 +1195,7 @@ python examples/real_gallery.py build/real/ycbv_test_bop19.zip build/review-imag
   --run build/takes build/results video-depth "RGB-D video"
 ```
 
-The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
+The gallery and the baseline capture script use `--tracking flow`. To evaluate the current depth tracker, add `--tracking auto` and use a new output directory. The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
 
 ### Earlier sampled checks
 

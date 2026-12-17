@@ -369,6 +369,7 @@ def video_scene(
     min_motion=0.045,
     stride=1,
     max_gap=4,
+    tracking="auto",
     min_views=3,
     resolution=64,
     completion=False,
@@ -393,6 +394,8 @@ def video_scene(
         raise ValueError("Use a new scene directory")
     if sum(x is not None for x in [baseline, sensor_dir, depth_dir]) > 1:
         raise ValueError("Choose a measured baseline, sensor depth or a scale model")
+    if tracking not in ("auto", "flow"):
+        raise ValueError("Choose auto or flow for video tracking")
     if preview not in ("tracks", "physics", None):
         raise ValueError("Choose tracks or physics preview")
     timing = [] if record else None
@@ -463,7 +466,11 @@ def video_scene(
         cache=cache,
         namespace=namespace,
     )
-    tracks = associate(views, found, max_gap=max_gap)
+    use_depth = tracking == "auto" and all(v.frame.depth is not None for v in views)
+    tracks = associate(
+        views, found, max_gap=max_gap, registration=registration if use_depth else None
+    )
+    evidence["tracking"] = "registered_surfaces" if use_depth else "flow"
     from .materials import MaterialEstimator
 
     estimator = (
@@ -529,6 +536,12 @@ def register_cli(commands):
     cmd.add_argument("--min-motion", type=float, default=0.045)
     cmd.add_argument("--min-views", type=int, default=3)
     cmd.add_argument("--max-gap", type=int, default=4)
+    cmd.add_argument(
+        "--tracking",
+        choices=("auto", "flow"),
+        default="auto",
+        help="Use registered depth when present or restrict association to 2D flow and color",
+    )
     cmd.add_argument("--resolution", type=int, default=64)
     cmd.add_argument("--batch-size", type=int, default=2)
     cmd.add_argument("--materials", action="store_true")

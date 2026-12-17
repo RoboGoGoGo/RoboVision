@@ -79,6 +79,7 @@ def test_video_to_scene(tmp_path):
         sorted(n.translation[0] for n in scene.nodes), [-0.28, 0.165], atol=0.025
     )
     assert scene.evidence["scale_source"] == "depth"
+    assert scene.evidence["tracking"] == "registered_surfaces"
     doc = json.loads((out / "cameras.json").read_text())
     assert doc["frame_indices"] == list(range(6))
     assert doc["world_from_first"][2][3] == 0.2
