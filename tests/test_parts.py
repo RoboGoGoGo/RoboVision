@@ -124,3 +124,66 @@ def test_invalid_parts(case, issue):
         plan["objects"] = {"wrong": spec}
     with pytest.raises(ValueError, match=issue):
         rv.functionalize(scene, plan)
+
+
+def appliance(name, turns=0, scale=1):
+    asset = ra.reference(name)
+    size = np.ptp(ra.Place("source", asset, yaw=turns * np.pi / 2).bounds, axis=0) * scale
+    part = ra.Part(
+        "proxy", (0, 0, size[2] / 2), tuple(size), ra.Finish((48, 57, 100)), "body", mass=5
+    )
+    record = ra.ggg.dumps(ra.Asset("source", (part,)), inline=True)
+    node = rv.Node("unit", name, record, (0.7, 0.6, 0.2), yaw=0.54)
+    scene = rv.Scene(rv.Camera((400, 400, 200, 200), (0, -1, 0), 1), (node,))
+    spec = {"asset_sha256": sha256(record).hexdigest(), "reference": name, "quarter_turns": turns}
+    return scene, {"schema": "robovision/parts/1", "objects": {"unit": spec}}
+
+
+@pytest.mark.parametrize("name", ["microwave", "cooling_fan"])
+def test_working_controls(name):
+    pytest.importorskip("robophysics")
+    scene, plan = appliance(name, 1, 1.05)
+    converted = rv.functionalize(scene, plan)
+    n = converted.nodes[0]
+    np.testing.assert_allclose(n.place.bounds, scene.places[0].bounds, atol=1e-8)
+    assert n.evidence["functional"]["unobserved_joints"] == [j.name for j in n.place.asset.joints]
+    unit = ra.Device(n.place.asset)
+    if name == "microwave":
+        unit.press("1")
+        assert unit.press("GO")["load.current"] > 0
+        assert unit.step({"door": 4}, steps=100)["load.current"] == 0 and not unit.running
+    else:
+        unit.press("power")
+        flow = unit.step(steps=180)["air.flow"]
+        assert flow > 0
+        assert unit.switch(False)["air.flow"] < flow
+
+
+def test_strokes_in_scan_coordinates():
+    scene, plan = appliance("microwave", 1)
+    n = rv.functionalize(scene, plan).nodes[0]
+    spec = plan["objects"]["unit"]
+    frame = np.linalg.inv(scene.places[0].root) @ n.place.root
+    j = n.place.asset.joints[0]
+    points = np.array(
+        [(frame @ j.transform(q) @ np.r_[j.handle, 1])[:3] for q in np.linspace(0, j.travel, 18)]
+    )
+    spec["strokes"] = {"door": {"trace_m": points.tolist()}}
+    report = rv.functionalize(scene, plan).nodes[0].evidence["functional"]
+    assert "door" not in report["unobserved_joints"]
+    assert report["motion"]["door"]["max_path_disagreement_m"] < 1e-8
+    spec["strokes"]["door"]["trace_m"] = (points + 0.03).tolist()
+    with pytest.raises(ValueError, match="Starting handle"):
+        rv.functionalize(scene, plan)
+    spec["strokes"]["door"]["trace_m"] = points[:12].tolist()
+    with pytest.raises(ValueError, match="full stroke"):
+        rv.functionalize(scene, plan)
+
+
+def test_no_silent_replacement():
+    scene, plan = appliance("microwave")
+    spec = plan["objects"]["unit"]
+    for name in ["cooling_fan", "mug", "missing"]:
+        spec["reference"] = name
+        with pytest.raises(ValueError, match="reference|Reference"):
+            rv.functionalize(scene, plan)

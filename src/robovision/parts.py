@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import roboassets as ra
 
+from .mechanism import transfer
 from .motion import fit_joint
 from .proposals import describe_controls
 from .recording import _digest, encode
@@ -165,6 +166,66 @@ def _split(source, spec):
     }
 
 
+def _bottom(bounds):
+    return np.r_[bounds.mean(axis=0)[:2], bounds[0, 2]]
+
+
+def _reference(node, spec):
+    _fields(spec, ("asset_sha256", "reference"), ("quarter_turns", "strokes"))
+    name = spec["reference"]
+    turns = spec.get("quarter_turns", 0)
+    strokes = spec.get("strokes", {})
+    if name not in ra.references() or type(turns) is not int or turns not in range(4):
+        raise ValueError("Choose a RoboAssets reference and 0 to 3 quarter turns")
+    asset = ra.reference(name)
+    if not asset.joints or not isinstance(strokes, dict):
+        raise ValueError("Choose an articulated reference and named strokes")
+    # Fit in source coordinates so scene yaw cannot change the dimensions.
+    source = node.place
+    angle = turns * np.pi / 2
+    target = np.ptp(source.asset.bounds, axis=0)
+    size = np.ptp(ra.Place(node.name, asset, yaw=angle).bounds, axis=0)
+    scale = float(np.median(target / size))
+    error = abs(size * scale / target - 1)
+    if not 0.8 <= scale <= 1.2 or error.max() > 0.15:
+        raise ValueError("Reference dimensions disagree with the reconstructed object")
+    asset = ra.customize(asset, scale=scale)
+    local = ra.Place(node.name, asset, yaw=angle).root
+    local[:3, 3] = _bottom(source.asset.bounds) - local[:3, :3] @ _bottom(asset.bounds)
+    origin = (source.root @ local)[:3, 3]
+    observed = {}
+    for link, data in strokes.items():
+        _fields(data, ("trace_m",), ("tolerance_m",))
+        tolerance = data.get("tolerance_m", 0.001)
+        points = np.asarray(data["trace_m"], dtype=float)
+        if points.ndim != 2 or points.shape[1] != 3:
+            raise ValueError("Supply XYZ points in source coordinates")
+        # Both plan styles use the original scan frame.
+        fit = fit_joint((points - local[:3, 3]) @ local[:3, :3], tolerance=tolerance)
+        asset, check = transfer(fit, asset, link, tolerance_m=tolerance)
+        offset = float(np.linalg.norm(check["origin_m"]))
+        if offset > tolerance:
+            raise ValueError("Starting handle misses the aligned reference")
+        observed[link] = {
+            "rms_m": fit.rms_m,
+            "samples": len(points),
+            "handle_offset_m": offset,
+            "max_path_disagreement_m": check["max_path_disagreement_m"],
+        }
+    report = {
+        "geometry": "reviewed_reference",
+        "reference": name,
+        "scale": scale,
+        "quarter_turns": turns,
+        "relative_size_error": error.tolist(),
+        "mass_source": "reference",
+        "dynamics_source": "reference",
+        "motion": observed,
+        "unobserved_joints": [j.name for j in asset.joints if j.name not in observed],
+    }
+    return asset, report, tuple(origin), node.yaw + angle
+
+
 def _bind(node, spec):
     digest = _digest(node.record)
     if not isinstance(spec, dict) or spec.get("asset_sha256") != digest:
@@ -172,7 +233,11 @@ def _bind(node, spec):
     source = node.place.asset
     if node.role not in ("object", "container") or source.joints or source.behavior:
         raise ValueError("Choose a rigid object without existing mechanisms")
-    asset, report = _split(source, spec)
+    if "reference" in spec:
+        asset, report, translation, yaw = _reference(node, spec)
+    else:
+        asset, report = _split(source, spec)
+        translation, yaw = node.translation, node.yaw
     record = ra.ggg.dumps(asset, inline=True)
     report.update(
         source_asset_sha256=digest,
@@ -182,7 +247,9 @@ def _bind(node, spec):
     if node.visual:
         report["source_glb_sha256"] = _digest(node.visual)
     evidence = {**node.evidence, "geometry": report["geometry"], "functional": report}
-    return replace(node, record=record, visual=None, evidence=evidence)
+    return replace(
+        node, record=record, visual=None, evidence=evidence, translation=translation, yaw=yaw
+    )
 
 
 def _unique(pairs):
