@@ -8,6 +8,7 @@ import numpy as np
 import roboassets as ra
 from PIL import Image
 
+from .discovery import discover_control
 from .proposals import describe_controls
 from .recording import Writer, publish
 from .stroke import track_stroke
@@ -232,9 +233,16 @@ def _export(path, out, validate, writer, fps):
             world_from_camera=doc["world_from_camera"],
             depths=_depths(path.parent, doc["depth"], writer),
         )
-    images = decode(path.parent / doc["video"], timing=writer.timing if writer else None)
-    if "crop_xywh" in doc:
-        images = _crop(images, doc["crop_xywh"])
+
+    def frames(timing=None):
+        images = decode(path.parent / doc["video"], timing=timing)
+        return _crop(images, doc["crop_xywh"]) if "crop_xywh" in doc else images
+
+    discovery = None
+    if "roi_xywh" not in doc:
+        discovery = discover_control(frames())
+        doc["roi_xywh"] = discovery["roi_xywh"]
+    images = frames(writer.timing if writer else None)
     if writer:
         images = _keep_frames(images, writer)
     stroke = track_stroke(images, doc["roi_xywh"], **options)
@@ -262,6 +270,8 @@ def _export(path, out, validate, writer, fps):
     drive = _joint(loaded, link)
     report = {
         "source": doc.get("source"),
+        "discovery": discovery,
+        "roi_xywh": doc["roi_xywh"],
         "template": spec,
         "link": link,
         "alignment": alignment,

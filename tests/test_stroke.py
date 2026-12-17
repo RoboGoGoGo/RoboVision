@@ -69,3 +69,18 @@ def test_bad_calibration_and_region():
                 "xyz_m": [[0, 0, 0], [0.1, 0, 0], [0, -0.1, 0], [0.1, -0.1, 0], [0.07, -0.04, 0]],
             },
         )
+
+
+def test_discover_without_box():
+    from robovision import discover_control
+
+    points = [(x, 70) for x in range(110, 161, 4)]
+    result = discover_control(frames(points))
+    x, y, w, h = result["roi_xywh"]
+    assert abs(x + w / 2 - 110) < 27 and abs(y + h / 2 - 70) < 27
+    assert result["coherent_tracks"] >= 3
+    assert result["displacement_px"][0] == pytest.approx(48, abs=1)
+    with pytest.raises(ValueError, match="opening"):
+        discover_control(frames([(110, 70)] * 10))
+    with pytest.raises(ValueError, match="fixed camera"):
+        discover_control(np.roll(f, 4 * i, axis=1) for i, f in enumerate(frames(points)))

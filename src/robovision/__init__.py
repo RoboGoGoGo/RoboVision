@@ -7,6 +7,7 @@ from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .demonstration import Episode, export_demonstration
 from .depth import DepthFrame, Measurement
+from .discovery import discover_control
 from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
 from .graph import SceneGraph, build_graph, export_graph
@@ -40,6 +41,7 @@ __all__ = [
     "export_assets",
     "export_scenario",
     "record_actions",
+    "discover_control",
     "retrack",
     "Recording",
     "assemble",
