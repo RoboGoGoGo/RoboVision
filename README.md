@@ -173,7 +173,14 @@ Use an upright side view with little perspective distortion. The algorithm measu
 
 ## Reconstruct a shape outside the catalog
 
-Use `python -m pip install '.[mesh]'` and `robovision reconstruct object.json -o scan`. Here is a manifest for two registered orthographic views of the same volume.
+![Orthographic front and side images, collision proxy and textured reconstruction of a marked bridge](docs/bridge.png)
+
+```bash
+python -m pip install '.[mesh]'
+robovision reconstruct examples/images/bridge/object.json -o scan
+```
+
+The included example uses three generated orthographic inputs, including a top view. The last two images above are [RoboGraphics renders of the reloaded files](examples/bridge.py). Here is a smaller manifest for two registered views of the same volume.
 
 ```json
 {
@@ -196,6 +203,22 @@ The implementation intersects silhouettes, removes space in front of valid depth
 - `scan.json` records the local origin in the capture volume, physical extent, occupied volume, view count, triangle and box counts.
 
 **Real example.** After downloading the BOP files below, run `python examples/scan_mug.py build/real build/mug`. Twenty real YCB-V masked views with supplied poses gave absolute X/Y/Z extent errors of 0.95/11.38/10.49 mm for this mug. This is one development example. Its mass is an input assumption. Adding `--depth` reduced the Y error but cut away part of the thin handle. The script uses known calibration and masks. It does not estimate camera motion.
+
+### Color, markings and material finish
+
+The GLB embeds a UV texture atlas from masked foreground pixels. Each triangle picks a facing camera using approximate visibility and optional depth checks. The label, stripes, vents and screw heads in the example are source pixels. They do not create mechanical parts. Surfaces with no selected view receive the first image's median foreground color. `scan.json` reports the area fraction assigned a source image. Input lighting, mask errors and seams can remain visible. Check the masks before sharing. Use `--no-texture` to omit the atlas.
+
+The `finish` option selects a roughness and metallic preset (`matte`, `polymer`, `ceramic`, `steel` or `rubber`). These values are assumptions. A color photograph alone cannot measure reflectance or friction. GGG keeps the color and finish on the proxy. To attach the higher-detail skin in a simulation, install the render and mesh extras and use both files together.
+
+```python
+from dataclasses import replace
+import roboassets as ra
+
+asset = ra.import_asset("scan/model.ggg")
+visual = ra.import_mesh("scan/model.glb", name="scan", mass=asset.parts[0].mass)
+placed = ra.Place("bridge", asset)
+scene = ra.Visuals([placed], skins={"bridge": replace(visual, asset=asset)}).scene
+```
 
 ## Real-image checks
 

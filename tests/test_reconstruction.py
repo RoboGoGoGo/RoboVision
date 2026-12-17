@@ -77,3 +77,28 @@ def test_proxy_in_simulation():
     key = world.key("bridge.body", "position")
     before = world.observe()[key][2]
     assert world.step(steps=100)[key][2] == pytest.approx(before - 0.04, abs=0.001)
+
+
+def test_texture_orientation_and_background(tmp_path):
+    from robovision.texture import bake
+
+    front, side = arch()
+    front[:8, :, :3] = [255, 0, 255]
+    front[10:20, 20:40, :3] = [246, 215, 38]
+    scan = rv.reconstruct(
+        [rv.View.capture(front, "front"), rv.View.capture(side, "right")],
+        size=[0.16] * 3,
+        mass=0.45,
+        finish="polymer",
+        resolution=32,
+    )
+    textured, coverage = bake(scan)
+    assert 0 < coverage < 1
+    assert np.allclose(textured.bounds, scan.mesh.bounds)
+    assert (textured.visual.uv >= 0).all() and (textured.visual.uv <= 1).all()
+    pixels = np.asarray(textured.visual.material.baseColorTexture)
+    assert np.any(np.all(pixels == [246, 215, 38], axis=2))
+    assert not np.any(np.all(pixels == [255, 0, 255], axis=2))
+    assert textured.visual.material.roughnessFactor == scan.asset.parts[0].finish.roughness
+    report = scan.save(tmp_path / "plain", texture=False)
+    assert report["projected_area_fraction"] == 0

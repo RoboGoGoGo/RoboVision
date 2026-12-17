@@ -1,0 +1,24 @@
+{
+  "size_m": [
+    0.24,
+    0.24,
+    0.24
+  ],
+  "resolution": 96,
+  "mass_kg": 0.65,
+  "finish": "polymer",
+  "views": [
+    {
+      "image": "front.png",
+      "projection": "front"
+    },
+    {
+      "image": "right.png",
+      "projection": "right"
+    },
+    {
+      "image": "top.png",
+      "projection": "top"
+    }
+  ]
+}

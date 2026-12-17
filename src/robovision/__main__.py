@@ -23,6 +23,7 @@ def main(argv=None):
     scan = commands.add_parser(
         "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
     )
+    scan.add_argument("--no-texture", action="store_true")
     scan.add_argument("manifest", type=Path)
     scan.add_argument("-o", "--output", required=True, type=Path)
     segment = commands.add_parser("segment", help="Extract instance masks and transparent cutouts")
@@ -97,7 +98,14 @@ def main(argv=None):
     output = options.pop("output", None)
     try:
         if command == "reconstruct":
-            print(json.dumps(from_manifest(options["manifest"]).save(output), indent=2))
+            print(
+                json.dumps(
+                    from_manifest(options["manifest"]).save(
+                        output, texture=not options["no_texture"]
+                    ),
+                    indent=2,
+                )
+            )
             return
         if command == "segment":
             model = Segmenter(options.pop("backend"), device=options.pop("device"))

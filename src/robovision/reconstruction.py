@@ -9,6 +9,7 @@ import roboassets as ra
 from scipy import ndimage
 
 from .image import _read, isolate
+from .texture import FINISHES, bake
 
 
 @dataclass(frozen=True)
@@ -104,16 +105,20 @@ class Scan:
     size: np.ndarray
     volume: float
     views: tuple[View, ...]
+    finish: str
 
-    def save(self, directory):
+    def save(self, directory, *, texture=True):
         """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
         path = Path(directory)
-        mesh = self.mesh.copy()
+        mesh, coverage = bake(self) if texture else (self.mesh.copy(), 0.0)
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
         data = ra.ggg.dumps(self.asset, inline=True)
         report = {
             "schema": "robovision/scan/1",
+            "projected_area_fraction": coverage,
+            "finish_preset": self.finish,
+            "base_color_srgb": self.asset.parts[0].finish.rgb,
             "origin_m": self.origin.tolist(),
             "size_m": np.ptp(self.asset.bounds, axis=0).tolist(),
             "volume_m3": self.volume,
@@ -129,7 +134,15 @@ class Scan:
 
 
 def reconstruct(
-    views, *, size, mass, resolution=64, friction=0.55, max_misses=0, depth_tolerance=0.0
+    views,
+    *,
+    size,
+    mass,
+    resolution=64,
+    friction=0.55,
+    max_misses=0,
+    depth_tolerance=0.0,
+    finish="matte",
 ):
     """Carve the intersection of silhouettes in [0,size] and discard observed free space."""
     import trimesh
@@ -181,7 +194,10 @@ def reconstruct(
     if not mesh.is_watertight:
         raise ValueError("Inconsistent surface at this resolution")
     color = tuple(np.median(views[0].rgb[views[0].mask], axis=0))
-    finish = ra.Finish(color)
+    if finish not in FINISHES:
+        raise ValueError("Unknown finish preset")
+    preset = finish
+    finish = ra.Finish(color, *FINISHES[preset])
     proxy = ra.Part(
         "envelope",
         (0, 0, extent[2] / 2),
@@ -206,7 +222,7 @@ def reconstruct(
             )
         )
     asset = ra.Asset("scan", tuple(parts), compound=len(parts) > 2)
-    return Scan(mesh, asset, origin, size, float(grid.sum() * step.prod()), views)
+    return Scan(mesh, asset, origin, size, float(grid.sum() * step.prod()), views, preset)
 
 
 def from_manifest(path):
@@ -225,6 +241,7 @@ def from_manifest(path):
         views,
         size=doc["size_m"],
         mass=doc["mass_kg"],
+        finish=doc.get("finish", "matte"),
         max_misses=doc.get("max_misses", 0),
         resolution=doc.get("resolution", 64),
         depth_tolerance=doc.get("depth_tolerance_m", 0.0),
