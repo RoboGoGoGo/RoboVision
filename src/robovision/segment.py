@@ -38,13 +38,17 @@ class Segmenter:
     ):
         self.device = device
         self.backend = backend
-        if backend == "grounded":
+        if backend in ("grounded", "hybrid"):
             from .grounded import Grounded
 
             self.model = Grounded(labels, device, detector_dir, sam_dir)
+            if backend == "hybrid":
+                self.known = Segmenter(device=device)
             return
         if any(x is not None for x in (labels, detector_dir, sam_dir)):
-            raise ValueError("Labels and detector/SAM directories require --backend grounded")
+            raise ValueError(
+                "Labels and detector/SAM directories require --backend grounded or hybrid"
+            )
         if backend == "components":
             if device != "cpu":
                 raise ValueError("Components run on CPU")
@@ -67,14 +71,20 @@ class Segmenter:
 
     def __call__(self, image, *, threshold=None, min_area=64):
         if threshold is None:
-            threshold = 0.30 if self.backend == "grounded" else 0.65
+            threshold = 0.30 if self.backend in ("grounded", "hybrid") else 0.65
         if not 0 <= threshold <= 1 or min_area < 1:
             raise ValueError("Use a threshold in [0,1] and positive pixel area")
         rgba = np.asarray(_read(image).convert("RGBA"))
         rgb = rgba[:, :, :3]
         alpha = rgba[:, :, 3] >= 128
-        if self.backend == "grounded":
-            return self.model(np.where(alpha[:, :, None], rgb, 255), alpha, threshold, min_area)
+        if self.backend in ("grounded", "hybrid"):
+            prompted = self.model(np.where(alpha[:, :, None], rgb, 255), alpha, threshold, min_area)
+            if self.backend == "grounded":
+                return prompted
+            from .grounded import combine
+
+            known = self.known(image, threshold=max(0.65, threshold), min_area=min_area)
+            return combine(known, prompted, self.model.labels)
         if self.backend == "components":
             fg = _foreground(rgb) if alpha.all() else alpha
             labels, n = ndimage.label(fg, np.ones((3, 3)))

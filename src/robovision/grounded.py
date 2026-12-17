@@ -54,9 +54,9 @@ def vocabulary(labels):
     return names
 
 
-def suppress(instances, overlap=0.65):
+def suppress(instances, overlap=0.65, *, priority=()):
     """Keep distinct masks even when their enclosing rectangles overlap."""
-    kept = []
+    kept = [(i, i.mask.sum()) for i in priority]
     for item in sorted(instances, key=lambda x: -x.score):
         area = item.mask.sum()
         for other, size in kept:
@@ -66,6 +66,12 @@ def suppress(instances, overlap=0.65):
         else:
             kept.append((item, area))
     return [item for item, _ in kept]
+
+
+def combine(known, prompted, labels):
+    """Prefer vocabulary-matched COCO masks without comparing uncalibrated scores."""
+    preferred = suppress([it for it in known if it.label in labels])
+    return suppress(prompted, overlap=0.50, priority=preferred)
 
 
 class Grounded:

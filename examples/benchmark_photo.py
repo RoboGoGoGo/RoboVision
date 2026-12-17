@@ -48,7 +48,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--backend", choices=("maskrcnn", "grounded"), default="grounded")
+    parser.add_argument("--backend", choices=("maskrcnn", "grounded", "hybrid"), default="grounded")
     parser.add_argument("--frame", choices=("first", "middle"), default="middle")
     parser.add_argument("--assistance", choices=("none", "sparse", "calibrated"), default="none")
     parser.add_argument("--tabletop", action="store_true")

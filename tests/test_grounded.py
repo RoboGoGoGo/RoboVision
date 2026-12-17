@@ -45,3 +45,15 @@ def test_grounded_on_render():
     assert any(i.label == "computer keyboard" for i in found)
     assert all(i.mask.shape == (640, 960) and i.mask.dtype == bool for i in found)
     assert model(image, threshold=1.0) == []
+
+
+def test_combined_detector_respects_vocabulary_and_priority():
+    from robovision.grounded import combine
+
+    left = np.zeros((20, 20), bool)
+    left[:, :10] = True
+    known = [Instance("cat", 0.98, ~left), Instance("keyboard", 0.72, left)]
+    prompted = [Instance("laptop", 0.91, left), Instance("drill", 0.55, ~left)]
+    result = combine(known, prompted, ["keyboard", "drill", "laptop"])
+    assert [it.label for it in result] == ["keyboard", "drill"]
+    assert combine([], prompted, ["laptop", "drill"]) == prompted

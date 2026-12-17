@@ -16,9 +16,11 @@ from .validation import refine, validate
 
 def detector_options(cmd):
     cmd.add_argument(
-        "--backend", choices=["maskrcnn", "components", "grounded"], default="maskrcnn"
+        "--backend", choices=["maskrcnn", "components", "grounded", "hybrid"], default="maskrcnn"
     )
-    cmd.add_argument("--threshold", type=float, help="Default 0.30 for grounded, 0.65 otherwise")
+    cmd.add_argument(
+        "--threshold", type=float, help="Default 0.30 for grounded and hybrid, 0.65 otherwise"
+    )
     cmd.add_argument(
         "--label", dest="labels", action="append", help="Repeat to replace the grounded vocabulary"
     )

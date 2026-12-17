@@ -100,7 +100,7 @@ The scale is the median ratio of measured depth to the predicted median over eac
 
 ### Which detector should I use?
 
-Use the default Mask R-CNN for fast COCO-class detection. Try `--backend grounded` for a custom task vocabulary or to recover more objects in tabletop clutter. [On 168 COCO photos](examples/benchmark_labels.py), the best-overlapping detection had the correct class and IoU ≥ 0.50 on 136 targets with Mask R-CNN and 128 with Grounding DINO + SlimSAM. At IoU ≥ 0.75 the counts were 111 and 100. The latter received the same list of 14 category names for every photo. Neither method saw the target mask.
+Use the default Mask R-CNN for fast COCO-class detection. Use `--backend hybrid` for the highest target recall in these checks. Try `--backend grounded` for a custom task vocabulary or to recover more objects in tabletop clutter. [On 168 COCO photos](examples/benchmark_labels.py), the best-overlapping detection had the correct class and IoU ≥ 0.50 on 136 targets with Mask R-CNN and 128 with Grounding DINO + SlimSAM. At IoU ≥ 0.75 the counts were 111 and 100. Hybrid scored **149/168** at 0.50 and **119/168** at 0.75. The grounded and hybrid runs received the same 14 category names for every photo. The models never saw the target masks.
 
 **Placement and GPU measurements.** We used the middle available BOP frame of each of the 12 YCB-V test sequences, separate frames from the first-frame development set below. These are different views of the same scenes. Targets are at least half visible. One-to-one mask IoU ≥ 0.50 counts a match regardless of class. Other nodes are unmatched objects and containers, including real items outside the target set. They are not all false detections.
 
@@ -108,6 +108,7 @@ Use the default Mask R-CNN for fast COCO-class detection. Try `--backend grounde
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | RGB, Mask R-CNN | 24 | 22 | 146 / 248 mm | 145 ms | 1,259 MiB | 1/12 |
 | RGB, grounded | 49 | 62 | 149 / 361 mm | 428 ms | 3,957 MiB | 0/12 |
+| RGB, hybrid | 50 | 69 | 151 / 333 mm | 468 ms | 4,129 MiB | 0/12 |
 | RGB + sparse depth, grounded | 49 | 62 | 82 / 179 mm | 427 ms | 3,957 MiB | 0/12 |
 | Same + camera intrinsics | 49 | 62 | 50 / 107 mm | 410 ms | 3,957 MiB | 1/12 |
 | RGB tabletop mode, grounded | 41 | 24 | 165 / 580 mm | 415 ms | 3,957 MiB | 2/12 |
@@ -125,7 +126,7 @@ python examples/benchmark_photo.py build/real build/sparse --device cuda --assis
 python examples/benchmark_photo.py build/real build/calibrated --device cuda --assistance calibrated
 ```
 
-Use fresh output paths with `--backend maskrcnn` or `--tabletop` for the other rows. Each photo run saves the recovered scenes and `benchmark.json`. A nonzero exit after reporting flags any capture failures.
+Use fresh output paths with `--backend maskrcnn`, `--backend hybrid` or `--tabletop` for the other rows. Each photo run saves the recovered scenes and `benchmark.json`. A nonzero exit after reporting flags any capture failures.
 
 ### What works on complete photographs?
 
@@ -165,6 +166,8 @@ robovision scene kitchen.jpg --backend grounded --device cuda --clip -o kitchen
 ```
 
 [Grounding DINO Tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) scores text tokens against candidate boxes. [SlimSAM](https://huggingface.co/Zigeng/SlimSAM-uniform-77) shares one image encoding across the retained boxes. We take the strongest token in each phrase, keep at most 64 boxes after suppression, and remove duplicate masks at IoU above 0.65. The default score threshold is 0.30 for this backend. Scores depend on the vocabulary and are uncalibrated. A lower threshold can produce many extra objects, including parts of another object.
+
+**Hybrid detection** runs both models and Mask R-CNN. It keeps Mask R-CNN detections whose names match the active vocabulary and whose score meets both the selected threshold and 0.65. It then adds text-guided masks in decreasing score order when their IoU with every retained mask is at most 0.50. The two predictors have different score scales. Use `--label` to focus on the objects you need and reduce unrelated detections.
 
 The two checkpoints download on first use. Supply local snapshots with `--detector-dir` and `--sam-dir` for offline use. In Python, reuse `rv.Segmenter("grounded", labels=["power drill", "clamp"], device="cuda")` across images. The default Mask R-CNN and offline components backends are unchanged.
 

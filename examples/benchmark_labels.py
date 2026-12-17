@@ -10,6 +10,7 @@ from evaluate_real import KNOWN, NOVEL, photo, sample
 from PIL import Image, ImageDraw
 
 import robovision as rv
+from robovision.grounded import combine
 
 
 def main():
@@ -44,8 +45,11 @@ def main():
             for polygon in row["segmentation"]:
                 ImageDraw.Draw(mask).polygon(polygon, fill=1)
             target = np.asarray(mask)
-            for backend, detector in detectors.items():
-                objects = detector(image)
+            proposals = {name: detector(image) for name, detector in detectors.items()}
+            proposals["hybrid"] = combine(
+                proposals["maskrcnn"], proposals["grounded"], (*KNOWN, *NOVEL)
+            )
+            for backend, objects in proposals.items():
                 ious = [
                     float((target & item.mask).sum() / (target | item.mask).sum())
                     for item in objects
@@ -62,7 +66,7 @@ def main():
                     }
                 )
     args.output.write_text(json.dumps(results, indent=2) + "\n")
-    for backend in detectors:
+    for backend in (*detectors, "hybrid"):
         rows = [r for r in results if r["backend"] == backend]
         for threshold in (0.50, 0.75):
             hits = [r for r in rows if r["iou"] >= threshold]
