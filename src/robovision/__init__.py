@@ -5,6 +5,7 @@ from .capture import capture
 from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
+from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
 from .image import Subject, isolate
 from .materials import MaterialEstimator
@@ -26,6 +27,9 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "Scenario",
+    "export_assets",
+    "export_scenario",
     "Recording",
     "assemble",
     "video_scene",

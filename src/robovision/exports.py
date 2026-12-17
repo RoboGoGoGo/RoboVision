@@ -1,0 +1,177 @@
+"""Offline asset-library and scenario exports from a shared observation record."""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import roboassets as ra
+from roboassets.solids import body_frame
+
+from .proposals import describe_controls
+from .recording import Recording, _digest, encode, publish
+from .scene import Node, Scene
+from .validation import validate
+
+
+def _nodes(take):
+    if take.data["kind"] == "mechanism":
+        motion = json.loads(take.read("motion.json"))
+        record = take.read("mechanism.ggg")
+        label = ra.ggg.loads(record).name
+        return (
+            Node(
+                "fixture",
+                label,
+                record,
+                tuple(motion["alignment"]["origin_m"]),
+                evidence={"observed_joint": motion["link"]},
+            ),
+        )
+    return take.scene().nodes
+
+
+def export_assets(recordings, output, *, select=None):
+    """Export one asset or a native GGG catalog with per-observation visual references."""
+    if isinstance(recordings, (str, Path)):
+        recordings = [recordings]
+    output = Path(output)
+    unique = {}
+    occurrences = []
+    seen = set()
+
+    def collect(root):
+        for source in recordings:
+            take = Recording.load(source)
+            key = take.id
+            if key in seen:
+                continue
+            seen.add(key)
+            for node in _nodes(take):
+                if select is not None and node.name != select:
+                    continue
+                digest = _digest(node.record)
+                ra.ggg.loads(node.record)
+                name = "observed/" + digest
+                unique.setdefault(name, node.record)
+                row = {"recording": key, "track": node.name, "label": node.label, "key": name}
+                if root is not None and node.visual:
+                    skin = f"skins/{_digest(node.visual)}.glb"
+                    if not (root / skin).exists():
+                        (root / skin).write_bytes(node.visual)
+                    row["visual"] = skin
+                occurrences.append(row)
+        if not unique:
+            raise ValueError("No reconstructed asset matched the selection")
+
+    if output.suffix == ".ggg":
+        collect(None)
+        if len(unique) != 1:
+            raise ValueError("Choose a single object with --select or use a catalog directory")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("xb") as stream:
+            stream.write(next(iter(unique.values())))
+    else:
+        with publish(output) as root:
+            (root / "skins").mkdir()
+            collect(root)
+            ra.ggg.build_catalog(root / "catalog", unique.items())
+            doc = {"schema": "robovision/library/1", "occurrences": occurrences}
+            (root / "library.json").write_bytes(encode(doc) + b"\n")
+    return {"unique_assets": len(unique), "occurrences": len(occurrences), "recordings": len(seen)}
+
+
+def _goals(nodes):
+    for node in nodes:
+        p = node.place
+        if p.asset.movable:
+            local, _ = body_frame(p.asset)
+            yield {
+                "name": f"lift_{p.name}",
+                "component": f"{p.name}.body",
+                "field": "position",
+                "goal": float((p.root @ local)[2, 3]) + 0.10,
+                "description": f"Lift {node.label} by 10 cm",
+            }
+        for j in p.asset.joints:
+            if node.evidence.get("observed_joint", j.name) != j.name:
+                continue
+            yield {
+                "name": f"move_{p.name}_{j.name}",
+                "component": f"{p.name}.{j.name}",
+                "field": "q",
+                "goal": 0.8 * j.travel,
+                "description": f"Move {node.label} {j.name} through 80% of travel",
+            }
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """Recovered placements and task goals without assumptions about a room generator."""
+
+    places: tuple
+    goals: tuple
+    scene: Scene | None
+
+    @classmethod
+    def load(cls, directory):
+        root = Path(directory)
+        doc = json.loads((root / "scenario.json").read_bytes())
+        if doc["schema"] != "robovision/scenario/1":
+            raise ValueError("Unsupported scenario version")
+        if "fixture" in doc:
+            fixture = doc["fixture"]
+            payload = (root / "mechanism.ggg").read_bytes()
+            if _digest(payload) != fixture["sha256"]:
+                raise ValueError("Mechanism digest mismatch")
+            places = (ra.Place("fixture", ra.ggg.loads(payload), fixture["translation_m"]),)
+            scene = None
+        else:
+            scene = Scene.load(root)
+            places = scene.places
+        return cls(places, tuple(doc["goals"]), scene)
+
+    def tasks(self):
+        """Instantiate native RoboScenario success predicates only when requested."""
+        from roboscenario.asset_room import Task
+
+        return tuple(Task(**row) for row in self.goals)
+
+    def world(self, **options):
+        return ra.make_world(self.places, **options)
+
+    def visuals(self, **options):
+        if self.scene and "skins" not in options:
+            options["skins"] = self.scene.skins()
+        return ra.Visuals(self.places, **options)
+
+
+def export_scenario(recording, output, *, steps=0):
+    """Copy only simulation data. No source frames, masks or inferred architecture."""
+    take = Recording.load(recording)
+    doc = {"schema": "robovision/scenario/1", "recording": take.id, "units": "m", "up": "Z"}
+    with publish(output) as root:
+        if take.data["kind"] == "mechanism":
+            nodes = _nodes(take)
+            node = nodes[0]
+            (root / "mechanism.ggg").write_bytes(node.record)
+            doc["fixture"] = {
+                "sha256": _digest(node.record),
+                "translation_m": node.translation,
+                "controls": describe_controls(node.place.asset),
+            }
+            if type(steps) is not int or steps < 0:
+                raise ValueError("Use a nonnegative step count")
+            if steps:
+                world = ra.make_world([node.place])
+                key = world.key("fixture." + node.evidence["observed_joint"], "q")
+                q = world.step(steps=steps)[key]
+                doc["validation"] = {"steps": steps, "rest_q": float(q), "ok": abs(q) < 1e-5}
+        else:
+            scene = take.scene()
+            scene._write(root)
+            nodes = scene.nodes
+            doc["validation"] = validate(scene, steps=steps)
+        doc["goals"] = list(_goals(nodes))
+        (root / "scenario.json").write_text(json.dumps(doc, indent=2, allow_nan=False) + "\n")
+        Scenario.load(root)
+    return {"objects": len(nodes), "goals": len(doc["goals"]), "validation": doc.get("validation")}

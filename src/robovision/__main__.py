@@ -10,6 +10,7 @@ import numpy as np
 from . import movie, scene_cli, video
 from .convert import fit, revolve
 from .depth import DepthFrame
+from .exports import export_assets, export_scenario
 from .image import isolate
 from .mechanism import export_mechanism
 from .monocular import IndoorDepth
@@ -27,6 +28,16 @@ def main(argv=None):
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    asset = commands.add_parser("asset", help="Export GGG or a catalog from saved recordings")
+    asset.add_argument("recordings", nargs="+", type=Path)
+    asset.add_argument("--select", help="One track name")
+    asset.add_argument("-o", "--output", type=Path, required=True)
+    scenario = commands.add_parser(
+        "scenario", help="Export placements and task goals from a recording"
+    )
+    scenario.add_argument("recording", type=Path)
+    scenario.add_argument("--steps", type=int, default=0)
+    scenario.add_argument("-o", "--output", type=Path, required=True)
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -179,6 +190,10 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command in ("asset", "scenario"):
+            exporter = export_assets if command == "asset" else export_scenario
+            print(json.dumps(exporter(output=output, **options), indent=2))
+            return
         if command == "video":
             if options["preview"] == "none":
                 options["preview"] = None

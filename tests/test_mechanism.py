@@ -117,3 +117,10 @@ def test_mechanism_command(tmp_path):
     assert len(take.data["frames"]) == 16
     assert take.data["frames"][-1]["objects"]["fixture"]["q"] == pytest.approx(0.12, abs=0.002)
     assert take.read("mechanism.ggg") == (out / "mechanism.ggg").read_bytes()
+    result = tmp_path / "scenario"
+    rv.export_scenario(out, result, steps=10)
+    scene = rv.Scenario.load(result)
+    (goal,) = scene.goals
+    world = scene.world()
+    state = world.step({world.key(goal["component"], "effort"): 12}, steps=240)
+    assert state[world.key(goal["component"], "q")] >= goal["goal"]
