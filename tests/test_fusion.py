@@ -147,3 +147,19 @@ def test_material_priors_and_override(tmp_path):
     p = fixed.asset.parts[0]
     assert p.mass == 0.35 and p.friction == 0.49 and p.material.name == "wood"
     assert p.mass_source.uncertainty is None and p.material.friction.uncertainty is None
+
+
+def test_fusion_basis_for_oblique_thin_boxes():
+    from robovision.fusion import _horizontal_basis
+
+    rng = np.random.default_rng(73)
+    angle = np.deg2rad(28)
+    c, s = np.cos(angle), np.sin(angle)
+    rot = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+    points = rng.uniform(-1, 1, (5000, 3)) * [0.08, 0.02, 0.1] @ rot
+    points[:12] = 3
+    basis = _horizontal_basis(points)
+    np.testing.assert_allclose(basis, rot, atol=0.025)
+    np.testing.assert_allclose(basis.T @ basis, np.eye(3), atol=1e-8)
+    t = np.linspace(0, 2 * np.pi, 1000)
+    np.testing.assert_allclose(_horizontal_basis(np.c_[np.cos(t), np.sin(t), t]), np.eye(3))

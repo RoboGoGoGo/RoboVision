@@ -173,7 +173,65 @@ def assemble(
             "adjustment_budget_m": budget,
         },
     )
-    return refine(scene, limit=budget, joint=True) if budget else scene
+    if not budget:
+        return scene
+    result = refine(scene, limit=budget, joint=True)
+    if tabletop and sum(v.frame.depth is not None for v in views) >= 3:
+        return _retry_contacts(scene, result, views, tracks, registration, options, budget)
+    return result
+
+
+def _retry_contacts(initial, result, views, tracks, registration, options, budget):
+    """Retry unresolved groups with yaw-aligned fusion, retaining every original object."""
+
+    def collisions(scene):
+        return [
+            (i["object"], i["other"])
+            for i in validate(scene)["issues"]
+            if i["kind"] == "intersection"
+        ]
+
+    active = set()
+    for pair in collisions(result):
+        active.update(pair)
+    if not active:
+        return result
+    # Include the entire chain before positional refinement. Otherwise one
+    # neighbor may already have consumed the remaining adjustment budget.
+    pairs = collisions(initial)
+    while True:
+        neighbors = {k for pair in pairs if active.intersection(pair) for k in pair}
+        if neighbors <= active:
+            break
+        active.update(neighbors)
+    by_name = {track.name: track for track in tracks}
+    replacements = []
+    for node in initial.nodes:
+        if node.name not in active:
+            replacements.append(node)
+            continue
+        try:
+            candidate = _scan(
+                by_name[node.name], views, registration, initial.camera, {**options, "orient": True}
+            )
+        except ValueError:
+            return result
+        z = node.translation[2]
+        evidence = {
+            **candidate.evidence,
+            "tabletop_shift_m": z - candidate.translation[2],
+            "support_candidate": node.evidence["support_candidate"],
+        }
+        replacements.append(
+            replace(candidate, translation=(*candidate.translation[:2], z), evidence=evidence)
+        )
+    alternate = refine(replace(initial, nodes=tuple(replacements)), limit=budget, joint=True)
+    if not validate(alternate)["ok"]:
+        return result
+    for old, new in zip(initial.nodes, alternate.nodes, strict=True):
+        if np.linalg.norm(np.subtract(old.translation, new.translation)) > budget:
+            return result
+    return replace(alternate, evidence={**initial.evidence, "oriented_refit": sorted(active)})
 
 
 def _aligned(views, baseline, depth):

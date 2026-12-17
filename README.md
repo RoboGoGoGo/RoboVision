@@ -2,7 +2,7 @@
 
 **Build editable 3D scenes and simulation assets from photos and video.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
+**New in 0.10 · From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
 
 [![Simulated gantry opens a fitted upper drawer, picks the orange block, places it on the floor and pushes the drawer closed](docs/drawer.webp)](docs/drawer.mp4)
 
@@ -10,7 +10,7 @@
 
 The recording supplies the handle motion. Cabinet dimensions and camera scale are assumptions. A RoboAssets template supplies the case, tray and physical handle. The block and robot are added in simulation. Four fingertip contacts move the drawer and block. The controller reads the block position from the simulator once after opening.
 
-**Tabletop video** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, 11 recovered scenes passed contact checks and 100 gravity steps, up from 6 in 0.8. [See the full results](#real-video-results).
+**Tabletop video** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, all 12 recovered scenes passed contact checks and 100 gravity steps, up from 11 in 0.9. [See the full results](#real-video-results).
 
 [![A real box resting on another object, its reconstructed stack and a simulated drop of the collision blocks](docs/stack.webp)](docs/stack.mp4)
 
@@ -510,16 +510,18 @@ Keep at least three observations per object by default. `--min-views` increases 
 
 For comparison, the original 0.8 run used a single support level. The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
 
-| Check | 0.8 | 0.9 |
-| --- | ---: | ---: |
-| Scenes exported | 12 / 12 | 12 / 12 |
-| Selected views | 139 | 139 |
-| Annotated objects matched | 51 / 55 | 51 / 55 |
-| Exported objects | 69 | 62 |
-| Unique matches per export | 73.9% | 82.3% |
-| Scenes passing contact checks and 100 gravity steps | 6 / 12 | 11 / 12 |
+| Check | 0.8 | 0.9 | 0.10 |
+| --- | ---: | ---: | ---: |
+| Scenes exported | 12 / 12 | 12 / 12 | 12 / 12 |
+| Selected views | 139 | 139 | 139 |
+| Annotated objects matched | 51 / 55 | 51 / 55 | 51 / 55 |
+| Exported objects | 69 | 62 | 62 |
+| Unique matches per export | 73.9% | 82.3% | 82.3% |
+| Scenes passing contact checks and 100 gravity steps | 6 / 12 | 11 / 12 | **12 / 12** |
 
-A match requires median visible-mask IoU of at least 0.50 against the same target across a track's observed views. We count each target once per scene. Of the 62 exports in 0.9, 11 did not match an annotation. These can include real background objects. The test measures neither label accuracy nor unseen geometry. Sequence 58 still has intersecting objects. Check each scene before simulation. These figures use the standard contact assumptions, without optional material inference.
+Sequence 58 had a 22.6 mm overlap in 0.9. With sensor depth, 0.10 retries unresolved tabletop intersections by fitting the horizontal orientation of each object in the affected group. It rebuilds the meshes and collision proxies in those frames. The alternative must keep every object, pass the geometric checks and stay within the original translation budget. The scene records the affected tracks in `evidence.oriented_refit`. Applying this technique to every object caused three other sequences to fail in a comparison run.
+
+A match requires median visible-mask IoU of at least 0.50 against the same target across a track's observed views. We count each target once per scene. Of the 62 exports in 0.10, 11 did not add a unique match. These can include real background objects. The test measures neither label accuracy nor unseen geometry. Check each scene before simulation. These figures use the standard contact assumptions, without optional material inference.
 
 The contact test clips pairs of collision blocks to their common horizontal footprint and checks whether the projected center lies in the convex hull of all supporting patches. This accounts for a box resting across several distinct blocks. The separate gravity check runs for 0.5 s. The older [0.8 replay](docs/ycbv-49.mp4) shows the box penetrating its support. In the [0.9 replay](docs/stack.mp4) the stack stays upright.
 

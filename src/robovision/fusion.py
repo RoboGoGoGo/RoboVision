@@ -7,7 +7,21 @@ from .reconstruction import SurfaceError, View, _surface
 from .registration import register
 
 
-def _volume(frames, poses, basis):
+def _horizontal_basis(points):
+    """Choose a compact yaw frame only for strongly oriented horizontal footprints."""
+    xy = points[:: max(1, len(points) // 4096), :2]
+    angles = np.linspace(-np.pi / 4, np.pi / 4, 91)
+    c, s = np.cos(angles), np.sin(angles)
+    projections = xy @ np.array([np.r_[c, -s], np.r_[s, c]])
+    span = np.diff(np.percentile(projections, [3, 97], axis=0), axis=0).reshape(2, -1)
+    area = span.prod(axis=0)
+    i = area.argmin()
+    if area[i] >= 0.8 * area[len(angles) // 2]:
+        return np.eye(3)
+    return np.array([[c[i], s[i], 0], [-s[i], c[i], 0], [0, 0, 1]])
+
+
+def _volume(frames, poses, basis, orient):
     """Estimate a bounded region from measured points or intersecting mask-center rays."""
     clouds = []
     lines = []
@@ -32,6 +46,10 @@ def _volume(frames, poses, basis):
             clouds.append(cloud[:: max(1, len(cloud) // 10000)])
     if clouds:
         points = np.concatenate(clouds)
+        if orient and len(clouds) >= 3:
+            rotation = _horizontal_basis(points)
+            points = points @ rotation.T
+            basis = rotation @ basis
         lo, hi = np.percentile(points, [1, 99], axis=0)
         span = hi - lo
         if span.max() < 1e-5:
@@ -42,7 +60,7 @@ def _volume(frames, poses, basis):
         if span[2] < 0.1 * span.max():
             pad[2] = span.max() * 0.12
         # Leave room behind the closest observed face for unobserved material.
-        return lo - pad, span + 2 * pad
+        return lo - pad, span + 2 * pad, basis
     a = np.array([np.eye(3) - np.outer(d, d) for _, d, _ in lines])
     if np.linalg.cond(a.sum(0)) > 1e4:
         raise ValueError("Insufficient parallax to locate the object")
@@ -51,7 +69,7 @@ def _volume(frames, poses, basis):
     if np.any(depths <= 0):
         raise ValueError("Inconsistent foreground rays")
     length = 1.5 * np.median(depths * np.array([extent for _, _, extent in lines]))
-    return basis @ point - length / 2, np.full(3, length)
+    return basis @ point - length / 2, np.full(3, length), basis
 
 
 def _integrate(views, size, resolution, device, misses):
@@ -142,6 +160,7 @@ def fuse(
     scale_depth=None,
     up=(0, -1, 0),
     foreground=False,
+    orient=False,
     completion=False,
     resolution=64,
     device="cpu",
@@ -188,7 +207,7 @@ def fuse(
     if not np.allclose(poses[0], np.eye(4)) or all(np.linalg.norm(p[:3, 3]) < 1e-6 for p in poses):
         raise ValueError("Use distinct camera centers relative to the first camera")
     basis = Camera(frames[0].intrinsics, up, 1).basis
-    low, size = _volume(frames, poses, basis)
+    low, size, basis = _volume(frames, poses, basis, orient)
     views = []
     for frame, p in zip(frames, poses, strict=True):
         rotation = p[:3, :3] @ basis.T

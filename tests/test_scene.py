@@ -141,3 +141,33 @@ def test_bridge_supported_by_disjoint_contacts():
     assert rv.validate(rv.Scene(CAM, (*legs, plank)))["ok"]
     one = rv.validate(rv.Scene(CAM, (legs[0], plank)))
     assert [x["kind"] for x in one["issues"]] == ["overhang"]
+
+
+def test_oriented_refusion_keeps_group_and_budget(monkeypatch):
+    from robovision import movie
+
+    initial = rv.Scene(
+        CAM,
+        tuple(
+            replace(block(f"parcel_{i}", (0, y, 0)), evidence={"support_candidate": "ground"})
+            for i, y in enumerate((0.1, 0.155, 0.21, 0.5))
+        ),
+    )
+
+    def rescan(track, views, registration, camera, options):
+        assert options["orient"]
+        return block(track.name, (shift, track.translation[1], 0), size=(0.11, 0.05, 0.09))
+
+    monkeypatch.setattr(movie, "_scan", rescan)
+
+    def retry():
+        return movie._retry_contacts(initial, initial, (), initial.nodes, None, {}, 0.01)
+
+    shift = 0.002
+    improved = retry()
+    assert rv.validate(improved)["ok"]
+    assert improved.evidence["oriented_refit"] == ["parcel_0", "parcel_1", "parcel_2"]
+    assert improved.nodes[-1] is initial.nodes[-1]
+    shift = 0.02
+    assert retry() is initial
+    assert movie._retry_contacts(initial, improved, (), (), None, {}, 0.01) is improved
