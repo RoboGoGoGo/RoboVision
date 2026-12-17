@@ -1159,6 +1159,30 @@ The fitter first tries a straight path. It then fits a circle in a best-fit plan
 
 This works on a single joint with known part masks and a supplied track. It does not track arbitrary video, determine internal wiring or infer powered behavior. For working electronics use a validated template.
 
+## Public video data
+
+[Objectron](https://github.com/google-research-datasets/Objectron) provides individual object sweeps, camera poses and 3D boxes. [ARKitScenes](https://github.com/apple-aiml-research/ARKitScenes) provides indoor scans with synchronized RGB-D and object annotations. [DROID](https://droid-dataset.github.io/droid/the-droid-dataset) adds robot commands and multiple camera views. Choose the data for the measurement you want to make.
+
+[The sampler](examples/public_data.py) indexes public releases without credentials. With no counts it downloads only the small indexes. Run from a checkout.
+
+```bash
+python examples/public_data.py build/public
+python -m pip install crc32c
+python examples/public_data.py build/public --objects 1 --rooms 1 --demonstrations 2 --max-gib 2
+```
+
+| Source | Indexed release | What a count selects |
+| --- | --- | --- |
+| Objectron | 11,671 training and 2,912 test videos | Clips **per category**, each with an annotation file. Use `--category cup shoe` to restrict the nine categories. |
+| ARKitScenes 3D object detection | 4,498 training and 549 validation scans | One ZIP per room capture |
+| DROID RLDS 1.0.0 | 2,048 training shards | The first episode in each selected shard, fetched by HTTP byte range and verified by two CRC32C checks |
+
+Objectron and ARKitScenes default to test and validation respectively. Use `--train` for development. DROID here samples the training release. A shard sample can be biased. `--seed 42` controls a stable hash ordering. Increasing a count with the same seed extends each sample. Use `--plan-only` to check the number of files before fetching them. The budget covers new payloads per invocation, excluding metadata. A rerun verifies SHA-256 receipts and reuses completed files.
+
+An acquisition check with `--objects 12 --rooms 2 --demonstrations 10 --max-gib 6` verified 228 files (2.49 GB), including 108 video clips with 29,038 frames reported by the decoder. These are download counts. No model scores are implied.
+
+Keep source data and derived textures under the applicable terms. See the [Objectron C-UDA](https://github.com/google-research-datasets/Objectron/blob/master/LICENSE), [ARKitScenes terms](https://github.com/apple-aiml-research/ARKitScenes/blob/main/LICENSE) and [DROID release license](https://storage.googleapis.com/gresearch/robotics/droid/1.0.0/CC-BY-4.0). The sampler keeps the downloads local and separate from published asset libraries.
+
 ## Real-image checks
 
 ### Can it name and outline the object?
