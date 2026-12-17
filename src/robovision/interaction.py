@@ -21,6 +21,24 @@ PROMPTS = (
     "handle",
     "button",
 )
+FIXTURES = {
+    "cabinet",
+    "dishwasher",
+    "refrigerator",
+    "door",
+    "handle",
+    "button",
+    "drawer",
+    "wall",
+    "floor",
+    "desk",
+    "table",
+    "countertop",
+    "shelf",
+    "oven",
+    "sink",
+    "faucet",
+}
 PARENTS = {
     "handle": {"cup", "mug", "door", "cabinet", "drawer", "refrigerator", "dishwasher"},
     "door": {"cabinet", "refrigerator", "dishwasher", "microwave"},
@@ -133,10 +151,12 @@ def _inside(row, target):
     }
 
 
-def _episode(states, pair, start, end, kind, size, fixed):
+def _episode(states, pair, start, end, kind, size, fixed, anchored):
     first, last = states[start], states[end]
     yield _event("contact_candidate", pair, first, last, kind)
     actor, target = pair
+    if target in anchored or end - start < 2:
+        return
     metric = fixed and kind == "near_3d"
     field = "surface_world_m" if metric else "center_px"
     track = [s["observations"] for s in states[start : end + 1]]
@@ -147,7 +167,7 @@ def _episode(states, pair, start, end, kind, size, fixed):
     scale = 1 if metric else min(size)
     moved = np.linalg.norm(db, axis=1)
     together = (moved >= 0.035 * scale) & (np.linalg.norm(da - db, axis=1) <= 0.6 * moved)
-    if not together.any():
+    if np.count_nonzero(together) < 2:
         return
     finish = start + int(np.flatnonzero(together)[-1])
     yield _event("carry_candidate", pair, first, states[finish], field)
@@ -183,7 +203,17 @@ def _episode(states, pair, start, end, kind, size, fixed):
             )
 
 
-def interactions(states, size, fixed):
+def interactions(states, size, fixed, nodes=None):
+    anchored = {
+        k
+        for k, v in (nodes or {}).items()
+        if v["type"] == "object"
+        and (
+            v.get("role") in ("wall", "support")
+            or v.get("movable") is False
+            or _word(v) in FIXTURES
+        )
+    }
     active = {}
     for i, row in enumerate([*states, None]):
         current = (
@@ -201,6 +231,6 @@ def interactions(states, size, fixed):
             ):
                 del active[pair]
                 if i - start >= 2:
-                    yield from _episode(states, pair, start, i - 1, kind, size, fixed)
+                    yield from _episode(states, pair, start, i - 1, kind, size, fixed, anchored)
         for pair, kind in current.items():
             active.setdefault(pair, (i, kind))

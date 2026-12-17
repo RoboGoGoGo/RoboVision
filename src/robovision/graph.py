@@ -72,7 +72,9 @@ def _hierarchy(node, nodes, edges):
     place = node.place
     asset = place.asset
     controls = describe_controls(asset)
-    nodes[key].update(initial_world_from_asset=place.root.tolist(), model=asset.name)
+    nodes[key].update(
+        initial_world_from_asset=place.root.tolist(), model=asset.name, movable=asset.movable
+    )
 
     def add(kind, name, owner, **fields):
         child = f"{key}.{kind}.{name}"
@@ -295,7 +297,9 @@ def build_graph(recording, *, links=None):
             {"subject": a, "object": b, "relation": "part_of_candidate"}
             for a, b in sorted(persistent)
         )
-        events.extend(interactions(states, take.data["size"], calibration.get("fixed_camera")))
+        events.extend(
+            interactions(states, take.data["size"], calibration.get("fixed_camera"), nodes)
+        )
     return SceneGraph(
         {
             "schema": SCHEMA,

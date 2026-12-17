@@ -5,9 +5,9 @@ import robovision as rv
 from robovision.recording import Writer
 
 
-def tracks(root, *, hand_depth=1.0, lost=None, offset=0, recovered=None):
+def tracks(root, *, hand_depth=1.0, lost=None, offset=0, recovered=None, target="cup"):
     writer = Writer(root, "action")
-    labels = {"a": "hand", "b": "cup", "c": "handle"}
+    labels = {"a": "hand", "b": target, "c": "handle"}
     for i, x in enumerate((20, 25, 30, 35, 35, 35)):
         masks = {k: np.zeros((100, 120), bool) for k in labels}
         masks["b"][35:55, x : x + 20] = True
@@ -102,3 +102,8 @@ def test_lift_and_gradual_release_in_container():
     assert not any(
         e["event"] == "place_inside_candidate" for e in interactions(rows, [640, 480], True)
     )
+
+
+def test_camera_motion_does_not_carry_cabinet(tmp_path):
+    g = tracks(tmp_path, hand_depth=None, target="cabinet")
+    assert [e["event"] for e in g["events"]] == ["contact_candidate"]
