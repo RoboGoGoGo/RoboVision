@@ -108,24 +108,24 @@ def run(
     image,
     output,
     *,
-    instances,
-    backend,
-    threshold,
-    labels,
-    detector_dir,
-    sam_dir,
-    depth,
-    depth_scale,
-    plane_mask,
-    clip,
-    clip_dir,
+    instances=None,
+    backend="maskrcnn",
+    threshold=None,
+    labels=None,
+    detector_dir=None,
+    sam_dir=None,
+    depth=None,
+    depth_scale=None,
+    plane_mask=None,
+    clip=False,
+    clip_dir=None,
     materials=False,
     record=False,
-    depth_dir,
-    device,
-    steps,
-    budget,
-    joint,
+    depth_dir=None,
+    device="cpu",
+    steps=0,
+    budget=None,
+    joint=False,
     **options,
 ):
     if materials and not options.get("mesh"):
@@ -201,15 +201,10 @@ def run(
                 entities=entities_for(scene, tracks),
                 calibration={"intrinsics": scene.camera.intrinsics},
             )
-    print(
-        json.dumps(
-            {
-                "objects": len(scene.nodes),
-                "meshes": sum(node.visual is not None for node in scene.nodes),
-                "relations": manifest["relations"],
-                "evidence": scene.evidence,
-                "validation": report,
-            },
-            indent=2,
-        )
-    )
+    return {
+        "objects": len(scene.nodes),
+        "meshes": sum(node.visual is not None for node in scene.nodes),
+        "relations": manifest["relations"],
+        "evidence": scene.evidence,
+        "validation": report,
+    }

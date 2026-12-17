@@ -124,3 +124,5 @@ def test_mechanism_command(tmp_path):
     world = scene.world()
     state = world.step({world.key(goal["component"], "effort"): 12}, steps=240)
     assert state[world.key(goal["component"], "q")] >= goal["goal"]
+    main(["asset", str(manifest), "-o", str(tmp_path / "direct.ggg")])
+    assert (tmp_path / "direct.ggg").read_bytes() == take.read("mechanism.ggg")

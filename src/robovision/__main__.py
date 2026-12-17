@@ -4,6 +4,7 @@ import argparse
 import json
 from dataclasses import asdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -24,12 +25,57 @@ from .segment import Segmenter
 from .validation import validate
 
 
+def _convert(command, output, options):
+    """Direct inputs use the same recording path as the reusable two-step commands."""
+    sources = options.pop("recordings") if command == "asset" else [options.pop("recording")]
+    keep = options.pop("keep_recording")
+    detector = {
+        key: options.pop(key)
+        for key in ("device", "backend", "labels", "threshold", "detector_dir", "sam_dir")
+    }
+    if command != "demonstration":
+        detector["depth_dir"] = options.pop("depth_dir")
+    if output.exists():
+        raise ValueError("Use a new output path")
+    if keep and (
+        len(sources) != 1 or not sources[0].is_file() or keep.resolve() == output.resolve()
+    ):
+        raise ValueError("--keep-recording requires one raw input and a separate directory")
+    with TemporaryDirectory() as folder:
+        prepared = []
+        for index, path in enumerate(sources):
+            if path.is_dir():
+                prepared.append(path)
+                continue
+            if not path.is_file():
+                raise ValueError(f"Missing input {path}")
+            dest = keep or Path(folder) / str(index)
+            if path.suffix.lower() == ".json":
+                export_mechanism(path, dest, record=True)
+            elif path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}:
+                if command == "demonstration":
+                    raise ValueError("Supply video for a demonstration")
+                scene_cli.run(path, dest, record=True, **detector)
+            elif command == "demonstration":
+                action.record_actions(path, dest, **detector)
+            else:
+                movie.video_scene(path, dest, preview=None, record=True, **detector)
+            prepared.append(dest)
+        if command == "asset":
+            return export_assets(prepared, output, **options)
+        if command == "scenario":
+            return export_scenario(prepared[0], output, **options)
+        return export_demonstration(prepared[0], output, **options)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    asset = commands.add_parser("asset", help="Export GGG or a catalog from saved recordings")
+    asset = commands.add_parser(
+        "asset", help="Export GGG or a catalog from photos, scans or saved recordings"
+    )
     asset.add_argument("recordings", nargs="+", type=Path)
     asset.add_argument("--select", help="One track name")
     asset.add_argument("-o", "--output", type=Path, required=True)
@@ -46,6 +92,15 @@ def main(argv=None):
     demo.add_argument("-o", "--output", required=True, type=Path)
     demo.add_argument("--instruction", required=True)
     demo.add_argument("--controls", type=Path, help="Frame-aligned robot or simulation command log")
+    for cmd in (asset, scenario, demo):
+        cmd.add_argument(
+            "--keep-recording", type=Path, help="Keep intermediate data from one raw input"
+        )
+        cmd.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="For raw input")
+        scene_cli.detector_options(cmd)
+        cmd.set_defaults(backend="hybrid")
+    for cmd in (asset, scenario):
+        cmd.add_argument("--depth-dir", type=Path, help="Local indoor model for raw inputs")
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -199,12 +254,8 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
-        if command == "demonstration":
-            print(json.dumps(export_demonstration(output=output, **options), indent=2))
-            return
-        if command in ("asset", "scenario"):
-            exporter = export_assets if command == "asset" else export_scenario
-            print(json.dumps(exporter(output=output, **options), indent=2))
+        if command in ("asset", "scenario", "demonstration"):
+            print(json.dumps(_convert(command, output, options), indent=2))
             return
         if command == "record":
             print(json.dumps(action.record_actions(output=output, **options), indent=2))
@@ -229,7 +280,7 @@ def main(argv=None):
             ).save(output)
             return
         if command == "scene":
-            scene_cli.run(output=output, **options)
+            print(json.dumps(scene_cli.run(output=output, **options), indent=2))
             return
         if command == "validate":
             report = validate(Scene.load(options.pop("directory")), **options)

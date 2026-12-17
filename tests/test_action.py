@@ -127,3 +127,23 @@ def test_observations_and_control_alignment(clip, tmp_path):
     (target / episode.steps[0]["rgb"]).write_bytes(b"broken")
     with pytest.raises(ValueError, match="checksum"):
         next(episode.training_windows())
+
+
+def test_direct_video_can_keep_recording(tmp_path, clip):
+    saved = tmp_path / "reusable"
+    out = tmp_path / "dataset"
+    main(
+        [
+            "demonstration",
+            str(clip),
+            "--backend",
+            "components",
+            "--instruction",
+            "move",
+            "--keep-recording",
+            str(saved),
+            "-o",
+            str(out),
+        ]
+    )
+    assert rv.Episode(out).info["recording"] == rv.Recording.load(saved).id
