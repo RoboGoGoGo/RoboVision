@@ -171,6 +171,32 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
+## Reconstruct a shape outside the catalog
+
+Use `python -m pip install '.[mesh]'` and `robovision reconstruct object.json -o scan`. Here is a manifest for two registered orthographic views of the same volume.
+
+```json
+{
+  "size_m": [0.16, 0.16, 0.16],
+  "mass_kg": 0.45,
+  "resolution": 64,
+  "views": [
+    {"image": "front.png", "projection": "front"},
+    {"image": "side.png", "mask": "side-mask.png", "projection": "right"}
+  ]
+}
+```
+
+Each full frame must span the corresponding face of the volume from (0, 0, 0) to `size_m`. Front looks along +Y, right along −X, top down −Z. Up in the first two images is +Z, and in the top image +Y. A single orthographic view yields an extrusion through the specified volume. For perspective photographs provide the **3 × 4 projection matrix** `K[R|t]` in place of each string. It maps common Z-up coordinates in metres to homogeneous pixel coordinates with axial depth as the third component. Optional `depth` points to an aligned NumPy array of axial metres. Paths are relative to the manifest.
+
+The implementation intersects silhouettes, removes space in front of valid depth observations, keeps the largest connected component, smooths it and extracts a closed triangle surface. Use `max_misses` to permit a limited number of inconsistent masks or depths per voxel. `depth_tolerance_m` adds a margin to protect thin surfaces. The longest grid axis has 16–160 cells. Hidden concavities, incomplete coverage and pose errors can change the shape.
+
+- `model.glb` contains the visual surface with glTF Y up.
+- `model.ggg` embeds a lower-cost box approximation for RoboAssets, centered at the bottom with Z up. One box uses L0 contact. Multiple boxes use compound L1 contact. Small holes can close in the proxy.
+- `scan.json` records the local origin in the capture volume, physical extent, occupied volume, view count, triangle and box counts.
+
+**Real example.** After downloading the BOP files below, run `python examples/scan_mug.py build/real build/mug`. Twenty real YCB-V masked views with supplied poses gave absolute X/Y/Z extent errors of 0.95/11.38/10.49 mm for this mug. This is one development example. Its mass is an input assumption. Adding `--depth` reduced the Y error but cut away part of the thin handle. The script uses known calibration and masks. It does not estimate camera motion.
+
 ## Real-image checks
 
 The [benchmark script](examples/evaluate_real.py) reads public archives locally without extracting or distributing photos. Results use sampled targets, not official leaderboard metrics.

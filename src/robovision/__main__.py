@@ -10,6 +10,7 @@ import numpy as np
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
+from .reconstruction import from_manifest
 from .search import Matcher
 from .segment import Segmenter
 
@@ -19,6 +20,11 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    scan = commands.add_parser(
+        "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
+    )
+    scan.add_argument("manifest", type=Path)
+    scan.add_argument("-o", "--output", required=True, type=Path)
     segment = commands.add_parser("segment", help="Extract instance masks and transparent cutouts")
     segment.add_argument("image", type=Path)
     segment.add_argument("-o", "--output", type=Path, required=True)
@@ -90,6 +96,9 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "reconstruct":
+            print(json.dumps(from_manifest(options["manifest"]).save(output), indent=2))
+            return
         if command == "segment":
             model = Segmenter(options.pop("backend"), device=options.pop("device"))
             print(json.dumps(model.save(output=output, **options), indent=2))

@@ -1,0 +1,232 @@
+"""Voxel carving in a common Z-up frame. The simulator uses a bounded box decomposition."""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import roboassets as ra
+from scipy import ndimage
+
+from .image import _read, isolate
+
+
+@dataclass(frozen=True)
+class View:
+    rgb: np.ndarray
+    mask: np.ndarray
+    projection: np.ndarray | str
+    depth: np.ndarray | None = None
+
+    @classmethod
+    def capture(cls, image, projection, *, mask=None, depth=None):
+        """Projection is K[R|t] or a named orthographic view filling the volume."""
+        source = _read(image)
+        subject = isolate(source, mask)
+        x, y = subject.origin
+        h, w = subject.mask.shape
+        foreground = np.zeros(subject.frame_size[::-1], bool)
+        foreground[y : y + h, x : x + w] = subject.mask
+        if depth is not None:
+            depth = np.asarray(depth, dtype=float)
+            if depth.shape != foreground.shape or isinstance(projection, str):
+                raise ValueError("Use aligned axial depth in metres with a pinhole projection")
+        return cls(np.asarray(source.convert("RGB")), foreground, projection, depth)
+
+    def matrix(self, size):
+        if isinstance(self.projection, str):
+            h, w = self.mask.shape
+            x, y, z = size
+            rows = {
+                "front": ((w / x, 0, 0, -0.5), (0, 0, -h / z, h - 0.5)),
+                "right": ((0, w / y, 0, -0.5), (0, 0, -h / z, h - 0.5)),
+                "top": ((w / x, 0, 0, -0.5), (0, -h / y, 0, h - 0.5)),
+            }
+            if self.projection not in rows:
+                raise ValueError("Choose front, right, top or a calibrated projection")
+            return np.array([*rows[self.projection], (0, 0, 0, 1)])
+        matrix = np.asarray(self.projection, dtype=float)
+        if (
+            matrix.shape != (3, 4)
+            or not np.isfinite(matrix).all()
+            or np.linalg.matrix_rank(matrix[:, :3]) != 3
+            or not np.isclose(np.linalg.norm(matrix[2, :3]), 1)
+        ):
+            raise ValueError("Use a finite 3x4 pinhole projection K[R|t] with metric axial depth")
+        return matrix
+
+
+def _carve(points, view, matrix, tolerance):
+    p = points @ matrix[:, :3].T + matrix[:, 3]
+    z = p[:, 2]
+    uv = p[:, :2] / np.where(z[:, None] > 0, z[:, None], 1)
+    h, w = view.mask.shape
+    selected = (z > 0) & (uv >= -0.5).all(axis=1) & (uv < [w - 0.5, h - 0.5]).all(axis=1)
+    u, v = np.floor(uv[selected] + 0.5).astype(int).T
+    valid = view.mask[v, u].copy()
+    if view.depth is not None:
+        d = view.depth[v, u]
+        valid &= ~np.isfinite(d) | (d <= 0) | (z[selected] >= d - tolerance)
+    selected[selected] = valid
+    return selected
+
+
+def _blocks(occupied):
+    # Merge disjoint cuboids on a coarser grid to bound simulation cost.
+    lo, hi = (
+        np.array(np.nonzero(occupied)).min(axis=1),
+        np.array(np.nonzero(occupied)).max(axis=1) + 1,
+    )
+    shape = np.minimum(hi - lo, 6)
+    small = np.zeros(shape, bool)
+    coords = np.array(np.nonzero(occupied)).T
+    small[tuple(((coords - lo) * shape // (hi - lo)).T)] = True
+    for start in np.argwhere(small):
+        if not small[tuple(start)]:
+            continue
+        end = start + 1
+        for axis in (0, 1, 2):
+            while end[axis] < shape[axis]:
+                nxt = end.copy()
+                nxt[axis] += 1
+                if not small[tuple(map(slice, start, nxt))].all():
+                    break
+                end = nxt
+        small[tuple(map(slice, start, end))] = False
+        yield start / shape, end / shape
+
+
+@dataclass
+class Scan:
+    mesh: object
+    asset: ra.Asset
+    origin: np.ndarray
+    size: np.ndarray
+    volume: float
+    views: tuple[View, ...]
+
+    def save(self, directory):
+        """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
+        path = Path(directory)
+        mesh = self.mesh.copy()
+        mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
+        glb = mesh.export(file_type="glb")
+        data = ra.ggg.dumps(self.asset, inline=True)
+        report = {
+            "schema": "robovision/scan/1",
+            "origin_m": self.origin.tolist(),
+            "size_m": np.ptp(self.asset.bounds, axis=0).tolist(),
+            "volume_m3": self.volume,
+            "triangles": len(self.mesh.faces),
+            "proxy_boxes": len(self.asset.parts) - 1,
+            "views": len(self.views),
+        }
+        path.mkdir(parents=True, exist_ok=False)
+        (path / "model.glb").write_bytes(glb)
+        (path / "model.ggg").write_bytes(data)
+        (path / "scan.json").write_text(json.dumps(report, indent=2) + "\n")
+        return report
+
+
+def reconstruct(
+    views, *, size, mass, resolution=64, friction=0.55, max_misses=0, depth_tolerance=0.0
+):
+    """Carve the intersection of silhouettes in [0,size] and discard observed free space."""
+    import trimesh
+    from skimage.measure import marching_cubes
+
+    views = tuple(views)
+    size = np.asarray(size, dtype=float)
+    if size.shape != (3,) or not np.isfinite(size).all() or np.any(size <= 0):
+        raise ValueError("Specify a positive finite XYZ volume in metres")
+    if not views or type(resolution) is not int or not 16 <= resolution <= 160:
+        raise ValueError("Supply at least one view and resolution 16 to 160")
+    if not 0 < mass < np.inf or not 0 <= friction < np.inf:
+        raise ValueError("Use positive mass and nonnegative friction")
+    if type(max_misses) is not int or not 0 <= max_misses < len(views) / 2:
+        raise ValueError("Miss allowance must be below half the number of views")
+    shape = np.maximum(4, np.rint(size / size.max() * resolution).astype(int))
+    step = size / shape
+    if not 0 <= depth_tolerance < np.inf:
+        raise ValueError("Depth tolerance must be nonnegative")
+    matrices = [v.matrix(size) for v in views]
+    flat = np.empty(int(np.prod(shape)), bool)
+    for start in range(0, len(flat), 65536):
+        batch = flat[start : start + 65536]
+        points = (
+            np.array(np.unravel_index(np.arange(start, start + len(batch)), shape)).T + 0.5
+        ) * step
+        misses = np.zeros(len(batch), np.int32)
+        for view, matrix in zip(views, matrices, strict=True):
+            misses += ~_carve(points, view, matrix, depth_tolerance + 0.5 * np.linalg.norm(step))
+        batch[:] = misses <= max_misses
+    grid = flat.reshape(shape)
+    labels, count = ndimage.label(grid)
+    if not count:
+        raise ValueError("Empty intersection. Check masks, calibration and volume")
+    grid = labels == 1 + np.argmax(np.bincount(labels.ravel())[1:])
+    if grid.sum() < 16:
+        raise ValueError("Insufficient occupied volume")
+    field = ndimage.gaussian_filter(np.pad(grid, 2).astype(np.float32), 0.55)
+    if field.max() <= 0.5:
+        raise ValueError("Surface is too thin at this resolution")
+    vertices, faces, _, _ = marching_cubes(field, 0.5, allow_degenerate=False)
+    vertices = (vertices - 1.5) * step
+    low = vertices.min(axis=0)
+    extent = np.ptp(vertices, axis=0)
+    origin = low + extent * [0.5, 0.5, 0]
+    mesh = trimesh.Trimesh(vertices - origin, faces, process=False)
+    if mesh.volume < 0:
+        mesh.invert()
+    if not mesh.is_watertight:
+        raise ValueError("Inconsistent surface at this resolution")
+    color = tuple(np.median(views[0].rgb[views[0].mask], axis=0))
+    finish = ra.Finish(color)
+    proxy = ra.Part(
+        "envelope",
+        (0, 0, extent[2] / 2),
+        tuple(extent),
+        finish,
+        "body",
+        mass,
+        friction,
+        visible=False,
+    )
+    parts = [proxy]
+    for i, (a, b) in enumerate(_blocks(grid)):
+        center = ((a + b) / 2 - [0.5, 0.5, 0]) * extent
+        parts.append(
+            ra.Part(
+                f"block_{i}",
+                tuple(center),
+                tuple((b - a) * extent),
+                finish,
+                "body",
+                collision=False,
+            )
+        )
+    asset = ra.Asset("scan", tuple(parts), compound=len(parts) > 2)
+    return Scan(mesh, asset, origin, size, float(grid.sum() * step.prod()), views)
+
+
+def from_manifest(path):
+    path = Path(path)
+    doc = json.loads(path.read_text())
+    views = []
+    for item in doc["views"]:
+        mask = path.parent / item["mask"] if "mask" in item else None
+        depth = (
+            np.load(path.parent / item["depth"], allow_pickle=False) if "depth" in item else None
+        )
+        views.append(
+            View.capture(path.parent / item["image"], item["projection"], mask=mask, depth=depth)
+        )
+    return reconstruct(
+        views,
+        size=doc["size_m"],
+        mass=doc["mass_kg"],
+        max_misses=doc.get("max_misses", 0),
+        resolution=doc.get("resolution", 64),
+        depth_tolerance=doc.get("depth_tolerance_m", 0.0),
+        friction=doc.get("friction", 0.55),
+    )

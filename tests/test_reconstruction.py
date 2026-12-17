@@ -1,0 +1,79 @@
+import json
+
+import numpy as np
+import pytest
+import roboassets as ra
+from PIL import Image
+
+import robovision as rv
+
+pytest.importorskip("skimage")
+pytest.importorskip("trimesh")
+
+
+def arch():
+    front = np.zeros((64, 64, 4), np.uint8)
+    front[8:56, 8:56] = [40, 114, 199, 255]
+    front[24:56, 24:40] = 0
+    side = np.zeros_like(front)
+    side[8:56, 16:48] = [201, 104, 24, 255]
+    return front, side
+
+
+def test_visual_hull(tmp_path):
+    front, side = arch()
+    Image.fromarray(front).save(tmp_path / "front.png")
+    Image.fromarray(side).save(tmp_path / "side.png")
+    desc = {
+        "mass_kg": 0.45,
+        "size_m": [0.16, 0.16, 0.16],
+        "views": [
+            {"projection": "front", "image": "front.png"},
+            {"projection": "right", "image": "side.png"},
+        ],
+    }
+    manifest = tmp_path / "object.json"
+    manifest.write_text(json.dumps(desc))
+    scan = rv.from_manifest(manifest)
+    assert scan.mesh.is_watertight and scan.mesh.volume > 0
+    assert scan.volume == pytest.approx((0.12 * 0.12 - 0.04 * 0.08) * 0.08)
+    assert scan.mesh.volume == pytest.approx(scan.volume, rel=0.02)
+    np.testing.assert_allclose(scan.mesh.extents, [0.12, 0.08, 0.12], atol=0.001)
+    result = tmp_path / "export"
+    scan.save(result)
+    model = ra.import_asset(result / "model.ggg")
+    assert model.compound and model == scan.asset
+    assert model.parts[0].mass == 0.45
+    if pytest.importorskip("robographics"):
+        skin = ra.import_mesh(result / "model.glb", name="scan", mass=0.45)
+        np.testing.assert_allclose(skin.skin.bounds, model.bounds, atol=1e-6)
+
+
+def test_depth_carving_and_misses():
+    front, _ = arch()
+    projection = [[120, 0, 32, -6], [0, 120, 32, -6], [0, 0, 1, 0.4]]
+    view = rv.View.capture(front, projection)
+    depth = rv.View.capture(front, projection, depth=np.full((64, 64), 0.45))
+    options = {"size": [0.1, 0.1, 0.1], "resolution": 32, "mass": 0.2}
+    whole = rv.reconstruct([view], **options)
+    partial = rv.reconstruct([depth], **options)
+    assert partial.volume < whole.volume * 0.8
+    assert rv.reconstruct([view, depth, view], max_misses=1, **options).volume == whole.volume
+    with pytest.raises(ValueError, match="Miss allowance"):
+        rv.reconstruct([view, depth], max_misses=1, **options)
+    with pytest.raises(ValueError, match="projection"):
+        rv.reconstruct([rv.View.capture(front, np.zeros((3, 4)))], **options)
+
+
+def test_proxy_in_simulation():
+    pytest.importorskip("robophysics")
+    front, side = arch()
+    scan = rv.reconstruct(
+        [rv.View.capture(front, "front"), rv.View.capture(side, "right")],
+        size=[0.16] * 3,
+        mass=0.45,
+    )
+    world = ra.make_world([ra.Place("bridge", scan.asset, (0, 0, 0.04))])
+    key = world.key("bridge.body", "position")
+    before = world.observe()[key][2]
+    assert world.step(steps=100)[key][2] == pytest.approx(before - 0.04, abs=0.001)
