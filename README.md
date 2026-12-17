@@ -451,6 +451,23 @@ Use an upright side view with little perspective distortion. The algorithm measu
 
 ## Start with a video
 
+For multiple objects, sample a moving camera sequence and detect objects on each selected view. `associate` uses optical flow, overlap and color to assign each detection to at most one track. It can recover an identity after up to four missed views. Similar objects can still swap identities.
+
+```python
+import robovision as rv
+from robovision.video import decode
+
+views = rv.sample_video(decode("clip.mp4"), limit=32)
+detector = rv.Segmenter("maskrcnn", device="cuda")
+objects = rv.detections(views, detector, batch_size=2, cache="masks", namespace="maskrcnn-v1")
+for track in rv.associate(views, objects):
+    print(track.name, track.label, len(track.observations), track.recovered)
+```
+
+Track keys and recovered indices refer to the selected views. `views[i].index` gives the original frame number. Change the cache namespace whenever the detector or label vocabulary changes. Mask R-CNN batches inference on the selected device. Other detectors process each view separately.
+
+### Follow a supplied first mask
+
 Use a slow camera move around **one stationary rigid object**. Supply a white-on-black mask aligned to the first frame. A mask from `robovision segment` works after you check its outline. Keep the object in view and include textured surroundings. Install `.[camera,mesh,vision]` for this example.
 
 ```bash
@@ -503,14 +520,14 @@ The [fusion benchmark](examples/evaluate_fusion.py) uses the same 53 YCB-V targe
 
 | Inputs | One view from v0.6 | Multi-view geometry | With learned completion |
 | --- | ---: | ---: | ---: |
-| RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.577** | 0.569 |
-| RGB-D | 0.819 | **0.874** | **0.874** |
+| RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.577** | 0.568 |
+| RGB-D | 0.819 | 0.873 | **0.880** |
 
-Use `--complete` selectively. It improved 23 of 53 RGB-D fits and 29 of 53 RGB fits. The median barely changed for RGB-D and fell slightly for RGB, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
+Use `--complete` selectively. It improved 24 of 53 RGB-D fits and 29 of 53 RGB fits. The median barely changed for RGB-D and fell slightly for RGB, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
 
 These are development measurements. We used the results to improve camera fitting and training. Each trial uses 8–10 visible masks of the same instance, calibrated intrinsics and an up direction. Annotated camera positions select input viewpoints and give the RGB run one baseline length. Registration itself estimates relative poses from the images and available depth. All evaluation frames are excluded from the inputs for that sequence. The score includes placement error and compares each object rendered alone to its full annotated silhouette. It does not measure autonomous detection or motion tracking.
 
-On the local RTX A6000 run, median per-object fusion with completion took 38 ms for RGB-D after registration. Camera registration took a median of 424 ms across RGB-D trials. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
+On the local RTX A6000 run, median per-object fusion with completion took 38 ms for RGB-D after registration. Camera registration took a median of 467 ms across RGB-D trials. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
 
 ```bash
 python examples/evaluate_fusion.py build/real build/fusion-results --device cuda

@@ -16,10 +16,15 @@ from .registration import Frame, Registration, register
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
+from .tracking import Track, associate, detections, sample_video
 from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "Track",
+    "associate",
+    "detections",
+    "sample_video",
     "Keyframe",
     "keyframes",
     "capture",

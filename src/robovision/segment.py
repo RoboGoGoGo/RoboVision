@@ -95,25 +95,46 @@ class Segmenter:
                 for i in order
                 if i and sizes[i] >= min_area
             ]
+        return self._infer([rgba], threshold, min_area)[0]
+
+    def batch(self, images, *, threshold=None, min_area=64):
+        """Run a group of frames together when the detector supports batching."""
+        if self.backend != "maskrcnn":
+            return [self(im, threshold=threshold, min_area=min_area) for im in images]
+        threshold = 0.65 if threshold is None else threshold
+        if not 0 <= threshold <= 1 or min_area < 1:
+            raise ValueError("Use a threshold in [0,1] and positive pixel area")
+        return self._infer(
+            [np.asarray(_read(im).convert("RGBA")) for im in images], threshold, min_area
+        )
+
+    def _infer(self, photos, threshold, min_area):
         import torch
 
+        if not photos:
+            return []
         with torch.inference_mode():
-            data = (
-                torch.from_numpy(np.where(alpha[:, :, None], rgb, 255))
+            frames = [
+                torch.from_numpy(np.where(im[:, :, 3:] >= 128, im[:, :, :3], 255))
                 .to(self.device)
                 .permute(2, 0, 1)
                 / 255.0
-            )
-            result = self.model([data])[0]
-            keep = result["scores"] >= threshold
-            masks = (result["masks"][keep, 0] >= 0.5).cpu().numpy() & alpha
-            ids = result["labels"][keep].tolist()
-            scores = result["scores"][keep].tolist()
-        return [
-            Instance(self.labels[i], score, mask)
-            for i, score, mask in zip(ids, scores, masks, strict=True)
-            if mask.sum() >= min_area
-        ]
+                for im in photos
+            ]
+            results = []
+            for im, result in zip(photos, self.model(frames), strict=True):
+                keep = result["scores"] >= threshold
+                masks = (result["masks"][keep, 0] >= 0.5).cpu().numpy() & (im[:, :, 3] >= 128)
+                ids = result["labels"][keep].tolist()
+                scores = result["scores"][keep].tolist()
+                results.append(
+                    [
+                        Instance(self.labels[i], score, mask)
+                        for i, score, mask in zip(ids, scores, masks, strict=True)
+                        if mask.sum() >= min_area
+                    ]
+                )
+        return results
 
     def save(self, image, output, *, propose=False, **options):
         path = Path(output)
