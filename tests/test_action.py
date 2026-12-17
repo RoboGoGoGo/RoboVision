@@ -147,3 +147,50 @@ def test_direct_video_can_keep_recording(tmp_path, clip):
         ]
     )
     assert rv.Episode(out).info["recording"] == rv.Recording.load(saved).id
+
+
+def test_known_layout_keeps_tracks_separate(clip, tmp_path):
+    import roboassets as ra
+
+    camera = rv.Camera((300, 300, 100, 72), (0, -1, 0), 0.481)
+    # The fixture and the automatic detection would share an ID without namespacing.
+    node = rv.Node(
+        "object_001",
+        "cabinet",
+        ra.ggg.dumps(ra.storage(drawers=1), inline=True),
+        (0, 1.182, 0),
+        role="container",
+    )
+    rv.Scene(camera, (node,)).save(tmp_path / "layout")
+    target = tmp_path / "take"
+    main(
+        [
+            "record",
+            str(clip),
+            "--layout",
+            str(tmp_path / "layout"),
+            "--sensor-dir",
+            str(tmp_path),
+            "--backend",
+            "components",
+            "-o",
+            str(target),
+        ]
+    )
+    take = rv.Recording.load(target)
+    assert take.data["calibration"]["fixed_camera"]
+    assert set(take.data["entities"]) == {"object_001", "track_object_001"}
+    main(
+        [
+            "graph",
+            str(target),
+            "--link",
+            "object_001.drawer_0_panel=track_object_001",
+            "-o",
+            str(tmp_path / "graph"),
+        ]
+    )
+    obs = rv.SceneGraph.load(tmp_path / "graph", target).at(0)["observations"]
+    assert obs["object_001"]["q"] == pytest.approx(0, abs=0.003)
+    with pytest.raises(ValueError, match="fixed camera"):
+        rv.record_actions(clip, tmp_path / "bad", layout=tmp_path / "layout", snapshot=True)

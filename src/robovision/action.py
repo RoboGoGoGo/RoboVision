@@ -11,6 +11,7 @@ from .capture import capture
 from .movie import _sensor
 from .recording import Writer, entities_for, publish, world_from_first
 from .registration import Frame
+from .scene import Scene
 from .segment import Segmenter
 from .tracking import assign, detections
 from .video import Keyframe, decode
@@ -57,8 +58,16 @@ def record_actions(
     detector=None,
     snapshot=False,
     interactions=False,
+    layout=None,
 ):
     """Keep timed observations, with an optional fixed-camera RGB-D starting layout."""
+    if layout is not None:
+        if snapshot or any(x is not None for x in (intrinsics, up, height)):
+            raise ValueError(
+                "A supplied layout already defines the fixed camera and starting scene"
+            )
+        if sensor_dir is None:
+            raise ValueError("Supply aligned depth with the layout")
     if (up is not None or height is not None) and not snapshot:
         raise ValueError("Use --snapshot to calibrate a fixed camera")
     if snapshot and any(x is None for x in (sensor_dir, intrinsics, up, height)):
@@ -75,6 +84,12 @@ def record_actions(
     pose = None
     with publish(output) as root:
         writer = Writer(root, "action")
+        if layout is not None:
+            scene = Scene.load(layout)
+            scene._write(root)
+            pose = world_from_first(scene.camera)
+            intrinsics = scene.camera.intrinsics
+            reserved = {n.name for n in scene.nodes}
         if detector is None:
             detector = Segmenter(
                 backend,
@@ -110,6 +125,11 @@ def record_actions(
                     pose = world_from_first(scene.camera)
                 row = writer.frame(view.index, frame.rgb, depth=frame.depth, pose=pose)
                 for key, item, recovered in items:
+                    if layout is not None:
+                        # Existing models and detected tracks have independent identities.
+                        key = "track_" + key
+                        if key in reserved:
+                            raise ValueError(f"Rename the model {key} to avoid a track collision")
                     votes[key][item.label] += 1
                     obs = writer.observe(row, key, item, recovered=recovered)
                     if frame.depth is not None and intrinsics is not None:
@@ -135,7 +155,8 @@ def record_actions(
             entities=entities,
             calibration={
                 "intrinsics": intrinsics,
-                "fixed_camera": snapshot,
+                "fixed_camera": snapshot or layout is not None,
+                "supplied_layout": layout is not None,
                 "snapshot_frame": 0 if snapshot else None,
             },
             fps=fps,
@@ -163,6 +184,9 @@ def register_cli(commands):
     cmd.add_argument("--max-gap", type=int, default=4)
     cmd.add_argument("--batch-size", type=int, default=2)
     cmd.add_argument("--sensor-dir", type=Path)
+    cmd.add_argument(
+        "--layout", type=Path, help="Use a calibrated scene directory with aligned depth"
+    )
     cmd.add_argument("--depth-scale", type=float, default=0.001)
     cmd.add_argument("--intrinsics", type=float, nargs=4)
     cmd.add_argument("--up", type=float, nargs=3)
