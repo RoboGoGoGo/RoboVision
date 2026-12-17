@@ -69,7 +69,8 @@ https://creativecommons.org/licenses/by/4.0/
 
 RoboVision Studio samples and screenshots
 The reconstructed object previews, foreground crops, simplified meshes,
-camera paths and silhouette comparisons in studio/samples/models,
+camera paths, held-out photo/texture pairs and silhouette comparisons in
+studio/samples/models,
 studio/samples/refined, studio/samples/scans.json.gz and
 studio/samples/refined.json.gz are derived from the same uCO3D preview
 cited above. The source crops use the reference masks. CC BY 4.0,

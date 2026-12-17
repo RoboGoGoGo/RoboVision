@@ -785,21 +785,38 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       const original = known
         ? file(join(samples, "models", key + "-source.webp"))
         : undefined;
-      const tiles = matches
-        ? file(join(previewRoot, key + "-checks.webp"))
-        : undefined;
+      const hash = entry.preview
+        ? str(demo.model_sha256)
+        : str(doc(report.sha256)["model.glb"]);
+      const reviewed =
+        /^[0-9a-f]{64}$/.test(hash) &&
+        ref.review_sha256 === hash &&
+        rows(ref.targets).length === 4;
+      const strip = (name: string) => {
+        const path = join(batch.run, ".robovision", key, name + ".webp");
+        if (reviewed && !entry.preview && isFile(path))
+          return store.files(root, path);
+        return matches
+          ? file(join(previewRoot, key + "-" + name + ".webp"))
+          : undefined;
+      };
+      const tiles = strip("checks");
+      const colors = reviewed ? strip("colors") : undefined;
       const targets = rows(ref.targets)
         .map(doc)
         .filter((t) => num(t.iou) !== null)
         .map((t, i) => ({
           frame: num(t.frame) ?? 0,
           iou: num(t.iou) ?? 0,
+          colors,
+          error: reviewed ? num(t.rgb_mae) : undefined,
+          pixels: reviewed ? (num(t.overlap_pixels) ?? undefined) : undefined,
           overlay:
             tiles ??
             (known && !entry.preview
               ? file(join(previewDir, key + "-" + i + ".webp"))
               : undefined),
-          tile: tiles ? i : undefined,
+          tile: tiles || colors ? i : undefined,
         }));
       const video = entry.preview ? undefined : videos.get(sequence);
       const url = video ? store.files(video.root, video.path) : undefined;

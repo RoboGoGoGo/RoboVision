@@ -7,6 +7,9 @@ export type Target = {
   frame: number;
   iou: number;
   overlay?: string;
+  colors?: string;
+  error?: number | null;
+  pixels?: number;
   tile?: number;
 };
 export type Scan = {

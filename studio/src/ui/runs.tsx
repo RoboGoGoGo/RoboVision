@@ -241,7 +241,10 @@ const byChange = (direction: number) => (a: Scan, b: Scan) => {
     return Number(a.change === undefined) - Number(b.change === undefined);
   return direction * (a.change - b.change);
 };
+const error = (s: Scan) =>
+  median(s.targets.flatMap((t) => (t.error == null ? [] : [t.error])));
 const sorter: Record<string, (a: Scan, b: Scan) => number> = {
+  color: (a, b) => (error(b) ?? -1) - (error(a) ?? -1),
   gains: byChange(-1),
   drops: byChange(1),
   weakest: (a, b) => (a.median ?? 2) - (b.median ?? 2),
@@ -259,8 +262,10 @@ function Results({
     term = (q.q ?? "").toLowerCase().trim();
   const paired = scans.filter((s) => s.change !== undefined);
   const canCompare = paired.length > 0;
+  const hasColor = scans.some((s) => error(s) !== null);
   const sort =
     Object.hasOwn(sorter, q.order) &&
+    (q.order !== "color" || hasColor) &&
     (canCompare || !["gains", "drops"].includes(q.order))
       ? q.order
       : "weakest";
@@ -301,6 +306,9 @@ function Results({
             options={[
               ["weakest", "Lowest IoU"],
               ["best", "Highest IoU"],
+              ...(hasColor
+                ? [["color", "Highest RGB error"] as [string, string]]
+                : []),
               ...(canCompare
                 ? ([
                     ["drops", "Largest drop"],
@@ -315,7 +323,13 @@ function Results({
           />
         </div>
       </div>
-      {canCompare && (
+      {sort === "color" && (
+        <div className="change-legend">
+          <span>Median RGB error on overlapping pixels · 0–255</span>
+          <span>Lower is better</span>
+        </div>
+      )}
+      {canCompare && sort !== "color" && (
         <div className="change-legend">
           <span>Compared with RGB video</span>
           <b data-trend="up">
@@ -342,7 +356,7 @@ function Results({
             <span>Test frames</span>
             <span>Cloud within 5%</span>
             <span>Rotation error</span>
-            <span>Median IoU</span>
+            <span>{sort === "color" ? "RGB error" : "Median IoU"}</span>
             <span />
           </div>
           {items.map((s) => (
@@ -405,12 +419,21 @@ function Results({
                 {s.rotation !== null ? s.rotation.toFixed(2) + "°" : "—"}
               </span>
               <span className="result-value">
-                <Score value={s.median} digits={1} />
-                {s.change !== undefined && s.change !== 0 && (
-                  <small data-trend={s.change > 0 ? "up" : "down"}>
-                    {changeLabel(s.change)}
-                  </small>
+                {sort === "color" ? (
+                  <>
+                    <strong>{error(s)?.toFixed(1) ?? "—"}</strong>
+                    <small>{percent(s.median, 1)} IoU</small>
+                  </>
+                ) : (
+                  <Score value={s.median} digits={1} />
                 )}
+                {sort !== "color" &&
+                  s.change !== undefined &&
+                  s.change !== 0 && (
+                    <small data-trend={s.change > 0 ? "up" : "down"}>
+                      {changeLabel(s.change)}
+                    </small>
+                  )}
               </span>
               <ChevronRight size={16} />
             </button>

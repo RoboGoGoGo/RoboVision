@@ -70,6 +70,11 @@ test("published examples are local, small and internally consistent", () => {
     assert.ok(scan.preview && scan.original && scan.thumb);
     assert.equal(scan.targets.length, 4);
     assert.ok(scan.targets.every((t, i) => t.overlay && t.tile === i));
+    assert.ok(
+      scan.targets.every(
+        (t) => t.colors && t.pixels > 0 && t.error >= 0 && t.error <= 255,
+      ),
+    );
     const d = details.get(scan.id)();
     assert.ok(d.boxes.length > 0 && d.first && d.cameras.length === scan.views);
   }
@@ -453,4 +458,49 @@ test("compares a unique RGB baseline with the same source frames only", (t) => {
   create("checked", "refined", "a", 1, 0.6);
   create("copy", "rgb", "a", 1, 0.8);
   assert.equal(scan().change, undefined);
+});
+
+test("a local appearance review only belongs to the GLB it scored", (t) => {
+  const { root } = temp(t);
+  const model = join(root, "kettle"),
+    review = join(root, ".robovision", "kettle");
+  mkdirSync(model);
+  mkdirSync(review, { recursive: true });
+  for (const name of ["model.glb", "model.ggg"])
+    writeFileSync(join(model, name), "fixture");
+  for (const name of ["checks.webp", "colors.webp"])
+    writeFileSync(join(review, name), "fixture");
+  write(join(model, "scan.json"), {
+    schema: "robovision/scan/1",
+    sha256: { "model.glb": hash("fixture") },
+  });
+  const targets = [10, 20, 30, 40].map((frame) => ({
+    frame,
+    iou: 0.8,
+    overlap_pixels: 3060,
+    rgb_mae: frame / 3,
+  }));
+  const load = (digest) => {
+    write(join(root, "scores.json"), {
+      mode: "refined",
+      rows: [{ category: "kettle", review_sha256: digest, targets }],
+    });
+    return buildSnapshot({ ...config, roots: [root], examples: false }).catalog
+      .scans[0].targets;
+  };
+  assert.ok(
+    load(hash("fixture")).every(
+      (t, i) =>
+        t.tile === i &&
+        t.colors &&
+        t.overlay &&
+        t.error === t.frame / 3 &&
+        t.pixels === 3060,
+    ),
+  );
+  assert.ok(
+    load(hash("another")).every(
+      (t) => !t.colors && !t.overlay && t.error === undefined,
+    ),
+  );
 });

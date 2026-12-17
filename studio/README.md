@@ -45,6 +45,12 @@ Select a scan and choose **Compare** for the source crop and both renders. In th
 
 ![Two object reconstruction methods compared against one source crop](../docs/studio-comparison.png)
 
+### Review color against a test frame
+
+Use the [texture evaluation](../README.md#check-the-exported-texture-on-held-out-video-frames) with `--appearance` to write matched previews. In **Runs**, sort by **Highest RGB error**. Select a scan and click one of the four held-out frames. Studio shows the rectified test photo, the full GLB’s unlit texture at the same camera and the silhouette overlay. The arrow buttons step between frames. The selected frame is included in the address, so a copied link reopens it in the same catalog.
+
+The error is the mean absolute RGB difference from 0 to 255 over overlapping pixels only. A small overlap or a blurred texture can give a misleadingly low error. The compact example viewer uses simplified display meshes, while the comparison images come from the full reconstructions. Studio ties the local `.robovision/<category>/` previews to the model digest in the score report. The original GLB and GGG stay separate from the test images.
+
 ### Source video
 
 `ROBOVISION_VIDEOS` points at the root that contains the uCO3D `family/category/sequence/rgb_video.mp4` hierarchy. Studio joins clips by the sequence in the score report. The browser reads compatible MP4s with byte-range requests. For older MP4V files, set `ROBOVISION_FFMPEG` to the absolute path of an existing FFmpeg executable that supports VP9 and MJPEG. For example, find the executable using `command -v ffmpeg` and paste the resulting path into the configuration.

@@ -211,7 +211,34 @@ try {
   await check("compare");
   await one(".check-grid button").click();
   await one(".match.enlarged").waitFor();
-  await check("evidence", false);
+  await check("evidence");
+  if (examples || (await page.locator(".review-frames").count())) {
+    assert.equal(await page.locator(".review-photo img").count(), 2);
+    await page
+      .locator(".review-photo img")
+      .evaluateAll(async (imgs) => Promise.all(imgs.map((i) => i.decode())));
+    const sources = await page
+      .locator(".review-photo img")
+      .evaluateAll((items) =>
+        items.map((img) => [
+          img.naturalWidth,
+          img.naturalHeight,
+          img.offsetTop,
+        ]),
+      );
+    assert.ok(
+      sources[0][0] === 2 * sources[0][1] &&
+        sources[0][1] > 0 &&
+        sources[1][2] < 0,
+    );
+    assert.match(await one(".review-error").innerText(), /RGB error/);
+    const label = await one(".dialog-title").innerText();
+    await act("Next test frame");
+    assert.equal(new URL(page.url()).searchParams.get("test"), "2");
+    assert.notEqual(await one(".dialog-title").innerText(), label);
+    await act("Previous test frame");
+    assert.equal(await one(".dialog-title").innerText(), label);
+  }
   if (await button("View in source video").count()) {
     await act("View in source video");
     if (await one(".footage input").count()) {
@@ -233,6 +260,19 @@ try {
   await link("Runs").click();
   await one(".result-row").waitFor();
   await check("runs");
+  if (examples || (await page.locator('option[value="color"]').count())) {
+    await page
+      .getByLabel("Sort results", { exact: true })
+      .selectOption("color");
+    await page.locator(".result-value strong").first().waitFor();
+    const values = (
+      await page.locator(".result-value strong").allInnerTexts()
+    ).map(Number);
+    assert.ok(values.length > 1 && values[0] >= values[1]);
+    await page
+      .getByLabel("Sort results", { exact: true })
+      .selectOption("weakest");
+  }
   await act("Refresh");
   await one('.dist-list button[data-grade="Needs review"]').click();
   assert.equal(await page.locator(".result-row").count(), 4);
@@ -339,6 +379,10 @@ try {
   await one('a[title="Inspect Flashlight"]').click();
   await waitFor3D();
   await check("mobile-detail");
+  await one(".check-grid button").click();
+  await one(".match.enlarged").waitFor();
+  await check("mobile-evidence");
+  await act("Close dialog");
   for (const name of ["Runs", "Scenes", "Episodes"]) {
     await link(name).click();
     await page.waitForTimeout(350);

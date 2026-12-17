@@ -45,6 +45,10 @@ The checkout includes **52 object sweeps in both RGB modes**, two tabletop scene
 
 ![Studio comparing the source muffin, a mesh of the towel beneath it and the refined reconstruction](docs/studio-comparison.png)
 
+**Inspect the texture.** In **Runs**, sort by **Highest RGB error**. Open a scan and select a held-out frame. Step through the test photos alongside the unlit GLB and the silhouette overlay. The flashlight below overlaps well, but the switch markings are broken. [How the comparison works](#check-the-exported-texture-on-held-out-video-frames).
+
+![Studio comparing the held-out flashlight photo, projected GLB color and extra or missing silhouette pixels](docs/studio-appearance.png)
+
 ### How well does it work on real images and videos?
 
 [**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [52 real object sweeps](#how-well-does-an-object-sweep-reconstruct-the-shape) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)

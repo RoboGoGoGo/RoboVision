@@ -5,6 +5,7 @@ import {
   Boxes,
   Camera,
   ChevronRight,
+  ChevronLeft,
   Download,
   FileJson,
   GitCompareArrows,
@@ -155,6 +156,7 @@ export function MatchImage({ target: t }: { target: Target }) {
 }
 function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
   const overlays = s.targets.some((t) => t.overlay);
+  const errors = s.targets.flatMap((t) => (t.error == null ? [] : [t.error]));
   return (
     <section className="evidence">
       <div className="section-line">
@@ -187,18 +189,50 @@ function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
       <p>
         Each frame was excluded from reconstruction. The percentage measures
         overlap between the projected model and the reference silhouette.
+        {errors.length > 0 && (
+          <>
+            {" "}
+            Median RGB error is{" "}
+            <strong>{median(errors)?.toFixed(1)} / 255</strong>. Select a frame
+            to check the texture.
+          </>
+        )}
       </p>
     </section>
   );
 }
+function ColorPair({ target: t }: { target: Target }) {
+  return (
+    <>
+      {["Held-out photo", "GLB texture"].map((label, row) => (
+        <figure key={label}>
+          <span className="review-photo">
+            <img
+              src={t.colors}
+              alt={label + " of the reconstructed object"}
+              style={{
+                left: -(t.tile ?? 0) * 100 + "%",
+                top: -row * 100 + "%",
+              }}
+            />
+          </span>
+          <figcaption>{label}</figcaption>
+        </figure>
+      ))}
+    </>
+  );
+}
+
 function CheckDialog({
   s,
   index,
+  change,
   close,
   openSource,
 }: {
   s: Scan;
   index: number;
+  change: (i: number) => void;
   close: () => void;
   openSource: () => void;
 }) {
@@ -208,28 +242,71 @@ function CheckDialog({
       title={"Frame " + t.frame + " · " + percent(t.iou, 1) + " IoU"}
       close={close}
     >
-      {s.playback && s.fps && (
+      {!t.colors && s.playback && s.fps && (
         <img
           className="validation-source"
           alt={"Source frame " + t.frame}
           src={s.playback + "?still=1&start=" + (t.frame / s.fps).toFixed(6)}
         />
       )}
-      <div className="match enlarged">
-        <MatchImage target={t} />
+      <div className={t.colors ? "review-frames" : undefined}>
+        {t.colors && <ColorPair target={t} />}
+        <figure>
+          <div className="match enlarged">
+            <MatchImage target={t} />
+          </div>
+          {t.colors && <figcaption>Silhouette</figcaption>}
+        </figure>
       </div>
-      <p>
-        Dark areas overlap. Orange shows projections outside the reference mask.
-        Blue marks parts of the reference that the model missed.
-      </p>
-      {s.video && (
-        <div className="dialog-actions">
+      {t.error !== undefined && (
+        <p className="review-error">
+          {t.error === null ? (
+            "No overlapping pixels for a color comparison."
+          ) : (
+            <>
+              <strong>RGB error {t.error.toFixed(1)} / 255</strong>
+              {" · "}Mean absolute difference across{" "}
+              {t.pixels?.toLocaleString("en-US")} overlapping pixels. Lower is
+              better.
+            </>
+          )}
+        </p>
+      )}
+      {t.overlay && (
+        <p>
+          Dark areas overlap. Orange shows projections outside the reference
+          mask. Blue marks parts of the reference that the model missed.
+        </p>
+      )}
+      <div className="dialog-actions">
+        <div className="review-nav">
+          <button
+            className="icon"
+            aria-label="Previous test frame"
+            onClick={() =>
+              change((index + s.targets.length - 1) % s.targets.length)
+            }
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <span aria-live="polite">
+            {index + 1} of {s.targets.length}
+          </span>
+          <button
+            className="icon"
+            aria-label="Next test frame"
+            onClick={() => change((index + 1) % s.targets.length)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        {s.video && (
           <button className="btn" onClick={openSource}>
             <Video size={17} />
             View in source video
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </Dialog>
   );
 }
@@ -465,7 +542,9 @@ export function ScanInspector(props: Props) {
   const { scan: s, neighbors, query, go, data } = props;
   const { data: d, error, retry } = useDetails<ScanDetails>(s.id, s.updated);
   const [downloads, setDownloads] = useState(false);
-  const [check, setCheck] = useState<number>();
+  const check = query.test ? Number(query.test) - 1 : undefined;
+  const setCheck = (i?: number) =>
+    go({ test: i === undefined ? null : i + 1 }, { replace: true });
   const [frame, setFrame] = useState(0);
   const run = data.runs.find((r) => r.id === s.run);
   const index = neighbors.findIndex((n) => n.id === s.id);
@@ -518,8 +597,7 @@ export function ScanInspector(props: Props) {
       : go({ scan: null, tab: null }, { top: true });
   const input = (n: number) => {
     setFrame(n);
-    setCheck(undefined);
-    go({ tab: "source" }, { replace: true });
+    go({ tab: "source", test: null }, { replace: true });
   };
   return (
     <>
@@ -674,10 +752,11 @@ export function ScanInspector(props: Props) {
         </aside>
       </div>
       {downloads && <ExportScan s={s} close={() => setDownloads(false)} />}
-      {check !== undefined && (
+      {check !== undefined && s.targets[check] && (
         <CheckDialog
           s={s}
           index={check}
+          change={setCheck}
           close={() => setCheck(undefined)}
           openSource={() => input(s.targets[check].frame)}
         />

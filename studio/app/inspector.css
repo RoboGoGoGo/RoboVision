@@ -890,3 +890,84 @@
     font-size: 12px;
   }
 }
+
+/* The evaluator stores the four frames in columns, with RGB above the GLB. */
+dialog:has(.review-frames) {
+  width: min(92vw, 790px);
+}
+.review-frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.review-frames figure {
+  background: var(--soft);
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.review-photo,
+.review-frames .match.enlarged {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  margin: 0;
+}
+.review-photo {
+  position: relative;
+  overflow: hidden;
+}
+.review-photo img {
+  position: absolute;
+  width: 400%;
+  height: 200%;
+  max-width: none;
+}
+.review-frames .match.enlarged .match-image {
+  height: auto;
+  width: 100%;
+  max-width: 100%;
+}
+.review-frames figcaption {
+  padding: 9px 4px;
+  text-align: center;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--paper);
+}
+.review-error {
+  margin: 16px 0 6px;
+}
+.review-error strong {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.review-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+  font: 500 13px var(--mono);
+}
+dialog:has(.review-nav) .dialog-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+  .review-frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .review-frames figure:last-child {
+    grid-column: 1 / 3;
+  }
+  .review-frames .match.enlarged {
+    margin-inline: auto;
+    max-width: 126px;
+  }
+  dialog:has(.review-nav) .dialog-actions {
+    justify-content: center;
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+}
