@@ -111,3 +111,22 @@ def test_joint_push_separates_a_tight_row():
     constrained = rv.Scene(CAM, (block("fixed", (0, 0, 0), mass=0), *row.nodes[1:]))
     changed = rv.refine(constrained, joint=True)
     assert changed.nodes[0] == constrained.nodes[0]
+
+
+def test_compound_gap_can_be_cleared_inside_outer_bounds():
+    # Two rails leave an opening wide enough for a small block.
+    finish = ra.Finish((64, 90, 140))
+    body = ra.Part("body_box", (0, 0, 0.05), (0.30, 0.20, 0.10), finish, "body", 0.4, visible=False)
+    rails = tuple(
+        ra.Part(f"rail_{i}", (x, 0, 0.05), (0.08, 0.20, 0.10), finish, "body", collision=False)
+        for i, x in enumerate([-0.11, 0.11])
+    )
+    asset = ra.Asset("rails", (body, *rails), compound=True)
+    rails_node = rv.Node.aligned("rails", "rails", ra.ggg.dumps(asset, inline=True), (0, 0, 0))
+    inner = block("inner", (0.04, 0, 0), (0.08, 0.08, 0.08))
+    scene = rv.Scene(CAM, (rails_node, inner))
+    assert not rv.validate(scene)["ok"]
+    assert rv.refine(scene, limit=0.002) == scene
+    repaired = rv.refine(scene, limit=0.008)
+    assert rv.validate(repaired)["ok"]
+    assert all(np.linalg.norm(n.evidence["adjustment_m"]) <= 0.008 for n in repaired.nodes)

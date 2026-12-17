@@ -143,6 +143,44 @@ def validate(scene, *, tolerance=0.003, steps=0):
     return {"ok": not issues, "issues": issues, "simulation": simulation, "tolerance_m": tolerance}
 
 
+def _compound_shifts(a, b):
+    """Find the first collision-free offset along each local horizontal axis."""
+    left, right = _shapes(a), _shapes(b)
+    axes = np.column_stack((left[0].rotation, right[0].rotation))
+    # For each vertically overlapping pair, the four separating-axis tests
+    # bound an interval of translations that leave the pair intersecting.
+    pairs = [(x, y) for x in left for y in right if min(x.top, y.top) > max(x.bottom, y.bottom)]
+    if not pairs:
+        return
+    distances = np.array([x.center[:2] - y.center[:2] for x, y in pairs]) @ axes
+    widths = np.array(
+        [
+            x.half[:2] @ abs(x.rotation.T @ axes) + y.half[:2] @ abs(y.rotation.T @ axes)
+            for x, y in pairs
+        ]
+    )
+    candidates = []
+    for direction in np.unique(np.vstack([axes.T, -axes.T]).round(12), axis=0):
+        rates = direction @ axes
+        moving = abs(rates) > 1e-9
+        possible = (abs(distances[:, ~moving]) < widths[:, ~moving]).all(1)
+        if not possible.any():
+            continue
+        d, w = distances[possible][:, moving], widths[possible][:, moving]
+        lo = -d / rates[moving] - w / abs(rates[moving])
+        hi = -d / rates[moving] + w / abs(rates[moving])
+        start, end = lo.max(1), hi.min(1)
+        shift = 0.0
+        for idx in np.argsort(start):
+            if start[idx] > shift:
+                break
+            if end[idx] > shift:
+                shift = float(end[idx]) + 0.0001
+        if shift > 0:
+            candidates.append(shift * direction)
+    yield from sorted(candidates, key=np.linalg.norm)
+
+
 def _corrections(scene, issues):
     nodes = {n.name: n for n in scene.nodes}
     boxes = {n.name: box(n.place) for n in scene.nodes}
@@ -176,6 +214,16 @@ def _corrections(scene, issues):
                 yield {name: delta}
             if movable(key):
                 yield {key: -delta}
+            a, b = nodes[name].place, nodes[key].place
+            if a.asset.compound or b.asset.compound:
+                for shift in _compound_shifts(a, b):
+                    delta = np.r_[shift, 0.0]
+                    if movable(name) and movable(key):
+                        yield {name: delta / 2, key: -delta / 2}
+                    if movable(name):
+                        yield {name: delta}
+                    if movable(key):
+                        yield {key: -delta}
 
 
 def _joint_offsets(scene, issues, start, limit):
