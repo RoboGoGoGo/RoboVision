@@ -194,7 +194,8 @@
   border-radius: 4px 4px 0 0;
 }
 .detection[data-dim="true"] {
-  opacity: 0.34;
+  border-style: dashed;
+  border-width: 1px;
 }
 .detection:hover {
   opacity: 1;
@@ -206,7 +207,7 @@
   height: 32px;
   padding: 0 10px;
   font-size: 12px;
-  opacity: 0.88;
+  opacity: 1;
 }
 .recording-stage .overlay-button[aria-pressed="true"] {
   color: var(--link);

@@ -38,7 +38,7 @@ function ClipCard({ ep, open }: { ep: Episode; open: () => void }) {
     <button
       className="clip-card panel"
       onClick={open}
-      aria-label={"Open " + ep.name}
+      title={"Open " + ep.name}
     >
       <div className="clip-photo">
         {ep.thumb ? (

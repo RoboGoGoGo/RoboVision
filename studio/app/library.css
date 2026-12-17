@@ -222,7 +222,7 @@
 .scan-label {
   min-width: 0;
 }
-.scan-label h3 {
+.scan-label h2 {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.017em;
@@ -408,7 +408,7 @@
     min-height: 63px;
     padding: 10px;
   }
-  .scan-label h3 {
+  .scan-label h2 {
     font-size: 14px;
   }
   .score {
@@ -471,7 +471,7 @@
   .scan-grid .scan-label small {
     font-size: 11px;
   }
-  .scan-grid .scan-label h3 {
+  .scan-grid .scan-label h2 {
     font-size: 13px;
   }
   .scan-grid .scan-info {

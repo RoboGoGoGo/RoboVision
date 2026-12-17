@@ -172,8 +172,19 @@ export function stream(request: Request, ref: FileRef) {
   )
     return new Response(null, { status: 304, headers });
   let range = null;
-  if (ref.compressed) headers.set("Content-Encoding", "gzip");
-  else {
+  if (ref.compressed) {
+    // Next can strip a route handler's Content-Encoding. Return an actual GLB
+    // so model viewers and file downloads always receive the same bytes.
+    const bytes = gunzipSync(read(ref.root, path, 8 * MIB), {
+      maxOutputLength: 32 * MIB,
+    });
+    headers.set("Content-Length", String(bytes.length));
+    return new Response(
+      request.method === "HEAD" ? null : new Uint8Array(bytes),
+      { headers },
+    );
+  }
+  {
     headers.set("Accept-Ranges", "bytes");
     try {
       range = byteRange(request.headers.get("range"), size);

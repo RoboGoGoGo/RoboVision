@@ -70,7 +70,7 @@ function RunTile({
       className="run-tile"
       onClick={open}
       aria-pressed={selected}
-      aria-label={"Monitor " + r.name}
+      title={"Monitor " + r.name}
     >
       <span className="tile-title">
         <Icon size={19} />

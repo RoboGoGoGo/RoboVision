@@ -171,7 +171,7 @@ function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
           <button
             key={i}
             onClick={() => show(i)}
-            aria-label={"Inspect frame " + t.frame}
+            title={"Inspect frame " + t.frame}
           >
             <div className="match">
               <MatchImage target={t} />
@@ -277,7 +277,7 @@ function Compare({ scan: s, data, go }: Props) {
         </figure>
       </div>
       <div className="compare-results">
-        <h3>Median held-out IoU</h3>
+        <h2>Median held-out IoU</h2>
         {alternatives.map((a, i) => (
           <button
             key={i}

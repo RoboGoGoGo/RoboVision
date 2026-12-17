@@ -74,7 +74,12 @@ function Gallery({
     <article className="scene-card panel">
       <button
         className="scene-image"
-        aria-label={"Open " + representative.name}
+        aria-label={
+          "Open " +
+          representative.name +
+          " · " +
+          plural(representative.frames, "frame")
+        }
         onClick={() => open(representative)}
       >
         {representative.thumb ? (

@@ -570,7 +570,8 @@
   background: white;
   border-top: 1px solid var(--line);
 }
-.compare-results h3 {
+.compare-results h2 {
+  font-size: 16px;
   margin-bottom: 8px;
 }
 .compare-row {

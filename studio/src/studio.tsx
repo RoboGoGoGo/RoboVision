@@ -218,7 +218,7 @@ export function Studio() {
               onClick={() =>
                 go({ saved: !showSaved }, { reset: true, top: true })
               }
-              aria-label="Saved scans"
+              title="Saved scans"
             >
               <Bookmark size={18} fill={showSaved ? "currentColor" : "none"} />
               <span>Saved</span>

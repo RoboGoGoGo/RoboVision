@@ -278,7 +278,11 @@ export function BookmarkButton({
     <button
       className={(showLabel ? "btn" : "icon mark") + (active ? " saved" : "")}
       aria-pressed={active}
-      aria-label={action + " " + name}
+      aria-label={
+        showLabel && active
+          ? "Saved " + name + " · remove bookmark"
+          : action + " " + name
+      }
       title={action + " " + name}
       onClick={() => save(id)}
     >

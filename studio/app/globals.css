@@ -670,7 +670,11 @@ dialog::backdrop {
     padding: 0 13px;
   }
   .bar-actions .saved-nav span {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
   .bar-actions {
     gap: 15px;

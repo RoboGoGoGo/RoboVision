@@ -211,7 +211,7 @@ function Card({
   return (
     <article className="scan-card">
       <a
-        aria-label={"Inspect " + s.name}
+        title={"Inspect " + s.name}
         href={href(query, { scan: s.id })}
         onClick={(e) => {
           if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -224,7 +224,7 @@ function Card({
         </div>
         <div className="scan-info">
           <div className="scan-label">
-            <h3 title={s.name}>{s.name}</h3>
+            <h2 title={s.name}>{s.name}</h2>
             <small>
               {run
                 ? run.name
