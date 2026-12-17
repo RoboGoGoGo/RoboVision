@@ -91,6 +91,50 @@ def _region(stroke, quad, mask):
     return low, high, iou, int(overlap.sum())
 
 
+def _tray_voids(cut, normal, front, handle):
+    """Hollow a sliding proxy and leave a horizontal U-pull at the tracked patch."""
+    width = 1 - normal
+    sign = 2 * front - 1
+    wall = 0.06 * min(cut[1] - cut[0])
+    inside = cut + np.array([[wall] * 3, [-wall] * 3])
+    inside[1, 2] = cut[1, 2]
+    # Reserve two posts, a finger gap behind the grip and a solid front wall.
+    half_span = min(
+        0.18 * (cut[1, width] - cut[0, width]), 0.85 * min(abs(cut[:, width] - handle[width]))
+    )
+    radius = min(
+        0.04 * (cut[1, 2] - cut[0, 2]), 0.75 * min(abs(cut[:, 2] - handle[2])), 0.25 * half_span
+    )
+    if radius < 0.002:
+        raise ValueError("Insufficient room around the tracked control for a tray pull")
+    grip = cut.copy()
+    grip[:, width] = handle[width] + np.array([-1, 1]) * half_span
+    grip[:, 2] = handle[2] + np.array([-1, 1]) * radius
+    grip[front, normal] = sign * min(sign * cut[front, normal], sign * handle[normal] + radius)
+    grip[1 - front, normal] = grip[front, normal] - sign * 2 * radius
+    fascia = grip[1 - front, normal] - sign * 2.5 * radius
+    inside[front, normal] = fascia - sign * wall
+    if sign * (inside[front, normal] - inside[1 - front, normal]) <= wall:
+        raise ValueError("Insufficient depth behind the tray pull")
+    yield inside.tolist()
+    # Remove material around the grip. Keep the two ends connected to the fascia.
+    outer = cut.copy()
+    outer[1 - front, normal] = fascia
+    for k in (width, 2):
+        for end in (0, 1):
+            slab = outer.copy()
+            slab[1 - end, k] = grip[end, k]
+            yield slab.tolist()
+        outer[:, k] = grip[:, k]
+    if abs(outer[front, normal] - grip[front, normal]) > 1e-8:
+        cap = outer.copy()
+        cap[1 - front, normal] = grip[front, normal]
+        yield cap.tolist()
+    outer[front, normal] = grip[1 - front, normal]
+    outer[:, width] += np.array([1, -1]) * 2 * radius
+    yield outer.tolist()
+
+
 def infer_panel(asset, stroke, doc, *, tray=False, depth=None):
     """Return cut bounds, optional clearance voids and evidence for one opening."""
     j = stroke.motion.joint
@@ -156,6 +200,12 @@ def infer_panel(asset, stroke, doc, *, tray=False, depth=None):
             gap = abs(j.axis[k]) * j.travel + 0.001
             if gap > 0.08 * (cut[1, k] - cut[0, k]):
                 raise ValueError("Slide drifts too far across the panel")
+            if tray:
+                # Keep the rails inside the housing even if flow reaches a silhouette.
+                margin = gap + 0.025 * size[k]
+                cut[:, k] = np.clip(cut[:, k], extent[0, k] + margin, extent[1, k] - margin)
+                if not cut[0, k] < handle[k] < cut[1, k]:
+                    raise ValueError("No room for a tray housing around this control")
             for end in (0, 1):
                 if abs(cut[end, k] - extent[end, k]) < 1e-8:
                     continue
@@ -167,12 +217,7 @@ def infer_panel(asset, stroke, doc, *, tray=False, depth=None):
                 slot[:, other] += np.array([-1, 1]) * (abs(j.axis[other]) * j.travel + 0.001)
                 voids.append(slot.tolist())
     if tray:
-        wall = 0.06 * min(cut[1] - cut[0])
-        inside = cut + np.array([[wall] * 3, [-wall] * 3])
-        inside[1, 2] = cut[1, 2]
-        # Leave the tracked control inside the front wall.
-        inside[front, normal] = cut[front, normal] - sign * (wall + max(distance, 0))
-        voids.append(inside.tolist())
+        voids.extend(_tray_voids(cut, normal, front, handle))
     evidence = {
         "projection": "depth" if "depth" in doc else "face_pixels",
         "mask_iou": iou,

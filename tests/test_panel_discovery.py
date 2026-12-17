@@ -62,7 +62,16 @@ def test_unmarked_panel(hinge, tray):
     assert (a.joints[0].pivot is not None) == hinge
     assert a.joints[0].travel == pytest.approx(1 if hinge else 0.21)
     if tray:
-        assert len([p for p in a.parts if p.link == "test"]) >= 5
+        grip = next(p for p in a.parts if p.name == a.sites[0].part)
+        assert grip.link == "test"
+        # A finger fits behind the pull, the case remains closed on both sides.
+        gap = np.array(grip.center) + [0, grip.half[1] + 0.006, 0]
+        assert all(np.any(abs(gap - p.center) > p.half + 0.004) for p in a.parts)
+        for x in (-0.199, 0.199):
+            assert any(
+                p.link == "fixed" and np.all(abs(np.array([x, -0.11, 0.28]) - p.center) < p.half)
+                for p in a.parts
+            )
     pytest.importorskip("robophysics")
     assert rv.exercise(a, "test")["closed"] == pytest.approx(0)
 
