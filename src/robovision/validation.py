@@ -36,6 +36,27 @@ def _patch(a, b):
     return points
 
 
+def shared_volume(a, b):
+    """Fraction of the smaller disjoint box proxy occupied by the other proxy."""
+    left, right = _shapes(a), _shapes(b)
+    smaller = min(sum(8 * np.prod(shape.half) for shape in group) for group in (left, right))
+    if smaller <= 0:
+        return 0.0
+    overlap = 0.0
+    for x in left:
+        for y in right:
+            height = min(x.top, y.top) - max(x.bottom, y.bottom)
+            if height <= 0 or x.separation(y)[0] <= 0:
+                continue
+            patch = _patch(x, y)
+            if len(patch) < 3:
+                continue
+            u, v = (np.asarray(patch) - x.center[:2]).T
+            area = abs(u @ np.roll(v, 1) - v @ np.roll(u, 1)) * 0.5
+            overlap += height * area
+    return float(min(overlap / smaller, 1))
+
+
 def _balanced(patches, center, tolerance):
     # A body can bridge independent support patches even if its center is
     # above empty space. The net force must lie in their convex hull.

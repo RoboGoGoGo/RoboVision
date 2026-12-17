@@ -7,6 +7,7 @@ from scipy.spatial import ConvexHull
 
 from .capture import SUPPORTS
 from .spatial import box
+from .validation import shared_volume
 
 
 def _footprints(tracks):
@@ -63,7 +64,17 @@ def _duplicate(left, right, tracks):
         for i in common:
             x, y = a[i].mask, b[i].mask
             overlap.append(np.count_nonzero(x & y) / min(x.sum(), y.sum()))
-        return np.mean(np.asarray(overlap) > 0.80) >= 0.75
+        overlap = np.asarray(overlap)
+        if np.mean(overlap > 0.80) >= 0.75:
+            return True
+        # A detector may alternate between a part (a tool battery, for
+        # example) and a whole object. Require repeated containment and
+        # occupied volume, even when their enclosing boxes coincide.
+        return (
+            np.count_nonzero(overlap >= 0.70) >= 3
+            and np.median(overlap) >= 0.70
+            and shared_volume(left.place, right.place) > 0.65
+        )
     if common or left.label != right.label:
         return False
     # Reappearing object after a gap. Require close 3D agreement as well as label.

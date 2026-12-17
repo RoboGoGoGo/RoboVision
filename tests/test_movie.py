@@ -254,3 +254,45 @@ def test_conflicting_video_scale_inputs(tmp_path):
         path.touch()
         with pytest.raises(SystemExit):
             main(["asset", str(path), "-o", str(tmp_path / "invalid"), *args])
+
+
+def test_part_detected_intermittently_inside_whole_object():
+    import roboassets as ra
+
+    from robovision.support import distinct
+    from robovision.validation import shared_volume
+
+    def node(name, size, x=0, yaw=0):
+        part = ra.Part("solid", (0, 0, 0.025), size, ra.Finish((120, 40, 80)), "body", 0.2)
+        return rv.Node(
+            name, name, ra.ggg.dumps(ra.Asset(name, (part,)), inline=True), (x, 0.6, 0), yaw
+        )
+
+    body = node("tool", (0.20, 0.10, 0.05))
+    small = node("battery", (0.045, 0.05, 0.05), yaw=0.38)
+    beside = node("battery", (0.045, 0.05, 0.05), x=0.105)
+    assert shared_volume(body.place, small.place) == pytest.approx(1)
+    assert 0 < shared_volume(body.place, beside.place) < 0.5
+    assert shared_volume(beside.place, body.place) == pytest.approx(
+        shared_volume(body.place, beside.place)
+    )
+
+    def observations(name, spans):
+        return rv.Track(
+            name,
+            {
+                i: rv.Instance(
+                    name, 0.8, (np.indices((64, 64))[1] >= a) & (np.indices((64, 64))[1] < b)
+                )
+                for i, (a, b) in enumerate(spans)
+            },
+        )
+
+    a = observations("tool", [(2, 42)] * 7)
+    b = observations("battery", [(2, 12), (45, 55), (35, 45), (45, 55), (8, 18)])
+    rejected = {}
+    assert distinct([body, small], [a, b], rejected) == [body]
+    assert rejected == {"battery": "duplicate_of_tool"}
+    assert distinct([body, beside], [a, b], {}) == [body, beside]
+    b = observations("battery", [(45, 55)] * 5)
+    assert distinct([body, small], [a, b], {}) == [body, small]
