@@ -1,8 +1,14 @@
 # RoboVision
 
-**Build editable 3D scenes and simulation assets from photos and video.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
+**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.11 lets you [process a recording once](#process-a-recording-once) and reuse the same observations across three workflows.
 
-**New in 0.10 · From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
+| Goal | Command | Result |
+| --- | --- | --- |
+| [Grow an asset library](#enrich-an-asset-library) | `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
+| [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
+| [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` | Timed RGB, instructions, object tracks and optional synchronized robot commands |
+
+**From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
 
 [![Simulated gantry opens a fitted upper drawer, picks the orange block, places it on the floor and pushes the drawer closed](docs/drawer.webp)](docs/drawer.mp4)
 
@@ -67,6 +73,149 @@ robovision rank examples/images/fan.png --limit 3
 robovision fit examples/images/fan.png --reference cooling_fan --height 0.40 -o fan.ggg
 robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.004 -o vase.ggg
 ```
+
+## Process a recording once
+
+The three exporters read the same `robovision/recording/1` directory. Run them separately, on another machine if needed. They reuse object IDs, masks, timestamps, calibration and any reconstructed geometry without running perception again. The original inputs can stay on the capture machine.
+
+For a first run with the included RGB-D desk, use the [installation commands](#try-it-with-the-included-images) and install `.[physics]` for the gravity check.
+
+```bash
+robovision scene examples/images/desk/rgb.png --instances examples/images/desk/instances.json \
+  --depth examples/images/desk/depth.png --depth-scale 0.001 \
+  --intrinsics 697 697 479.5 319.5 --up 0 -0.8 -0.6 --camera-height 1.54 \
+  --record -o build/desk-take
+robovision asset build/desk-take -o build/library
+robovision scenario build/desk-take -o build/workspace --steps 100
+```
+
+**Choose the input path by what moves.** The `camera` extra supplies video decoding and tracking. The `mesh` extra supports multi-view reconstruction. The `vision` extra supplies learned segmentation and monocular depth estimation. Raw inputs default to the hybrid detector and may download model weights on first use.
+
+| Input | Capture command | What is retained |
+| --- | --- | --- |
+| One image | `scene --record` | RGB, masks, optional sensor depth and estimated layout |
+| Moving camera around stationary objects | `video --record` | Selected keyframes, masks, camera trajectory, reconstructed objects and GLB skins |
+| Moving people or objects | `record` | Regular frame samples, including pauses, track IDs, masks and optional depth |
+| Fixed RGB-D camera observing a task | `record --snapshot` | The action recording plus the starting layout from the first frame |
+| One calibrated opening stroke | `mechanism --record` | RGB, supplied depth if present, initial moving mask, control trajectory and interactive fixture |
+
+For a single output, give the exporter raw input directly. `--keep-recording` saves the intermediate data. Omitting it discards that temporary copy.
+
+```bash
+python -m pip install '.[vision,camera,mesh]'
+robovision asset examples/images/desk/rgb.png --keep-recording build/photo -o build/photo-library
+robovision scenario build/photo -o build/photo-workspace
+robovision scenario walkaround.mp4 --keep-recording build/scan -o build/layout
+robovision demonstration transfer.mp4 --instruction "Move the carton to the tray" -o build/episode
+```
+
+A walkaround requires overlapping views and a static scene. The layout covers observed objects. Complete architecture, unseen racks and clearance throughout a warehouse still require review. For camera calibration, aligned depth and explicit scale, use [the video options](#start-with-a-video).
+
+### Enrich an asset library
+
+```bash
+robovision asset build/desk-take --select object_001 -o build/item.ggg
+robovision asset build/desk-take build/scan -o build/combined
+```
+
+A `.ggg` destination requires one distinct definition. A directory produces a native clustered [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) catalog, a `library.json` occurrence list and available GLB skins. Identical binary definitions share one key. Different scans of the same physical item can produce different definitions. The library keeps labels and source track IDs for review. Nothing is published automatically.
+
+```python
+import json
+from pathlib import Path
+from roboassets import ggg
+
+root = Path("build/library")
+rows = json.loads((root / "library.json").read_text())["occurrences"]
+with ggg.Catalog(root / "catalog") as library:
+    for row in rows:
+        asset = library[row["key"]]
+        print(row["track"], row["label"], len(asset.parts))
+```
+
+### Create a scenario
+
+The scenario directory contains placements in metres with Z up, reusable geometry and proposed task goals. Camera frames and masks stay in the recording. An ordinary layout includes an editable `scene.json` with relationships. A mechanism export includes its GGG and aligned origin. Look at the validation result before using the world. The default layout check is geometric. `--steps` adds a physics probe.
+
+```python
+import robovision as rv
+
+layout = rv.Scenario.load("build/workspace")
+world = layout.world()
+print(layout.goals)
+# With RoboScenario installed, use its native success predicates.
+for task in layout.tasks():
+    print(task.name, task.success(world))
+```
+
+The adapter creates [RoboScenario tasks](https://github.com/RoboGoGoGo/RoboScenario) for raising free objects by 10 cm or moving joints through 80% of travel. These are suggested checks. Reachability, grasp success and the intended use of unfamiliar controls need separate verification. Recheck goals after editing poses. A physics world needs at least one simulated body or joint.
+
+### Build a vision-language-action episode
+
+A scan selects viewpoints. For a demonstration, keep timing and pauses instead. The following commands use a fixed camera, example calibration and aligned depth named by original frame number, such as `000000.png`. Depth scale is metres per unit. Omit `--snapshot`, `--up` and `--camera-height` for tracking alone. RGB-only tracking also works without the sensor directory or intrinsics.
+
+```bash
+robovision record transfer.mp4 --stride 2 --sensor-dir depth --depth-scale 0.001 \
+  --intrinsics 600 600 320 240 --up 0 -0.8 -0.6 --camera-height 1.2 \
+  --snapshot -o build/take
+robovision asset build/take -o build/parts
+robovision scenario build/take -o build/start
+robovision demonstration build/take --instruction "Move the carton to the tray" -o build/visual
+```
+
+`recording.json` records original frame numbers, timestamps in seconds, the clock source, semantic labels, confidence scores, object IDs and payload hashes. Decoder times take precedence over nominal frame rate unless `--fps` overrides them. Fixed-camera depth tracks report medians of visible surface points. These can move with occlusion. Image-plane displacement also includes camera motion. Reappearing identities are marked, and the exporter skips motion across gaps.
+
+Each `robovision/episode/1` folder contains `episode.json`, one row per observation in `steps.jsonl` and content-addressed RGB, depth and masks in `observations/`. The final row has no next command. `observed_change` describes what changed between observations. **Video alone supplies no robot action labels.** Such rows have `actions: null` and `action_valid: false`. Instructions are supplied by the caller.
+
+For supervised examples add `--controls controls.json`. The log must match `rv.Recording.load("build/take").id` and contain one state for every retained frame. Use ordered channel names including units. Each nonterminal sample supplies a fixed number of command vectors for the interval beginning at that frame. Keep exact frame IDs even with a stride. The exporter checks identifiers, ordering, numeric values and dimensions. Sensor and robot clock synchronization must happen before conversion.
+
+```json
+{
+  "recording": "<recording ID>",
+  "source": "robot",
+  "controller": "cartesian_velocity",
+  "state_names": ["x_m", "y_m"],
+  "action_names": ["vx_m_s", "vy_m_s"],
+  "commands_per_step": 1,
+  "samples": [
+    {"frame": 0, "state": [0.2, 0.1], "next_frame": 2, "actions": [[0.1, 0.0]]},
+    {"frame": 2, "state": [0.21, 0.1]}
+  ]
+}
+```
+
+### Replay a supervised episode
+
+The [drawer example](examples/drawer_episode.py) starts from the [cabinet recording and calibration](#turn-a-control-video-into-a-working-asset). Download the video and copy the manifest as shown there. These commands reuse the same reconstruction across all three outputs.
+
+```bash
+python -m pip install '.[camera,physics,render]'
+robovision mechanism build/drawer/drawer.json --record --validate -o build/drawer-take
+robovision asset build/drawer-take -o build/drawer.ggg
+robovision scenario build/drawer-take -o build/drawer-scene --steps 100
+robovision demonstration build/drawer-take --instruction "Open the upper drawer" -o build/opening
+python examples/drawer_episode.py build/drawer-take build/pick
+```
+
+The opening clip gave 120 real observations with no control log. The separate simulated pick gave 313 clean RGB observations at 30 ms intervals and 3,120 five-axis effort commands at 3 ms intervals. Resetting the simulation and replaying the exported commands reproduced the recorded robot positions and velocities at all 313 observations within an absolute tolerance of 1e-8.
+
+| Frame 0 | Frame 131 | Frame 312 |
+| --- | --- | --- |
+| ![Initial simulated cabinet](docs/episode-start.png) | ![Gripper transporting the block](docs/episode-transfer.png) | ![Placed block and closed drawer](docs/episode-end.png) |
+
+```python
+import robovision as rv
+
+episode = rv.Episode("build/pick/episode")
+sample = next(episode.training_windows(horizon=2))
+print(sample["rgb"].shape, sample["state"].shape, sample["actions"].shape)
+# (320, 480, 3) (10,) (20, 5)
+```
+
+Each of the 311 two-interval windows uses the first observation, instruction and robot state with the following 20 command targets. No overlay or future image enters the input. The reader refuses observation-only episodes for action training. Use `episode.steps` and `episode.read(episode.steps[0]["rgb"])` for visual learning. This is a portable source format. Policy-specific normalization, tokenization and retargeting remain downstream work.
+
+
+## More examples
 
 ### Rebuild the carton on CPU
 
