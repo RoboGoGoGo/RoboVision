@@ -2,7 +2,11 @@
 
 **Build editable 3D scenes and simulation assets from images.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**New in 0.5** · [Find objects by name](#find-objects-by-name), [compare detector accuracy and GPU cost](#which-detector-should-i-use), or [set metric scale with sparse depth readings](#improve-scale-with-sparse-measurements).
+**New in 0.6** · [Recover textured meshes for unknown objects](#textured-meshes-for-unknown-objects) from a single view. [Find objects by name](#find-objects-by-name), [compare detectors](#which-detector-should-i-use) or [calibrate scale with sparse depth readings](#improve-scale-with-sparse-measurements).
+
+![A single calibrated input of a bridge, recovered lettering and arch from another angle, and the coarser contact blocks](docs/single-view.png)
+
+The [single-view example](examples/single_view.py) reconstructs an unknown rigid object from one synthetic RGB-D image, its mask and a calibrated camera. The center and right views show the saved GLB and GGG reloaded at a different angle. The opening and lettering come from the image. The block approximation passed a 100-step RoboPhysics gravity check.
 
 ![A rendered desk, its recovered scene after reloading the files, and the same layout from above](docs/scene.png)
 
@@ -39,6 +43,19 @@ robovision rank examples/images/fan.png --limit 3
 robovision fit examples/images/fan.png --reference cooling_fan --height 0.40 -o fan.ggg
 robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.004 -o vase.ggg
 ```
+
+### Rebuild the pictured arch without model downloads
+
+```bash
+python -m pip install '.[mesh,physics]'
+robovision scene examples/images/arch/input.png --instances examples/images/arch/instances.json \
+  --depth examples/images/arch/depth.png --depth-scale 0.001 \
+  --intrinsics 1450 1450 399.5 319.5 --up 0 -0.8 -0.6 --camera-height 0.445 \
+  --mesh --resolution 80 -o arch-scene
+robovision validate arch-scene --steps 100
+```
+
+Open the GLB in `arch-scene/assets` in a glTF viewer or install `.[render]` and run `robovision preview arch-scene --overview -o arch.png`. Use `python examples/single_view.py build/arch-demo` to regenerate the input frame and comparison with the render, physics and mesh extras.
 
 ### Rebuild the pictured desk without model downloads
 

@@ -209,7 +209,13 @@ def reconstruct(
     grid = labels == 1 + np.argmax(np.bincount(labels.ravel())[1:])
     if grid.sum() < 16:
         raise SurfaceError("Insufficient occupied volume")
-    field = ndimage.gaussian_filter(np.pad(grid, 2).astype(np.float32), 0.55)
+    # A sloping depth plane crosses between voxel centers. Smooth the quantized
+    # steps before extracting normals, with less blur across thin dimensions.
+    field = np.pad(grid, 2).astype(np.float32)
+    sigma = 0.55
+    if len(views) == 1 and views[0].depth is not None:
+        sigma = np.clip(np.minimum(shape / 9, resolution / 54), 0.55, 1.5)
+    field = ndimage.gaussian_filter(field, sigma, mode="constant")
     if field.max() <= 0.5:
         raise SurfaceError("Surface is too thin at this resolution")
     vertices, faces, _, _ = marching_cubes(field, 0.5, allow_degenerate=False)

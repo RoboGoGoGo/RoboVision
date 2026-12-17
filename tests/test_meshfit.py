@@ -81,3 +81,47 @@ def test_oblique_projection():
     np.testing.assert_allclose(
         projected[:, :2] / projected[:, 2:], cam.project(points @ rotation.T + origin)
     )
+
+
+def test_bundled_single_view_cli(tmp_path):
+    from pathlib import Path
+
+    from robovision.__main__ import main
+
+    path = Path(__file__).resolve().parents[1] / "examples/images/arch"
+    scene = tmp_path / "arch"
+    main(
+        [
+            "scene",
+            str(path / "input.png"),
+            "--instances",
+            str(path / "instances.json"),
+            "--depth",
+            str(path / "depth.png"),
+            "--depth-scale",
+            "0.001",
+            "--intrinsics",
+            "1450",
+            "1450",
+            "399.5",
+            "319.5",
+            "--up",
+            "0",
+            "-0.8",
+            "-0.6",
+            "--camera-height",
+            "0.445",
+            "--mesh",
+            "--resolution",
+            "80",
+            "-o",
+            str(scene),
+        ]
+    )
+    restored = rv.Scene.load(scene)
+    node = restored.nodes[0]
+    assert node.visual and node.evidence["scan"]["views"] == 1
+    assert node.evidence["scan"]["projected_area_fraction"] > 0.25
+    assert node.evidence["scan"]["proxy_boxes"] > 1
+    pytest.importorskip("robophysics")
+    assert rv.validate(restored, steps=100)["ok"]
