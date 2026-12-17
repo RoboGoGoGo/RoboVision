@@ -10,6 +10,7 @@ export type Target = {
   colors?: string;
   error?: number | null;
   pixels?: number;
+  baseline?: { colors: string; error: number };
   tile?: number;
 };
 export type Scan = {
@@ -48,6 +49,7 @@ export type Run = {
   name: string;
   mode: Mode;
   flatBase: boolean;
+  patches: boolean;
   state: RunState;
   example: boolean;
   expected: number | null;
@@ -73,6 +75,14 @@ export type ScanDetails = {
   samples: number[];
   agreement: number[];
   recovered: boolean;
+  texture?: {
+    selection: string;
+    before: number | null;
+    after: number | null;
+    measured: number | null;
+    changed: number | null;
+    fallback: string;
+  };
   base?: {
     applied: boolean;
     height: number | null;

@@ -134,6 +134,8 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
             "--extent",
             ".24",
             "--refine",
+            "--texture",
+            "patches",
             "--samples",
             "8",
             "--label",
@@ -145,6 +147,7 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["views"] == 8
     report = json.loads((output / "scan.json").read_text())
     assert max(report["size_m"]) == pytest.approx(0.24)
+    assert report["texture"]["selection"] == "patches"
     assert report["fusion"]["sweep"]["video_frames"] == np.linspace(0, 19, 8).round().tolist()
     assert report["fusion"]["registration"][-1]["method"] == "feature_refinement"
     assert not report["fusion"]["registration"][-1]["accepted"]
@@ -188,3 +191,39 @@ def test_mask_recovery_preserves_consistent_choices(orbit, monkeypatch):
     result = _select(frames, alignment, options, recover=True)
     assert not result.recovered
     assert np.mean(result.agreement) > 0.7
+
+
+def test_patch_export_preserves_observations_geometry_and_physics(orbit, tmp_path, monkeypatch):
+    import trimesh
+
+    from robovision import patches
+    from robovision.visibility import select
+
+    scan = rv.ObjectScanner().scan(*orbit, extent=0.3, mass=0.32)
+    original = scan.save(tmp_path / "local")
+    revised = scan.save(tmp_path / "patches", texture="patches")
+    selection = revised["texture"]
+    assert selection["selection"] == "patches"
+    assert selection["seams"] < selection["initial_seams"] <= selection["observed_edges"]
+    assert original["sha256"]["model.ggg"] == revised["sha256"]["model.ggg"]
+    assert original["physics"] == revised["physics"]
+    assert original["projected_area_fraction"] == revised["projected_area_fraction"]
+    for k in ("exposure_gains", "color_gains", "extended_area_fraction"):
+        assert original["texture"][k] == selection[k]
+
+    def load(path):
+        return trimesh.load(tmp_path / path / "model.glb", force="mesh", process=False)
+
+    a, b = load("local"), load("patches")
+    np.testing.assert_array_equal(a.triangles, b.triangles)
+    assert len(b.vertices) < len(a.vertices)
+    assert np.array_equal((select(scan, "cpu")[0] < 8), (select(scan, "cpu", patches=True)[0] < 8))
+    assert rv.Node.from_scan(tmp_path / "patches").place.asset == scan.asset
+    assert scan.node("orb", (0, 0, 0), texture="patches").evidence["scan"]["texture"] == selection
+    monkeypatch.setattr(patches, "MAX_SAMPLES", 1)
+    guarded = scan.save(tmp_path / "fallback", texture="patches")
+    assert guarded["texture"]["fallback"] == "patch_memory_limit"
+    assert guarded["texture"]["selection"] == "local"
+    assert guarded["sha256"] == original["sha256"]
+    with pytest.raises(ValueError, match="texture"):
+        scan.save(tmp_path / "invalid", texture="patch")

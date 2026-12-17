@@ -51,6 +51,8 @@ Use the [texture evaluation](../README.md#check-the-exported-texture-on-held-out
 
 The error is the mean absolute RGB difference from 0 to 255 over overlapping pixels only. A small overlap or a blurred texture can give a misleadingly low error. The compact example viewer uses simplified display meshes, while the comparison images come from the full reconstructions. Studio ties the local `.robovision/<category>/` previews to the model digest in the score report. The original GLB and GGG stay separate from the test images.
 
+If you evaluate the same clip with `--texture patches --appearance` in a separate directory, load both directories. Studio shows both GLB projections for a matching test frame and reports the before and after color errors. It requires a unique comparison with matching cameras, proxy checksum, shape statistics, support assumption, test frame indices and overlap. A different camera fit or base makes this a different geometry experiment.
+
 ### Source video
 
 `ROBOVISION_VIDEOS` points at the root that contains the uCO3D `family/category/sequence/rgb_video.mp4` hierarchy. Studio joins clips by the sequence in the score report. The browser reads compatible MP4s with byte-range requests. For older MP4V files, set `ROBOVISION_FFMPEG` to the absolute path of an existing FFmpeg executable that supports VP9 and MJPEG. For example, find the executable using `command -v ffmpeg` and paste the resulting path into the configuration.

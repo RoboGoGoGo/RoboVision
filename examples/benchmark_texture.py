@@ -14,7 +14,9 @@ from robovision.visibility import select
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    parser.add_argument("--texture", default="local", choices=["local", "patches"])
     args = parser.parse_args()
+    patches = args.texture == "patches"
     scan = fuse_manifest(Path(__file__).parent / "images/carton/views.json")
     owners = []
     for device in dict.fromkeys(["cpu", args.device]):
@@ -22,15 +24,28 @@ def main():
         times = []
         for _ in range(7):
             start = perf_counter()
-            owner, gain, backend = select(scan, device)
+            owner, gain, backend = select(scan, device, patches=patches)
             half = perf_counter()
-            mesh, coverage = bake(scan)
+            stats = {}
+            mesh, coverage = bake(scan, patches=patches, stats=stats)
             times.append([half - start, perf_counter() - half])
         owners.append(owner)
+        if "seams" in stats:
+            print(
+                "seams",
+                stats["initial_seams"],
+                "to",
+                stats["seams"],
+                "of",
+                stats["observed_edges"],
+                "observed edges",
+            )
         print(
             backend,
             len(mesh.faces),
-            "faces, visibility and full bake ms",
+            "faces,",
+            stats["selection"],
+            "source selection and full bake ms",
             np.median(times[2:], axis=0) * 1000,
             "coverage",
             coverage,

@@ -35,7 +35,24 @@ def _tile(view, edge):
     )
 
 
-def bake(scan, *, stats=None):
+def texture_options(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--texture",
+        choices=("local", "patches"),
+        default="local",
+        help="Choose individual source cameras or reduce seams with graph cuts",
+    )
+    group.add_argument(
+        "--no-texture",
+        dest="texture",
+        action="store_const",
+        const=False,
+        help="Do not produce a color atlas",
+    )
+
+
+def bake(scan, *, stats=None, patches=False):
     import trimesh
 
     mesh = scan.mesh
@@ -51,7 +68,7 @@ def bake(scan, *, stats=None):
     finish = scan.asset.parts[0].finish
     atlas = np.full((width, width, 3), finish.rgb, np.uint8)
     device = (scan.fusion or {}).get("device", "cpu")
-    owner, gains, backend, balance = select(scan, device, color=True)
+    owner, gains, backend, balance = select(scan, device, color=True, patches=patches, stats=stats)
     uv = np.full((len(owner), 3, 2), [(count % cols + 0.5) / cols, (count // cols + 0.5) / cols])
     for i, view in enumerate(scan.views):
         use = owner == i

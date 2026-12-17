@@ -10,7 +10,7 @@ from .metric import MetricDepth
 from .pose import CameraMotion
 from .registration import _cv
 from .subject import ObjectMasker, ObjectMasks
-from .texture import FINISHES
+from .texture import FINISHES, texture_options
 
 
 def sweep_frames(path, *, samples=16, long_edge=640, start=0, stop=None):
@@ -233,6 +233,7 @@ def register_cli(commands):
         action="store_true",
         help="Trim hidden geometry under an object known to rest on a flat horizontal base",
     )
+    texture_options(parser)
     parser.add_argument("--pose-dir", type=Path)
     parser.add_argument("--sam-dir", type=Path)
     parser.add_argument("--depth-dir", type=Path)
@@ -255,7 +256,17 @@ def register_cli(commands):
 
 
 def run(
-    inputs, output, *, device, pose_model, pose_dir, sam_dir, depth_dir, refine=False, **options
+    inputs,
+    output,
+    *,
+    device,
+    pose_model,
+    pose_dir,
+    sam_dir,
+    depth_dir,
+    refine=False,
+    texture=True,
+    **options,
 ):
     if Path(output).exists():
         raise FileExistsError("Use a new output directory")
@@ -275,7 +286,7 @@ def run(
         scan = scanner(inputs, **options)
     else:
         raise ValueError("Pass a video file or 3 to 32 photos without video sampling options")
-    report = scan.save(output)
+    report = scan.save(output, texture=texture)
     return {
         "size_m": report["size_m"],
         "scale_source": report["fusion"]["scale_source"],
@@ -283,4 +294,5 @@ def run(
         "views": report["views"],
         "input_frames": report["fusion"]["sweep"]["inputs"],
         "projected_area_fraction": report["projected_area_fraction"],
+        "texture": report["texture"].get("selection", "off"),
     }

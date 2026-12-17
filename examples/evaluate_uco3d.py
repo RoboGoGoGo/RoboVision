@@ -318,7 +318,7 @@ def _targets(sequence, mesh, appearance):
     return targets, tiles
 
 
-def score(sequence, directory, mode, flat_base=False, appearance=False):
+def score(sequence, directory, mode, flat_base=False, appearance=False, texture="local"):
     mesh, report, angle = registered(sequence, directory)
     fusion = report["fusion"]
     method = fusion["registration"][0]["method"]
@@ -340,6 +340,14 @@ def score(sequence, directory, mode, flat_base=False, appearance=False):
         raise ValueError("Saved scan does not match the requested refinement mode")
     if ("flat_base" in fusion) != flat_base:
         raise ValueError("Saved scan does not match the requested base assumption")
+    selection = report.get("texture", {})
+    requested = (
+        "patches"
+        if selection.get("fallback") == "patch_memory_limit"
+        else selection.get("selection", "local")
+    )
+    if requested != texture:
+        raise ValueError("Saved scan does not match the requested texture mode")
     targets, tiles = _targets(sequence, mesh, appearance)
     if tiles:
         if not report.get("sha256", {}).get("model.glb"):
@@ -355,6 +363,24 @@ def score(sequence, directory, mode, flat_base=False, appearance=False):
         "median_rotation_error_deg": round(angle, 4),
         "targets": targets,
         **({"review_sha256": report["sha256"]["model.glb"]} if tiles else {}),
+        **(
+            {
+                "texture": {
+                    k: selection[k]
+                    for k in (
+                        "selection",
+                        "observed_edges",
+                        "initial_seams",
+                        "seams",
+                        "changed_faces",
+                        "fallback",
+                    )
+                    if k in selection
+                }
+            }
+            if texture == "patches"
+            else {}
+        ),
         **surface_distances(points, mesh.sample(32768, seed=42)),
         **({"flat_base": fusion["flat_base"]} if flat_base else {}),
         **(
@@ -409,6 +435,12 @@ def main():
         action="store_true",
         help="Compare unlit GLB color on held-out RGB frames and write local Studio review images",
     )
+    parser.add_argument(
+        "--texture",
+        choices=["local", "patches"],
+        default="local",
+        help="Select source photographs per triangle or in coherent patches",
+    )
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     for name in ("pose", "sam", "depth"):
         parser.add_argument(f"--{name}-dir", type=Path)
@@ -456,6 +488,7 @@ def evaluate(args, scanner):
                 "schema": "robovision/run/1",
                 "mode": args.mode,
                 **({"flat_base": True} if args.flat_base else {}),
+                **({"texture": "patches"} if args.texture == "patches" else {}),
                 "started_ms": started,
                 "updated_ms": time.time_ns() // 1_000_000,
                 "total": total,
@@ -478,11 +511,15 @@ def evaluate(args, scanner):
                         "Use a new output directory for each run, or --score-only to evaluate an existing run"
                     )
                 try:
-                    sequence.capture(scanner, args.mode, args.flat_base).save(dest)
+                    sequence.capture(scanner, args.mode, args.flat_base).save(
+                        dest, texture=args.texture
+                    )
                 except (SurfaceError, ValueError) as exc:
                     print(sequence.category, "reconstruction failed", exc, flush=True)
             if dest.exists():
-                row = score(sequence, dest, args.mode, args.flat_base, args.appearance)
+                row = score(
+                    sequence, dest, args.mode, args.flat_base, args.appearance, args.texture
+                )
                 print(sequence.category, [round(t["iou"], 2) for t in row["targets"]], flush=True)
             else:
                 row = {
@@ -498,6 +535,8 @@ def evaluate(args, scanner):
         report = {"mode": args.mode, "summary": summarize(rows), "rows": rows}
         if args.flat_base:
             report["flat_base"] = True
+        if args.texture == "patches":
+            report["texture"] = "patches"
         _publish(args.output / "scores.json", report)
     except BaseException:
         publish("failed")

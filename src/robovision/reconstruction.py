@@ -117,8 +117,14 @@ class Scan:
     def _encode(self, texture):
         from .materials import properties
 
+        if texture not in (True, False, "local", "patches"):
+            raise ValueError("Choose True, False, 'local' or 'patches' for texture")
         texture_info = {}
-        mesh, coverage = bake(self, stats=texture_info) if texture else (self.mesh.copy(), 0.0)
+        mesh, coverage = (
+            bake(self, stats=texture_info, patches=texture == "patches")
+            if texture
+            else (self.mesh.copy(), 0.0)
+        )
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
         data = ra.ggg.dumps(self.asset, inline=True)

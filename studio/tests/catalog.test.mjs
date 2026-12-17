@@ -504,3 +504,69 @@ test("a local appearance review only belongs to the GLB it scored", (t) => {
     ),
   );
 });
+
+test("texture comparisons require matching cameras, proxy and test frames", (t) => {
+  const { root } = temp(t);
+  const camera = [
+    [1, 0],
+    [0, 1],
+  ];
+  const create = (variant, patches, pose = camera, proxy = "same") => {
+    const run = join(root, variant);
+    const dir = join(run, "kettle"),
+      review = join(run, ".robovision", "kettle");
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(review, { recursive: true });
+    for (const name of ["checks.webp", "colors.webp"])
+      writeFileSync(join(review, name), variant);
+    writeFileSync(join(dir, "model.glb"), variant);
+    writeFileSync(join(dir, "model.ggg"), proxy);
+    write(join(dir, "scan.json"), {
+      schema: "robovision/scan/1",
+      sha256: { "model.glb": hash(variant), "model.ggg": hash(proxy) },
+      fusion: { camera_from_first: [pose] },
+      texture: { selection: patches ? "patches" : "local" },
+    });
+    write(join(run, "scores.json"), {
+      mode: "refined",
+      texture: patches ? "patches" : "local",
+      rows: [
+        {
+          sequence: "s",
+          category: "kettle",
+          review_sha256: hash(variant),
+          targets: [10, 20, 30, 40].map((frame) => ({
+            frame,
+            overlap_pixels: 12000,
+            rgb_mae: patches ? 15 : 20,
+            iou: 0.85,
+          })),
+        },
+      ],
+    });
+  };
+  const selected = () => {
+    const { catalog } = buildSnapshot({
+      ...config,
+      examples: false,
+      roots: [root],
+    });
+    const run = catalog.runs.find((r) => r.patches);
+    assert.match(run.name, /patches/);
+    return catalog.scans.find((s) => s.run === run.id).targets[0];
+  };
+  create("before", false);
+  create("after", true);
+  assert.equal(selected().baseline.error, 20);
+  assert.notEqual(selected().colors, selected().baseline.colors);
+  create("after", true, [
+    [0, 1],
+    [1, 0],
+  ]);
+  assert.equal(selected().baseline, undefined);
+  create("after", true, camera, "different");
+  assert.equal(selected().baseline, undefined);
+  create("after", true);
+  create("ambiguous", false);
+  assert.equal(selected().baseline, undefined);
+});

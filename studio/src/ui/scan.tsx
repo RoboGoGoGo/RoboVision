@@ -204,11 +204,21 @@ function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
 function ColorPair({ target: t }: { target: Target }) {
   return (
     <>
-      {["Held-out photo", "GLB texture"].map((label, row) => (
+      {[
+        { label: "Held-out photo", url: t.colors, row: 0 },
+        ...(t.baseline
+          ? [{ label: "Local selection", url: t.baseline.colors, row: 1 }]
+          : []),
+        {
+          label: t.baseline ? "Texture patches" : "GLB texture",
+          url: t.colors,
+          row: 1,
+        },
+      ].map(({ label, url, row }) => (
         <figure key={label}>
           <span className="review-photo">
             <img
-              src={t.colors}
+              src={url}
               alt={label + " of the reconstructed object"}
               style={{
                 left: -(t.tile ?? 0) * 100 + "%",
@@ -249,7 +259,10 @@ function CheckDialog({
           src={s.playback + "?still=1&start=" + (t.frame / s.fps).toFixed(6)}
         />
       )}
-      <div className={t.colors ? "review-frames" : undefined}>
+      <div
+        className={t.colors ? "review-frames" : undefined}
+        data-paired={!!t.baseline}
+      >
         {t.colors && <ColorPair target={t} />}
         <figure>
           <div className="match enlarged">
@@ -264,7 +277,11 @@ function CheckDialog({
             "No overlapping pixels for a color comparison."
           ) : (
             <>
-              <strong>RGB error {t.error.toFixed(1)} / 255</strong>
+              <strong>
+                RGB error{" "}
+                {t.baseline ? t.baseline.error.toFixed(1) + " → " : ""}
+                {t.error.toFixed(1)} / 255
+              </strong>
               {" · "}Mean absolute difference across{" "}
               {t.pixels?.toLocaleString("en-US")} overlapping pixels. Lower is
               better.
@@ -439,6 +456,33 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
           ]}
         />
       </section>
+      {d.texture && (
+        <section className="spec-block">
+          <h2>Texture</h2>
+          <Specs
+            rows={[
+              ["Source selection", pretty(d.texture.selection)],
+              ["Measured edges", d.texture.measured?.toLocaleString("en-US")],
+              [
+                "Camera seams",
+                d.texture.before != null && d.texture.after != null
+                  ? d.texture.before.toLocaleString("en-US") +
+                    " → " +
+                    d.texture.after.toLocaleString("en-US")
+                  : null,
+              ],
+              [
+                "Reassigned triangles",
+                d.texture.changed?.toLocaleString("en-US"),
+              ],
+              [
+                "Fallback",
+                d.texture.fallback ? pretty(d.texture.fallback) : null,
+              ],
+            ]}
+          />
+        </section>
+      )}
       <section className="spec-block">
         <h2>Physics</h2>
         <Specs

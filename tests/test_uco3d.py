@@ -114,6 +114,7 @@ def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
         resume=False,
         flat_base=False,
         appearance=False,
+        texture="local",
     )
     sequences = []
     for key in ("cup", "spoon"):
@@ -194,6 +195,8 @@ def test_scoring_checks_flat_base_setting(benchmark, monkeypatch):
     monkeypatch.setattr(benchmark, "registered", lambda *args: (None, {"fusion": fusion}, 0))
     with pytest.raises(ValueError, match="base assumption"):
         benchmark.score(sequence, None, "rgb")
+    with pytest.raises(ValueError, match="texture mode"):
+        benchmark.score(sequence, None, "rgb", flat_base=True, texture="patches")
 
 
 def test_color_uses_only_overlap_and_exports_separate_review(benchmark, monkeypatch, tmp_path):

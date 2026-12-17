@@ -297,6 +297,17 @@ try {
     await page.waitForSelector(".compare-row[data-selected=true]");
     await act("Run monitor");
   }
+  const paired = catalog.scans.find((s) => s.targets[0]?.baseline);
+  if (paired) {
+    await page.goto(
+      origin + "/?scan=" + paired.id + "&run=" + paired.run + "&test=1",
+    );
+    await one('[data-paired="true"].review-frames').waitFor();
+    await check("patched");
+    assert.equal(await page.locator(".review-photo img").count(), 3);
+    assert.match(await one(".review-error").innerText(), /→/);
+    await act("Close dialog");
+  }
   await link("Scenes").click();
   await one(".scene-card").waitFor();
   await check("scenes");

@@ -126,7 +126,7 @@ def _balance(samples):
     return balance
 
 
-def select(scan, device, *, color=False):
+def select(scan, device, *, color=False, patches=False, stats=None):
     mesh = scan.mesh
     views = scan.views
     matrices = np.stack([view.matrix(scan.size) for view in views])
@@ -142,6 +142,16 @@ def select(scan, device, *, color=False):
             _cpu(view, m, centers, mesh.face_normals, epsilon)
             for view, m in zip(views, matrices, strict=True)
         )
+    scores = None
+    if patches:
+        from .patches import MAX_FACES, MAX_SAMPLES, optimize
+
+        n, m = len(centers), len(views)
+        if n <= MAX_FACES and n * m <= MAX_SAMPLES:
+            scores = np.empty((n, m), np.float32)
+            samples_rgb = np.empty((n, m, 3), np.uint8)
+        elif stats is not None:
+            stats["fallback"] = "patch_memory_limit"
     best = np.full(len(centers), 0.08)
     owner = np.full(len(centers), len(views))
     samples = []
@@ -151,8 +161,12 @@ def select(scan, device, *, color=False):
     # high-frequency source pixels that carry lettering and small markings.
     a, b = mesh.face_adjacency.T
     for i, (score, pixel) in enumerate(results):
-        rgb = views[i].rgb.reshape(-1, 3)[pixel[::stride]]
-        if color:
+        source = views[i].rgb.reshape(-1, 3)
+        if scores is not None:
+            scores[:, i] = score
+            samples_rgb[:, i] = source[pixel]
+        rgb = source[pixel[::stride]]
+        if color or patches:
             colors.append(np.where((score[::stride] > 0.35)[:, None], rgb, 0))
         luminance = rgb @ np.array([0.299, 0.587, 0.114])
         samples.append(np.where(score[::stride] > 0.35, luminance, 0))
@@ -168,9 +182,17 @@ def select(scan, device, *, color=False):
         else _gains(samples)
     )
     backend = "cuda" if gpu else "cpu"
-    if color:
-        balance = np.ones((len(views), 3))
-        if len(views) > 1 and all(not isinstance(v.projection, str) for v in views):
-            balance = _balance(colors)
-        return owner, gains, backend, balance
-    return owner, gains, backend
+    balance = np.ones((len(views), 3))
+    if (
+        (color or patches)
+        and len(views) > 1
+        and all(not isinstance(v.projection, str) for v in views)
+    ):
+        balance = _balance(colors)
+    if stats is not None:
+        stats["selection"] = "patches" if scores is not None else "local"
+    if scores is not None:
+        owner, info = optimize(mesh, owner, scores, samples_rgb, gains[:, None] * balance)
+        if stats is not None:
+            stats.update(info)
+    return (owner, gains, backend, balance) if color else (owner, gains, backend)

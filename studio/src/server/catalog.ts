@@ -423,6 +423,7 @@ function scanDetails(
     mass = doc(report.mass_kg);
   const first = matrix(fusion.first_camera_from_asset);
   const plane = doc(fusion.flat_base);
+  const texture = doc(report.texture);
   const records = rows(fusion.registration).map(doc);
   const reg = records[0] ?? {};
   const fit =
@@ -438,6 +439,16 @@ function scanDetails(
     samples: numbers(sweep.video_frames),
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
+    texture: texture.selection
+      ? {
+          selection: str(texture.selection),
+          before: num(texture.initial_seams),
+          after: num(texture.seams),
+          measured: num(texture.observed_edges),
+          changed: num(texture.changed_faces),
+          fallback: str(texture.fallback),
+        }
+      : undefined,
     base:
       typeof plane.applied === "boolean"
         ? {
@@ -518,13 +529,17 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
     state = now - updated > 120000 ? "interrupted" : "running";
   if (progress.status === "failed") state = "failed";
   const flatBase = score.flat_base === true;
+  const patches = score.texture === "patches";
   return {
     id: id(run),
     name:
       mode === "local"
         ? pretty(basename(run))
-        : modeNames[mode] + (flatBase ? " · flat base" : ""),
+        : modeNames[mode] +
+          (flatBase ? " · flat base" : "") +
+          (patches ? " · patches" : ""),
     flatBase,
+    patches,
     mode,
     state,
     example,
@@ -541,10 +556,13 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
   };
 }
 
-function linkRefinements(catalog: Catalog) {
+function linkRefinements(catalog: Catalog, cameras: Map<string, string>) {
   // Compare the same sequence and frame numbers only. Multiple baselines are ambiguous.
   const modes = new Map(catalog.runs.map((r) => [r.id, r.mode]));
   const flat = new Set(catalog.runs.filter((r) => r.flatBase).map((r) => r.id));
+  const patches = new Set(
+    catalog.runs.filter((r) => r.patches).map((r) => r.id),
+  );
   const signature = (s: Scan) =>
     JSON.stringify([
       flat.has(s.run),
@@ -552,17 +570,53 @@ function linkRefinements(catalog: Catalog) {
       s.sequence,
       s.targets.map((t) => t.frame),
     ]);
+  // Compare textures only on matched cameras, geometry and support assumptions.
+  const refinementKey = (s: Scan) =>
+    JSON.stringify([patches.has(s.run), signature(s)]);
+  const textureKey = (s: Scan) =>
+    JSON.stringify([
+      signature(s),
+      cameras.get(s.id),
+      modes.get(s.run),
+      s.size,
+      s.faces,
+      s.views,
+      s.coverage,
+      s.targets.map((t) => [t.pixels, t.iou]),
+    ]);
+  const local = new Map<string, Scan | null>();
+  for (const s of catalog.scans) {
+    if (
+      patches.has(s.run) ||
+      !s.sequence ||
+      !cameras.has(s.id) ||
+      !s.targets.length
+    )
+      continue;
+    const key = textureKey(s);
+    local.set(key, local.has(key) ? null : s);
+  }
+  for (const s of catalog.scans) {
+    if (!patches.has(s.run) || !s.sequence) continue;
+    const base = local.get(textureKey(s));
+    if (!base) continue;
+    s.targets.forEach((t, i) => {
+      const prior = base.targets[i];
+      if (t.colors && prior.colors && prior.error != null && t.error != null)
+        t.baseline = { colors: prior.colors, error: prior.error };
+    });
+  }
   const originals = new Map<string, Scan | null>();
   for (const s of catalog.scans) {
     if (modes.get(s.run) !== "rgb" || !s.sequence || s.median === null)
       continue;
-    const key = signature(s);
+    const key = refinementKey(s);
     originals.set(key, originals.has(key) ? null : s);
   }
   for (const s of catalog.scans) {
     if (modes.get(s.run) !== "refined" || !s.sequence || s.median === null)
       continue;
-    const base = originals.get(signature(s));
+    const base = originals.get(refinementKey(s));
     if (!base || base.median === null) continue;
     s.rgbId = base.id;
     s.change = Math.round((s.median - base.median) * 1000) / 10;
@@ -598,6 +652,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     ? manifest(samples, join(samples, "refined.json.gz"))
     : {};
   const videos = collectVideo(config.videos ?? localRoots("ROBOVISION_VIDEOS"));
+  const cameras = new Map<string, string>();
   const batches = new Map<string, Batch>();
   const visited = new Set<string>();
   function batch(root: string, dir: string) {
@@ -776,12 +831,14 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         matches && (run.mode === "rgb" || run.mode === "refined")
           ? file(join(previewRoot, key + ".webp"))
           : undefined;
+      const allowOldPreview = known && !run.patches && !run.flatBase;
       const thumb = isFile(join(dir, "preview.webp"))
         ? store.files(root, join(dir, "preview.webp"))
         : entry.preview
           ? poster
-          : ((known ? file(join(previewDir, key + ".webp")) : undefined) ??
-            poster);
+          : ((allowOldPreview
+              ? file(join(previewDir, key + ".webp"))
+              : undefined) ?? poster);
       const original = known
         ? file(join(samples, "models", key + "-source.webp"))
         : undefined;
@@ -813,7 +870,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
           pixels: reviewed ? (num(t.overlap_pixels) ?? undefined) : undefined,
           overlay:
             tiles ??
-            (known && !entry.preview
+            (allowOldPreview && !entry.preview
               ? file(join(previewDir, key + "-" + i + ".webp"))
               : undefined),
           tile: tiles || colors ? i : undefined,
@@ -853,6 +910,26 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         fps: known ? (num(demo.fps) ?? undefined) : undefined,
       };
       catalog.scans.push(item);
+      const proxy = str(doc(report.sha256)["model.ggg"]);
+      if (
+        reviewed &&
+        /^[0-9a-f]{64}$/.test(proxy) &&
+        rows(fusion.camera_from_first).length &&
+        (!run.patches || doc(report.texture).selection === "patches")
+      ) {
+        cameras.set(
+          item.id,
+          id(
+            JSON.stringify([
+              proxy,
+              fusion.intrinsics,
+              fusion.camera_from_first,
+              fusion.first_camera_from_asset,
+              doc(fusion.sweep).retained,
+            ]),
+          ),
+        );
+      }
       details.set(item.id, () =>
         scanDetails(
           report,
@@ -870,7 +947,10 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   }
   catalog.runs.sort(
     (a, b) =>
-      liveModeOrder[a.mode] - liveModeOrder[b.mode] || b.updated - a.updated,
+      liveModeOrder[a.mode] - liveModeOrder[b.mode] ||
+      Number(a.flatBase) - Number(b.flatBase) ||
+      Number(a.patches) - Number(b.patches) ||
+      b.updated - a.updated,
   );
   if (
     config.examples !== false &&
@@ -892,7 +972,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   catalog.scenes.sort(
     (a, b) => ordered(a.name, b.name) || ordered(a.mode, b.mode),
   );
-  linkRefinements(catalog);
+  linkRefinements(catalog, cameras);
   catalog.revision = id(JSON.stringify(catalog));
   return { catalog, media, details };
 }

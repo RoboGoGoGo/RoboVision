@@ -972,12 +972,29 @@ python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --dev
 
 Use `--resume` after interruption or `--score-only` to rescore existing scans. Each mode has a separate output directory with a scan for each category and a `scores.json` report. A missing scan counts as four zero overlaps. Use `--category flashlight` in the downloader with a clean directory for a one-video trial. Keep the [source attribution and license](NOTICE) with any shared derivatives.
 
+### Preserve printed detail with texture patches
+
+Use `--texture patches` on `object`, `fuse` or `reconstruct`. In Python use `scan.save(path, texture="patches")` or `scan.node(name, bottom, texture="patches")`. This changes only the visual export. The quick per-triangle option remains the default (`--texture local`). `--no-texture` skips the atlas.
+
+```bash
+robovision object my-sweep.mp4 -o runs/marked-tool --refine --texture patches --device cuda
+```
+
+![Held-out photos, locally selected textures and graph-cut patches for the can, handbag, flashlight and ball](docs/texture-patches.webp)
+
+Each camera can take over a connected set of visible triangles in one graph cut. The cost favors front-facing views and agreement in broad color, with a penalty for cutting a smooth surface into many small patches. The exporter samples the original photo inside each patch. It keeps the same exposure and color corrections and the same rules for unseen areas.
+
+On the 52 refined RGB sweeps, the median fraction of measured edges crossing between cameras fell from **22.6% to 7.9%**. The median held-out color error fell from **28.80 to 26.96**. It improved on 164 of 208 frames and on 44 of 52 objects by per-object median. All 52 GGG files stayed byte-identical. Projected area and all 208 silhouette scores stayed the same. A wrong shape or camera can still displace a stripe, as on the basketball. The sharpener’s median error rose by 1.37. [Inspect every comparison](docs/texture-patches.json).
+
+The `texture` block in `scan.json` reports the selection mode, measured edges, seam counts and reassigned faces. A measured edge has a directly observed triangle on both sides. The patch optimizer runs on the CPU after visibility testing. It keeps local selection above 250,000 faces or four million face and view combinations and records `patch_memory_limit`. Across the 52 scans with CUDA visibility on an RTX A6000, the paired median cost of patches was 49 ms extra per bake. The median number of exported vertices fell by 15.8% because fewer UV boundaries needed split vertices. On the included carton the CUDA bake took 51 ms with local selection and 102 ms with patches. Reproduce the latter with `python examples/benchmark_texture.py --device cuda --texture patches`.
+
 ### Check the exported texture on held-out video frames
 
 With an existing evaluation directory, add `--score-only --appearance` to check the GLBs without rerunning the models. You can also use `--appearance` during reconstruction.
 
 ```bash
 python examples/evaluate_uco3d.py build/hub/uco3d build/refined --mode refined --score-only --appearance
+python examples/evaluate_uco3d.py build/hub/uco3d build/patches --mode refined --texture patches --appearance --device cuda
 ```
 
 The evaluator reloads the exported GLB and projects its unlit base color at each held-out camera. It resolves depth per pixel and interpolates texture coordinates in perspective. It then compares the result with the rectified RGB frame inside the intersection of the projected object and the reference foreground. `overlap_pixels` reports that area. A frame with zero overlap gets no color score and is excluded from `median_rgb_mae`. Check the silhouette score alongside color error because a small overlap can be misleading.

@@ -24,6 +24,7 @@ from .retrack import retrack
 from .scene import Scene
 from .search import Matcher
 from .segment import Segmenter
+from .texture import texture_options
 from .validation import validate
 
 
@@ -261,7 +262,7 @@ def main(argv=None):
     fusion.add_argument("--depth-dir", type=Path, help="Local model for estimating RGB scale")
     fusion.add_argument("--materials", action="store_true")
     fusion.add_argument("--clip-dir", type=Path)
-    fusion.add_argument("--no-texture", action="store_true")
+    texture_options(fusion)
     priors = fusion.add_mutually_exclusive_group()
     priors.add_argument(
         "--detailed",
@@ -278,7 +279,7 @@ def main(argv=None):
     scan = commands.add_parser(
         "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
     )
-    scan.add_argument("--no-texture", action="store_true")
+    texture_options(scan)
     scan.add_argument("manifest", type=Path)
     scan.add_argument("-o", "--output", required=True, type=Path)
     segment = commands.add_parser("segment", help="Extract instance masks and transparent cutouts")
@@ -463,14 +464,12 @@ def main(argv=None):
                 depth_dir=options["depth_dir"],
                 depth_model=options["depth_model"],
             )
-            print(json.dumps(scan.save(output, texture=not options["no_texture"]), indent=2))
+            print(json.dumps(scan.save(output, texture=options["texture"]), indent=2))
             return
         if command == "reconstruct":
             print(
                 json.dumps(
-                    from_manifest(options["manifest"]).save(
-                        output, texture=not options["no_texture"]
-                    ),
+                    from_manifest(options["manifest"]).save(output, texture=options["texture"]),
                     indent=2,
                 )
             )

@@ -900,6 +900,14 @@ dialog:has(.review-frames) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+@media (min-width: 541px) {
+  .review-frames[data-paired="true"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  dialog:has(.review-frames[data-paired="true"]) {
+    width: min(94vw, 980px);
+  }
+}
 .review-frames figure {
   background: var(--soft);
   border-radius: 11px;
@@ -958,10 +966,10 @@ dialog:has(.review-nav) .dialog-actions {
   .review-frames {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .review-frames figure:last-child {
+  .review-frames[data-paired="false"] figure:last-child {
     grid-column: 1 / 3;
   }
-  .review-frames .match.enlarged {
+  .review-frames[data-paired="false"] .match.enlarged {
     margin-inline: auto;
     max-width: 126px;
   }

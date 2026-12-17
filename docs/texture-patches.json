@@ -1,0 +1,1836 @@
+{
+  "protocol": "RoboVision uCO3D preview, 16 raw video frames and 4 intermediate annotated test frames per sequence",
+  "data": "https://huggingface.co/datasets/facebook/uco3d/tree/56f6662a6aada86f8da7a6087330ba46e7e48dd3",
+  "mode": "refined",
+  "clips": 52,
+  "views": 208,
+  "identical_proxy_bytes": 52,
+  "unchanged_coverage": 52,
+  "unchanged_test_silhouettes": 208,
+  "local_median_rgb_mae": 28.8047,
+  "patches_median_rgb_mae": 26.9622,
+  "local_median_seam_fraction": 0.22615,
+  "patches_median_seam_fraction": 0.07901,
+  "rows": [
+    {
+      "category": "aerosol_can",
+      "sequence": "153-67003-22766",
+      "selection": "patches",
+      "observed_edges": 8458,
+      "initial_seams": 1603,
+      "seams": 640,
+      "changed_faces": 1615,
+      "targets": [
+        {
+          "frame": 114,
+          "overlap_pixels": 15731,
+          "local_mae": 48.4646,
+          "patches_mae": 45.5619
+        },
+        {
+          "frame": 420,
+          "overlap_pixels": 9410,
+          "local_mae": 39.1611,
+          "patches_mae": 40.0358
+        },
+        {
+          "frame": 720,
+          "overlap_pixels": 19585,
+          "local_mae": 37.9441,
+          "patches_mae": 34.8889
+        },
+        {
+          "frame": 1026,
+          "overlap_pixels": 9376,
+          "local_mae": 43.3628,
+          "patches_mae": 43.6198
+        }
+      ]
+    },
+    {
+      "category": "ashtray",
+      "sequence": "33-11430-17759",
+      "selection": "patches",
+      "observed_edges": 14486,
+      "initial_seams": 2624,
+      "seams": 991,
+      "changed_faces": 3079,
+      "targets": [
+        {
+          "frame": 182,
+          "overlap_pixels": 34310,
+          "local_mae": 52.4533,
+          "patches_mae": 46.9347
+        },
+        {
+          "frame": 669,
+          "overlap_pixels": 31130,
+          "local_mae": 52.0067,
+          "patches_mae": 44.8327
+        },
+        {
+          "frame": 1147,
+          "overlap_pixels": 24095,
+          "local_mae": 53.9876,
+          "patches_mae": 50.218
+        },
+        {
+          "frame": 1633,
+          "overlap_pixels": 20558,
+          "local_mae": 48.7307,
+          "patches_mae": 44.5188
+        }
+      ]
+    },
+    {
+      "category": "bagel",
+      "sequence": "10-78890-3542",
+      "selection": "patches",
+      "observed_edges": 11997,
+      "initial_seams": 2855,
+      "seams": 1342,
+      "changed_faces": 2753,
+      "targets": [
+        {
+          "frame": 99,
+          "overlap_pixels": 24956,
+          "local_mae": 37.902,
+          "patches_mae": 37.6402
+        },
+        {
+          "frame": 362,
+          "overlap_pixels": 33233,
+          "local_mae": 37.5634,
+          "patches_mae": 38.2532
+        },
+        {
+          "frame": 621,
+          "overlap_pixels": 35775,
+          "local_mae": 44.4741,
+          "patches_mae": 45.3782
+        },
+        {
+          "frame": 885,
+          "overlap_pixels": 77694,
+          "local_mae": 39.6347,
+          "patches_mae": 37.5247
+        }
+      ]
+    },
+    {
+      "category": "bait",
+      "sequence": "21-1781-33291",
+      "selection": "patches",
+      "observed_edges": 3117,
+      "initial_seams": 961,
+      "seams": 415,
+      "changed_faces": 851,
+      "targets": [
+        {
+          "frame": 500,
+          "overlap_pixels": 5376,
+          "local_mae": 41.0866,
+          "patches_mae": 34.0296
+        },
+        {
+          "frame": 1824,
+          "overlap_pixels": 2921,
+          "local_mae": 45.2635,
+          "patches_mae": 44.8779
+        },
+        {
+          "frame": 3146,
+          "overlap_pixels": 3570,
+          "local_mae": 41.0813,
+          "patches_mae": 34.5549
+        },
+        {
+          "frame": 4470,
+          "overlap_pixels": 3179,
+          "local_mae": 46.4986,
+          "patches_mae": 50.1758
+        }
+      ]
+    },
+    {
+      "category": "ball",
+      "sequence": "60458-35176-64843",
+      "selection": "patches",
+      "observed_edges": 14600,
+      "initial_seams": 3062,
+      "seams": 1012,
+      "changed_faces": 3090,
+      "targets": [
+        {
+          "frame": 27,
+          "overlap_pixels": 40845,
+          "local_mae": 23.8041,
+          "patches_mae": 23.8234
+        },
+        {
+          "frame": 98,
+          "overlap_pixels": 38306,
+          "local_mae": 27.4309,
+          "patches_mae": 25.594
+        },
+        {
+          "frame": 168,
+          "overlap_pixels": 42117,
+          "local_mae": 32.6546,
+          "patches_mae": 30.8839
+        },
+        {
+          "frame": 240,
+          "overlap_pixels": 31157,
+          "local_mae": 25.3607,
+          "patches_mae": 24.6778
+        }
+      ]
+    },
+    {
+      "category": "bass_horn",
+      "sequence": "3-9266-65507",
+      "selection": "patches",
+      "observed_edges": 4605,
+      "initial_seams": 1119,
+      "seams": 509,
+      "changed_faces": 826,
+      "targets": [
+        {
+          "frame": 118,
+          "overlap_pixels": 13062,
+          "local_mae": 16.921,
+          "patches_mae": 17.5006
+        },
+        {
+          "frame": 432,
+          "overlap_pixels": 7435,
+          "local_mae": 20.8569,
+          "patches_mae": 21.0019
+        },
+        {
+          "frame": 741,
+          "overlap_pixels": 13489,
+          "local_mae": 20.7826,
+          "patches_mae": 23.3356
+        },
+        {
+          "frame": 1055,
+          "overlap_pixels": 10410,
+          "local_mae": 20.2587,
+          "patches_mae": 18.6481
+        }
+      ]
+    },
+    {
+      "category": "battery",
+      "sequence": "538-38847-906",
+      "selection": "patches",
+      "observed_edges": 13624,
+      "initial_seams": 1791,
+      "seams": 640,
+      "changed_faces": 2445,
+      "targets": [
+        {
+          "frame": 321,
+          "overlap_pixels": 7462,
+          "local_mae": 58.8759,
+          "patches_mae": 56.4585
+        },
+        {
+          "frame": 1167,
+          "overlap_pixels": 7803,
+          "local_mae": 57.4139,
+          "patches_mae": 52.0501
+        },
+        {
+          "frame": 2015,
+          "overlap_pixels": 11910,
+          "local_mae": 33.2724,
+          "patches_mae": 33.7322
+        },
+        {
+          "frame": 2846,
+          "overlap_pixels": 4499,
+          "local_mae": 49.6553,
+          "patches_mae": 45.9041
+        }
+      ]
+    },
+    {
+      "category": "binoculars",
+      "sequence": "27-34327-21011",
+      "selection": "patches",
+      "observed_edges": 11675,
+      "initial_seams": 2633,
+      "seams": 1122,
+      "changed_faces": 2496,
+      "targets": [
+        {
+          "frame": 403,
+          "overlap_pixels": 15016,
+          "local_mae": 29.8118,
+          "patches_mae": 27.0908
+        },
+        {
+          "frame": 1479,
+          "overlap_pixels": 8964,
+          "local_mae": 19.2423,
+          "patches_mae": 18.3162
+        },
+        {
+          "frame": 2556,
+          "overlap_pixels": 12687,
+          "local_mae": 27.6388,
+          "patches_mae": 24.807
+        },
+        {
+          "frame": 3632,
+          "overlap_pixels": 10533,
+          "local_mae": 28.64,
+          "patches_mae": 27.8279
+        }
+      ]
+    },
+    {
+      "category": "book",
+      "sequence": "28006-14019-9638",
+      "selection": "patches",
+      "observed_edges": 10646,
+      "initial_seams": 2879,
+      "seams": 880,
+      "changed_faces": 2863,
+      "targets": [
+        {
+          "frame": 42,
+          "overlap_pixels": 28044,
+          "local_mae": 45.9703,
+          "patches_mae": 43.0244
+        },
+        {
+          "frame": 156,
+          "overlap_pixels": 24060,
+          "local_mae": 37.8792,
+          "patches_mae": 37.7145
+        },
+        {
+          "frame": 268,
+          "overlap_pixels": 28892,
+          "local_mae": 31.0699,
+          "patches_mae": 31.2778
+        },
+        {
+          "frame": 381,
+          "overlap_pixels": 25749,
+          "local_mae": 37.3808,
+          "patches_mae": 32.241
+        }
+      ]
+    },
+    {
+      "category": "cap_headwear",
+      "sequence": "1-90320-26441",
+      "selection": "patches",
+      "observed_edges": 13120,
+      "initial_seams": 2607,
+      "seams": 592,
+      "changed_faces": 3305,
+      "targets": [
+        {
+          "frame": 90,
+          "overlap_pixels": 28940,
+          "local_mae": 16.4152,
+          "patches_mae": 16.2649
+        },
+        {
+          "frame": 332,
+          "overlap_pixels": 28933,
+          "local_mae": 16.9999,
+          "patches_mae": 16.1043
+        },
+        {
+          "frame": 569,
+          "overlap_pixels": 40128,
+          "local_mae": 12.1521,
+          "patches_mae": 11.1864
+        },
+        {
+          "frame": 811,
+          "overlap_pixels": 34117,
+          "local_mae": 12.3324,
+          "patches_mae": 8.0151
+        }
+      ]
+    },
+    {
+      "category": "chair",
+      "sequence": "2017-26879-34905",
+      "selection": "patches",
+      "observed_edges": 8996,
+      "initial_seams": 3383,
+      "seams": 1498,
+      "changed_faces": 2827,
+      "targets": [
+        {
+          "frame": 144,
+          "overlap_pixels": 29604,
+          "local_mae": 16.8818,
+          "patches_mae": 16.0867
+        },
+        {
+          "frame": 530,
+          "overlap_pixels": 25107,
+          "local_mae": 20.2776,
+          "patches_mae": 18.537
+        },
+        {
+          "frame": 916,
+          "overlap_pixels": 32209,
+          "local_mae": 22.6093,
+          "patches_mae": 21.4218
+        },
+        {
+          "frame": 1295,
+          "overlap_pixels": 36064,
+          "local_mae": 15.3983,
+          "patches_mae": 14.174
+        }
+      ]
+    },
+    {
+      "category": "cooker",
+      "sequence": "533-16958-69462",
+      "selection": "patches",
+      "observed_edges": 20217,
+      "initial_seams": 6202,
+      "seams": 2483,
+      "changed_faces": 5737,
+      "targets": [
+        {
+          "frame": 48,
+          "overlap_pixels": 43713,
+          "local_mae": 28.8257,
+          "patches_mae": 28.0532
+        },
+        {
+          "frame": 176,
+          "overlap_pixels": 45473,
+          "local_mae": 31.3443,
+          "patches_mae": 28.1846
+        },
+        {
+          "frame": 302,
+          "overlap_pixels": 46445,
+          "local_mae": 40.9846,
+          "patches_mae": 43.1095
+        },
+        {
+          "frame": 430,
+          "overlap_pixels": 48367,
+          "local_mae": 26.9165,
+          "patches_mae": 26.2892
+        }
+      ]
+    },
+    {
+      "category": "dog_collar",
+      "sequence": "57-41030-21122",
+      "selection": "patches",
+      "observed_edges": 16035,
+      "initial_seams": 6147,
+      "seams": 3743,
+      "changed_faces": 3859,
+      "targets": [
+        {
+          "frame": 111,
+          "overlap_pixels": 4606,
+          "local_mae": 65.9442,
+          "patches_mae": 61.5704
+        },
+        {
+          "frame": 409,
+          "overlap_pixels": 3935,
+          "local_mae": 44.2298,
+          "patches_mae": 41.8537
+        },
+        {
+          "frame": 707,
+          "overlap_pixels": 3896,
+          "local_mae": 56.7888,
+          "patches_mae": 51.6618
+        },
+        {
+          "frame": 1004,
+          "overlap_pixels": 5637,
+          "local_mae": 47.6923,
+          "patches_mae": 44.9468
+        }
+      ]
+    },
+    {
+      "category": "dustpan",
+      "sequence": "26-14460-30571",
+      "selection": "patches",
+      "observed_edges": 8339,
+      "initial_seams": 1891,
+      "seams": 717,
+      "changed_faces": 1689,
+      "targets": [
+        {
+          "frame": 173,
+          "overlap_pixels": 27326,
+          "local_mae": 13.9206,
+          "patches_mae": 12.4488
+        },
+        {
+          "frame": 634,
+          "overlap_pixels": 42607,
+          "local_mae": 15.5912,
+          "patches_mae": 15.2371
+        },
+        {
+          "frame": 1087,
+          "overlap_pixels": 25913,
+          "local_mae": 20.3137,
+          "patches_mae": 16.9886
+        },
+        {
+          "frame": 1549,
+          "overlap_pixels": 31851,
+          "local_mae": 16.6385,
+          "patches_mae": 14.9206
+        }
+      ]
+    },
+    {
+      "category": "fire_extinguisher",
+      "sequence": "8-20919-19870",
+      "selection": "patches",
+      "observed_edges": 10095,
+      "initial_seams": 2150,
+      "seams": 1039,
+      "changed_faces": 1667,
+      "targets": [
+        {
+          "frame": 81,
+          "overlap_pixels": 14443,
+          "local_mae": 14.1203,
+          "patches_mae": 13.5261
+        },
+        {
+          "frame": 298,
+          "overlap_pixels": 16525,
+          "local_mae": 25.6624,
+          "patches_mae": 25.0621
+        },
+        {
+          "frame": 511,
+          "overlap_pixels": 14924,
+          "local_mae": 15.5781,
+          "patches_mae": 14.9559
+        },
+        {
+          "frame": 728,
+          "overlap_pixels": 12521,
+          "local_mae": 19.9549,
+          "patches_mae": 20.2056
+        }
+      ]
+    },
+    {
+      "category": "fireplug",
+      "sequence": "65154-22082-61695",
+      "selection": "patches",
+      "observed_edges": 11489,
+      "initial_seams": 3051,
+      "seams": 986,
+      "changed_faces": 3346,
+      "targets": [
+        {
+          "frame": 32,
+          "overlap_pixels": 33469,
+          "local_mae": 27.5637,
+          "patches_mae": 26.6572
+        },
+        {
+          "frame": 121,
+          "overlap_pixels": 35410,
+          "local_mae": 26.3653,
+          "patches_mae": 25.4371
+        },
+        {
+          "frame": 209,
+          "overlap_pixels": 34587,
+          "local_mae": 26.7006,
+          "patches_mae": 25.458
+        },
+        {
+          "frame": 298,
+          "overlap_pixels": 37950,
+          "local_mae": 28.2753,
+          "patches_mae": 26.8336
+        }
+      ]
+    },
+    {
+      "category": "first-aid_kit",
+      "sequence": "91-56583-481",
+      "selection": "patches",
+      "observed_edges": 10400,
+      "initial_seams": 2071,
+      "seams": 589,
+      "changed_faces": 2406,
+      "targets": [
+        {
+          "frame": 169,
+          "overlap_pixels": 52945,
+          "local_mae": 17.0965,
+          "patches_mae": 16.2544
+        },
+        {
+          "frame": 621,
+          "overlap_pixels": 53976,
+          "local_mae": 28.5796,
+          "patches_mae": 21.4323
+        },
+        {
+          "frame": 1065,
+          "overlap_pixels": 40853,
+          "local_mae": 23.0709,
+          "patches_mae": 18.8409
+        },
+        {
+          "frame": 1517,
+          "overlap_pixels": 42490,
+          "local_mae": 15.4673,
+          "patches_mae": 14.632
+        }
+      ]
+    },
+    {
+      "category": "flashlight",
+      "sequence": "494-29795-17364",
+      "selection": "patches",
+      "observed_edges": 11066,
+      "initial_seams": 2357,
+      "seams": 850,
+      "changed_faces": 2220,
+      "targets": [
+        {
+          "frame": 178,
+          "overlap_pixels": 13378,
+          "local_mae": 50.2891,
+          "patches_mae": 43.4854
+        },
+        {
+          "frame": 655,
+          "overlap_pixels": 24690,
+          "local_mae": 29.5275,
+          "patches_mae": 28.1922
+        },
+        {
+          "frame": 1132,
+          "overlap_pixels": 24451,
+          "local_mae": 28.7837,
+          "patches_mae": 27.8157
+        },
+        {
+          "frame": 1608,
+          "overlap_pixels": 31638,
+          "local_mae": 37.6085,
+          "patches_mae": 37.2153
+        }
+      ]
+    },
+    {
+      "category": "flowerpot",
+      "sequence": "401-36913-71936",
+      "selection": "patches",
+      "observed_edges": 16281,
+      "initial_seams": 2640,
+      "seams": 1290,
+      "changed_faces": 2418,
+      "targets": [
+        {
+          "frame": 121,
+          "overlap_pixels": 41719,
+          "local_mae": 36.47,
+          "patches_mae": 36.6901
+        },
+        {
+          "frame": 445,
+          "overlap_pixels": 70701,
+          "local_mae": 52.7499,
+          "patches_mae": 53.4728
+        },
+        {
+          "frame": 763,
+          "overlap_pixels": 50243,
+          "local_mae": 22.621,
+          "patches_mae": 26.0217
+        },
+        {
+          "frame": 1088,
+          "overlap_pixels": 46099,
+          "local_mae": 45.7499,
+          "patches_mae": 47.8088
+        }
+      ]
+    },
+    {
+      "category": "fruit_juice",
+      "sequence": "1-95979-13606",
+      "selection": "patches",
+      "observed_edges": 18861,
+      "initial_seams": 3009,
+      "seams": 775,
+      "changed_faces": 3469,
+      "targets": [
+        {
+          "frame": 85,
+          "overlap_pixels": 9007,
+          "local_mae": 26.5051,
+          "patches_mae": 23.9794
+        },
+        {
+          "frame": 312,
+          "overlap_pixels": 13739,
+          "local_mae": 20.6019,
+          "patches_mae": 20.0148
+        },
+        {
+          "frame": 540,
+          "overlap_pixels": 12397,
+          "local_mae": 19.3564,
+          "patches_mae": 19.7124
+        },
+        {
+          "frame": 768,
+          "overlap_pixels": 21620,
+          "local_mae": 27.2504,
+          "patches_mae": 24.3478
+        }
+      ]
+    },
+    {
+      "category": "funnel",
+      "sequence": "156-6699-92799",
+      "selection": "patches",
+      "observed_edges": 13567,
+      "initial_seams": 3518,
+      "seams": 1141,
+      "changed_faces": 3385,
+      "targets": [
+        {
+          "frame": 112,
+          "overlap_pixels": 8664,
+          "local_mae": 14.6887,
+          "patches_mae": 13.7704
+        },
+        {
+          "frame": 410,
+          "overlap_pixels": 8386,
+          "local_mae": 18.35,
+          "patches_mae": 14.8943
+        },
+        {
+          "frame": 710,
+          "overlap_pixels": 11027,
+          "local_mae": 18.4061,
+          "patches_mae": 16.084
+        },
+        {
+          "frame": 1004,
+          "overlap_pixels": 15463,
+          "local_mae": 17.0665,
+          "patches_mae": 14.4604
+        }
+      ]
+    },
+    {
+      "category": "hand_towel",
+      "sequence": "117-3686-24815",
+      "selection": "patches",
+      "observed_edges": 13297,
+      "initial_seams": 2416,
+      "seams": 826,
+      "changed_faces": 2332,
+      "targets": [
+        {
+          "frame": 125,
+          "overlap_pixels": 27982,
+          "local_mae": 28.3152,
+          "patches_mae": 26.1964
+        },
+        {
+          "frame": 454,
+          "overlap_pixels": 46967,
+          "local_mae": 34.7188,
+          "patches_mae": 35.6236
+        },
+        {
+          "frame": 779,
+          "overlap_pixels": 27793,
+          "local_mae": 39.4413,
+          "patches_mae": 38.2611
+        },
+        {
+          "frame": 1110,
+          "overlap_pixels": 16180,
+          "local_mae": 34.4511,
+          "patches_mae": 35.4178
+        }
+      ]
+    },
+    {
+      "category": "handbag",
+      "sequence": "42033-32228-40100",
+      "selection": "patches",
+      "observed_edges": 14387,
+      "initial_seams": 4989,
+      "seams": 2271,
+      "changed_faces": 4347,
+      "targets": [
+        {
+          "frame": 75,
+          "overlap_pixels": 34519,
+          "local_mae": 48.629,
+          "patches_mae": 43.4943
+        },
+        {
+          "frame": 277,
+          "overlap_pixels": 27219,
+          "local_mae": 63.5605,
+          "patches_mae": 60.9177
+        },
+        {
+          "frame": 476,
+          "overlap_pixels": 20245,
+          "local_mae": 61.5938,
+          "patches_mae": 58.6663
+        },
+        {
+          "frame": 678,
+          "overlap_pixels": 36772,
+          "local_mae": 60.8921,
+          "patches_mae": 60.3028
+        }
+      ]
+    },
+    {
+      "category": "helicopter",
+      "sequence": "90-44074-92954",
+      "selection": "patches",
+      "observed_edges": 9855,
+      "initial_seams": 2598,
+      "seams": 1191,
+      "changed_faces": 2407,
+      "targets": [
+        {
+          "frame": 80,
+          "overlap_pixels": 20937,
+          "local_mae": 38.6977,
+          "patches_mae": 39.2354
+        },
+        {
+          "frame": 295,
+          "overlap_pixels": 23725,
+          "local_mae": 41.1546,
+          "patches_mae": 38.3332
+        },
+        {
+          "frame": 506,
+          "overlap_pixels": 18820,
+          "local_mae": 46.2484,
+          "patches_mae": 48.9148
+        },
+        {
+          "frame": 721,
+          "overlap_pixels": 21266,
+          "local_mae": 42.9854,
+          "patches_mae": 39.7713
+        }
+      ]
+    },
+    {
+      "category": "matchbox",
+      "sequence": "654-18524-38608",
+      "selection": "patches",
+      "observed_edges": 13795,
+      "initial_seams": 2863,
+      "seams": 1224,
+      "changed_faces": 3347,
+      "targets": [
+        {
+          "frame": 94,
+          "overlap_pixels": 18714,
+          "local_mae": 40.0776,
+          "patches_mae": 36.905
+        },
+        {
+          "frame": 346,
+          "overlap_pixels": 15133,
+          "local_mae": 68.4152,
+          "patches_mae": 57.7149
+        },
+        {
+          "frame": 598,
+          "overlap_pixels": 17969,
+          "local_mae": 56.6465,
+          "patches_mae": 39.154
+        },
+        {
+          "frame": 846,
+          "overlap_pixels": 22309,
+          "local_mae": 46.5722,
+          "patches_mae": 45.7772
+        }
+      ]
+    },
+    {
+      "category": "motor",
+      "sequence": "20-38390-68010",
+      "selection": "patches",
+      "observed_edges": 8606,
+      "initial_seams": 1985,
+      "seams": 920,
+      "changed_faces": 1541,
+      "targets": [
+        {
+          "frame": 94,
+          "overlap_pixels": 21981,
+          "local_mae": 28.0483,
+          "patches_mae": 24.8128
+        },
+        {
+          "frame": 346,
+          "overlap_pixels": 20370,
+          "local_mae": 30.3066,
+          "patches_mae": 28.1892
+        },
+        {
+          "frame": 594,
+          "overlap_pixels": 23228,
+          "local_mae": 29.4258,
+          "patches_mae": 26.2705
+        },
+        {
+          "frame": 846,
+          "overlap_pixels": 19845,
+          "local_mae": 29.8582,
+          "patches_mae": 26.0524
+        }
+      ]
+    },
+    {
+      "category": "motor_vehicle",
+      "sequence": "13-68075-18110",
+      "selection": "patches",
+      "observed_edges": 16143,
+      "initial_seams": 4736,
+      "seams": 2217,
+      "changed_faces": 3809,
+      "targets": [
+        {
+          "frame": 79,
+          "overlap_pixels": 74857,
+          "local_mae": 35.2009,
+          "patches_mae": 35.12
+        },
+        {
+          "frame": 292,
+          "overlap_pixels": 42982,
+          "local_mae": 25.0199,
+          "patches_mae": 23.2474
+        },
+        {
+          "frame": 501,
+          "overlap_pixels": 33600,
+          "local_mae": 27.0318,
+          "patches_mae": 25.6106
+        },
+        {
+          "frame": 714,
+          "overlap_pixels": 68573,
+          "local_mae": 24.5243,
+          "patches_mae": 23.8423
+        }
+      ]
+    },
+    {
+      "category": "mouse_computer_equipment",
+      "sequence": "62387-12826-25112",
+      "selection": "patches",
+      "observed_edges": 7729,
+      "initial_seams": 1974,
+      "seams": 586,
+      "changed_faces": 2636,
+      "targets": [
+        {
+          "frame": 169,
+          "overlap_pixels": 16329,
+          "local_mae": 16.7737,
+          "patches_mae": 14.8719
+        },
+        {
+          "frame": 619,
+          "overlap_pixels": 18061,
+          "local_mae": 15.6969,
+          "patches_mae": 15.678
+        },
+        {
+          "frame": 1060,
+          "overlap_pixels": 27337,
+          "local_mae": 13.9051,
+          "patches_mae": 13.177
+        },
+        {
+          "frame": 1510,
+          "overlap_pixels": 23371,
+          "local_mae": 18.8241,
+          "patches_mae": 16.2973
+        }
+      ]
+    },
+    {
+      "category": "muffin",
+      "sequence": "7-88671-19551",
+      "selection": "patches",
+      "observed_edges": 19696,
+      "initial_seams": 2355,
+      "seams": 664,
+      "changed_faces": 2477,
+      "targets": [
+        {
+          "frame": 141,
+          "overlap_pixels": 6277,
+          "local_mae": 15.9298,
+          "patches_mae": 16.2728
+        },
+        {
+          "frame": 519,
+          "overlap_pixels": 4277,
+          "local_mae": 18.1061,
+          "patches_mae": 18.391
+        },
+        {
+          "frame": 897,
+          "overlap_pixels": 4395,
+          "local_mae": 13.0211,
+          "patches_mae": 12.7747
+        },
+        {
+          "frame": 1274,
+          "overlap_pixels": 4881,
+          "local_mae": 18.7317,
+          "patches_mae": 19.0684
+        }
+      ]
+    },
+    {
+      "category": "onion",
+      "sequence": "767-14445-38072",
+      "selection": "patches",
+      "observed_edges": 12973,
+      "initial_seams": 2689,
+      "seams": 750,
+      "changed_faces": 3325,
+      "targets": [
+        {
+          "frame": 117,
+          "overlap_pixels": 6920,
+          "local_mae": 27.8968,
+          "patches_mae": 24.3825
+        },
+        {
+          "frame": 430,
+          "overlap_pixels": 7580,
+          "local_mae": 26.0962,
+          "patches_mae": 26.5055
+        },
+        {
+          "frame": 737,
+          "overlap_pixels": 9365,
+          "local_mae": 36.1695,
+          "patches_mae": 31.5488
+        },
+        {
+          "frame": 1050,
+          "overlap_pixels": 8081,
+          "local_mae": 30.7806,
+          "patches_mae": 31.4953
+        }
+      ]
+    },
+    {
+      "category": "orange_fruit",
+      "sequence": "54207-48862-40002",
+      "selection": "patches",
+      "observed_edges": 21219,
+      "initial_seams": 4749,
+      "seams": 992,
+      "changed_faces": 5698,
+      "targets": [
+        {
+          "frame": 221,
+          "overlap_pixels": 9210,
+          "local_mae": 14.1526,
+          "patches_mae": 12.83
+        },
+        {
+          "frame": 809,
+          "overlap_pixels": 7117,
+          "local_mae": 14.3635,
+          "patches_mae": 13.9508
+        },
+        {
+          "frame": 1387,
+          "overlap_pixels": 6529,
+          "local_mae": 10.9717,
+          "patches_mae": 10.1452
+        },
+        {
+          "frame": 1977,
+          "overlap_pixels": 5974,
+          "local_mae": 15.4385,
+          "patches_mae": 14.469
+        }
+      ]
+    },
+    {
+      "category": "pacifier",
+      "sequence": "102-9427-57213",
+      "selection": "patches",
+      "observed_edges": 18072,
+      "initial_seams": 5278,
+      "seams": 2303,
+      "changed_faces": 4856,
+      "targets": [
+        {
+          "frame": 90,
+          "overlap_pixels": 6677,
+          "local_mae": 23.6785,
+          "patches_mae": 18.5475
+        },
+        {
+          "frame": 333,
+          "overlap_pixels": 6869,
+          "local_mae": 21.1257,
+          "patches_mae": 19.7033
+        },
+        {
+          "frame": 570,
+          "overlap_pixels": 4424,
+          "local_mae": 22.5943,
+          "patches_mae": 20.8665
+        },
+        {
+          "frame": 813,
+          "overlap_pixels": 11387,
+          "local_mae": 34.2177,
+          "patches_mae": 34.2402
+        }
+      ]
+    },
+    {
+      "category": "perfume",
+      "sequence": "605-31775-92635",
+      "selection": "patches",
+      "observed_edges": 8683,
+      "initial_seams": 2016,
+      "seams": 625,
+      "changed_faces": 2254,
+      "targets": [
+        {
+          "frame": 56,
+          "overlap_pixels": 8291,
+          "local_mae": 20.7712,
+          "patches_mae": 17.3347
+        },
+        {
+          "frame": 207,
+          "overlap_pixels": 12168,
+          "local_mae": 18.8371,
+          "patches_mae": 17.1595
+        },
+        {
+          "frame": 355,
+          "overlap_pixels": 7623,
+          "local_mae": 28.3854,
+          "patches_mae": 30.2209
+        },
+        {
+          "frame": 506,
+          "overlap_pixels": 9796,
+          "local_mae": 17.2429,
+          "patches_mae": 15.5987
+        }
+      ]
+    },
+    {
+      "category": "pillow",
+      "sequence": "475-99485-99578",
+      "selection": "patches",
+      "observed_edges": 7669,
+      "initial_seams": 1932,
+      "seams": 342,
+      "changed_faces": 2531,
+      "targets": [
+        {
+          "frame": 68,
+          "overlap_pixels": 36603,
+          "local_mae": 11.4612,
+          "patches_mae": 11.5927
+        },
+        {
+          "frame": 249,
+          "overlap_pixels": 39712,
+          "local_mae": 13.4146,
+          "patches_mae": 13.5298
+        },
+        {
+          "frame": 427,
+          "overlap_pixels": 48976,
+          "local_mae": 8.3784,
+          "patches_mae": 8.2658
+        },
+        {
+          "frame": 608,
+          "overlap_pixels": 35228,
+          "local_mae": 8.49,
+          "patches_mae": 9.1108
+        }
+      ]
+    },
+    {
+      "category": "pinecone",
+      "sequence": "38-75852-49792",
+      "selection": "patches",
+      "observed_edges": 18799,
+      "initial_seams": 3218,
+      "seams": 1426,
+      "changed_faces": 4128,
+      "targets": [
+        {
+          "frame": 78,
+          "overlap_pixels": 9265,
+          "local_mae": 48.5479,
+          "patches_mae": 47.4974
+        },
+        {
+          "frame": 288,
+          "overlap_pixels": 7362,
+          "local_mae": 47.1448,
+          "patches_mae": 45.4982
+        },
+        {
+          "frame": 498,
+          "overlap_pixels": 10247,
+          "local_mae": 40.5544,
+          "patches_mae": 39.7371
+        },
+        {
+          "frame": 705,
+          "overlap_pixels": 5746,
+          "local_mae": 46.2198,
+          "patches_mae": 40.8484
+        }
+      ]
+    },
+    {
+      "category": "pot",
+      "sequence": "16-11679-97735",
+      "selection": "patches",
+      "observed_edges": 10658,
+      "initial_seams": 2325,
+      "seams": 826,
+      "changed_faces": 2807,
+      "targets": [
+        {
+          "frame": 84,
+          "overlap_pixels": 60659,
+          "local_mae": 33.2862,
+          "patches_mae": 30.2568
+        },
+        {
+          "frame": 307,
+          "overlap_pixels": 62437,
+          "local_mae": 34.3694,
+          "patches_mae": 26.7787
+        },
+        {
+          "frame": 527,
+          "overlap_pixels": 50653,
+          "local_mae": 32.5075,
+          "patches_mae": 31.0502
+        },
+        {
+          "frame": 751,
+          "overlap_pixels": 43947,
+          "local_mae": 34.2167,
+          "patches_mae": 31.5974
+        }
+      ]
+    },
+    {
+      "category": "scraper",
+      "sequence": "4-91751-93241",
+      "selection": "patches",
+      "observed_edges": 3916,
+      "initial_seams": 1122,
+      "seams": 460,
+      "changed_faces": 1025,
+      "targets": [
+        {
+          "frame": 98,
+          "overlap_pixels": 11104,
+          "local_mae": 37.2771,
+          "patches_mae": 37.3812
+        },
+        {
+          "frame": 360,
+          "overlap_pixels": 11441,
+          "local_mae": 31.1079,
+          "patches_mae": 28.2276
+        },
+        {
+          "frame": 618,
+          "overlap_pixels": 6067,
+          "local_mae": 34.3437,
+          "patches_mae": 32.0343
+        },
+        {
+          "frame": 880,
+          "overlap_pixels": 5708,
+          "local_mae": 35.1416,
+          "patches_mae": 33.8118
+        }
+      ]
+    },
+    {
+      "category": "sculpture",
+      "sequence": "267-59948-42658",
+      "selection": "patches",
+      "observed_edges": 8563,
+      "initial_seams": 1660,
+      "seams": 756,
+      "changed_faces": 1538,
+      "targets": [
+        {
+          "frame": 162,
+          "overlap_pixels": 13858,
+          "local_mae": 28.6576,
+          "patches_mae": 29.1876
+        },
+        {
+          "frame": 594,
+          "overlap_pixels": 17002,
+          "local_mae": 25.107,
+          "patches_mae": 24.8479
+        },
+        {
+          "frame": 1018,
+          "overlap_pixels": 22220,
+          "local_mae": 21.7559,
+          "patches_mae": 22.5833
+        },
+        {
+          "frame": 1449,
+          "overlap_pixels": 18582,
+          "local_mae": 30.1754,
+          "patches_mae": 30.576
+        }
+      ]
+    },
+    {
+      "category": "sharpener",
+      "sequence": "4-91634-39388",
+      "selection": "patches",
+      "observed_edges": 14440,
+      "initial_seams": 2758,
+      "seams": 740,
+      "changed_faces": 2940,
+      "targets": [
+        {
+          "frame": 114,
+          "overlap_pixels": 19330,
+          "local_mae": 32.851,
+          "patches_mae": 36.4447
+        },
+        {
+          "frame": 418,
+          "overlap_pixels": 16016,
+          "local_mae": 32.1423,
+          "patches_mae": 31.287
+        },
+        {
+          "frame": 717,
+          "overlap_pixels": 13824,
+          "local_mae": 25.856,
+          "patches_mae": 24.133
+        },
+        {
+          "frame": 1021,
+          "overlap_pixels": 14574,
+          "local_mae": 41.9344,
+          "patches_mae": 36.5303
+        }
+      ]
+    },
+    {
+      "category": "shirt",
+      "sequence": "305-68822-66727",
+      "selection": "patches",
+      "observed_edges": 12064,
+      "initial_seams": 3435,
+      "seams": 1472,
+      "changed_faces": 2980,
+      "targets": [
+        {
+          "frame": 34,
+          "overlap_pixels": 57069,
+          "local_mae": 16.9907,
+          "patches_mae": 16.5212
+        },
+        {
+          "frame": 128,
+          "overlap_pixels": 65069,
+          "local_mae": 36.0243,
+          "patches_mae": 37.3706
+        },
+        {
+          "frame": 222,
+          "overlap_pixels": 59147,
+          "local_mae": 24.0075,
+          "patches_mae": 23.6393
+        },
+        {
+          "frame": 316,
+          "overlap_pixels": 55030,
+          "local_mae": 19.4109,
+          "patches_mae": 18.5502
+        }
+      ]
+    },
+    {
+      "category": "shoe",
+      "sequence": "732-27981-57173",
+      "selection": "patches",
+      "observed_edges": 6094,
+      "initial_seams": 1393,
+      "seams": 466,
+      "changed_faces": 1518,
+      "targets": [
+        {
+          "frame": 85,
+          "overlap_pixels": 28212,
+          "local_mae": 24.3975,
+          "patches_mae": 23.2112
+        },
+        {
+          "frame": 312,
+          "overlap_pixels": 32477,
+          "local_mae": 34.3975,
+          "patches_mae": 31.5706
+        },
+        {
+          "frame": 536,
+          "overlap_pixels": 28109,
+          "local_mae": 19.2215,
+          "patches_mae": 20.6094
+        },
+        {
+          "frame": 763,
+          "overlap_pixels": 38645,
+          "local_mae": 33.1028,
+          "patches_mae": 30.8388
+        }
+      ]
+    },
+    {
+      "category": "shopping_cart",
+      "sequence": "12-10308-28681",
+      "selection": "patches",
+      "observed_edges": 15169,
+      "initial_seams": 2360,
+      "seams": 1195,
+      "changed_faces": 1580,
+      "targets": [
+        {
+          "frame": 185,
+          "overlap_pixels": 40527,
+          "local_mae": 29.3189,
+          "patches_mae": 29.7121
+        },
+        {
+          "frame": 680,
+          "overlap_pixels": 29348,
+          "local_mae": 29.2285,
+          "patches_mae": 28.8756
+        },
+        {
+          "frame": 1174,
+          "overlap_pixels": 13808,
+          "local_mae": 38.099,
+          "patches_mae": 38.0845
+        },
+        {
+          "frame": 1658,
+          "overlap_pixels": 31157,
+          "local_mae": 30.1969,
+          "patches_mae": 30.0212
+        }
+      ]
+    },
+    {
+      "category": "soap",
+      "sequence": "411-19840-28276",
+      "selection": "patches",
+      "observed_edges": 6890,
+      "initial_seams": 1576,
+      "seams": 373,
+      "changed_faces": 1893,
+      "targets": [
+        {
+          "frame": 111,
+          "overlap_pixels": 9516,
+          "local_mae": 14.9355,
+          "patches_mae": 13.4449
+        },
+        {
+          "frame": 407,
+          "overlap_pixels": 6809,
+          "local_mae": 18.0402,
+          "patches_mae": 17.3736
+        },
+        {
+          "frame": 698,
+          "overlap_pixels": 6836,
+          "local_mae": 15.7199,
+          "patches_mae": 15.4019
+        },
+        {
+          "frame": 995,
+          "overlap_pixels": 7731,
+          "local_mae": 27.9858,
+          "patches_mae": 26.5145
+        }
+      ]
+    },
+    {
+      "category": "sour_cream",
+      "sequence": "10-81738-74119",
+      "selection": "patches",
+      "observed_edges": 14414,
+      "initial_seams": 2918,
+      "seams": 1082,
+      "changed_faces": 3347,
+      "targets": [
+        {
+          "frame": 74,
+          "overlap_pixels": 89550,
+          "local_mae": 37.2865,
+          "patches_mae": 36.0583
+        },
+        {
+          "frame": 273,
+          "overlap_pixels": 58785,
+          "local_mae": 34.1582,
+          "patches_mae": 35.6077
+        },
+        {
+          "frame": 469,
+          "overlap_pixels": 62188,
+          "local_mae": 39.3898,
+          "patches_mae": 35.5077
+        },
+        {
+          "frame": 668,
+          "overlap_pixels": 74451,
+          "local_mae": 39.0256,
+          "patches_mae": 36.9569
+        }
+      ]
+    },
+    {
+      "category": "speaker_stero_equipment",
+      "sequence": "1-89973-52840",
+      "selection": "patches",
+      "observed_edges": 21051,
+      "initial_seams": 2733,
+      "seams": 966,
+      "changed_faces": 3082,
+      "targets": [
+        {
+          "frame": 105,
+          "overlap_pixels": 21803,
+          "local_mae": 32.9225,
+          "patches_mae": 32.3271
+        },
+        {
+          "frame": 381,
+          "overlap_pixels": 34348,
+          "local_mae": 53.2612,
+          "patches_mae": 53.5648
+        },
+        {
+          "frame": 662,
+          "overlap_pixels": 25322,
+          "local_mae": 40.6002,
+          "patches_mae": 36.2145
+        },
+        {
+          "frame": 943,
+          "overlap_pixels": 37618,
+          "local_mae": 40.2215,
+          "patches_mae": 34.6331
+        }
+      ]
+    },
+    {
+      "category": "teddy_bear",
+      "sequence": "47480-57073-46870",
+      "selection": "patches",
+      "observed_edges": 12038,
+      "initial_seams": 3272,
+      "seams": 1138,
+      "changed_faces": 3497,
+      "targets": [
+        {
+          "frame": 172,
+          "overlap_pixels": 30581,
+          "local_mae": 38.4165,
+          "patches_mae": 37.4565
+        },
+        {
+          "frame": 634,
+          "overlap_pixels": 38923,
+          "local_mae": 20.3067,
+          "patches_mae": 19.7795
+        },
+        {
+          "frame": 1095,
+          "overlap_pixels": 46582,
+          "local_mae": 22.8737,
+          "patches_mae": 21.2755
+        },
+        {
+          "frame": 1548,
+          "overlap_pixels": 39391,
+          "local_mae": 37.6709,
+          "patches_mae": 37.2371
+        }
+      ]
+    },
+    {
+      "category": "telephone",
+      "sequence": "96-692-17773",
+      "selection": "patches",
+      "observed_edges": 10798,
+      "initial_seams": 3246,
+      "seams": 1218,
+      "changed_faces": 3580,
+      "targets": [
+        {
+          "frame": 36,
+          "overlap_pixels": 31726,
+          "local_mae": 33.4503,
+          "patches_mae": 32.8894
+        },
+        {
+          "frame": 130,
+          "overlap_pixels": 32699,
+          "local_mae": 27.6739,
+          "patches_mae": 26.4438
+        },
+        {
+          "frame": 226,
+          "overlap_pixels": 40004,
+          "local_mae": 40.8724,
+          "patches_mae": 43.8012
+        },
+        {
+          "frame": 320,
+          "overlap_pixels": 29157,
+          "local_mae": 29.3494,
+          "patches_mae": 21.97
+        }
+      ]
+    },
+    {
+      "category": "thread",
+      "sequence": "69-40182-31015",
+      "selection": "patches",
+      "observed_edges": 14039,
+      "initial_seams": 2836,
+      "seams": 1083,
+      "changed_faces": 2374,
+      "targets": [
+        {
+          "frame": 106,
+          "overlap_pixels": 15840,
+          "local_mae": 17.3029,
+          "patches_mae": 17.225
+        },
+        {
+          "frame": 387,
+          "overlap_pixels": 19220,
+          "local_mae": 18.1025,
+          "patches_mae": 17.9353
+        },
+        {
+          "frame": 664,
+          "overlap_pixels": 22195,
+          "local_mae": 21.5876,
+          "patches_mae": 21.0264
+        },
+        {
+          "frame": 945,
+          "overlap_pixels": 23193,
+          "local_mae": 17.6779,
+          "patches_mae": 17.5342
+        }
+      ]
+    },
+    {
+      "category": "truck",
+      "sequence": "27-92237-65486",
+      "selection": "patches",
+      "observed_edges": 22091,
+      "initial_seams": 5807,
+      "seams": 2821,
+      "changed_faces": 4587,
+      "targets": [
+        {
+          "frame": 86,
+          "overlap_pixels": 74102,
+          "local_mae": 25.3244,
+          "patches_mae": 24.1561
+        },
+        {
+          "frame": 315,
+          "overlap_pixels": 81339,
+          "local_mae": 31.3224,
+          "patches_mae": 32.5287
+        },
+        {
+          "frame": 539,
+          "overlap_pixels": 44667,
+          "local_mae": 25.9398,
+          "patches_mae": 25.3617
+        },
+        {
+          "frame": 768,
+          "overlap_pixels": 54683,
+          "local_mae": 21.9693,
+          "patches_mae": 20.6604
+        }
+      ]
+    },
+    {
+      "category": "vase",
+      "sequence": "47433-58842-22217",
+      "selection": "patches",
+      "observed_edges": 16453,
+      "initial_seams": 3954,
+      "seams": 1086,
+      "changed_faces": 4989,
+      "targets": [
+        {
+          "frame": 63,
+          "overlap_pixels": 19449,
+          "local_mae": 34.8763,
+          "patches_mae": 30.5125
+        },
+        {
+          "frame": 233,
+          "overlap_pixels": 25169,
+          "local_mae": 27.9739,
+          "patches_mae": 25.6992
+        },
+        {
+          "frame": 402,
+          "overlap_pixels": 23635,
+          "local_mae": 27.7155,
+          "patches_mae": 23.6195
+        },
+        {
+          "frame": 568,
+          "overlap_pixels": 22851,
+          "local_mae": 31.6084,
+          "patches_mae": 29.8174
+        }
+      ]
+    },
+    {
+      "category": "water_bottle",
+      "sequence": "70-1164-44120",
+      "selection": "patches",
+      "observed_edges": 8308,
+      "initial_seams": 968,
+      "seams": 375,
+      "changed_faces": 877,
+      "targets": [
+        {
+          "frame": 134,
+          "overlap_pixels": 9669,
+          "local_mae": 38.1444,
+          "patches_mae": 37.9703
+        },
+        {
+          "frame": 492,
+          "overlap_pixels": 19831,
+          "local_mae": 40.8684,
+          "patches_mae": 40.4224
+        },
+        {
+          "frame": 850,
+          "overlap_pixels": 10661,
+          "local_mae": 47.4479,
+          "patches_mae": 43.9168
+        },
+        {
+          "frame": 1208,
+          "overlap_pixels": 10796,
+          "local_mae": 52.8391,
+          "patches_mae": 49.0604
+        }
+      ]
+    },
+    {
+      "category": "wineglass",
+      "sequence": "27-79013-34290",
+      "selection": "patches",
+      "observed_edges": 10243,
+      "initial_seams": 2094,
+      "seams": 834,
+      "changed_faces": 1936,
+      "targets": [
+        {
+          "frame": 92,
+          "overlap_pixels": 18201,
+          "local_mae": 14.5509,
+          "patches_mae": 13.6338
+        },
+        {
+          "frame": 338,
+          "overlap_pixels": 4441,
+          "local_mae": 13.1771,
+          "patches_mae": 12.8195
+        },
+        {
+          "frame": 580,
+          "overlap_pixels": 2707,
+          "local_mae": 14.0245,
+          "patches_mae": 13.0718
+        },
+        {
+          "frame": 826,
+          "overlap_pixels": 3110,
+          "local_mae": 13.4503,
+          "patches_mae": 12.1509
+        }
+      ]
+    }
+  ]
+}
