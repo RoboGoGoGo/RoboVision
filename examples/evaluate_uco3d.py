@@ -239,6 +239,24 @@ def registered(sequence, directory):
     return mesh, report, angle
 
 
+def surface_distances(points, samples):
+    """Evaluate both directions after camera alignment, in units of the robust cloud diagonal."""
+    for xyz in (points, samples):
+        if xyz.ndim != 2 or xyz.shape[1] != 3 or not len(xyz) or not np.isfinite(xyz).all():
+            raise ValueError("Expected finite 3D cloud and surface samples")
+    scale = np.linalg.norm(np.ptp(np.percentile(points, [2, 98], axis=0), axis=0))
+    if not 0 < scale < np.inf:
+        raise ValueError("Invalid segmented cloud")
+    distance = cKDTree(samples).query(points)[0] / scale
+    reverse = cKDTree(points).query(samples)[0] / scale
+    return {
+        "cloud_median_distance": round(float(np.median(distance)), 5),
+        "cloud_within_5pct": round(float(np.mean(distance <= 0.05)), 5),
+        "surface_p90_distance": round(float(np.percentile(reverse, 90)), 5),
+        "surface_within_5pct": round(float(np.mean(reverse <= 0.05)), 5),
+    }
+
+
 def score(sequence, directory, mode):
     mesh, report, angle = registered(sequence, directory)
     fusion = report["fusion"]
@@ -261,11 +279,6 @@ def score(sequence, directory, mode):
         iou = (projection & mask).sum() / (projection | mask).sum()
         targets.append({"frame": int(sequence.indices[j]), "iou": round(float(iou), 5)})
     points = trimesh.load(sequence.cloud, process=False).vertices
-    scale = np.linalg.norm(np.ptp(np.percentile(points, [2, 98], axis=0), axis=0))
-    if not 0 < scale < np.inf:
-        raise ValueError("Invalid segmented cloud")
-    samples = mesh.sample(32768, seed=42)
-    distance = cKDTree(samples).query(points, k=1)[0] / scale
     return {
         "category": sequence.category,
         "sequence": sequence.name,
@@ -274,8 +287,7 @@ def score(sequence, directory, mode):
         "texture_coverage": round(report["projected_area_fraction"], 5),
         "median_rotation_error_deg": round(angle, 4),
         "targets": targets,
-        "cloud_median_distance": round(float(np.median(distance)), 5),
-        "cloud_within_5pct": round(float(np.mean(distance <= 0.05)), 5),
+        **surface_distances(points, mesh.sample(32768, seed=42)),
     }
 
 
@@ -295,6 +307,8 @@ def summarize(rows):
         for key in (
             "cloud_median_distance",
             "cloud_within_5pct",
+            "surface_within_5pct",
+            "surface_p90_distance",
             "median_rotation_error_deg",
             "texture_coverage",
         ):

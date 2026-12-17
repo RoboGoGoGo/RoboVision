@@ -14,6 +14,8 @@
         "median_iou": 0.81753,
         "cloud_median_distance": 0.02695,
         "cloud_within_5pct": 0.75353,
+        "surface_within_5pct": 0.7041,
+        "surface_p90_distance": 0.12269,
         "median_rotation_error_deg": 1.7184,
         "texture_coverage": 0.77537
       },
@@ -44,7 +46,9 @@
             }
           ],
           "cloud_median_distance": 0.02142,
-          "cloud_within_5pct": 0.97728
+          "cloud_within_5pct": 0.97728,
+          "surface_p90_distance": 0.03807,
+          "surface_within_5pct": 0.96069
         },
         {
           "category": "ashtray",
@@ -72,7 +76,9 @@
             }
           ],
           "cloud_median_distance": 0.07052,
-          "cloud_within_5pct": 0.39289
+          "cloud_within_5pct": 0.39289,
+          "surface_p90_distance": 0.26927,
+          "surface_within_5pct": 0.50479
         },
         {
           "category": "bagel",
@@ -100,7 +106,9 @@
             }
           ],
           "cloud_median_distance": 0.01802,
-          "cloud_within_5pct": 0.92375
+          "cloud_within_5pct": 0.92375,
+          "surface_p90_distance": 0.16373,
+          "surface_within_5pct": 0.59317
         },
         {
           "category": "bait",
@@ -128,7 +136,9 @@
             }
           ],
           "cloud_median_distance": 0.05329,
-          "cloud_within_5pct": 0.47686
+          "cloud_within_5pct": 0.47686,
+          "surface_p90_distance": 0.07046,
+          "surface_within_5pct": 0.7814
         },
         {
           "category": "ball",
@@ -156,7 +166,9 @@
             }
           ],
           "cloud_median_distance": 0.03595,
-          "cloud_within_5pct": 0.61921
+          "cloud_within_5pct": 0.61921,
+          "surface_p90_distance": 0.32317,
+          "surface_within_5pct": 0.3931
         },
         {
           "category": "bass_horn",
@@ -184,7 +196,9 @@
             }
           ],
           "cloud_median_distance": 0.02315,
-          "cloud_within_5pct": 0.86685
+          "cloud_within_5pct": 0.86685,
+          "surface_p90_distance": 0.07217,
+          "surface_within_5pct": 0.83679
         },
         {
           "category": "battery",
@@ -212,7 +226,9 @@
             }
           ],
           "cloud_median_distance": 0.01209,
-          "cloud_within_5pct": 0.99309
+          "cloud_within_5pct": 0.99309,
+          "surface_p90_distance": 0.05676,
+          "surface_within_5pct": 0.89264
         },
         {
           "category": "binoculars",
@@ -240,7 +256,9 @@
             }
           ],
           "cloud_median_distance": 0.01567,
-          "cloud_within_5pct": 0.92375
+          "cloud_within_5pct": 0.92375,
+          "surface_p90_distance": 0.1644,
+          "surface_within_5pct": 0.71698
         },
         {
           "category": "book",
@@ -268,7 +286,9 @@
             }
           ],
           "cloud_median_distance": 0.05689,
-          "cloud_within_5pct": 0.44695
+          "cloud_within_5pct": 0.44695,
+          "surface_p90_distance": 0.173,
+          "surface_within_5pct": 0.35001
         },
         {
           "category": "cap_headwear",
@@ -296,7 +316,9 @@
             }
           ],
           "cloud_median_distance": 0.03642,
-          "cloud_within_5pct": 0.76568
+          "cloud_within_5pct": 0.76568,
+          "surface_p90_distance": 0.24787,
+          "surface_within_5pct": 0.6127
         },
         {
           "category": "chair",
@@ -324,7 +346,9 @@
             }
           ],
           "cloud_median_distance": 0.01384,
-          "cloud_within_5pct": 0.9404
+          "cloud_within_5pct": 0.9404,
+          "surface_p90_distance": 0.02884,
+          "surface_within_5pct": 0.98132
         },
         {
           "category": "cooker",
@@ -352,7 +376,9 @@
             }
           ],
           "cloud_median_distance": 0.03271,
-          "cloud_within_5pct": 0.75121
+          "cloud_within_5pct": 0.75121,
+          "surface_p90_distance": 0.08087,
+          "surface_within_5pct": 0.81741
         },
         {
           "category": "dog_collar",
@@ -380,7 +406,9 @@
             }
           ],
           "cloud_median_distance": 0.02203,
-          "cloud_within_5pct": 0.89279
+          "cloud_within_5pct": 0.89279,
+          "surface_p90_distance": 0.10921,
+          "surface_within_5pct": 0.62106
         },
         {
           "category": "dustpan",
@@ -408,7 +436,9 @@
             }
           ],
           "cloud_median_distance": 0.03372,
-          "cloud_within_5pct": 0.62953
+          "cloud_within_5pct": 0.62953,
+          "surface_p90_distance": 0.17343,
+          "surface_within_5pct": 0.43726
         },
         {
           "category": "fire_extinguisher",
@@ -436,7 +466,9 @@
             }
           ],
           "cloud_median_distance": 0.01497,
-          "cloud_within_5pct": 0.88457
+          "cloud_within_5pct": 0.88457,
+          "surface_p90_distance": 0.02253,
+          "surface_within_5pct": 0.99918
         },
         {
           "category": "fireplug",
@@ -464,7 +496,9 @@
             }
           ],
           "cloud_median_distance": 0.02183,
-          "cloud_within_5pct": 0.86776
+          "cloud_within_5pct": 0.86776,
+          "surface_p90_distance": 0.05452,
+          "surface_within_5pct": 0.8609
         },
         {
           "category": "first-aid_kit",
@@ -492,7 +526,9 @@
             }
           ],
           "cloud_median_distance": 0.04752,
-          "cloud_within_5pct": 0.54077
+          "cloud_within_5pct": 0.54077,
+          "surface_p90_distance": 0.1284,
+          "surface_within_5pct": 0.66895
         },
         {
           "category": "flashlight",
@@ -520,7 +556,9 @@
             }
           ],
           "cloud_median_distance": 0.01189,
-          "cloud_within_5pct": 0.94934
+          "cloud_within_5pct": 0.94934,
+          "surface_p90_distance": 0.03744,
+          "surface_within_5pct": 0.95462
         },
         {
           "category": "flowerpot",
@@ -548,7 +586,9 @@
             }
           ],
           "cloud_median_distance": 0.02675,
-          "cloud_within_5pct": 0.70599
+          "cloud_within_5pct": 0.70599,
+          "surface_p90_distance": 0.04922,
+          "surface_within_5pct": 0.90491
         },
         {
           "category": "fruit_juice",
@@ -576,7 +616,9 @@
             }
           ],
           "cloud_median_distance": 0.02521,
-          "cloud_within_5pct": 0.79513
+          "cloud_within_5pct": 0.79513,
+          "surface_p90_distance": 0.04934,
+          "surface_within_5pct": 0.90298
         },
         {
           "category": "funnel",
@@ -604,7 +646,9 @@
             }
           ],
           "cloud_median_distance": 0.05355,
-          "cloud_within_5pct": 0.46706
+          "cloud_within_5pct": 0.46706,
+          "surface_p90_distance": 0.12594,
+          "surface_within_5pct": 0.42612
         },
         {
           "category": "hand_towel",
@@ -632,7 +676,9 @@
             }
           ],
           "cloud_median_distance": 0.05916,
-          "cloud_within_5pct": 0.43014
+          "cloud_within_5pct": 0.43014,
+          "surface_p90_distance": 0.11945,
+          "surface_within_5pct": 0.51465
         },
         {
           "category": "handbag",
@@ -660,7 +706,9 @@
             }
           ],
           "cloud_median_distance": 0.08617,
-          "cloud_within_5pct": 0.35963
+          "cloud_within_5pct": 0.35963,
+          "surface_p90_distance": 0.14297,
+          "surface_within_5pct": 0.55627
         },
         {
           "category": "helicopter",
@@ -688,7 +736,9 @@
             }
           ],
           "cloud_median_distance": 0.01966,
-          "cloud_within_5pct": 0.92759
+          "cloud_within_5pct": 0.92759,
+          "surface_p90_distance": 0.06591,
+          "surface_within_5pct": 0.86685
         },
         {
           "category": "matchbox",
@@ -716,7 +766,9 @@
             }
           ],
           "cloud_median_distance": 0.05505,
-          "cloud_within_5pct": 0.45885
+          "cloud_within_5pct": 0.45885,
+          "surface_p90_distance": 0.274,
+          "surface_within_5pct": 0.35938
         },
         {
           "category": "motor",
@@ -744,7 +796,9 @@
             }
           ],
           "cloud_median_distance": 0.02015,
-          "cloud_within_5pct": 0.86458
+          "cloud_within_5pct": 0.86458,
+          "surface_p90_distance": 0.04324,
+          "surface_within_5pct": 0.91629
         },
         {
           "category": "motor_vehicle",
@@ -772,7 +826,9 @@
             }
           ],
           "cloud_median_distance": 0.01671,
-          "cloud_within_5pct": 0.79527
+          "cloud_within_5pct": 0.79527,
+          "surface_p90_distance": 0.09263,
+          "surface_within_5pct": 0.78204
         },
         {
           "category": "mouse_computer_equipment",
@@ -800,7 +856,9 @@
             }
           ],
           "cloud_median_distance": 0.01782,
-          "cloud_within_5pct": 0.86899
+          "cloud_within_5pct": 0.86899,
+          "surface_p90_distance": 0.3116,
+          "surface_within_5pct": 0.48526
         },
         {
           "category": "muffin",
@@ -828,7 +886,9 @@
             }
           ],
           "cloud_median_distance": 0.81559,
-          "cloud_within_5pct": 0.0
+          "cloud_within_5pct": 0.0,
+          "surface_p90_distance": 1.95747,
+          "surface_within_5pct": 0.0
         },
         {
           "category": "onion",
@@ -856,7 +916,9 @@
             }
           ],
           "cloud_median_distance": 0.03185,
-          "cloud_within_5pct": 0.75027
+          "cloud_within_5pct": 0.75027,
+          "surface_p90_distance": 0.07916,
+          "surface_within_5pct": 0.67377
         },
         {
           "category": "orange_fruit",
@@ -884,7 +946,9 @@
             }
           ],
           "cloud_median_distance": 0.04491,
-          "cloud_within_5pct": 0.57437
+          "cloud_within_5pct": 0.57437,
+          "surface_p90_distance": 0.13031,
+          "surface_within_5pct": 0.53391
         },
         {
           "category": "pacifier",
@@ -912,7 +976,9 @@
             }
           ],
           "cloud_median_distance": 0.02605,
-          "cloud_within_5pct": 0.75327
+          "cloud_within_5pct": 0.75327,
+          "surface_p90_distance": 0.22185,
+          "surface_within_5pct": 0.49506
         },
         {
           "category": "perfume",
@@ -940,7 +1006,9 @@
             }
           ],
           "cloud_median_distance": 0.01786,
-          "cloud_within_5pct": 0.91265
+          "cloud_within_5pct": 0.91265,
+          "surface_p90_distance": 0.02815,
+          "surface_within_5pct": 0.99741
         },
         {
           "category": "pillow",
@@ -968,7 +1036,9 @@
             }
           ],
           "cloud_median_distance": 0.02287,
-          "cloud_within_5pct": 0.92685
+          "cloud_within_5pct": 0.92685,
+          "surface_p90_distance": 0.14403,
+          "surface_within_5pct": 0.75665
         },
         {
           "category": "pinecone",
@@ -996,7 +1066,9 @@
             }
           ],
           "cloud_median_distance": 0.02077,
-          "cloud_within_5pct": 0.90582
+          "cloud_within_5pct": 0.90582,
+          "surface_p90_distance": 0.22224,
+          "surface_within_5pct": 0.69681
         },
         {
           "category": "pot",
@@ -1024,7 +1096,9 @@
             }
           ],
           "cloud_median_distance": 0.02445,
-          "cloud_within_5pct": 0.71721
+          "cloud_within_5pct": 0.71721,
+          "surface_p90_distance": 0.14314,
+          "surface_within_5pct": 0.59802
         },
         {
           "category": "scraper",
@@ -1052,7 +1126,9 @@
             }
           ],
           "cloud_median_distance": 0.01871,
-          "cloud_within_5pct": 0.83697
+          "cloud_within_5pct": 0.83697,
+          "surface_p90_distance": 0.08041,
+          "surface_within_5pct": 0.69693
         },
         {
           "category": "sculpture",
@@ -1080,7 +1156,9 @@
             }
           ],
           "cloud_median_distance": 0.01826,
-          "cloud_within_5pct": 0.94108
+          "cloud_within_5pct": 0.94108,
+          "surface_p90_distance": 0.04905,
+          "surface_within_5pct": 0.9024
         },
         {
           "category": "sharpener",
@@ -1108,7 +1186,9 @@
             }
           ],
           "cloud_median_distance": 0.03153,
-          "cloud_within_5pct": 0.64912
+          "cloud_within_5pct": 0.64912,
+          "surface_p90_distance": 0.15576,
+          "surface_within_5pct": 0.67206
         },
         {
           "category": "shirt",
@@ -1136,7 +1216,9 @@
             }
           ],
           "cloud_median_distance": 0.05476,
-          "cloud_within_5pct": 0.46879
+          "cloud_within_5pct": 0.46879,
+          "surface_p90_distance": 0.5055,
+          "surface_within_5pct": 0.245
         },
         {
           "category": "shoe",
@@ -1164,7 +1246,9 @@
             }
           ],
           "cloud_median_distance": 0.01636,
-          "cloud_within_5pct": 0.92894
+          "cloud_within_5pct": 0.92894,
+          "surface_p90_distance": 0.14748,
+          "surface_within_5pct": 0.71127
         },
         {
           "category": "shopping_cart",
@@ -1192,7 +1276,9 @@
             }
           ],
           "cloud_median_distance": 0.10133,
-          "cloud_within_5pct": 0.25117
+          "cloud_within_5pct": 0.25117,
+          "surface_p90_distance": 0.19751,
+          "surface_within_5pct": 0.37146
         },
         {
           "category": "soap",
@@ -1220,7 +1306,9 @@
             }
           ],
           "cloud_median_distance": 0.03996,
-          "cloud_within_5pct": 0.58869
+          "cloud_within_5pct": 0.58869,
+          "surface_p90_distance": 0.17028,
+          "surface_within_5pct": 0.50128
         },
         {
           "category": "sour_cream",
@@ -1248,7 +1336,9 @@
             }
           ],
           "cloud_median_distance": 0.02432,
-          "cloud_within_5pct": 0.75468
+          "cloud_within_5pct": 0.75468,
+          "surface_p90_distance": 0.09774,
+          "surface_within_5pct": 0.76126
         },
         {
           "category": "speaker_stero_equipment",
@@ -1276,7 +1366,9 @@
             }
           ],
           "cloud_median_distance": 0.03987,
-          "cloud_within_5pct": 0.6599
+          "cloud_within_5pct": 0.6599,
+          "surface_p90_distance": 0.07019,
+          "surface_within_5pct": 0.79465
         },
         {
           "category": "teddy_bear",
@@ -1304,7 +1396,9 @@
             }
           ],
           "cloud_median_distance": 0.03898,
-          "cloud_within_5pct": 0.63022
+          "cloud_within_5pct": 0.63022,
+          "surface_p90_distance": 0.15461,
+          "surface_within_5pct": 0.51794
         },
         {
           "category": "telephone",
@@ -1332,7 +1426,9 @@
             }
           ],
           "cloud_median_distance": 0.06381,
-          "cloud_within_5pct": 0.42526
+          "cloud_within_5pct": 0.42526,
+          "surface_p90_distance": 0.47311,
+          "surface_within_5pct": 0.30933
         },
         {
           "category": "thread",
@@ -1360,7 +1456,9 @@
             }
           ],
           "cloud_median_distance": 0.02714,
-          "cloud_within_5pct": 0.82404
+          "cloud_within_5pct": 0.82404,
+          "surface_p90_distance": 0.15457,
+          "surface_within_5pct": 0.76706
         },
         {
           "category": "truck",
@@ -1388,7 +1486,9 @@
             }
           ],
           "cloud_median_distance": 0.02285,
-          "cloud_within_5pct": 0.77118
+          "cloud_within_5pct": 0.77118,
+          "surface_p90_distance": 0.06645,
+          "surface_within_5pct": 0.81912
         },
         {
           "category": "vase",
@@ -1416,7 +1516,9 @@
             }
           ],
           "cloud_median_distance": 0.04888,
-          "cloud_within_5pct": 0.5095
+          "cloud_within_5pct": 0.5095,
+          "surface_p90_distance": 0.03393,
+          "surface_within_5pct": 0.98834
         },
         {
           "category": "water_bottle",
@@ -1444,7 +1546,9 @@
             }
           ],
           "cloud_median_distance": 0.03784,
-          "cloud_within_5pct": 0.69885
+          "cloud_within_5pct": 0.69885,
+          "surface_p90_distance": 0.06218,
+          "surface_within_5pct": 0.84564
         },
         {
           "category": "wineglass",
@@ -1472,7 +1576,9 @@
             }
           ],
           "cloud_median_distance": 0.02786,
-          "cloud_within_5pct": 0.75379
+          "cloud_within_5pct": 0.75379,
+          "surface_p90_distance": 0.04992,
+          "surface_within_5pct": 0.90051
         }
       ]
     },
@@ -1488,6 +1594,8 @@
         "median_iou": 0.90569,
         "cloud_median_distance": 0.01764,
         "cloud_within_5pct": 0.85839,
+        "surface_within_5pct": 0.78952,
+        "surface_p90_distance": 0.10687,
         "median_rotation_error_deg": 0.0,
         "texture_coverage": 0.77018
       },
@@ -1518,7 +1626,9 @@
             }
           ],
           "cloud_median_distance": 0.00751,
-          "cloud_within_5pct": 0.9911
+          "cloud_within_5pct": 0.9911,
+          "surface_p90_distance": 0.0179,
+          "surface_within_5pct": 0.95712
         },
         {
           "category": "ashtray",
@@ -1546,7 +1656,9 @@
             }
           ],
           "cloud_median_distance": 0.05585,
-          "cloud_within_5pct": 0.45813
+          "cloud_within_5pct": 0.45813,
+          "surface_p90_distance": 0.20656,
+          "surface_within_5pct": 0.56851
         },
         {
           "category": "bagel",
@@ -1574,7 +1686,9 @@
             }
           ],
           "cloud_median_distance": 0.01513,
-          "cloud_within_5pct": 0.88139
+          "cloud_within_5pct": 0.88139,
+          "surface_p90_distance": 0.12907,
+          "surface_within_5pct": 0.75443
         },
         {
           "category": "bait",
@@ -1602,7 +1716,9 @@
             }
           ],
           "cloud_median_distance": 0.01948,
-          "cloud_within_5pct": 0.88805
+          "cloud_within_5pct": 0.88805,
+          "surface_p90_distance": 0.05338,
+          "surface_within_5pct": 0.88519
         },
         {
           "category": "ball",
@@ -1630,7 +1746,9 @@
             }
           ],
           "cloud_median_distance": 0.01072,
-          "cloud_within_5pct": 0.87144
+          "cloud_within_5pct": 0.87144,
+          "surface_p90_distance": 0.36335,
+          "surface_within_5pct": 0.55914
         },
         {
           "category": "bass_horn",
@@ -1658,7 +1776,9 @@
             }
           ],
           "cloud_median_distance": 0.01244,
-          "cloud_within_5pct": 0.99281
+          "cloud_within_5pct": 0.99281,
+          "surface_p90_distance": 0.02748,
+          "surface_within_5pct": 0.99341
         },
         {
           "category": "battery",
@@ -1686,7 +1806,9 @@
             }
           ],
           "cloud_median_distance": 0.0121,
-          "cloud_within_5pct": 0.90726
+          "cloud_within_5pct": 0.90726,
+          "surface_p90_distance": 0.02365,
+          "surface_within_5pct": 0.96704
         },
         {
           "category": "binoculars",
@@ -1714,7 +1836,9 @@
             }
           ],
           "cloud_median_distance": 0.03093,
-          "cloud_within_5pct": 0.78178
+          "cloud_within_5pct": 0.78178,
+          "surface_p90_distance": 0.17155,
+          "surface_within_5pct": 0.69553
         },
         {
           "category": "book",
@@ -1742,7 +1866,9 @@
             }
           ],
           "cloud_median_distance": 0.05061,
-          "cloud_within_5pct": 0.4961
+          "cloud_within_5pct": 0.4961,
+          "surface_p90_distance": 0.16838,
+          "surface_within_5pct": 0.40353
         },
         {
           "category": "cap_headwear",
@@ -1770,7 +1896,9 @@
             }
           ],
           "cloud_median_distance": 0.01262,
-          "cloud_within_5pct": 0.93295
+          "cloud_within_5pct": 0.93295,
+          "surface_p90_distance": 0.3591,
+          "surface_within_5pct": 0.56601
         },
         {
           "category": "chair",
@@ -1798,7 +1926,9 @@
             }
           ],
           "cloud_median_distance": 0.01279,
-          "cloud_within_5pct": 0.94023
+          "cloud_within_5pct": 0.94023,
+          "surface_p90_distance": 0.02763,
+          "surface_within_5pct": 0.98441
         },
         {
           "category": "cooker",
@@ -1826,7 +1956,9 @@
             }
           ],
           "cloud_median_distance": 0.01648,
-          "cloud_within_5pct": 0.7787
+          "cloud_within_5pct": 0.7787,
+          "surface_p90_distance": 0.0789,
+          "surface_within_5pct": 0.81317
         },
         {
           "category": "dog_collar",
@@ -1854,7 +1986,9 @@
             }
           ],
           "cloud_median_distance": 0.0233,
-          "cloud_within_5pct": 0.87227
+          "cloud_within_5pct": 0.87227,
+          "surface_p90_distance": 0.10318,
+          "surface_within_5pct": 0.65695
         },
         {
           "category": "dustpan",
@@ -1882,7 +2016,9 @@
             }
           ],
           "cloud_median_distance": 0.04401,
-          "cloud_within_5pct": 0.53743
+          "cloud_within_5pct": 0.53743,
+          "surface_p90_distance": 0.19947,
+          "surface_within_5pct": 0.39133
         },
         {
           "category": "fire_extinguisher",
@@ -1910,7 +2046,9 @@
             }
           ],
           "cloud_median_distance": 0.01295,
-          "cloud_within_5pct": 0.89823
+          "cloud_within_5pct": 0.89823,
+          "surface_p90_distance": 0.02087,
+          "surface_within_5pct": 0.99905
         },
         {
           "category": "fireplug",
@@ -1938,7 +2076,9 @@
             }
           ],
           "cloud_median_distance": 0.01291,
-          "cloud_within_5pct": 0.95911
+          "cloud_within_5pct": 0.95911,
+          "surface_p90_distance": 0.03566,
+          "surface_within_5pct": 0.93304
         },
         {
           "category": "first-aid_kit",
@@ -1966,7 +2106,9 @@
             }
           ],
           "cloud_median_distance": 0.01353,
-          "cloud_within_5pct": 0.79829
+          "cloud_within_5pct": 0.79829,
+          "surface_p90_distance": 0.15415,
+          "surface_within_5pct": 0.70621
         },
         {
           "category": "flashlight",
@@ -1994,7 +2136,9 @@
             }
           ],
           "cloud_median_distance": 0.01185,
-          "cloud_within_5pct": 0.94644
+          "cloud_within_5pct": 0.94644,
+          "surface_p90_distance": 0.03636,
+          "surface_within_5pct": 0.95789
         },
         {
           "category": "flowerpot",
@@ -2022,7 +2166,9 @@
             }
           ],
           "cloud_median_distance": 0.01378,
-          "cloud_within_5pct": 0.74312
+          "cloud_within_5pct": 0.74312,
+          "surface_p90_distance": 0.04511,
+          "surface_within_5pct": 0.91946
         },
         {
           "category": "fruit_juice",
@@ -2050,7 +2196,9 @@
             }
           ],
           "cloud_median_distance": 0.01631,
-          "cloud_within_5pct": 0.82094
+          "cloud_within_5pct": 0.82094,
+          "surface_p90_distance": 0.05204,
+          "surface_within_5pct": 0.89673
         },
         {
           "category": "funnel",
@@ -2078,7 +2226,9 @@
             }
           ],
           "cloud_median_distance": 0.02939,
-          "cloud_within_5pct": 0.75432
+          "cloud_within_5pct": 0.75432,
+          "surface_p90_distance": 0.1444,
+          "surface_within_5pct": 0.69162
         },
         {
           "category": "hand_towel",
@@ -2106,7 +2256,9 @@
             }
           ],
           "cloud_median_distance": 0.23989,
-          "cloud_within_5pct": 0.00047
+          "cloud_within_5pct": 0.00047,
+          "surface_p90_distance": 0.40399,
+          "surface_within_5pct": 0.00284
         },
         {
           "category": "handbag",
@@ -2134,7 +2286,9 @@
             }
           ],
           "cloud_median_distance": 0.01872,
-          "cloud_within_5pct": 0.89282
+          "cloud_within_5pct": 0.89282,
+          "surface_p90_distance": 0.13863,
+          "surface_within_5pct": 0.76587
         },
         {
           "category": "helicopter",
@@ -2162,7 +2316,9 @@
             }
           ],
           "cloud_median_distance": 0.01734,
-          "cloud_within_5pct": 0.92893
+          "cloud_within_5pct": 0.92893,
+          "surface_p90_distance": 0.09299,
+          "surface_within_5pct": 0.83176
         },
         {
           "category": "matchbox",
@@ -2190,7 +2346,9 @@
             }
           ],
           "cloud_median_distance": 0.03045,
-          "cloud_within_5pct": 0.65788
+          "cloud_within_5pct": 0.65788,
+          "surface_p90_distance": 0.19072,
+          "surface_within_5pct": 0.60757
         },
         {
           "category": "motor",
@@ -2218,7 +2376,9 @@
             }
           ],
           "cloud_median_distance": 0.01713,
-          "cloud_within_5pct": 0.93044
+          "cloud_within_5pct": 0.93044,
+          "surface_p90_distance": 0.05259,
+          "surface_within_5pct": 0.89566
         },
         {
           "category": "motor_vehicle",
@@ -2246,7 +2406,9 @@
             }
           ],
           "cloud_median_distance": 0.01394,
-          "cloud_within_5pct": 0.81975
+          "cloud_within_5pct": 0.81975,
+          "surface_p90_distance": 0.08198,
+          "surface_within_5pct": 0.81985
         },
         {
           "category": "mouse_computer_equipment",
@@ -2274,7 +2436,9 @@
             }
           ],
           "cloud_median_distance": 0.02071,
-          "cloud_within_5pct": 0.74724
+          "cloud_within_5pct": 0.74724,
+          "surface_p90_distance": 0.29241,
+          "surface_within_5pct": 0.49261
         },
         {
           "category": "muffin",
@@ -2302,7 +2466,9 @@
             }
           ],
           "cloud_median_distance": 1.11373,
-          "cloud_within_5pct": 0.0
+          "cloud_within_5pct": 0.0,
+          "surface_p90_distance": 1.93334,
+          "surface_within_5pct": 0.0
         },
         {
           "category": "onion",
@@ -2330,7 +2496,9 @@
             }
           ],
           "cloud_median_distance": 0.01289,
-          "cloud_within_5pct": 0.99525
+          "cloud_within_5pct": 0.99525,
+          "surface_p90_distance": 0.07134,
+          "surface_within_5pct": 0.85266
         },
         {
           "category": "orange_fruit",
@@ -2358,7 +2526,9 @@
             }
           ],
           "cloud_median_distance": 0.01625,
-          "cloud_within_5pct": 0.92604
+          "cloud_within_5pct": 0.92604,
+          "surface_p90_distance": 0.05727,
+          "surface_within_5pct": 0.88852
         },
         {
           "category": "pacifier",
@@ -2386,7 +2556,9 @@
             }
           ],
           "cloud_median_distance": 0.02617,
-          "cloud_within_5pct": 0.80145
+          "cloud_within_5pct": 0.80145,
+          "surface_p90_distance": 0.19307,
+          "surface_within_5pct": 0.59998
         },
         {
           "category": "perfume",
@@ -2414,7 +2586,9 @@
             }
           ],
           "cloud_median_distance": 0.02288,
-          "cloud_within_5pct": 0.878
+          "cloud_within_5pct": 0.878,
+          "surface_p90_distance": 0.03917,
+          "surface_within_5pct": 0.95276
         },
         {
           "category": "pillow",
@@ -2442,7 +2616,9 @@
             }
           ],
           "cloud_median_distance": 0.00736,
-          "cloud_within_5pct": 0.97115
+          "cloud_within_5pct": 0.97115,
+          "surface_p90_distance": 0.16368,
+          "surface_within_5pct": 0.74707
         },
         {
           "category": "pinecone",
@@ -2470,7 +2646,9 @@
             }
           ],
           "cloud_median_distance": 0.01982,
-          "cloud_within_5pct": 0.85898
+          "cloud_within_5pct": 0.85898,
+          "surface_p90_distance": 0.20903,
+          "surface_within_5pct": 0.72513
         },
         {
           "category": "pot",
@@ -2498,7 +2676,9 @@
             }
           ],
           "cloud_median_distance": 0.03071,
-          "cloud_within_5pct": 0.64189
+          "cloud_within_5pct": 0.64189,
+          "surface_p90_distance": 0.13021,
+          "surface_within_5pct": 0.59946
         },
         {
           "category": "scraper",
@@ -2526,7 +2706,9 @@
             }
           ],
           "cloud_median_distance": 0.01853,
-          "cloud_within_5pct": 0.8578
+          "cloud_within_5pct": 0.8578,
+          "surface_p90_distance": 0.05471,
+          "surface_within_5pct": 0.87436
         },
         {
           "category": "sculpture",
@@ -2554,7 +2736,9 @@
             }
           ],
           "cloud_median_distance": 0.01934,
-          "cloud_within_5pct": 0.94034
+          "cloud_within_5pct": 0.94034,
+          "surface_p90_distance": 0.04882,
+          "surface_within_5pct": 0.9028
         },
         {
           "category": "sharpener",
@@ -2582,7 +2766,9 @@
             }
           ],
           "cloud_median_distance": 0.03593,
-          "cloud_within_5pct": 0.61797
+          "cloud_within_5pct": 0.61797,
+          "surface_p90_distance": 0.15289,
+          "surface_within_5pct": 0.68121
         },
         {
           "category": "shirt",
@@ -2610,7 +2796,9 @@
             }
           ],
           "cloud_median_distance": 0.04896,
-          "cloud_within_5pct": 0.50662
+          "cloud_within_5pct": 0.50662,
+          "surface_p90_distance": 0.55175,
+          "surface_within_5pct": 0.27728
         },
         {
           "category": "shoe",
@@ -2638,7 +2826,9 @@
             }
           ],
           "cloud_median_distance": 0.01462,
-          "cloud_within_5pct": 0.93406
+          "cloud_within_5pct": 0.93406,
+          "surface_p90_distance": 0.14308,
+          "surface_within_5pct": 0.71265
         },
         {
           "category": "shopping_cart",
@@ -2666,7 +2856,9 @@
             }
           ],
           "cloud_median_distance": 0.0173,
-          "cloud_within_5pct": 0.92794
+          "cloud_within_5pct": 0.92794,
+          "surface_p90_distance": 0.03928,
+          "surface_within_5pct": 0.92563
         },
         {
           "category": "soap",
@@ -2694,7 +2886,9 @@
             }
           ],
           "cloud_median_distance": 0.04587,
-          "cloud_within_5pct": 0.5434
+          "cloud_within_5pct": 0.5434,
+          "surface_p90_distance": 0.20001,
+          "surface_within_5pct": 0.53891
         },
         {
           "category": "sour_cream",
@@ -2722,7 +2916,9 @@
             }
           ],
           "cloud_median_distance": 0.02329,
-          "cloud_within_5pct": 0.70331
+          "cloud_within_5pct": 0.70331,
+          "surface_p90_distance": 0.11416,
+          "surface_within_5pct": 0.70798
         },
         {
           "category": "speaker_stero_equipment",
@@ -2750,7 +2946,9 @@
             }
           ],
           "cloud_median_distance": 0.01664,
-          "cloud_within_5pct": 0.76673
+          "cloud_within_5pct": 0.76673,
+          "surface_p90_distance": 0.08528,
+          "surface_within_5pct": 0.82831
         },
         {
           "category": "teddy_bear",
@@ -2778,7 +2976,9 @@
             }
           ],
           "cloud_median_distance": 0.01011,
-          "cloud_within_5pct": 0.95125
+          "cloud_within_5pct": 0.95125,
+          "surface_p90_distance": 0.15975,
+          "surface_within_5pct": 0.75552
         },
         {
           "category": "telephone",
@@ -2806,7 +3006,9 @@
             }
           ],
           "cloud_median_distance": 0.05227,
-          "cloud_within_5pct": 0.48622
+          "cloud_within_5pct": 0.48622,
+          "surface_p90_distance": 0.45909,
+          "surface_within_5pct": 0.3356
         },
         {
           "category": "thread",
@@ -2834,7 +3036,9 @@
             }
           ],
           "cloud_median_distance": 0.02414,
-          "cloud_within_5pct": 0.82149
+          "cloud_within_5pct": 0.82149,
+          "surface_p90_distance": 0.11056,
+          "surface_within_5pct": 0.82025
         },
         {
           "category": "truck",
@@ -2862,7 +3066,9 @@
             }
           ],
           "cloud_median_distance": 0.01511,
-          "cloud_within_5pct": 0.85221
+          "cloud_within_5pct": 0.85221,
+          "surface_p90_distance": 0.06988,
+          "surface_within_5pct": 0.83365
         },
         {
           "category": "vase",
@@ -2890,7 +3096,9 @@
             }
           ],
           "cloud_median_distance": 0.05405,
-          "cloud_within_5pct": 0.46781
+          "cloud_within_5pct": 0.46781,
+          "surface_p90_distance": 0.03008,
+          "surface_within_5pct": 0.99808
         },
         {
           "category": "water_bottle",
@@ -2918,7 +3126,9 @@
             }
           ],
           "cloud_median_distance": 0.01166,
-          "cloud_within_5pct": 0.94424
+          "cloud_within_5pct": 0.94424,
+          "surface_p90_distance": 0.01763,
+          "surface_within_5pct": 0.96869
         },
         {
           "category": "wineglass",
@@ -2946,7 +3156,9 @@
             }
           ],
           "cloud_median_distance": 0.01793,
-          "cloud_within_5pct": 0.90488
+          "cloud_within_5pct": 0.90488,
+          "surface_p90_distance": 0.02341,
+          "surface_within_5pct": 1.0
         }
       ]
     },
@@ -2962,6 +3174,8 @@
         "median_iou": 0.92803,
         "cloud_median_distance": 0.01892,
         "cloud_within_5pct": 0.87446,
+        "surface_within_5pct": 0.82622,
+        "surface_p90_distance": 0.09044,
         "median_rotation_error_deg": 0.0,
         "texture_coverage": 0.76032
       },
@@ -2992,7 +3206,9 @@
             }
           ],
           "cloud_median_distance": 0.01,
-          "cloud_within_5pct": 0.99028
+          "cloud_within_5pct": 0.99028,
+          "surface_p90_distance": 0.02002,
+          "surface_within_5pct": 0.95728
         },
         {
           "category": "ashtray",
@@ -3020,7 +3236,9 @@
             }
           ],
           "cloud_median_distance": 0.05628,
-          "cloud_within_5pct": 0.45592
+          "cloud_within_5pct": 0.45592,
+          "surface_p90_distance": 0.2004,
+          "surface_within_5pct": 0.58215
         },
         {
           "category": "bagel",
@@ -3048,7 +3266,9 @@
             }
           ],
           "cloud_median_distance": 0.01342,
-          "cloud_within_5pct": 0.97824
+          "cloud_within_5pct": 0.97824,
+          "surface_p90_distance": 0.10102,
+          "surface_within_5pct": 0.82645
         },
         {
           "category": "bait",
@@ -3076,7 +3296,9 @@
             }
           ],
           "cloud_median_distance": 0.01874,
-          "cloud_within_5pct": 0.86832
+          "cloud_within_5pct": 0.86832,
+          "surface_p90_distance": 0.0515,
+          "surface_within_5pct": 0.89166
         },
         {
           "category": "ball",
@@ -3104,7 +3326,9 @@
             }
           ],
           "cloud_median_distance": 0.01066,
-          "cloud_within_5pct": 0.86698
+          "cloud_within_5pct": 0.86698,
+          "surface_p90_distance": 0.36423,
+          "surface_within_5pct": 0.55182
         },
         {
           "category": "bass_horn",
@@ -3132,7 +3356,9 @@
             }
           ],
           "cloud_median_distance": 0.01099,
-          "cloud_within_5pct": 0.99242
+          "cloud_within_5pct": 0.99242,
+          "surface_p90_distance": 0.02733,
+          "surface_within_5pct": 0.98886
         },
         {
           "category": "battery",
@@ -3160,7 +3386,9 @@
             }
           ],
           "cloud_median_distance": 0.01348,
-          "cloud_within_5pct": 0.90035
+          "cloud_within_5pct": 0.90035,
+          "surface_p90_distance": 0.02223,
+          "surface_within_5pct": 0.97272
         },
         {
           "category": "binoculars",
@@ -3188,7 +3416,9 @@
             }
           ],
           "cloud_median_distance": 0.0313,
-          "cloud_within_5pct": 0.77228
+          "cloud_within_5pct": 0.77228,
+          "surface_p90_distance": 0.18383,
+          "surface_within_5pct": 0.68161
         },
         {
           "category": "book",
@@ -3216,7 +3446,9 @@
             }
           ],
           "cloud_median_distance": 0.04676,
-          "cloud_within_5pct": 0.52252
+          "cloud_within_5pct": 0.52252,
+          "surface_p90_distance": 0.16864,
+          "surface_within_5pct": 0.4071
         },
         {
           "category": "cap_headwear",
@@ -3244,7 +3476,9 @@
             }
           ],
           "cloud_median_distance": 0.01475,
-          "cloud_within_5pct": 0.92127
+          "cloud_within_5pct": 0.92127,
+          "surface_p90_distance": 0.3699,
+          "surface_within_5pct": 0.55753
         },
         {
           "category": "chair",
@@ -3272,7 +3506,9 @@
             }
           ],
           "cloud_median_distance": 0.01304,
-          "cloud_within_5pct": 0.93997
+          "cloud_within_5pct": 0.93997,
+          "surface_p90_distance": 0.028,
+          "surface_within_5pct": 0.98254
         },
         {
           "category": "cooker",
@@ -3300,7 +3536,9 @@
             }
           ],
           "cloud_median_distance": 0.01446,
-          "cloud_within_5pct": 0.94024
+          "cloud_within_5pct": 0.94024,
+          "surface_p90_distance": 0.06116,
+          "surface_within_5pct": 0.87985
         },
         {
           "category": "dog_collar",
@@ -3328,7 +3566,9 @@
             }
           ],
           "cloud_median_distance": 0.01575,
-          "cloud_within_5pct": 0.8969
+          "cloud_within_5pct": 0.8969,
+          "surface_p90_distance": 0.02475,
+          "surface_within_5pct": 0.9986
         },
         {
           "category": "dustpan",
@@ -3356,7 +3596,9 @@
             }
           ],
           "cloud_median_distance": 0.04434,
-          "cloud_within_5pct": 0.5361
+          "cloud_within_5pct": 0.5361,
+          "surface_p90_distance": 0.20467,
+          "surface_within_5pct": 0.39536
         },
         {
           "category": "fire_extinguisher",
@@ -3384,7 +3626,9 @@
             }
           ],
           "cloud_median_distance": 0.01103,
-          "cloud_within_5pct": 0.9908
+          "cloud_within_5pct": 0.9908,
+          "surface_p90_distance": 0.02191,
+          "surface_within_5pct": 0.99948
         },
         {
           "category": "fireplug",
@@ -3412,7 +3656,9 @@
             }
           ],
           "cloud_median_distance": 0.014,
-          "cloud_within_5pct": 0.95612
+          "cloud_within_5pct": 0.95612,
+          "surface_p90_distance": 0.03752,
+          "surface_within_5pct": 0.92969
         },
         {
           "category": "first-aid_kit",
@@ -3440,7 +3686,9 @@
             }
           ],
           "cloud_median_distance": 0.01521,
-          "cloud_within_5pct": 0.78619
+          "cloud_within_5pct": 0.78619,
+          "surface_p90_distance": 0.15634,
+          "surface_within_5pct": 0.69925
         },
         {
           "category": "flashlight",
@@ -3468,7 +3716,9 @@
             }
           ],
           "cloud_median_distance": 0.01314,
-          "cloud_within_5pct": 0.93674
+          "cloud_within_5pct": 0.93674,
+          "surface_p90_distance": 0.03822,
+          "surface_within_5pct": 0.94998
         },
         {
           "category": "flowerpot",
@@ -3496,7 +3746,9 @@
             }
           ],
           "cloud_median_distance": 0.01555,
-          "cloud_within_5pct": 0.7742
+          "cloud_within_5pct": 0.7742,
+          "surface_p90_distance": 0.04526,
+          "surface_within_5pct": 0.91907
         },
         {
           "category": "fruit_juice",
@@ -3524,7 +3776,9 @@
             }
           ],
           "cloud_median_distance": 0.01896,
-          "cloud_within_5pct": 0.8186
+          "cloud_within_5pct": 0.8186,
+          "surface_p90_distance": 0.05355,
+          "surface_within_5pct": 0.89398
         },
         {
           "category": "funnel",
@@ -3552,7 +3806,9 @@
             }
           ],
           "cloud_median_distance": 0.03196,
-          "cloud_within_5pct": 0.72752
+          "cloud_within_5pct": 0.72752,
+          "surface_p90_distance": 0.1465,
+          "surface_within_5pct": 0.68457
         },
         {
           "category": "hand_towel",
@@ -3580,7 +3836,9 @@
             }
           ],
           "cloud_median_distance": 0.02222,
-          "cloud_within_5pct": 0.8806
+          "cloud_within_5pct": 0.8806,
+          "surface_p90_distance": 0.16591,
+          "surface_within_5pct": 0.72736
         },
         {
           "category": "handbag",
@@ -3608,7 +3866,9 @@
             }
           ],
           "cloud_median_distance": 0.01645,
-          "cloud_within_5pct": 0.93911
+          "cloud_within_5pct": 0.93911,
+          "surface_p90_distance": 0.10598,
+          "surface_within_5pct": 0.82599
         },
         {
           "category": "helicopter",
@@ -3636,7 +3896,9 @@
             }
           ],
           "cloud_median_distance": 0.01764,
-          "cloud_within_5pct": 0.92881
+          "cloud_within_5pct": 0.92881,
+          "surface_p90_distance": 0.09253,
+          "surface_within_5pct": 0.82742
         },
         {
           "category": "matchbox",
@@ -3664,7 +3926,9 @@
             }
           ],
           "cloud_median_distance": 0.02685,
-          "cloud_within_5pct": 0.66572
+          "cloud_within_5pct": 0.66572,
+          "surface_p90_distance": 0.19307,
+          "surface_within_5pct": 0.60904
         },
         {
           "category": "motor",
@@ -3692,7 +3956,9 @@
             }
           ],
           "cloud_median_distance": 0.01756,
-          "cloud_within_5pct": 0.95706
+          "cloud_within_5pct": 0.95706,
+          "surface_p90_distance": 0.05155,
+          "surface_within_5pct": 0.89706
         },
         {
           "category": "motor_vehicle",
@@ -3720,7 +3986,9 @@
             }
           ],
           "cloud_median_distance": 0.01779,
-          "cloud_within_5pct": 0.78967
+          "cloud_within_5pct": 0.78967,
+          "surface_p90_distance": 0.0713,
+          "surface_within_5pct": 0.83606
         },
         {
           "category": "mouse_computer_equipment",
@@ -3748,7 +4016,9 @@
             }
           ],
           "cloud_median_distance": 0.02388,
-          "cloud_within_5pct": 0.72884
+          "cloud_within_5pct": 0.72884,
+          "surface_p90_distance": 0.29325,
+          "surface_within_5pct": 0.48721
         },
         {
           "category": "muffin",
@@ -3776,7 +4046,9 @@
             }
           ],
           "cloud_median_distance": 0.02695,
-          "cloud_within_5pct": 0.73361
+          "cloud_within_5pct": 0.73361,
+          "surface_p90_distance": 0.12416,
+          "surface_within_5pct": 0.73694
         },
         {
           "category": "onion",
@@ -3804,7 +4076,9 @@
             }
           ],
           "cloud_median_distance": 0.01232,
-          "cloud_within_5pct": 0.99678
+          "cloud_within_5pct": 0.99678,
+          "surface_p90_distance": 0.05217,
+          "surface_within_5pct": 0.8967
         },
         {
           "category": "orange_fruit",
@@ -3832,7 +4106,9 @@
             }
           ],
           "cloud_median_distance": 0.01911,
-          "cloud_within_5pct": 0.9143
+          "cloud_within_5pct": 0.9143,
+          "surface_p90_distance": 0.05745,
+          "surface_within_5pct": 0.88779
         },
         {
           "category": "pacifier",
@@ -3860,7 +4136,9 @@
             }
           ],
           "cloud_median_distance": 0.02447,
-          "cloud_within_5pct": 0.85587
+          "cloud_within_5pct": 0.85587,
+          "surface_p90_distance": 0.14647,
+          "surface_within_5pct": 0.74231
         },
         {
           "category": "perfume",
@@ -3888,7 +4166,9 @@
             }
           ],
           "cloud_median_distance": 0.02353,
-          "cloud_within_5pct": 0.88426
+          "cloud_within_5pct": 0.88426,
+          "surface_p90_distance": 0.03336,
+          "surface_within_5pct": 0.96933
         },
         {
           "category": "pillow",
@@ -3916,7 +4196,9 @@
             }
           ],
           "cloud_median_distance": 0.00794,
-          "cloud_within_5pct": 0.96646
+          "cloud_within_5pct": 0.96646,
+          "surface_p90_distance": 0.16059,
+          "surface_within_5pct": 0.74768
         },
         {
           "category": "pinecone",
@@ -3944,7 +4226,9 @@
             }
           ],
           "cloud_median_distance": 0.01908,
-          "cloud_within_5pct": 0.8824
+          "cloud_within_5pct": 0.8824,
+          "surface_p90_distance": 0.18783,
+          "surface_within_5pct": 0.75644
         },
         {
           "category": "pot",
@@ -3972,7 +4256,9 @@
             }
           ],
           "cloud_median_distance": 0.03748,
-          "cloud_within_5pct": 0.58946
+          "cloud_within_5pct": 0.58946,
+          "surface_p90_distance": 0.13149,
+          "surface_within_5pct": 0.59586
         },
         {
           "category": "scraper",
@@ -4000,7 +4286,9 @@
             }
           ],
           "cloud_median_distance": 0.02092,
-          "cloud_within_5pct": 0.8384
+          "cloud_within_5pct": 0.8384,
+          "surface_p90_distance": 0.05833,
+          "surface_within_5pct": 0.84674
         },
         {
           "category": "sculpture",
@@ -4028,7 +4316,9 @@
             }
           ],
           "cloud_median_distance": 0.02054,
-          "cloud_within_5pct": 0.93409
+          "cloud_within_5pct": 0.93409,
+          "surface_p90_distance": 0.04999,
+          "surface_within_5pct": 0.90009
         },
         {
           "category": "sharpener",
@@ -4056,7 +4346,9 @@
             }
           ],
           "cloud_median_distance": 0.03788,
-          "cloud_within_5pct": 0.60623
+          "cloud_within_5pct": 0.60623,
+          "surface_p90_distance": 0.15258,
+          "surface_within_5pct": 0.67404
         },
         {
           "category": "shirt",
@@ -4084,7 +4376,9 @@
             }
           ],
           "cloud_median_distance": 0.05838,
-          "cloud_within_5pct": 0.45286
+          "cloud_within_5pct": 0.45286,
+          "surface_p90_distance": 0.56186,
+          "surface_within_5pct": 0.26157
         },
         {
           "category": "shoe",
@@ -4112,7 +4406,9 @@
             }
           ],
           "cloud_median_distance": 0.01278,
-          "cloud_within_5pct": 0.93576
+          "cloud_within_5pct": 0.93576,
+          "surface_p90_distance": 0.14163,
+          "surface_within_5pct": 0.72165
         },
         {
           "category": "shopping_cart",
@@ -4140,7 +4436,9 @@
             }
           ],
           "cloud_median_distance": 0.01673,
-          "cloud_within_5pct": 0.95779
+          "cloud_within_5pct": 0.95779,
+          "surface_p90_distance": 0.03801,
+          "surface_within_5pct": 0.92599
         },
         {
           "category": "soap",
@@ -4168,7 +4466,9 @@
             }
           ],
           "cloud_median_distance": 0.04632,
-          "cloud_within_5pct": 0.53875
+          "cloud_within_5pct": 0.53875,
+          "surface_p90_distance": 0.20542,
+          "surface_within_5pct": 0.53729
         },
         {
           "category": "sour_cream",
@@ -4196,7 +4496,9 @@
             }
           ],
           "cloud_median_distance": 0.02242,
-          "cloud_within_5pct": 0.70898
+          "cloud_within_5pct": 0.70898,
+          "surface_p90_distance": 0.11755,
+          "surface_within_5pct": 0.69922
         },
         {
           "category": "speaker_stero_equipment",
@@ -4224,7 +4526,9 @@
             }
           ],
           "cloud_median_distance": 0.02002,
-          "cloud_within_5pct": 0.75596
+          "cloud_within_5pct": 0.75596,
+          "surface_p90_distance": 0.08835,
+          "surface_within_5pct": 0.82266
         },
         {
           "category": "teddy_bear",
@@ -4252,7 +4556,9 @@
             }
           ],
           "cloud_median_distance": 0.01137,
-          "cloud_within_5pct": 0.96739
+          "cloud_within_5pct": 0.96739,
+          "surface_p90_distance": 0.0624,
+          "surface_within_5pct": 0.87662
         },
         {
           "category": "telephone",
@@ -4280,7 +4586,9 @@
             }
           ],
           "cloud_median_distance": 0.03227,
-          "cloud_within_5pct": 0.62618
+          "cloud_within_5pct": 0.62618,
+          "surface_p90_distance": 0.5156,
+          "surface_within_5pct": 0.38821
         },
         {
           "category": "thread",
@@ -4308,7 +4616,9 @@
             }
           ],
           "cloud_median_distance": 0.02562,
-          "cloud_within_5pct": 0.79959
+          "cloud_within_5pct": 0.79959,
+          "surface_p90_distance": 0.11134,
+          "surface_within_5pct": 0.8168
         },
         {
           "category": "truck",
@@ -4336,7 +4646,9 @@
             }
           ],
           "cloud_median_distance": 0.0217,
-          "cloud_within_5pct": 0.75844
+          "cloud_within_5pct": 0.75844,
+          "surface_p90_distance": 0.07607,
+          "surface_within_5pct": 0.78256
         },
         {
           "category": "vase",
@@ -4364,7 +4676,9 @@
             }
           ],
           "cloud_median_distance": 0.05482,
-          "cloud_within_5pct": 0.4606
+          "cloud_within_5pct": 0.4606,
+          "surface_p90_distance": 0.03039,
+          "surface_within_5pct": 0.9978
         },
         {
           "category": "water_bottle",
@@ -4392,7 +4706,9 @@
             }
           ],
           "cloud_median_distance": 0.01282,
-          "cloud_within_5pct": 0.93744
+          "cloud_within_5pct": 0.93744,
+          "surface_p90_distance": 0.01909,
+          "surface_within_5pct": 0.96616
         },
         {
           "category": "wineglass",
@@ -4420,7 +4736,9 @@
             }
           ],
           "cloud_median_distance": 0.01888,
-          "cloud_within_5pct": 0.88123
+          "cloud_within_5pct": 0.88123,
+          "surface_p90_distance": 0.03104,
+          "surface_within_5pct": 0.98505
         }
       ]
     }

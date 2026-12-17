@@ -66,6 +66,8 @@ def test_rendered_box_and_denominators(benchmark):
         "targets": [{"iou": x} for x in (0.2, 0.6, 0.7, 0.8)],
         "cloud_median_distance": 0.01,
         "cloud_within_5pct": 0.95,
+        "surface_within_5pct": 0.7,
+        "surface_p90_distance": 0.1,
         "median_rotation_error_deg": 0.2,
         "texture_coverage": 0.8,
     }
@@ -75,6 +77,27 @@ def test_rendered_box_and_denominators(benchmark):
     assert metrics["views_at_50"] == 3 and metrics["test_views"] == 8
     assert metrics["objects_at_50"] == 1 and metrics["views_at_75"] == 1
     assert metrics["median_iou"] == 0.1
+    assert metrics["surface_within_5pct"] == 0.7
+    assert metrics["surface_p90_distance"] == 0.1
+
+
+def test_surface_distance_detects_excess_and_missing_shape(benchmark):
+    cloud = np.column_stack([np.arange(11), np.zeros((11, 2))])
+    samples = np.vstack([cloud, cloud + (0, 9.6, 0)])
+    result = benchmark.surface_distances(cloud, samples)
+    assert result == {
+        "cloud_median_distance": 0.0,
+        "cloud_within_5pct": 1.0,
+        "surface_p90_distance": 1.0,
+        "surface_within_5pct": 0.5,
+    }
+    assert benchmark.surface_distances(2 * cloud + 5, 2 * samples + 5) == result
+    partial = benchmark.surface_distances(cloud, cloud[:3])
+    assert partial["surface_within_5pct"] == 1.0
+    assert partial["cloud_within_5pct"] == round(3 / 11, 5)
+    for invalid in (cloud[:0], cloud * np.nan, cloud * 0):
+        with pytest.raises(ValueError):
+            benchmark.surface_distances(invalid, samples)
 
 
 def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
@@ -105,6 +128,8 @@ def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
             "targets": [{"iou": 1.0}] * 4,
             "cloud_median_distance": 0.0,
             "cloud_within_5pct": 1.0,
+            "surface_within_5pct": 1.0,
+            "surface_p90_distance": 0.0,
             "median_rotation_error_deg": 0.0,
             "texture_coverage": 1.0,
         }

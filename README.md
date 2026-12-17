@@ -911,17 +911,17 @@ scan.save("build/tool")
 
 We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/facebook/uco3d) through `rv.ObjectScanner`. Each run sampled 16 evenly spaced input frames. We reloaded each saved GLB, checked that its bounds matched the GGG and rendered its silhouette at four intermediate video frames omitted from the input. The RGB run uses the original MP4 with no lens correction, reference masks or known camera poses. The category supplies the catalog label and density prior.
 
-| Input for reconstruction | Views with IoU ≥ 0.50 | Views with IoU ≥ 0.75 | Median IoU | Objects with median IoU ≥ 0.50 | Nearby cloud points |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Original RGB video | 193/208 | 145/208 | 0.818 | 48/52 | 75.4% |
-| RGB + dataset cameras, distortion correction and up direction | 198/208 | 191/208 | 0.906 | 50/52 | 85.8% |
-| Same cameras + dataset masks | 208/208 | 205/208 | 0.928 | 52/52 | 87.4% |
+| Input for reconstruction | Views with IoU ≥ 0.50 | Views with IoU ≥ 0.75 | Median IoU | Objects with median IoU ≥ 0.50 | Nearby cloud points | Nearby surface |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original RGB video | 193/208 | 145/208 | 0.818 | 48/52 | 75.4% | 70.4% |
+| RGB + dataset cameras, distortion correction and up direction | 198/208 | 191/208 | 0.906 | 50/52 | 85.8% | 79.0% |
+| Same cameras + dataset masks | 208/208 | 205/208 | 0.928 | 52/52 | 87.4% | 82.6% |
 
 The RGB run produced 52 loadable assets. Median time was 2.87 seconds per clip on an RTX A6000, including sampling and export. The flashlight reached 0.917 median IoU. A muffin, handbag, fishing lure and dog collar fell below 0.50. In the muffin video the scanner picked the support. Thin parts and print can look rough even when the projected outline is close.
 
 **What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
 
-The last column measures proximity to the provided segmented point cloud. For each object, count cloud points within 5% of its robust bounding-box diagonal from the nearest of 32,768 sampled mesh points. Use the 2nd and 98th coordinate percentiles for that box. Report the median fraction across objects. The cloud is itself a reconstruction, so this is an additional consistency check. [Per-clip results](docs/uco3d.json) include every test frame, rotation error, texture coverage and cloud distances.
+The final columns check shape in both directions. The **nearby cloud points** column shows how much of the reference cloud the mesh covers. The **nearby surface** column shows how much of the reconstructed surface lies close to the cloud. A low second score can reveal extra geometry, but the reference cloud can also have gaps. Each comparison uses 32,768 area-weighted mesh samples and a nearest-neighbor threshold of 5% of the cloud’s bounding-box diagonal, measured between the 2nd and 98th coordinate percentiles. The table gives medians across objects. [Per-clip results](docs/uco3d.json) include every test frame, rotation error, texture coverage and cloud distances.
 
 ```bash
 python examples/huggingface_data.py build/hub --uco3d 52 --max-gib 6
