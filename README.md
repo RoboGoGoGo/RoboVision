@@ -2,7 +2,15 @@
 
 **Build editable 3D scenes and simulation assets from photos and video.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**New in 0.9** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, 11 recovered scenes passed contact checks and 100 gravity steps, up from 6 in 0.8. [See the full results](#real-video-results).
+**From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
+
+[![Simulated gantry opens a fitted upper drawer, picks the orange block, places it on the floor and pushes the drawer closed](docs/drawer.webp)](docs/drawer.mp4)
+
+[Watch the full simulation](docs/drawer.mp4) · [Original recording on ArtModeling](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4) · [Controller source](examples/drawer_task.py)
+
+The recording supplies the handle motion. Cabinet dimensions and camera scale are assumptions. A RoboAssets template supplies the case, tray and physical handle. The block and robot are added in simulation. Four fingertip contacts move the drawer and block. The controller reads the block position from the simulator once after opening.
+
+**Tabletop video** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, 11 recovered scenes passed contact checks and 100 gravity steps, up from 6 in 0.8. [See the full results](#real-video-results).
 
 [![A real box resting on another object, its reconstructed stack and a simulated drop of the collision blocks](docs/stack.webp)](docs/stack.mp4)
 
@@ -714,6 +722,32 @@ With the assumed 36 × 38 × 46 cm cabinet and approximate affine projection, th
 * `moving.png` marks the connected region moving with the handle in frame zero. It can miss textureless panels or include nearby moving pixels.
 * `motion.json` records pixels, filtered metric points, joint coordinates, fit errors, template alignment, control sites, sampled colors and simulation results. `alignment.origin_m` places the exported asset in the calibration frame.
 * `mechanism.ggg` carries the hollow tray, physical pull, fitted travel and grasp, pull and push sites. The command reloads the file before driving both stops under direct joint effort with `--validate`. This check runs unloaded.
+
+### Pick a block and close the drawer
+
+Run this after the `mechanism` example. No GPU is needed for the contact test.
+
+```bash
+python examples/drawer_task.py build/drawer/result
+```
+
+The [example](examples/drawer_task.py) loads the saved GGG and commands five prismatic robot joints. It applies zero fixture drive effort and never attaches the payload. A successful run opens at least 98% of the fitted travel, lifts the block center 2 cm above the cabinet, places it within 25 mm of the target and closes to within 1 mm. The command exits with a failure status if any check fails.
+
+| Block mass | Initial lateral offset | Placement error | Result |
+| ---: | ---: | ---: | --- |
+| 20 g | −60 mm | 4.6 mm | Passed |
+| 35 g | 0 mm | 6.0 mm | Passed |
+| 70 g | +60 mm | 6.5 mm | Passed |
+| 120 g | 0 mm | 5.1 mm | Passed |
+
+These are four deterministic simulations on the same fitted drawer, with a 40 mm cube and high-friction pads. The controller uses scripted waypoints, known fixture geometry and simulated block position. Only the fingertip spheres participate in robot contact. The video shows the 35 g run, which took 3,120 physics steps at 3 ms per step. The drawer opened 256 mm. The block center reached 543 mm above the floor.
+
+To render the same poses, install the `render` extra and use a new frames directory. FFmpeg is only needed to encode a movie.
+
+```bash
+python examples/drawer_task.py build/drawer/result --frames build/drawer/frames
+ffmpeg -framerate 100/3 -i build/drawer/frames/%04d.png -c:v libx264 -pix_fmt yuv420p drawer.mp4
+```
 
 ### Configure another recording
 
