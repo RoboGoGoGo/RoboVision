@@ -20,6 +20,7 @@ from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
 from .photogrammetry import register_rgb
+from .pose import CameraMotion
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
@@ -73,6 +74,7 @@ __all__ = [
     "MaterialEstimator",
     "IndoorDepth",
     "MetricDepth",
+    "CameraMotion",
     "propose",
     "Prediction",
     "Recognizer",

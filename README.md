@@ -714,6 +714,24 @@ robovision depth room.jpg -o room.npy --device cuda
 
 [One first frame from each of 12 YCB-V scenes](examples/evaluate_monocular.py) gave 19.8% mean absolute relative depth error on valid sensor pixels in (0.1, 5] metres. Rescaling each depth map to the measured median reduced it to 10.8%. That second result requires ground truth and illustrates scale sensitivity. Run `python examples/evaluate_monocular.py build/real --device cuda` with the BOP test archive below.
 
+### Predict cameras from a short sweep
+
+Install `.[metric]`. Use 3 to 32 overlapping, equal-size RGB views of a stationary object. For the example below the first two **camera centers** are 5 cm apart. Replace the value with your measurement. Omit `baseline` for relative camera poses with unknown scale.
+
+```python
+from pathlib import Path
+import robovision as rv
+
+motion = rv.CameraMotion(device="cuda")  # CPU also works
+views, alignment = motion(sorted(Path("sweep").glob("*.jpg")), baseline=0.05)
+print(views[0].intrinsics, alignment.scale_source)
+print(alignment.poses[1])  # first-camera XYZ to second-camera XYZ
+```
+
+[DA3 Base](https://huggingface.co/depth-anything/DA3-BASE) is the default. `model="small"` uses [DA3 Small](https://huggingface.co/depth-anything/DA3-SMALL). Weights are pinned and verified with SHA-256. Pass `model_dir` to read a local snapshot. Only the encoder and camera head run. Both variants estimate each view's focal lengths and assume a centered principal point. The camera translation is in arbitrary units unless a scale reference is supplied. `rv.fuse` rejects unscaled poses.
+
+On 52 [uCO3D](#public-video-data) sweeps of 16 views each, the maximum absolute difference from the [original DA3 implementation](https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d835ec1a5802d64a8b8b15f817a1ab54809bfe4) was below 0.000001 per relative transform entry and 0.001 pixels per intrinsic entry. Median warm times for 16 in-memory 640-pixel views on an RTX A6000 were 121 ms for Base and 83 ms for Small. These measurements cover the camera stage. Agreement with the same checkpoint does not establish pose accuracy. Check reprojection before relying on the result.
+
 ### Recover the camera and scale
 
 ```python

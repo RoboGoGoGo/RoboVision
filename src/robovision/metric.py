@@ -18,19 +18,19 @@ REVISION = "4010e39f3634a45bc60553321fb49fb760bd594e"
 DIGEST = "bbea5b0b3ee389849cffa7ddae89de064a90abd2b055fc5aa99aac68db324776"
 
 
-def _weights(directory):
+def _weights(directory, model=MODEL, revision=REVISION, digest=DIGEST):
     if directory is None:
         from huggingface_hub import hf_hub_download
 
-        path = Path(hf_hub_download(MODEL, "model.safetensors", revision=REVISION))
+        path = Path(hf_hub_download(model, "model.safetensors", revision=revision))
     else:
         path = Path(directory) / "model.safetensors"
     check = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(4 << 20), b""):
             check.update(block)
-    if check.hexdigest() != DIGEST:
-        raise ValueError("Expected the pinned DA3METRIC-LARGE model.safetensors")
+    if check.hexdigest() != digest:
+        raise ValueError(f"Expected the pinned {model} model.safetensors")
     return path
 
 
@@ -63,8 +63,26 @@ def _scale(shape, source_shape, intrinsics):
     return (fx * w / width + fy * h / height) / 600
 
 
-def _encode(x, weights):
+def _tokens(x, weights):
+    """DINOv2 patch embedding and position interpolation shared by DA3 encoders."""
     import torch
+    import torch.nn.functional as F
+
+    patches = F.conv2d(
+        x, weights["patch_embed.proj.weight"], weights["patch_embed.proj.bias"], stride=14
+    )
+    h, w = patches.shape[-2:]
+    positions = weights["pos_embed"]
+    grid = positions[:, 1:].transpose(1, 2).reshape(1, -1, 37, 37)
+    grid = F.interpolate(
+        grid, scale_factor=((h + 0.1) / 37, (w + 0.1) / 37), mode="bicubic", align_corners=False
+    )
+    spatial = patches.flatten(2).transpose(1, 2) + grid.flatten(2).transpose(1, 2)
+    cls = (weights["cls_token"] + positions[:, :1]).expand(x.shape[0], -1, -1)
+    return torch.cat((cls, spatial), dim=1), h, w
+
+
+def _encode(x, weights):
     import torch.nn.functional as F
 
     def project(x, key):
@@ -73,17 +91,7 @@ def _encode(x, weights):
     def norm(x, key, eps=1e-6):
         return F.layer_norm(x, (1024,), weights[key + ".weight"], weights[key + ".bias"], eps)
 
-    patches = F.conv2d(
-        x, weights["patch_embed.proj.weight"], weights["patch_embed.proj.bias"], stride=14
-    )
-    h, w = patches.shape[-2:]
-    positions = weights["pos_embed"]
-    grid = positions[:, 1:].transpose(1, 2).reshape(1, 1024, 37, 37)
-    grid = F.interpolate(
-        grid, scale_factor=((h + 0.1) / 37, (w + 0.1) / 37), mode="bicubic", align_corners=False
-    )
-    spatial = patches.flatten(2).transpose(1, 2) + grid.flatten(2).transpose(1, 2)
-    tokens = torch.cat((weights["cls_token"] + positions[:, :1], spatial), dim=1)
+    tokens, h, w = _tokens(x, weights)
     levels = []
     for i in range(24):
         prefix = f"blocks.{i}."

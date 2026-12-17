@@ -192,6 +192,10 @@ def fuse(
         )
     elif baseline is not None or scale_depth is not None:
         raise ValueError("An existing alignment already supplies scale")
+    if alignment.scale_source == "arbitrary":
+        raise ValueError(
+            "Supply a measured baseline or scale the camera poses before metric fusion"
+        )
     poses = alignment.poses
     if len(poses) != len(frames):
         raise ValueError("One camera pose is required for each frame")

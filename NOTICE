@@ -49,3 +49,10 @@ Apache 2.0, https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d835ec1a580
 RoboVision uses a specialized single-image implementation and deterministic
 sky-depth quantile. Model weights are downloaded separately.
 https://huggingface.co/depth-anything/DA3METRIC-LARGE/tree/4010e39f3634a45bc60553321fb49fb760bd594e
+
+Optional camera estimation in src/robovision/pose.py implements the camera
+branch of DA3 Base and Small. Reference architecture by the Depth Anything 3
+authors, Apache 2.0, https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d835ec1a5802d64a8b8b15f817a1ab54809bfe4 .
+RoboVision uses a camera-only implementation. No weights are redistributed.
+https://huggingface.co/depth-anything/DA3-BASE/tree/f4a6c9b3c95e41c82048423d3493a81ec3fa810e
+https://huggingface.co/depth-anything/DA3-SMALL/tree/e08cab65ca0ec38e7826075418411ab90cab4da3
