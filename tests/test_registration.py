@@ -62,3 +62,28 @@ def test_invalid_frames():
         rv.Frame(frame.rgb, K, depth=np.ones((3, 2)))
     with pytest.raises(ValueError, match="mask"):
         rv.Frame(frame.rgb, K, mask=np.zeros((64, 64)))
+
+
+def test_refine_shared_landmarks():
+    from robovision.adjustment import refine_cameras
+
+    rng = np.random.default_rng(7)
+    xyz = rng.uniform([-0.1, -0.1, 0.6], [0.2, 0.2, 1.5], size=(80, 3))
+    frames = [rv.Frame(np.zeros((240, 320, 3), np.uint8), K) for _ in range(3)]
+    features = []
+    poses = []
+    for i, frame in enumerate(frames):
+        p = np.eye(4)
+        p[0, 3] = -0.10 * i
+        q = (xyz + p[:3, 3]) @ frame.k.T
+        features.append((q[:, :2] / q[:, 2:], None))
+        p[1, 3] = 0.002 * i
+        poses.append(p)
+    idx = np.arange(len(xyz))
+    updated, report = refine_cameras(
+        poses, frames, features, [(0, 1, idx, idx), (1, 2, idx, idx)], 0.1
+    )
+    assert report["final_median_px"] < report["initial_median_px"] * 0.1
+    np.testing.assert_allclose(updated[:, 1, 3], 0.0, atol=0.0001)
+    assert np.linalg.norm(updated[1, :3, 3]) == pytest.approx(0.1)
+    np.testing.assert_allclose(updated[0], np.eye(4))

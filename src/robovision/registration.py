@@ -243,6 +243,7 @@ def _register(frames, baseline, foreground):
     landmarks = [np.full((len(p), 3), np.nan) for p, _ in features]
     poses = [np.eye(4)]
     stats = [{"method": "origin"}]
+    edges = []
     if metric:
         landmarks[0] = _depth_landmarks(frames[0], features[0][0], poses[0])
     for j in range(1, len(frames)):
@@ -250,6 +251,7 @@ def _register(frames, baseline, foreground):
         # Retain the first view as an anchor as well as the most recent keyframes.
         refs = sorted({0, *range(max(0, j - 3), j)}, reverse=True)
         matches = {i: _matches(features[i], features[j]) for i in refs}
+        edges.extend((i, j, a, b) for i, (a, b) in matches.items())
         if j == 1 and not metric:
             a, b = matches[0]
             pose, xyz, ok, report = _bootstrap(
@@ -283,4 +285,9 @@ def _register(frames, baseline, foreground):
                 )
                 fill = ok & ~np.isfinite(landmarks[j][b, 0])
                 landmarks[j][b[fill]] = xyz[fill]
+    from .adjustment import refine_cameras
+
+    poses, detail = refine_cameras(poses, frames, features, edges, baseline)
+    if detail:
+        stats[0]["bundle_adjustment"] = detail
     return Registration(tuple(poses), tuple(stats), "depth" if metric else "baseline")

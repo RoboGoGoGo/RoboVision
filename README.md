@@ -474,7 +474,7 @@ print(alignment.report())
 
 Here `0.12` is the measured distance in metres between the first two camera centers. With aligned axial depth, pass `depth=depth_m` into `Frame.capture` and omit the baseline. Supply `mask=mask_path` and use `foreground=True` to restrict matching to one rigid object against a changing background. Full-frame matching assumes a static scene.
 
-Registration matches local features. The first RGB pair estimates an essential matrix and triangulates landmarks. Depth observations supply metric landmarks directly. Subsequent views use robust perspective-n-point fitting with recent frames and the first frame as references. Inspect the per-view inlier counts and reprojection errors. A small pixel error can coexist with an incorrect pose on repeated patterns. Pure rotation, motion blur, weak texture and large jumps can prevent alignment.
+Registration matches local features. The first RGB pair estimates an essential matrix and triangulates landmarks. Depth observations supply metric landmarks directly. Subsequent views use robust perspective-n-point fitting with recent frames and the first frame as references. For up to 16 views, bundle adjustment jointly refines camera poses and shared landmarks using a robust reprojection loss, optional depth residuals and a fixed scale. Longer sequences keep incremental poses. Inspect the initial per-view inlier counts, reprojection errors and the adjustment summary in the first registration entry. A small pixel error can coexist with an incorrect pose on repeated patterns. Pure rotation, motion blur, weak texture and large jumps can prevent alignment.
 
 ## Reconstruct a shape outside the catalog
 
