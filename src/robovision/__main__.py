@@ -162,6 +162,15 @@ def main(argv=None):
         "--stroke", type=Path, help="Video calibration JSON in the source object's frame"
     )
     parts.add_argument("--link", help="Joint name for the observed stroke")
+    parts.add_argument(
+        "--infer-panel",
+        dest="infer",
+        action="store_true",
+        help="Locate a moving rectangular part on a calibrated scan face",
+    )
+    parts.add_argument(
+        "--tray", action="store_true", help="Assume an open tray behind an inferred sliding panel"
+    )
     parts.add_argument("--mass-kg", type=float, help="Moving mass for a cut region")
     parts.add_argument("--bounds-m", type=float, nargs=6, help="Lower then upper XYZ in metres")
     parts.add_argument(

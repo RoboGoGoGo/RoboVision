@@ -9,6 +9,7 @@ import roboassets as ra
 
 from .mechanism import _measure_stroke, transfer
 from .motion import fit_joint
+from .panel_discovery import infer_panel
 from .proposals import describe_controls
 from .recording import Recording, _digest, encode
 from .scene import Node
@@ -177,12 +178,37 @@ def _split(source, spec):
             raise ValueError("Simplify the cuts to at most 256 boxes")
     links, parts, sites, observed = [], [], [], {}
     regions = []
+    sources = set()
     for name, data in joints.items():
-        _fields(data, ("bounds_m", "trace_m", "mass_kg"), ("tolerance_m",))
-        mass = data["mass_kg"]
+        _fields(data, ("bounds_m", "trace_m"), ("mass_kg", "tolerance_m", "inference"))
+        inference = data.get("inference")
+        if inference is not None:
+            _fields(
+                inference,
+                ("projection", "mask_iou", "moving_pixels", "geometry_prior", "distinct_poses"),
+            )
+            if (
+                inference["projection"] not in ("depth", "face_pixels")
+                or inference["geometry_prior"] not in ("tray", "panel")
+                or type(inference["mask_iou"]) not in (int, float)
+                or not 0.5 <= inference["mask_iou"] <= 1
+                or any(
+                    type(inference[k]) is not int or inference[k] < 1
+                    for k in ("moving_pixels", "distinct_poses")
+                )
+            ):
+                raise ValueError("Invalid panel inference evidence")
+        boxes, group = _cut(boxes, data["bounds_m"])
+        mass = data.get("mass_kg")
+        if "mass_kg" not in data and inference is not None and source.movable:
+            # Use the closed region's share of the rigid proxy mass as a prior.
+            volume = sum(np.prod(b[1] - b[0]) for b, _ in group)
+            mass = float(material.mass * volume / np.prod(np.ptp(source.bounds, axis=0)))
+            sources.add("proxy_density")
+        else:
+            sources.add("supplied")
         if type(mass) not in (int, float) or not 0 < mass < np.inf:
             raise ValueError("Supply a positive moving mass in kg")
-        boxes, group = _cut(boxes, data["bounds_m"])
         low, high = np.asarray(data["bounds_m"], dtype=float)
         if any(np.all(np.minimum(b, high) > np.maximum(a, low) + 1e-8) for a, b in regions):
             raise ValueError("Moving regions overlap")
@@ -210,6 +236,8 @@ def _split(source, spec):
             "rms_m": fit.rms_m,
             "samples": len(fit.positions),
             "bounds_m": data["bounds_m"],
+            "mass_kg": mass,
+            **({"inference": inference} if inference is not None else {}),
         }
     if not boxes:
         raise ValueError("A fixture needs a remaining fixed base")
@@ -218,7 +246,7 @@ def _split(source, spec):
     _check_sweep(asset)
     return asset, {
         "geometry": "split_proxy",
-        "mass_source": "supplied",
+        "mass_source": next(iter(sources)) if len(sources) == 1 else "mixed",
         "motion": observed,
         "voids_m": voids,
         "self_clearance_samples": 64,
@@ -349,6 +377,8 @@ def prepare_parts(
     mass_kg=None,
     bounds_m=None,
     void_m=(),
+    infer=False,
+    tray=False,
 ):
     """Track a calibrated video into a portable, reviewable plan without storing pixels."""
     root = Path(source)
@@ -361,10 +391,16 @@ def prepare_parts(
         raise ValueError("Choose one reconstructed object with --select")
     node = chosen[0]
     spec = {"asset_sha256": _digest(node.record)}
+    if tray and not infer:
+        raise ValueError("Use --tray with --infer-panel")
+    if infer:
+        if reference is not None or bounds_m is not None or void_m or stroke is None:
+            raise ValueError("Use --infer-panel with a stroke and no reference or manual cuts")
+        link = link or "panel"
     if (stroke is None) != (link is None):
         raise ValueError("Use --stroke and --link together")
     if reference is None:
-        if stroke is None or bounds_m is None or mass_kg is None or quarter_turns:
+        if stroke is None or (not infer and (bounds_m is None or mass_kg is None)) or quarter_turns:
             raise ValueError(
                 "A cut needs --stroke, --link, --bounds-m and --mass-kg in the scan frame"
             )
@@ -384,13 +420,14 @@ def prepare_parts(
         if reference is not None:
             spec["strokes"] = {link: data}
         else:
-            spec["joints"] = {
-                link: {
-                    **data,
-                    "bounds_m": np.asarray(bounds_m).reshape(2, 3).tolist(),
-                    "mass_kg": mass_kg,
-                }
-            }
+            if infer:
+                bounds_m, spec["voids_m"], data["inference"] = infer_panel(
+                    node.place.asset, measured, doc, tray=tray
+                )
+            data["bounds_m"] = np.asarray(bounds_m).reshape(2, 3).tolist()
+            if mass_kg is not None:
+                data["mass_kg"] = mass_kg
+            spec["joints"] = {link: data}
         result.update(
             roi_xywh=doc["roi_xywh"],
             discovery=discovery,
@@ -403,6 +440,7 @@ def prepare_parts(
     result.update(
         joints=report["controls"]["joints"],
         motion=report["motion"],
+        mass_source=report["mass_source"],
         behavior=report["controls"]["behavior"],
     )
     payload = json.dumps(plan, indent=2, allow_nan=False) + "\n"
