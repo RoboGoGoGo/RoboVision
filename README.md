@@ -573,7 +573,7 @@ For RGB alone, omit the depth paths and supply `"baseline_m": 0.12` at the top l
 
 The output contains `model.glb` with an embedded texture atlas, `model.ggg` with contact blocks, and `scan.json` with poses, scale source, surface coverage and the asset-to-first-camera transform. The shape combines silhouette votes and truncated signed depth near observed surfaces. Measured occluders can hide parts of an object. Areas behind visible surfaces can remain filled. Check the back and base before using the model for manipulation.
 
-Add `--device cuda` with a CUDA build of PyTorch for GPU voxel integration. Registration, surface extraction and texture baking use the CPU. In Python use `scan = rv.fuse(frames, alignment=alignment, up=up)` to reuse registered poses across masks, or `rv.fuse(frames, baseline=0.12)` to estimate poses during fusion. Use `scan.node("part", (0, 0, 0))` to create a scene node with both geometry representations.
+Add `--device cuda` with a CUDA build of PyTorch for GPU voxel integration. CUDA also batches texture visibility for pinhole views of equal size. Registration, surface extraction and atlas packing use the CPU. In Python use `scan = rv.fuse(frames, alignment=alignment, up=up)` to reuse registered poses across masks, or `rv.fuse(frames, baseline=0.12)` to estimate poses during fusion. Use `scan.node("part", (0, 0, 0))` to create a scene node with both geometry representations.
 
 ### Experimental learned shape completion
 
@@ -656,7 +656,7 @@ The implementation intersects silhouettes, removes space in front of valid depth
 
 ### Color, markings and material finish
 
-The GLB embeds a UV texture atlas from masked foreground pixels. Each triangle picks a facing camera using approximate visibility and optional depth checks. The label, stripes, vents and screw heads in the example are source pixels. They do not create mechanical parts. Surfaces with no selected view receive the first image's median foreground color. `scan.json` reports the area fraction assigned a source image. Input lighting, mask errors and seams can remain visible. Check the masks before sharing. Use `--no-texture` to omit the atlas.
+The GLB embeds a UV texture atlas from masked foreground pixels. Each triangle picks a facing camera using approximate visibility and optional depth checks. The label, stripes, vents and screw heads in the example are source pixels. They do not create mechanical parts. Pinhole views share an exposure reference based on overlapping, unclipped surface samples. The selector favors neighboring triangles using the same camera to reduce seams. It extends color by up to three adjacent triangles across small gaps, avoiding sharp edges. Larger unseen regions retain the first image's median foreground color. The `texture` report records per-view gains, visibility device and extended coverage separately from direct observations. `scan.json` reports the area fraction assigned a source image. Input lighting, mask errors and seams can remain visible. Check the masks before sharing. Use `--no-texture` to omit the atlas.
 
 The `finish` option selects a roughness and metallic preset (`matte`, `polymer`, `ceramic`, `steel`, `rubber`, `wood`, `glass`, `fabric` or `paperboard`). These values are assumptions. A color photograph alone cannot measure reflectance or friction. GGG keeps the color and finish on the proxy. To attach the higher-detail skin in a simulation, install the render and mesh extras and use both files together.
 
@@ -669,6 +669,8 @@ visual = ra.import_mesh("scan/model.glb", name="scan", mass=asset.parts[0].mass)
 placed = ra.Place("bridge", asset)
 scene = ra.Visuals([placed], skins={"bridge": replace(visual, asset=asset)}).scene
 ```
+
+On the included seven-view carton with 33,160 faces, CPU and CUDA selected the same camera for every face. Median visibility time was 24.3 ms on CPU and 7.5 ms with CUDA. Full atlas assembly took 64.7 ms and 46.1 ms respectively. These are five warm runs on one machine with an RTX A6000. They exclude scene reconstruction and GLB encoding. Reproduce with `python examples/benchmark_texture.py --device cuda`.
 
 ### Estimate an object material
 

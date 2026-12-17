@@ -116,13 +116,15 @@ class Scan:
     def _encode(self, texture):
         from .materials import properties
 
-        mesh, coverage = bake(self) if texture else (self.mesh.copy(), 0.0)
+        texture_info = {}
+        mesh, coverage = bake(self, stats=texture_info) if texture else (self.mesh.copy(), 0.0)
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
         data = ra.ggg.dumps(self.asset, inline=True)
         report = {
             "schema": "robovision/scan/1",
             "projected_area_fraction": coverage,
+            "texture": texture_info,
             "finish_preset": self.finish,
             "physics": properties(self),
             "base_color_srgb": self.asset.parts[0].finish.rgb,

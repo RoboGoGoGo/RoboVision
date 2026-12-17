@@ -6,7 +6,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-DIRECTIONS = {"front": (0, -1, 0), "right": (1, 0, 0), "top": (0, 0, 1)}
+from .visibility import select
+
 FINISHES = {
     "matte": (0.78, 0.0),
     "polymer": (0.44, 0.0),
@@ -34,7 +35,7 @@ def _tile(view, edge):
     )
 
 
-def bake(scan):
+def bake(scan, *, stats=None):
     import trimesh
 
     mesh = scan.mesh
@@ -49,47 +50,18 @@ def bake(scan):
     width = edge * cols
     finish = scan.asset.parts[0].finish
     atlas = np.full((width, width, 3), finish.rgb, np.uint8)
-    centers = mesh.triangles_center + scan.origin
-    best = np.full(len(centers), 0.08)
-    owner = np.full(len(centers), count)
-    uv = np.full((len(centers), 3, 2), [(count % cols + 0.5) / cols, (count // cols + 0.5) / cols])
+    device = (scan.fusion or {}).get("device", "cpu")
+    owner, gains, backend = select(scan, device)
+    uv = np.full((len(owner), 3, 2), [(count % cols + 0.5) / cols, (count // cols + 0.5) / cols])
     for i, view in enumerate(scan.views):
-        matrix = view.matrix(scan.size)
-        q = centers @ matrix[:, :3].T + matrix[:, 3]
-        if isinstance(view.projection, str):
-            direction = np.array(DIRECTIONS[view.projection])
-            facing = mesh.face_normals @ direction
-            depth = -centers @ direction
-        else:
-            eye = np.linalg.solve(matrix[:, :3], -matrix[:, 3])
-            ray = eye - centers
-            facing = (mesh.face_normals * ray).sum(axis=1) / np.maximum(
-                np.linalg.norm(ray, axis=1), 1e-9
-            )
-            depth = q[:, 2]
-        h, w = view.mask.shape
-        pixel = q[:, :2] / np.maximum(q[:, 2:], 1e-9)
-        u, v = np.floor(np.clip(pixel + 0.5, 0, [w - 1, h - 1])).astype(int).T
-        # Approximate visibility using a depth buffer of projected triangle centers.
-        zbuf = np.full((h, w), np.inf)
-        np.minimum.at(zbuf, (v, u), depth)
-        epsilon = 2 * np.sqrt(mesh.area / len(centers))
-        valid = (
-            (q[:, 2] > 0)
-            & (pixel >= -0.5).all(1)
-            & (pixel < [w - 0.5, h - 0.5]).all(1)
-            & view.mask[v, u]
-            & (depth <= zbuf[v, u] + epsilon)
-        )
-        if view.depth is not None:
-            d = view.depth[v, u]
-            valid &= (d <= 0) | ~np.isfinite(d) | (depth <= d + epsilon + 0.005)
-        use = valid & (facing > best)
+        use = owner == i
         if not use.any():
             continue
-        best[use] = facing[use]
-        owner[use] = i
+        matrix = view.matrix(scan.size)
         patch, corner, extent = _tile(view, edge)
+        if gains[i] != 1.0:
+            lut = np.rint(np.arange(256) * gains[i]).clip(0, 255).astype(np.uint8)
+            patch = lut[patch]
         offset = np.array([i % cols, i // cols]) * edge
         x, y = offset
         atlas[y : y + edge, x : x + edge] = patch
@@ -97,6 +69,29 @@ def bake(scan):
         coords = vertices @ matrix[:, :3].T + matrix[:, 3]
         local = (coords[:, :, :2] / np.maximum(coords[:, :, 2:], 1e-9) + 0.5 - corner) / extent
         uv[use] = (offset + 2 + local.clip(0, 1) * (edge - 4)) / width
+    measured = owner < count
+    # Extend color across very small gaps only. A distinct index for each
+    # donor prevents its UVs from replacing a measured seam vertex.
+    donor = np.where(measured, np.arange(len(owner)), -1)
+    links = mesh.face_adjacency
+    links = links[mesh.face_adjacency_angles < 0.75]
+    for _ in range(3):
+        left, right = links.T
+        src = np.r_[left, right]
+        dst = np.r_[right, left]
+        take = (donor[src] >= 0) & (donor[dst] < 0)
+        if not take.any():
+            break
+        donor[dst[take]] = donor[src[take]]
+    filled = (~measured) & (donor >= 0)
+    owner[filled] = count + 1 + donor[filled]
+    uv[filled] = uv[donor[filled]].mean(axis=1, keepdims=True)
+    if stats is not None:
+        stats.update(
+            visibility_device=backend,
+            exposure_gains=gains.tolist(),
+            extended_area_fraction=float(mesh.area_faces[filled].sum() / mesh.area),
+        )
     # Share vertices inside each camera patch but split at camera transitions.
     ids = mesh.faces.ravel() + np.repeat(owner, 3) * len(mesh.vertices)
     unique, first, indices = np.unique(ids, return_index=True, return_inverse=True)

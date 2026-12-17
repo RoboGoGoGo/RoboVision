@@ -172,3 +172,15 @@ def test_missing_normals_use_field_gradient(monkeypatch):
         mass=0.4,
     )
     np.testing.assert_allclose(np.linalg.norm(scan.mesh.vertex_normals, axis=1), 1, atol=1e-6)
+
+
+def test_shared_exposure_excludes_clipped_pixels():
+    from robovision.visibility import _gains
+
+    a = np.full(128, 80.0)
+    b = np.full(128, 120.0)
+    b[:24] = 255
+    gains = _gains([a, b])
+    assert gains[0] > 1 and gains[1] < 1
+    assert gains[0] * 80 == pytest.approx(gains[1] * 120)
+    np.testing.assert_allclose(_gains([a, np.zeros_like(b)]), 1)

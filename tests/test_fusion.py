@@ -64,6 +64,11 @@ def test_gpu_fusion():
     frames, alignment = sphere()
     cpu = rv.fuse(frames, alignment=alignment, resolution=48)
     gpu = rv.fuse(frames, alignment=alignment, resolution=48, device="cuda")
+    from robovision.visibility import select
+
+    left = select(cpu, "cpu")
+    right = select(cpu, "cuda")
+    assert right[2] == "cuda" and np.mean(left[0] == right[0]) > 0.99
     assert cpu.volume == pytest.approx(gpu.volume, rel=0.001)
     np.testing.assert_allclose(cpu.mesh.extents, gpu.mesh.extents, atol=0.001)
 
