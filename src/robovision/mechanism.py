@@ -215,6 +215,14 @@ def _keep_frames(images, writer):
         yield rgb
 
 
+def _depths(root, names, writer):
+    for i, name in enumerate(names):
+        depth = np.load(root / name, allow_pickle=False)
+        if writer and i < len(writer.frames):
+            writer.depth(writer.frames[i], depth)
+        yield depth
+
+
 def _export(path, out, validate, writer, fps):
     doc = json.loads(path.read_text())
     options = {"tolerance_m": doc.get("tolerance_m", 0.003), "plane": doc.get("plane")}
@@ -222,7 +230,7 @@ def _export(path, out, validate, writer, fps):
         options.update(
             intrinsics=doc["intrinsics"],
             world_from_camera=doc["world_from_camera"],
-            depths=(np.load(path.parent / name, allow_pickle=False) for name in doc["depth"]),
+            depths=_depths(path.parent, doc["depth"], writer),
         )
     images = decode(path.parent / doc["video"], timing=writer.timing if writer else None)
     if "crop_xywh" in doc:

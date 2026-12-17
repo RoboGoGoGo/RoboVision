@@ -68,13 +68,16 @@ class Writer:
         if pose is not None:
             row["world_from_camera"] = np.asarray(pose).tolist()
         if depth is not None:
-            if depth.shape != rgb.shape[:2]:
-                raise ValueError("Depth does not match RGB")
-            name = f"frames/{index:08d}.npy"
-            np.save(self.root / name, np.asarray(depth, dtype="<f4"), allow_pickle=False)
-            row["depth_m"] = self.store(name)
+            self.depth(row, depth)
         self.frames.append(row)
         return row
+
+    def depth(self, row, depth):
+        if list(depth.shape[::-1]) != self.size:
+            raise ValueError("Depth does not match RGB")
+        name = f"frames/{row['frame']:08d}.npy"
+        np.save(self.root / name, np.asarray(depth, dtype="<f4"), allow_pickle=False)
+        row["depth_m"] = self.store(name)
 
     def observe(self, row, key, item, *, mask=None, recovered=False):
         if not key.isidentifier():

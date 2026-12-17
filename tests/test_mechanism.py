@@ -126,3 +126,18 @@ def test_mechanism_command(tmp_path):
     assert state[world.key(goal["component"], "q")] >= goal["goal"]
     main(["asset", str(manifest), "-o", str(tmp_path / "direct.ggg")])
     assert (tmp_path / "direct.ggg").read_bytes() == take.read("mechanism.ggg")
+    # An aligned depth clip should stay usable after the source arrays are moved.
+    spec = json.loads(manifest.read_text())
+    del spec["plane"]
+    spec.update(
+        depth=["map.npy"] * 16,
+        intrinsics=[[500, 0, 110], [0, 500, 50], [0, 0, 1]],
+        world_from_camera=np.diag([1, -1, -1, 1]).tolist(),
+    )
+    np.save(tmp_path / "map.npy", np.ones((180, 220)))
+    manifest.write_text(json.dumps(spec))
+    depth_take = tmp_path / "depth"
+    rv.export_mechanism(manifest, depth_take, record=True)
+    rv.export_demonstration(depth_take, tmp_path / "dataset", instruction="Pull the drawer")
+    episode = rv.Episode(tmp_path / "dataset")
+    np.testing.assert_array_equal(episode.read(episode.steps[-1]["depth_m"]), np.ones((180, 220)))

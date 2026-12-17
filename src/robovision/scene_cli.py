@@ -149,7 +149,7 @@ def run(
         depth = array.astype(float) * (1.0 if depth_scale is None else depth_scale)
     if plane_mask is not None:
         plane_mask = np.asarray(_read(plane_mask).convert("L")) >= 128
-    image = _read(image).convert("RGB")
+    image = _read(image)
     if instances is not None:
         if backend != "maskrcnn" or any(
             x is not None for x in (threshold, labels, detector_dir, sam_dir)
@@ -190,7 +190,10 @@ def run(
         if record:
             writer = Writer(root, "photo")
             row = writer.frame(
-                0, np.asarray(image), depth=depth, pose=world_from_first(scene.camera)
+                0,
+                np.asarray(image.convert("RGB")),
+                depth=depth,
+                pose=world_from_first(scene.camera),
             )
             tracks = []
             for i, item in enumerate(objects):
