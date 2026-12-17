@@ -1,0 +1,572 @@
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  ArrowUpRight,
+  Box,
+  Boxes,
+  Camera,
+  ChevronRight,
+  Download,
+  FileJson,
+  GitCompareArrows,
+  Image as Picture,
+  Layers3,
+  Video,
+} from "lucide-react";
+import {
+  bytes,
+  median,
+  modeNames,
+  percent,
+  pretty,
+  quality,
+  type Scan,
+  type ScanDetails,
+  type Target,
+  type Triple,
+} from "../types";
+import { Viewer } from "../viewer/viewer";
+import { direction, type Asset } from "../viewer/geometry";
+import {
+  BookmarkButton,
+  Busy,
+  DataError,
+  Dialog,
+  InspectorNav,
+  Score,
+  Segments,
+  useDetails,
+  type PageProps,
+} from "./shared";
+import { Footage } from "./footage";
+import { Thumb } from "./thumb";
+
+export function dimensions(size: Triple) {
+  return size.map((n) => (n * 100).toFixed(1)).join(" × ") + " cm";
+}
+export function Specs({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="specs">
+      {rows
+        .filter(([, value]) => value != null && value !== "")
+        .map(([title, value]) => (
+          <div key={title}>
+            <dt>{title}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+export function DownloadRow({
+  name,
+  desc,
+  href,
+  filename,
+  icon,
+}: {
+  name: string;
+  desc: string;
+  href: string;
+  filename: string;
+  icon: ReactNode;
+}) {
+  return (
+    <a className="file-row" href={href} download={filename}>
+      {icon}
+      <div>
+        <strong>{name}</strong>
+        <small>{desc}</small>
+      </div>
+      <Download size={17} />
+    </a>
+  );
+}
+
+function ExportScan({ s, close }: { s: Scan; close: () => void }) {
+  return (
+    <Dialog title={s.preview ? "Preview files" : "Download scan"} close={close}>
+      <p>
+        {s.preview
+          ? "The compact example uses a simplified mesh with vertex colors. The measurements below refer to the original reconstruction."
+          : "These files belong together. Keep their original names in the same folder when reloading the scan."}
+      </p>
+      <div className="files">
+        <DownloadRow
+          href={s.model}
+          filename={s.preview ? s.key + "-preview.glb" : "model.glb"}
+          icon={<Box size={21} />}
+          name={s.preview ? "Preview GLB" : "Visual mesh · GLB"}
+          desc={
+            s.preview ? "Simplified geometry" : "Y-up geometry and appearance"
+          }
+        />
+        {s.native && (
+          <DownloadRow
+            href={s.native}
+            filename="model.ggg"
+            icon={<Boxes size={21} />}
+            name="Simulation asset · GGG"
+            desc="RoboAssets geometry and physical properties"
+          />
+        )}
+        {s.json && (
+          <DownloadRow
+            href={s.json}
+            filename="scan.json"
+            icon={<FileJson size={21} />}
+            name="Scan report · JSON"
+            desc="Dimensions, evidence and checksums"
+          />
+        )}
+        {s.video && (
+          <DownloadRow
+            href={s.video}
+            filename={s.key + ".mp4"}
+            icon={<Video size={21} />}
+            name="Source video · MP4"
+            desc="Original local clip"
+          />
+        )}
+      </div>
+    </Dialog>
+  );
+}
+export function MatchImage({ target: t }: { target: Target }) {
+  return t.overlay ? (
+    t.tile === undefined ? (
+      <img src={t.overlay} alt="Projected silhouette comparison" />
+    ) : (
+      <span
+        className="match-image"
+        role="img"
+        aria-label="Projected silhouette comparison"
+        style={{
+          backgroundImage: "url(" + t.overlay + ")",
+          backgroundPosition: (t.tile * 100) / 3 + "% 50%",
+        }}
+      />
+    )
+  ) : (
+    <span className="bar-meter">
+      <i style={{ width: percent(t.iou) }} />
+    </span>
+  );
+}
+function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
+  const overlays = s.targets.some((t) => t.overlay);
+  return (
+    <section className="evidence">
+      <div className="section-line">
+        <h2>Held-out frames</h2>
+        {overlays && (
+          <div className="legend">
+            <span>Overlap</span>
+            <span>Extra</span>
+            <span>Missing</span>
+          </div>
+        )}
+      </div>
+      <div className="check-grid">
+        {s.targets.map((t, i) => (
+          <button
+            key={i}
+            onClick={() => show(i)}
+            aria-label={"Inspect frame " + t.frame}
+          >
+            <div className="match">
+              <MatchImage target={t} />
+            </div>
+            <div className="check-label">
+              Frame {t.frame}
+              <strong>{percent(t.iou, 1)}</strong>
+            </div>
+          </button>
+        ))}
+      </div>
+      <p>
+        Each frame was excluded from reconstruction. The percentage measures
+        overlap between the projected model and the reference silhouette.
+      </p>
+    </section>
+  );
+}
+function CheckDialog({
+  s,
+  index,
+  close,
+  openSource,
+}: {
+  s: Scan;
+  index: number;
+  close: () => void;
+  openSource: () => void;
+}) {
+  const t = s.targets[index];
+  return (
+    <Dialog
+      title={"Frame " + t.frame + " · " + percent(t.iou, 1) + " IoU"}
+      close={close}
+    >
+      {s.playback && s.fps && (
+        <img
+          className="validation-source"
+          alt={"Source frame " + t.frame}
+          src={s.playback + "?still=1&start=" + (t.frame / s.fps).toFixed(6)}
+        />
+      )}
+      <div className="match enlarged">
+        <MatchImage target={t} />
+      </div>
+      <p>
+        Dark areas overlap. Orange shows projections outside the reference mask.
+        Blue marks parts of the reference that the model missed.
+      </p>
+      {s.video && (
+        <div className="dialog-actions">
+          <button className="btn" onClick={openSource}>
+            <Video size={17} />
+            View in source video
+          </button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+type Props = PageProps & { scan: Scan; neighbors: Scan[] };
+function Compare({ scan: s, data, go }: Props) {
+  const options = data.scans.filter(
+    (a) => a.key === s.key && a.sequence === s.sequence,
+  );
+  const alternatives = options.map((a) => ({
+    id: a.id,
+    run: a.run,
+    name: data.runs.find((r) => r.id === a.run)?.name ?? "",
+    median: a.median,
+    original: a.original,
+    thumb: a.thumb,
+  }));
+  for (const b of data.benchmarks) {
+    if (b.scores[s.key] && !data.runs.some((r) => r.mode === b.mode))
+      alternatives.push({
+        id: "",
+        run: "",
+        name: modeNames[b.mode],
+        median: median(b.scores[s.key]),
+        original: undefined,
+        thumb: undefined,
+      });
+  }
+  return (
+    <div className="compare-scans">
+      <div className="compared">
+        {s.original && (
+          <figure>
+            <div>
+              <Thumb scan={s} source />
+            </div>
+            <figcaption>Source crop</figcaption>
+          </figure>
+        )}
+        <figure>
+          <div>
+            <Thumb scan={s} />
+          </div>
+          <figcaption>
+            {s.preview ? "Reconstruction render" : "Reconstruction"}
+          </figcaption>
+        </figure>
+      </div>
+      <div className="compare-results">
+        <h3>Median held-out IoU</h3>
+        {alternatives.map((a, i) => (
+          <button
+            key={i}
+            className="compare-row"
+            disabled={!a.id || a.id === s.id}
+            data-selected={a.id === s.id}
+            onClick={() =>
+              go(
+                { run: a.run, scan: a.id, tab: "compare", grade: null },
+                { replace: true },
+              )
+            }
+          >
+            <span>
+              {a.name}
+              {!a.id && <small> · Report only</small>}
+            </span>
+            <span className="bar-meter">
+              <i style={{ width: percent(a.median) }} />
+            </span>
+            <Score value={a.median} digits={1} />
+            {a.id && a.id !== s.id ? <ChevronRight size={15} /> : <span />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
+  const mass =
+    d.mass != null
+      ? d.mass >= 1
+        ? d.mass.toFixed(2) + " kg"
+        : (d.mass * 1000).toFixed(1) + " g"
+      : null;
+  return (
+    <>
+      <section className="spec-block">
+        <h2>Geometry</h2>
+        <Specs
+          rows={[
+            ["Dimensions", dimensions(s.size)],
+            ["Scale", pretty(s.source)],
+            ["Triangles", s.faces.toLocaleString("en-US")],
+            [
+              "Projected area",
+              s.coverage === null ? null : percent(s.coverage, 1),
+            ],
+            ["Proxy boxes", d.boxes.length || null],
+          ]}
+        />
+      </section>
+      <section className="spec-block">
+        <h2>Physics</h2>
+        <Specs
+          rows={[
+            ["Surface", pretty(d.finish)],
+            ["Mass", mass],
+            ["Friction", d.friction?.toFixed(2)],
+            ["Mass source", mass ? pretty(d.massSource) : null],
+          ]}
+        />
+      </section>
+      <section className="spec-block">
+        <h2>Capture</h2>
+        <Specs
+          rows={[
+            ["Sequence", s.sequence],
+            [
+              "Input views",
+              d.samples.length ? s.views + " of " + d.samples.length : s.views,
+            ],
+            ["Camera model", d.method?.toUpperCase()],
+            [
+              "Median rotation error",
+              s.rotation != null ? s.rotation.toFixed(2) + "°" : null,
+            ],
+            ["Cloud within 5%", s.cloud === null ? null : percent(s.cloud, 1)],
+            ["Voxel resolution", d.resolution],
+            [s.preview ? "Preview file" : "Export size", bytes(s.bytes)],
+          ]}
+        />
+      </section>
+    </>
+  );
+}
+
+export function ScanInspector(props: Props) {
+  const { scan: s, neighbors, query, go, data } = props;
+  const { data: d, error, retry } = useDetails<ScanDetails>(s.id, s.updated);
+  const [downloads, setDownloads] = useState(false);
+  const [check, setCheck] = useState<number>();
+  const [frame, setFrame] = useState(0);
+  const run = data.runs.find((r) => r.id === s.run);
+  const index = neighbors.findIndex((n) => n.id === s.id);
+  const asset = useMemo<Asset | undefined>(
+    () =>
+      d
+        ? {
+            direction: direction(s.key),
+            parts: [
+              {
+                name: s.key,
+                model: s.model,
+                position: [0, 0, 0],
+                yaw: 0,
+                boxes: d.boxes,
+              },
+            ],
+            first: d.first,
+            cameras: d.cameras,
+          }
+        : undefined,
+    [s.key, s.model, d],
+  );
+  const tab =
+    query.tab === "source" && s.video
+      ? "source"
+      : query.tab === "compare" && s.original
+        ? "compare"
+        : "model";
+  const tabs: [string, string, ReactNode][] = [
+    ["model", "3D model", <Box size={16} key="m" />],
+  ];
+  if (s.video)
+    tabs.push(["source", "Source video", <Video size={16} key="v" />]);
+  if (s.original)
+    tabs.push(["compare", "Compare", <GitCompareArrows size={16} key="c" />]);
+  const fromRuns = query.return === "runs";
+  const onBack = () =>
+    fromRuns
+      ? go(
+          { view: "runs", run: s.run, q: query.rq, filter: query.rf },
+          { reset: true, top: true },
+        )
+      : go({ scan: null, tab: null }, { top: true });
+  const input = (n: number) => {
+    setFrame(n);
+    setCheck(undefined);
+    go({ tab: "source" }, { replace: true });
+  };
+  return (
+    <>
+      <InspectorNav
+        back={
+          fromRuns
+            ? "Run monitor"
+            : query.saved
+              ? "Saved scans"
+              : "Scan library"
+        }
+        onBack={onBack}
+        index={index}
+        count={neighbors.length}
+        onMove={(x) =>
+          go({ scan: neighbors[index + x]?.id }, { replace: true, top: true })
+        }
+      >
+        <BookmarkButton {...props} name={s.name} id={s.id} showLabel />
+        <button
+          className="btn primary"
+          aria-label="Download scan"
+          onClick={() => setDownloads(true)}
+        >
+          <Download size={16} />
+          <span>Download</span>
+        </button>
+      </InspectorNav>
+      <div className="detail-heading">
+        <div>
+          <h1>{s.name}</h1>
+          <div className="subtitle">
+            {s.category}
+            <i />
+            {run?.name}
+            {s.preview && (
+              <>
+                <i />
+                Example preview
+              </>
+            )}
+          </div>
+        </div>
+        {tabs.length > 1 && (
+          <Segments
+            options={tabs}
+            value={tab}
+            label="Scan view"
+            onChange={(tab) =>
+              go({ tab: tab === "model" ? null : tab }, { replace: true })
+            }
+          />
+        )}
+      </div>
+      <div className="detail-layout">
+        <div className="main-column">
+          {error ? (
+            <DataError retry={retry} />
+          ) : !d || !asset ? (
+            <Busy />
+          ) : tab === "source" ? (
+            <Footage key={frame} scan={s} start={frame} samples={d.samples} />
+          ) : tab === "compare" ? (
+            <Compare {...props} />
+          ) : (
+            <Viewer
+              asset={asset}
+              name={s.name}
+              preview={s.preview}
+              poster={s.thumb}
+            />
+          )}
+          {s.targets.length > 0 && <Evidence s={s} show={setCheck} />}
+          {d && !!d.samples.length && (
+            <section className="evidence">
+              <div className="section-line">
+                <h2>Input frames</h2>
+                <small>
+                  {d.retained.length} of {d.samples.length} retained
+                </small>
+              </div>
+              <div className="inputs">
+                {d.samples.map((n, i) => (
+                  <button
+                    key={i}
+                    data-retained={d.retained.includes(i)}
+                    disabled={!s.video}
+                    title={
+                      "Frame " +
+                      n +
+                      (d.retained.includes(i) ? " · retained" : " · rejected")
+                    }
+                    onClick={() => input(n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+        <aside className="inspector-panel">
+          <section className="score-block">
+            <div className="score-value">
+              <span className="eyebrow">Median silhouette IoU</span>
+              <div>
+                <strong>{percent(s.median, 1)}</strong>
+                <span className="badge" data-grade={quality(s.median)}>
+                  <i className="dot" />
+                  {quality(s.median)}
+                </span>
+              </div>
+            </div>
+            {s.original ? (
+              <button
+                className="source-tile"
+                aria-label="Compare source crop"
+                title="Compare with the source"
+                onClick={() => go({ tab: "compare" }, { replace: true })}
+              >
+                <Thumb scan={s} source />
+                <Picture size={13} />
+              </button>
+            ) : (
+              <Camera size={24} />
+            )}
+          </section>
+          {d && <ScanFacts s={s} d={d} />}
+          <button
+            className="panel-link"
+            onClick={() =>
+              go({ view: "runs", run: s.run }, { reset: true, top: true })
+            }
+          >
+            <Layers3 size={17} />
+            View run metrics <ArrowUpRight size={16} />
+          </button>
+        </aside>
+      </div>
+      {downloads && <ExportScan s={s} close={() => setDownloads(false)} />}
+      {check !== undefined && (
+        <CheckDialog
+          s={s}
+          index={check}
+          close={() => setCheck(undefined)}
+          openSource={() => input(s.targets[check].frame)}
+        />
+      )}
+    </>
+  );
+}
