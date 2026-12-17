@@ -6,11 +6,15 @@ from .depth import DepthFrame, Measurement
 from .image import Subject, isolate
 from .motion import Motion, articulate, fit_joint, marker_path
 from .proposals import describe_controls
+from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 
 __all__ = [
+    "propose",
+    "Prediction",
+    "Recognizer",
     "Motion",
     "articulate",
     "marker_path",

@@ -78,6 +78,17 @@ The first MobileNet call downloads [TorchVision's pretrained weights](https://do
 
 A score measures similarity. It is **not a calibrated probability**. An unfamiliar item still has a nearest neighbor. The returned azimuth and elevation identify an indexed camera view and give only a coarse orientation cue. Review alternatives before accepting the top hit. A single uncalibrated RGB photo cannot establish absolute size, hidden joints, mass, friction or internal electronics. A matched object inherits the design's simulation assumptions, including its physical parameters and any controls.
 
+### Recognize real cutouts with CLIP
+
+```bash
+python -m pip install '.[vision]'
+robovision recognize objects/000.png --device cuda --label "game controller"
+```
+
+The optional [CLIP ViT-B/32](https://huggingface.co/openai/clip-vit-base-patch32) backend compares masked images to reference names and competing non-catalog labels. Repeat `--label` for more distractors. It downloads a pinned model on first use or accepts a local Hugging Face snapshot via `--model-dir`. `rv.Recognizer().rank(image, mask=mask)` returns cosine similarities. `rv.propose(hits)` declines a non-catalog winner, a score below 0.26, or a lead under 0.02. The thresholds are heuristics selected on calibration crops. CLIP scores do not estimate camera pose or physical behavior.
+
+On the same 84 annotated COCO target crops as the [real-image check](#real-image-checks), CLIP found the expected reference first on 37 and in the top five on 57, compared with MobileNet's 8 and 20. The CLIP split was 22/42 first on calibration, 15/42 on test. These are category matches with supplied masks. CLIP is a fallback for labels outside the detector's supported mapping. Run `python examples/evaluate_clip.py build/real --device cuda` to reproduce.
+
 ## Combine views of the same object
 
 ```bash

@@ -16,3 +16,6 @@ and dataset terms remain applicable. See https://github.com/pytorch/vision .
 Optional instance segmentation uses TorchVision Mask R-CNN ResNet-50 FPN
 trained on COCO. Weights are downloaded separately from
 https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth .
+
+Optional CLIP ViT-B/32 model and tokenizer from OpenAI, downloaded separately.
+https://huggingface.co/openai/clip-vit-base-patch32/tree/3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268

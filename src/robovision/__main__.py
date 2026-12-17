@@ -11,6 +11,7 @@ from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
 from .motion import export_motion
+from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
 from .search import Matcher
 from .segment import Segmenter
@@ -21,6 +22,14 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    identify = commands.add_parser(
+        "recognize", help="Compare a cutout to catalog and free-text names with CLIP"
+    )
+    identify.add_argument("image", type=Path)
+    identify.add_argument("--mask", type=Path)
+    identify.add_argument("--device", default="cpu")
+    identify.add_argument("--model-dir", type=Path)
+    identify.add_argument("--label", action="append", default=[])
     motion = commands.add_parser(
         "articulate", help="Propose a GGG mechanism from two scans and an XYZ track"
     )
@@ -103,6 +112,17 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "recognize":
+            detector = Recognizer(
+                model_dir=options.pop("model_dir"),
+                device=options.pop("device"),
+                extra_labels=options.pop("label"),
+            )
+            hits = detector.rank(**options)
+            print(
+                json.dumps({"proposal": propose(hits), "hits": [asdict(h) for h in hits]}, indent=2)
+            )
+            return
         if command == "articulate":
             print(json.dumps(export_motion(options["manifest"], output), indent=2))
             return
