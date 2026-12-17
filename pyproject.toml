@@ -21,7 +21,7 @@ vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]
 ml = ["torch>=2.7", "torchvision>=0.22"]
 render = [
     "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@562527a05b7ef4963f9180ed9a9209cd4fc14b02",
-    "qrcode>=7.4", "python-barcode>=0.15",
+    "trimesh>=5.0", "qrcode>=7.4", "python-barcode>=0.15",
 ]
 physics = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@08ab4baf1dc46cec11d2828e24d04fb7cdb5a0db"]
 test = ["pytest>=8"]

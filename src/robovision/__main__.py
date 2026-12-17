@@ -33,6 +33,9 @@ def main(argv=None):
     preview.add_argument("directory", type=Path)
     preview.add_argument("-o", "--output", required=True, type=Path)
     preview.add_argument("--overview", action="store_true")
+    preview.add_argument(
+        "--proxies", action="store_true", help="Show GGG blocks instead of GLB skins"
+    )
     check = commands.add_parser("validate", help="Check placement and optionally simulate a scene")
     check.add_argument("directory", type=Path)
     check.add_argument("--steps", type=int, default=0)
@@ -138,7 +141,11 @@ def main(argv=None):
 
             if output.exists() or output.suffix.lower() != ".png":
                 raise ValueError("Use a new .png path")
-            render(Scene.load(options["directory"]), overview=options["overview"]).save(output)
+            render(
+                Scene.load(options["directory"]),
+                overview=options["overview"],
+                proxies=options["proxies"],
+            ).save(output)
             return
         if command == "scene":
             scene_cli.run(output=output, **options)

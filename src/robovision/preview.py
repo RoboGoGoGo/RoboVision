@@ -5,7 +5,7 @@ import roboassets as ra
 from PIL import Image
 
 
-def render(scene, *, overview=False):
+def render(scene, *, overview=False, proxies=False):
     import robographics as rg
 
     width, height = scene.evidence.get("image_size", (960, 640))
@@ -28,7 +28,9 @@ def render(scene, *, overview=False):
             ortho_height=size * 1.05 * max(1, height / width),
         )
     lighting = rg.Light((-0.25, -0.6, 1), tuple(center), size * 1.2, 4.0)
-    visuals = ra.Visuals(places, light=lighting, label_resolution=256)
+    visuals = ra.Visuals(
+        places, light=lighting, label_resolution=256, skins=None if proxies else scene.skins()
+    )
     frame = rg.Renderer(width, height, shadow_size=1024).render(visuals.scene, camera)
     return Image.fromarray(
         np.where((frame.instance != 0)[:, :, None], frame.rgb, np.array([233, 239, 244], np.uint8))

@@ -2,9 +2,11 @@
 
 import json
 import re
-from dataclasses import asdict, dataclass, field
+import struct
+from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import roboassets as ra
@@ -12,6 +14,21 @@ import roboassets as ra
 from .camera import Camera
 
 SCHEMA = "robovision/scene/1"
+
+
+def _check_visual(data):
+    if not isinstance(data, bytes) or len(data) < 20:
+        raise ValueError("Expected a binary GLB skin")
+    magic, version, size, n, chunk = struct.unpack_from("<4sIII4s", data)
+    if (magic, version, size, chunk) != (b"glTF", 2, len(data), b"JSON") or n > len(data) - 20:
+        raise ValueError("Invalid GLB skin header")
+    doc = json.loads(data[20 : 20 + n].decode("utf-8"))
+    if (
+        not isinstance(doc, dict)
+        or not doc.get("meshes")
+        or any("uri" in entry for kind in ("buffers", "images") for entry in doc.get(kind, []))
+    ):
+        raise ValueError("Use a self-contained GLB mesh with embedded buffers and images")
 
 
 @dataclass(frozen=True)
@@ -23,6 +40,7 @@ class Node:
     yaw: float = 0.0
     role: str = "object"
     evidence: dict = field(default_factory=dict)
+    visual: bytes | None = field(default=None, repr=False)
 
     def __post_init__(self):
         if not self.name.isidentifier() or self.name == "ground" or not self.label:
@@ -32,6 +50,10 @@ class Node:
         if not isinstance(self.record, bytes):
             raise ValueError("Provide a binary GGG record")
         place = self.place
+        if self.visual is not None:
+            _check_visual(self.visual)
+            if place.asset.joints:
+                raise ValueError("A GLB skin needs a rigid object")
         object.__setattr__(self, "translation", place.center)
         object.__setattr__(self, "yaw", float(self.yaw))
 
@@ -71,14 +93,33 @@ class Scene:
 
         return relations(self.nodes, tolerance)
 
+    def skins(self):
+        """Load each distinct embedded GLB once for RoboAssets Visuals."""
+        cache = {}
+        result = {}
+        with TemporaryDirectory() as folder:
+            for node in self.nodes:
+                if node.visual is None:
+                    continue
+                if node.visual not in cache:
+                    path = Path(folder) / f"mesh_{len(cache)}.glb"
+                    path.write_bytes(node.visual)
+                    cache[node.visual] = ra.import_mesh(path, name="skin")
+                imported = cache[node.visual]
+                asset = node.place.asset
+                if not np.allclose(imported.skin.bounds, asset.bounds, atol=1e-5):
+                    raise ValueError(f"GLB and GGG bounds disagree for {node.name}")
+                result[node.name] = replace(imported, asset=asset)
+        return result
+
     def save(self, directory):
-        """Publish a new directory with one file per distinct GGG payload."""
+        """Publish a new directory with one file per distinct GGG or GLB payload."""
         root = Path(directory)
         assets = {}
         rows = []
         for n in self.nodes:
             key = sha256(n.record).hexdigest()
-            assets[key] = n.record
+            assets[key + ".ggg"] = n.record
             rows.append(
                 {
                     "name": n.name,
@@ -90,6 +131,10 @@ class Scene:
                     "evidence": n.evidence,
                 }
             )
+            if n.visual is not None:
+                digest = sha256(n.visual).hexdigest()
+                assets[digest + ".glb"] = n.visual
+                rows[-1]["visual"] = digest
         manifest = {
             "schema": SCHEMA,
             "camera": asdict(self.camera),
@@ -100,8 +145,8 @@ class Scene:
         data = json.dumps(manifest, indent=2, allow_nan=False) + "\n"
         root.mkdir(parents=True, exist_ok=False)
         (root / "assets").mkdir()
-        for key, record in assets.items():
-            (root / "assets" / f"{key}.ggg").write_bytes(record)
+        for filename, record in assets.items():
+            (root / "assets" / filename).write_bytes(record)
         (root / "scene.json").write_text(data, encoding="utf-8")
         return json.loads(data)
 
@@ -114,24 +159,29 @@ class Scene:
             raise ValueError("Unsupported scene version")
         nodes = []
         cache = {}
-        for row in doc["objects"]:
-            key = row["asset"]
+
+        def read(key, suffix):
             if not isinstance(key, str) or not re.fullmatch("[0-9a-f]{64}", key):
                 raise ValueError("Invalid asset digest")
-            if key not in cache:
-                record = (root / "assets" / f"{key}.ggg").read_bytes()
+            filename = key + suffix
+            if filename not in cache:
+                record = (root / "assets" / filename).read_bytes()
                 if sha256(record).hexdigest() != key:
                     raise ValueError("Scene asset digest mismatch")
-                cache[key] = record
+                cache[filename] = record
+            return cache[filename]
+
+        for row in doc["objects"]:
             nodes.append(
                 Node(
                     row["name"],
                     row["label"],
-                    cache[key],
+                    read(row["asset"], ".ggg"),
                     row["translation_m"],
                     row["yaw_rad"],
                     row["role"],
                     row["evidence"],
+                    read(row["visual"], ".glb") if "visual" in row else None,
                 )
             )
         return cls(Camera(**doc["camera"]), tuple(nodes), doc["evidence"])

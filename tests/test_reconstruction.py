@@ -117,3 +117,37 @@ def test_physical_estimation(tmp_path):
     assert proxy.mass_source.reference == report["mass_kg"]["reference"]
     with pytest.raises(ValueError, match="mass_kg"):
         rv.reconstruct(views, size=[0.16] * 3, resolution=16)
+
+
+def test_visual_scene_roundtrip(tmp_path):
+    from dataclasses import replace
+
+    front, side = arch()
+    scan = rv.reconstruct(
+        [rv.View.capture(front, "front"), rv.View.capture(side, "right")],
+        size=[0.16] * 3,
+        resolution=32,
+        mass=0.45,
+    )
+    node = scan.node("arch", (0.12, 0.15, 0), yaw=0.32)
+    other = replace(node, name="copy", translation=(0.42, 0.15, 0))
+    scene = rv.Scene(rv.Camera((480, 480, 199, 149), (0, -0.8, -0.6), 1), (node, other))
+    path = tmp_path / "scene"
+    scene.save(path)
+    assert len(list((path / "assets").glob("*.glb"))) == 1
+    restored = rv.Scene.load(path)
+    assert restored.places == scene.places
+    assert restored.nodes[0].visual is restored.nodes[1].visual
+    assert rv.validate(restored)["ok"]
+    skin = next((path / "assets").glob("*.glb"))
+    skin.write_bytes(b"truncated")
+    with pytest.raises(ValueError, match="digest"):
+        rv.Scene.load(path)
+    with pytest.raises(ValueError, match="GLB"):
+        replace(node, visual=b"bad")
+    pytest.importorskip("robographics")
+    visuals = restored.skins()
+    assert visuals["arch"].skin is visuals["copy"].skin
+    assert visuals["arch"].asset == node.place.asset
+    assert visuals["arch"].skin.parts[0].mesh.triangles == len(scan.mesh.faces)
+    assert b"baseColorTexture" in node.visual

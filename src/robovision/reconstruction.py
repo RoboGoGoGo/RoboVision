@@ -108,9 +108,7 @@ class Scan:
     views: tuple[View, ...]
     finish: str
 
-    def save(self, directory, *, texture=True):
-        """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
-        path = Path(directory)
+    def _encode(self, texture):
         mesh, coverage = bake(self) if texture else (self.mesh.copy(), 0.0)
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
@@ -129,6 +127,27 @@ class Scan:
             "proxy_boxes": len(self.asset.parts) - 1,
             "views": len(self.views),
         }
+        return data, glb, report
+
+    def node(self, name, bottom, *, yaw=0.0, label=None, texture=True):
+        """Create a rigid scene object with a matched GLB and GGG at its bottom center."""
+        from .scene import Node
+
+        data, glb, report = self._encode(texture)
+        return Node.aligned(
+            name,
+            label or name,
+            data,
+            bottom,
+            yaw,
+            visual=glb,
+            evidence={"geometry": "scan", "scan": report},
+        )
+
+    def save(self, directory, *, texture=True):
+        """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
+        path = Path(directory)
+        data, glb, report = self._encode(texture)
         path.mkdir(parents=True, exist_ok=False)
         (path / "model.glb").write_bytes(glb)
         (path / "model.ggg").write_bytes(data)
