@@ -62,6 +62,12 @@ def main(argv=None):
         "mechanism", help="Track a control in video and fit a functional template"
     )
     mechanism.add_argument("manifest", type=Path)
+    mechanism.add_argument(
+        "--record",
+        action="store_true",
+        help="Keep RGB and fitted control coordinates by source frame",
+    )
+    mechanism.add_argument("--fps", type=float)
     mechanism.add_argument("-o", "--output", required=True, type=Path)
     mechanism.add_argument(
         "--validate", action="store_true", help="Exercise both stops in RoboPhysics"

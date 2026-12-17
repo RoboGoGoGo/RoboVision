@@ -107,9 +107,13 @@ def test_mechanism_command(tmp_path):
         )
     )
     out = tmp_path / "out"
-    main(["mechanism", str(manifest), "-o", str(out), "--validate"])
+    main(["mechanism", str(manifest), "-o", str(out), "--validate", "--record"])
     report = json.loads((out / "motion.json").read_text())
     assert report["validation"]["opened"] == pytest.approx(0.12, abs=0.002)
     assert report["link"] == "drawer_0"
     assert (out / "moving.png").is_file()
     assert "pull" in ra.ggg.loads((out / "mechanism.ggg").read_bytes()).sites[0].actions
+    take = rv.Recording.load(out)
+    assert len(take.data["frames"]) == 16
+    assert take.data["frames"][-1]["objects"]["fixture"]["q"] == pytest.approx(0.12, abs=0.002)
+    assert take.read("mechanism.ggg") == (out / "mechanism.ggg").read_bytes()

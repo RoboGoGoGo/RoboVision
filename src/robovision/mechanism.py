@@ -9,6 +9,7 @@ import roboassets as ra
 from PIL import Image
 
 from .proposals import describe_controls
+from .recording import Writer, publish
 from .stroke import track_stroke
 from .video import decode
 
@@ -199,10 +200,22 @@ def _crop(images, rect):
         yield image[y : y + h, x : x + w]
 
 
-def export_mechanism(manifest, directory, *, validate=False):
-    path, out = Path(manifest), Path(directory)
-    if out.exists():
-        raise ValueError("Use a new output directory")
+def export_mechanism(manifest, directory, *, validate=False, record=False, fps=None):
+    with publish(directory) as root:
+        if fps is not None and not record:
+            raise ValueError("Use --record with --fps")
+        return _export(
+            Path(manifest), root, validate, Writer(root, "mechanism") if record else None, fps
+        )
+
+
+def _keep_frames(images, writer):
+    for index, rgb in enumerate(images):
+        writer.frame(index, rgb)
+        yield rgb
+
+
+def _export(path, out, validate, writer, fps):
     doc = json.loads(path.read_text())
     options = {"tolerance_m": doc.get("tolerance_m", 0.003), "plane": doc.get("plane")}
     if "depth" in doc:
@@ -211,9 +224,11 @@ def export_mechanism(manifest, directory, *, validate=False):
             world_from_camera=doc["world_from_camera"],
             depths=(np.load(path.parent / name, allow_pickle=False) for name in doc["depth"]),
         )
-    images = decode(path.parent / doc["video"])
+    images = decode(path.parent / doc["video"], timing=writer.timing if writer else None)
     if "crop_xywh" in doc:
         images = _crop(images, doc["crop_xywh"])
+    if writer:
+        images = _keep_frames(images, writer)
     stroke = track_stroke(images, doc["roi_xywh"], **options)
     motion = stroke.motion
     spec = doc["template"]
@@ -265,8 +280,32 @@ def export_mechanism(manifest, directory, *, validate=False):
         "validation": exercise(loaded, link) if validate else None,
         **describe_controls(loaded),
     }
-    out.mkdir(parents=True)
     (out / "mechanism.ggg").write_bytes(data)
     (out / "motion.json").write_text(json.dumps(report, indent=2) + "\n")
     Image.fromarray(stroke.mask).save(out / "moving.png")
+    if writer:
+        label = "hinge" if drive.pivot is not None else "slide"
+        for row, pixel, point, q in zip(
+            writer.frames, stroke.pixels, stroke.points, motion.positions, strict=True
+        ):
+            row["objects"]["fixture"] = {
+                "label": label,
+                "control_px": pixel.tolist(),
+                "control_m": point.tolist(),
+                "joint": link,
+                "q": q,
+                "unit": "rad" if label == "hinge" else "m",
+            }
+        writer.frames[0]["objects"]["fixture"]["mask"] = writer.store("moving.png")
+        writer.finish(
+            entities={
+                "fixture": {"label": loaded.name, "asset_sha256": writer.store("mechanism.ggg")}
+            },
+            calibration={
+                k: doc[k]
+                for k in ("plane", "intrinsics", "world_from_camera", "crop_xywh")
+                if k in doc
+            },
+            fps=fps,
+        )
     return report

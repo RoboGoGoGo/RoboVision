@@ -96,7 +96,7 @@ def keyframes(images, mask, *, intrinsics=None, min_motion=0.06, limit=10, strid
     return tuple(result)
 
 
-def decode(path):
+def decode(path, *, timing=None):
     """Decode one frame at a time so long videos need no full-frame buffer."""
     cv = _cv()
     stream = cv.VideoCapture(str(path))
@@ -107,6 +107,13 @@ def decode(path):
             ok, bgr = stream.read()
             if not ok:
                 return
+            if timing is not None:
+                timing.append(
+                    (
+                        float(stream.get(cv.CAP_PROP_POS_MSEC)) / 1000,
+                        float(stream.get(cv.CAP_PROP_FPS)),
+                    )
+                )
             yield cv.cvtColor(bgr, cv.COLOR_BGR2RGB)
     finally:
         stream.release()

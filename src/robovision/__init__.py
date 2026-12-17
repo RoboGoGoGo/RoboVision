@@ -15,6 +15,7 @@ from .movie import assemble, video_scene
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
+from .recording import Recording
 from .registration import Frame, Registration, register
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
@@ -25,6 +26,7 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "Recording",
     "assemble",
     "video_scene",
     "Track",

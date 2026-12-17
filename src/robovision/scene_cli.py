@@ -11,6 +11,7 @@ from .image import _read
 from .materials import MaterialEstimator
 from .monocular import IndoorDepth
 from .recognition import Recognizer
+from .recording import Writer, entities_for, publish, world_from_first
 from .segment import Instance, Segmenter
 from .validation import refine, validate
 
@@ -32,6 +33,9 @@ def detector_options(cmd):
 def register(commands):
     cmd = commands.add_parser("scene", help="Build a Z-up scene with reusable GGG objects")
     cmd.add_argument("image", type=Path)
+    cmd.add_argument(
+        "--record", action="store_true", help="Keep the source photo and aligned masks for reuse"
+    )
     cmd.add_argument("--output", "-o", type=Path, required=True)
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
     detector_options(cmd)
@@ -116,6 +120,7 @@ def run(
     clip,
     clip_dir,
     materials=False,
+    record=False,
     depth_dir,
     device,
     steps,
@@ -144,6 +149,7 @@ def run(
         depth = array.astype(float) * (1.0 if depth_scale is None else depth_scale)
     if plane_mask is not None:
         plane_mask = np.asarray(_read(plane_mask).convert("L")) >= 128
+    image = _read(image).convert("RGB")
     if instances is not None:
         if backend != "maskrcnn" or any(
             x is not None for x in (threshold, labels, detector_dir, sam_dir)
@@ -178,8 +184,23 @@ def run(
     if budget is not None:
         scene = refine(scene, limit=budget, joint=joint)
     report = validate(scene, steps=steps)
-    manifest = scene.save(output)
-    (output / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    with publish(output) as root:
+        manifest = scene._write(root)
+        (root / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+        if record:
+            writer = Writer(root, "photo")
+            row = writer.frame(
+                0, np.asarray(image), depth=depth, pose=world_from_first(scene.camera)
+            )
+            tracks = []
+            for i, item in enumerate(objects):
+                key = f"object_{i:03d}"
+                writer.observe(row, key, item)
+                tracks.append((key, item.label))
+            writer.finish(
+                entities=entities_for(scene, tracks),
+                calibration={"intrinsics": scene.camera.intrinsics},
+            )
     print(
         json.dumps(
             {

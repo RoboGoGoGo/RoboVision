@@ -59,6 +59,7 @@ def test_video_to_scene(tmp_path):
             "--min-motion",
             ".02",
             "--tabletop",
+            "--record",
             "--resolution",
             "40",
             "--cache",
@@ -66,6 +67,12 @@ def test_video_to_scene(tmp_path):
         ]
     )
     scene = rv.Scene.load(out)
+    saved = rv.Recording.load(out)
+    assert saved.scene() == scene
+    assert [f["frame"] for f in saved.data["frames"]] == list(range(6))
+    last = saved.data["frames"][-1]
+    assert last["time_s"] == pytest.approx(5 / 12)
+    assert saved.read(last["rgb"]).startswith(b"\x89PNG")
     assert len(scene.nodes) == 2
     assert all(n.visual and abs(n.translation[2]) < 0.001 for n in scene.nodes)
     np.testing.assert_allclose(

@@ -115,6 +115,10 @@ class Scene:
     def save(self, directory):
         """Publish a new directory with one file per distinct GGG or GLB payload."""
         root = Path(directory)
+        root.mkdir(parents=True, exist_ok=False)
+        return self._write(root)
+
+    def _write(self, root):
         assets = {}
         rows = []
         for n in self.nodes:
@@ -143,7 +147,6 @@ class Scene:
             "relations": self.relations(),
         }
         data = json.dumps(manifest, indent=2, allow_nan=False) + "\n"
-        root.mkdir(parents=True, exist_ok=False)
         (root / "assets").mkdir()
         for filename, record in assets.items():
             (root / "assets" / filename).write_bytes(record)

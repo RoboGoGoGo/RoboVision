@@ -15,6 +15,7 @@ from .capture import SUPPORTS
 from .depth import DepthFrame
 from .fusion import fuse
 from .monocular import IndoorDepth
+from .recording import Writer, entities_for, world_from_first
 from .registration import Registration, register
 from .scene import Scene
 from .segment import Segmenter
@@ -264,12 +265,23 @@ def _sensor(views, folder, scale):
     return tuple(result)
 
 
-def _save(path, scene, views, registration, tracks, check, preview):
+def _save(path, scene, views, registration, tracks, check, preview, timing, fps):
     path = Path(path)
     path.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=path.parent) as folder:
         root = Path(folder) / "scene"
         scene.save(root)
+        writer = None
+        if timing is not None:
+            writer = Writer(root, "scan")
+            writer.timing = timing
+            for v, p in zip(views, registration.poses, strict=True):
+                writer.frame(
+                    v.index,
+                    v.frame.rgb,
+                    depth=v.frame.depth,
+                    pose=world_from_first(scene.camera) @ np.linalg.inv(p),
+                )
         (root / "masks").mkdir()
         manifest = []
         for track in tracks:
@@ -282,6 +294,14 @@ def _save(path, scene, views, registration, tracks, check, preview):
             for i, item in track.observations.items():
                 mask = f"masks/{track.name}_{views[i].index:06d}.png"
                 Image.fromarray(item.mask).save(root / mask)
+                if writer:
+                    writer.observe(
+                        writer.frames[i],
+                        track.name,
+                        item,
+                        mask=mask,
+                        recovered=i in track.recovered,
+                    )
                 row["observations"].append(
                     {"view": i, "mask": mask, "label": item.label, "score": item.score}
                 )
@@ -291,12 +311,7 @@ def _save(path, scene, views, registration, tracks, check, preview):
             "intrinsics": scene.camera.intrinsics,
             "frame_indices": [v.index for v in views],
             "motion_px": [v.motion_px for v in views],
-            "world_from_first": np.block(
-                [
-                    [scene.camera.basis, np.array([[0], [0], [scene.camera.height_m]])],
-                    [np.array([[0, 0, 0, 1]])],
-                ]
-            ).tolist(),
+            "world_from_first": world_from_first(scene.camera).tolist(),
         }
         for filename, doc in [("cameras", cameras), ("tracks", manifest), ("validation", check)]:
             (root / (filename + ".json")).write_text(
@@ -306,7 +321,18 @@ def _save(path, scene, views, registration, tracks, check, preview):
             from .replay import movie
 
             movie(root, views, tracks, simulate=preview == "physics")
+        summary = {}
+        if writer:
+            summary = writer.finish(
+                entities=entities_for(scene, [(t.name, t.label) for t in tracks]),
+                calibration={
+                    "intrinsics": scene.camera.intrinsics,
+                    "scale_source": registration.scale_source,
+                },
+                fps=fps,
+            )
         root.rename(path)
+        return summary
 
 
 class _LazyDetector:
@@ -353,6 +379,8 @@ def video_scene(
     detector=None,
     materials=False,
     clip_dir=None,
+    record=False,
+    fps=None,
 ):
     """Decode a recording, estimate a single camera trajectory and save a portable scene."""
     output = Path(output)
@@ -367,7 +395,10 @@ def video_scene(
         raise ValueError("Choose a measured baseline, sensor depth or a scale model")
     if preview not in ("tracks", "physics", None):
         raise ValueError("Choose tracks or physics preview")
-    with closing(decode(video)) as images:
+    timing = [] if record else None
+    if fps is not None and not record:
+        raise ValueError("Use --record with --fps")
+    with closing(decode(video, timing=timing)) as images:
         views = sample_video(
             images, intrinsics=intrinsics, stride=stride, min_motion=min_motion, limit=limit
         )
@@ -454,8 +485,9 @@ def video_scene(
     )
     scene.evidence.update(evidence)
     check = validate(scene, steps=steps)
-    _save(output, scene, views, registration, tracks, check, preview)
+    summary = _save(output, scene, views, registration, tracks, check, preview, timing, fps)
     return {
+        **summary,
         "views": len(views),
         "tracks": len(tracks),
         "objects": len(scene.nodes),
@@ -472,6 +504,14 @@ def register_cli(commands):
     )
     cmd.add_argument("video", type=Path)
     cmd.add_argument("-o", "--output", type=Path, required=True)
+    cmd.add_argument(
+        "--record",
+        action="store_true",
+        help="Keep a reusable recording with timed RGB and depth observations",
+    )
+    cmd.add_argument(
+        "--fps", type=float, help="Override video timestamps for constant-rate recordings"
+    )
     detector_options(cmd)
     cmd.set_defaults(backend="hybrid")
     cmd.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
