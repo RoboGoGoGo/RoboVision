@@ -953,7 +953,7 @@ Median silhouette IoU improved on 21 clips, stayed unchanged on 29, and declined
 
 **Flat-base experiment.** We applied the same assumption to all 52 clips, including objects that do not have flat bases. It trimmed 33 and skipped 19. The nearby surface fraction improved for 32 objects, fell by 0.2 percentage points for the vase and stayed unchanged for 19. The median silhouette score fell for 13 objects, most for the soap (1.5 points). [Inspect the decisions and scores](docs/flat-base.json).
 
-**What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
+**What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The silhouette test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
 
 The final columns check shape in both directions. The **nearby cloud points** column shows how much of the reference cloud the mesh covers. The **nearby surface** column shows how much of the reconstructed surface lies close to the cloud. A low second score can reveal extra geometry, but the reference cloud can also have gaps. Each comparison uses 32,768 area-weighted mesh samples and a nearest-neighbor threshold of 5% of the cloud’s bounding-box diagonal, measured between the 2nd and 98th coordinate percentiles. The table gives medians across objects. [Per-clip results](docs/uco3d.json) include every test frame, rotation error, texture coverage and cloud distances.
 
@@ -967,6 +967,27 @@ python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --dev
 ```
 
 Use `--resume` after interruption or `--score-only` to rescore existing scans. Each mode has a separate output directory with a scan for each category and a `scores.json` report. A missing scan counts as four zero overlaps. Use `--category flashlight` in the downloader with a clean directory for a one-video trial. Keep the [source attribution and license](NOTICE) with any shared derivatives.
+
+### Check the exported texture on held-out video frames
+
+With an existing evaluation directory, add `--score-only --appearance` to check the GLBs without rerunning the models. You can also use `--appearance` during reconstruction.
+
+```bash
+python examples/evaluate_uco3d.py build/hub/uco3d build/refined --mode refined --score-only --appearance
+```
+
+The evaluator reloads the exported GLB and projects its unlit base color at each held-out camera. It resolves depth per pixel and interpolates texture coordinates in perspective. It then compares the result with the rectified RGB frame inside the intersection of the projected object and the reference foreground. `overlap_pixels` reports that area. A frame with zero overlap gets no color score and is excluded from `median_rgb_mae`. Check the silhouette score alongside color error because a small overlap can be misleading.
+
+| 52 videos, four test frames each | Frames with overlap | Median RGB error ↓ |
+| --- | ---: | ---: |
+| Original RGB video | 208/208 | 30.94 |
+| Refined RGB video | 208/208 | 28.80 |
+| Dataset cameras and distortion correction | 208/208 | 26.05 |
+| Dataset cameras and masks | 208/208 | 25.55 |
+
+**Reading the error.** Each value is the median across frames of the mean absolute difference over all overlapping pixels and RGB channels, on a 0–255 scale. A lower value can still hide broken lettering or missing detail. Pose, shape, lighting, reflections and texture all affect it. [All 832 comparisons](docs/uco3d.json) include frame numbers and pixel counts.
+
+The evaluator saves small photo, texture and silhouette previews in `OUTPUT/.robovision/<category>/` alongside the scores. Those previews include reference images. Keep them separate from the GLB and GGG when distributing an asset and follow the [source license](NOTICE).
 
 ## Start with a video
 

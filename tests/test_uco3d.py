@@ -107,7 +107,13 @@ def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
     output = tmp_path / "results"
     output.mkdir()
     args = SimpleNamespace(
-        root=tmp_path, output=output, mode="rgb", score_only=True, resume=False, flat_base=False
+        root=tmp_path,
+        output=output,
+        mode="rgb",
+        score_only=True,
+        resume=False,
+        flat_base=False,
+        appearance=False,
     )
     sequences = []
     for key in ("cup", "spoon"):
@@ -188,3 +194,41 @@ def test_scoring_checks_flat_base_setting(benchmark, monkeypatch):
     monkeypatch.setattr(benchmark, "registered", lambda *args: (None, {"fusion": fusion}, 0))
     with pytest.raises(ValueError, match="base assumption"):
         benchmark.score(sequence, None, "rgb")
+
+
+def test_color_uses_only_overlap_and_exports_separate_review(benchmark, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    shape = (24, 32)
+    mask = np.zeros(shape, bool)
+    mask[:12, :10] = True
+    rgb = np.full((*shape, 3), 180, np.uint8)
+    color = rgb.copy()
+    color[:12, :10, 1] = 150
+    color[~mask] = 0
+    hit = np.zeros(shape, bool)
+    hit[3:14, 5:15] = True
+
+    def images(masks=False):
+        for j in range(4):
+            yield j, mask if masks else rgb, (12, 12, 10, 10)
+
+    seq = SimpleNamespace(images=images, poses=[np.eye(4)] * 4, indices=[5, 10, 15, 20])
+    monkeypatch.setattr(benchmark, "silhouette", lambda *a: hit)
+    monkeypatch.setattr(benchmark, "project_base_color", lambda *a: (color, hit))
+    targets, tiles = benchmark._targets(seq, None, True)
+    assert targets[0]["overlap_pixels"] == 45 and targets[0]["rgb_mae"] == 10
+    assert len(tiles) == 4 and targets[-1]["frame"] == 20
+    scan = tmp_path / "mug"
+    scan.mkdir()
+    benchmark._save_review(scan, tiles)
+    assert not list(scan.iterdir())
+    root = tmp_path / ".robovision" / "mug"
+    assert Image.open(root / "checks.webp").size == (1024, 256)
+    assert Image.open(root / "colors.webp").size == (1024, 512)
+    hit[:] = False
+    assert benchmark._targets(seq, None, True)[0][0]["rgb_mae"] is None
+    normal, none = benchmark._targets(seq, None, False)
+    assert "rgb_mae" not in normal[0] and not none

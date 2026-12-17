@@ -15,10 +15,12 @@ from tempfile import NamedTemporaryFile
 import cv2 as cv
 import numpy as np
 import trimesh
+from PIL import Image
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation, Slerp
 
 import robovision as rv
+from robovision.appearance import project_base_color
 from robovision.reconstruction import SurfaceError
 
 
@@ -257,7 +259,66 @@ def surface_distances(points, samples):
     }
 
 
-def score(sequence, directory, mode, flat_base=False):
+def _review_tiles(rgb, foreground, color, rendered, projected):
+    """Crop paired observations at exactly the same scale for Studio."""
+    overlay = np.zeros((*foreground.shape, 4), np.uint8)
+    overlay[projected & foreground] = [65, 79, 99, 255]
+    overlay[projected & ~foreground] = [245, 94, 36, 255]
+    overlay[~projected & foreground] = [61, 141, 220, 255]
+    y, x = np.nonzero(projected | foreground | rendered)
+    side = int(max(np.ptp(y), np.ptp(x)) * 1.08) + 2
+    left = (int(x.min()) + int(x.max()) - side) // 2
+    top = (int(y.min()) + int(y.max()) - side) // 2
+
+    def tile(data):
+        crop = Image.fromarray(data).crop((left, top, left + side, top + side))
+        return np.asarray(crop.resize((256, 256), Image.Resampling.LANCZOS))
+
+    source = tile(np.dstack([rgb, foreground.astype(np.uint8) * 255]))
+    model = tile(np.dstack([color, rendered.astype(np.uint8) * 255]))
+    return tile(overlay), np.vstack([source, model])
+
+
+def _save_review(directory, tiles):
+    # Keep reference pixels outside the asset itself.
+    folder = directory.parent / ".robovision" / directory.name
+    folder.mkdir(parents=True, exist_ok=True)
+    for filename, strip in zip(
+        ("checks.webp", "colors.webp"), zip(*tiles, strict=True), strict=True
+    ):
+        with NamedTemporaryFile("wb", dir=folder, delete=False) as temp:
+            Image.fromarray(np.hstack(strip)).save(temp, format="WEBP", quality=92)
+        Path(temp.name).replace(folder / filename)
+
+
+def _targets(sequence, mesh, appearance):
+    targets = []
+    tiles = []
+    frames = sequence.images() if appearance else None
+    for j, mask, k in sequence.images(masks=True):
+        if mask.sum() < 32:
+            raise ValueError("Empty evaluation mask")
+        projection = silhouette(mesh, sequence.poses[j], k, mask.shape)
+        iou = (projection & mask).sum() / (projection | mask).sum()
+        target = {"frame": int(sequence.indices[j]), "iou": round(float(iou), 5)}
+        if frames is not None:
+            index, rgb, _ = next(frames)
+            if index != j or rgb.shape[:2] != mask.shape:
+                raise ValueError("Held-out RGB and silhouette disagree")
+            color, rendered = project_base_color(mesh, sequence.poses[j], k, mask.shape)
+            hit = rendered & mask
+            target["overlap_pixels"] = int(hit.sum())
+            target["rgb_mae"] = (
+                round(float(np.abs(rgb[hit].astype(float) - color[hit]).mean()), 4)
+                if hit.any()
+                else None
+            )
+            tiles.append(_review_tiles(rgb, mask, color, rendered, projection))
+        targets.append(target)
+    return targets, tiles
+
+
+def score(sequence, directory, mode, flat_base=False, appearance=False):
     mesh, report, angle = registered(sequence, directory)
     fusion = report["fusion"]
     method = fusion["registration"][0]["method"]
@@ -279,13 +340,11 @@ def score(sequence, directory, mode, flat_base=False):
         raise ValueError("Saved scan does not match the requested refinement mode")
     if ("flat_base" in fusion) != flat_base:
         raise ValueError("Saved scan does not match the requested base assumption")
-    targets = []
-    for j, mask, k in sequence.images(masks=True):
-        if mask.sum() < 32:
-            raise ValueError("Empty evaluation mask")
-        projection = silhouette(mesh, sequence.poses[j], k, mask.shape)
-        iou = (projection & mask).sum() / (projection | mask).sum()
-        targets.append({"frame": int(sequence.indices[j]), "iou": round(float(iou), 5)})
+    targets, tiles = _targets(sequence, mesh, appearance)
+    if tiles:
+        if not report.get("sha256", {}).get("model.glb"):
+            raise ValueError("Appearance review requires a scan with checksums")
+        _save_review(Path(directory), tiles)
     points = trimesh.load(sequence.cloud, process=False).vertices
     return {
         "category": sequence.category,
@@ -295,6 +354,7 @@ def score(sequence, directory, mode, flat_base=False):
         "texture_coverage": round(report["projected_area_fraction"], 5),
         "median_rotation_error_deg": round(angle, 4),
         "targets": targets,
+        **({"review_sha256": report["sha256"]["model.glb"]} if tiles else {}),
         **surface_distances(points, mesh.sample(32768, seed=42)),
         **({"flat_base": fusion["flat_base"]} if flat_base else {}),
         **(
@@ -317,6 +377,12 @@ def summarize(rows):
         "objects_at_50": int((np.median(iou, axis=1) >= 0.5).sum()),
         "median_iou": round(float(np.median(iou)), 5),
     }
+    colors = [
+        t["rgb_mae"] for row in loaded for t in row["targets"] if t.get("rgb_mae") is not None
+    ]
+    if any("rgb_mae" in t for row in loaded for t in row["targets"]):
+        result["rgb_views"] = len(colors)
+        result["median_rgb_mae"] = round(float(np.median(colors)), 4) if colors else None
     if loaded:
         for key in (
             "cloud_median_distance",
@@ -337,6 +403,11 @@ def main():
     parser.add_argument("--mode", choices=["rgb", "refined", "calibrated", "masks"], default="rgb")
     parser.add_argument(
         "--flat-base", action="store_true", help="Test the horizontal support assumption separately"
+    )
+    parser.add_argument(
+        "--appearance",
+        action="store_true",
+        help="Compare unlit GLB color on held-out RGB frames and write local Studio review images",
     )
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     for name in ("pose", "sam", "depth"):
@@ -411,7 +482,7 @@ def evaluate(args, scanner):
                 except (SurfaceError, ValueError) as exc:
                     print(sequence.category, "reconstruction failed", exc, flush=True)
             if dest.exists():
-                row = score(sequence, dest, args.mode, args.flat_base)
+                row = score(sequence, dest, args.mode, args.flat_base, args.appearance)
                 print(sequence.category, [round(t["iou"], 2) for t in row["targets"]], flush=True)
             else:
                 row = {
