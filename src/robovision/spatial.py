@@ -24,16 +24,22 @@ class Box:
         local = (np.asarray(point)[:2] - self.center[:2]) @ self.rotation
         return bool((np.abs(local) <= self.half[:2] + pad).all())
 
-    def overlap(self, other):
+    def separation(self, other):
         axes = np.concatenate([self.rotation, other.rotation], axis=1)
 
         def radius(b):
             return b.half[:2] @ np.abs(b.rotation.T @ axes)
 
         xy = radius(self) + radius(other) - abs((self.center[:2] - other.center[:2]) @ axes)
-        return float(xy.min()), float(
-            self.half[2] + other.half[2] - abs(self.center[2] - other.center[2])
-        )
+        i = int(np.argmin(xy))
+        axis = axes[:, i]
+        if axis @ (self.center[:2] - other.center[:2]) < 0:
+            axis = -axis
+        return float(xy[i]), axis
+
+    def overlap(self, other):
+        distance, _ = self.separation(other)
+        return distance, float(self.half[2] + other.half[2] - abs(self.center[2] - other.center[2]))
 
 
 def box(place, part=None):

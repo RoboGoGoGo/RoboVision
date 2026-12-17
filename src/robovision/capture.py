@@ -236,6 +236,7 @@ def capture(
     predicted = depth is None
     if predicted:
         depth = (predictor or IndoorDepth(device=device))(frame)
+    plane_source = "supplied" if plane_mask is not None else "full_frame"
     if plane_mask is None:
         remaining = np.ones(rgb.shape[:2], bool)
         for item in instances:
@@ -243,6 +244,17 @@ def capture(
                 remaining &= ~np.asarray(item.mask, bool)
         if remaining.mean() > 0.12:
             plane_mask = remaining
+            plane_source = "background"
+        if not predicted and up is not None and height is None and not remaining.all():
+            # The floor can occupy more pixels than the table holding the objects.
+            # Prefer a band outside the masks, excluding mixed depth near boundaries.
+            distance = ndimage.distance_transform_edt(remaining)
+            band = (distance > max(2, min(remaining.shape) * 0.006)) & (
+                distance <= min(remaining.shape) * 0.065
+            )
+            if (band & np.isfinite(depth) & (np.asarray(depth) > 0)).sum() >= 128:
+                plane_mask = band
+                plane_source = "adjacent_background"
     camera, depth, evidence = calibrate(
         frame,
         depth,
@@ -252,6 +264,7 @@ def capture(
         plane_mask=plane_mask,
         monocular=predicted,
     )
+    evidence["plane_mask"] = plane_source
     evidence.update(image_size=list(frame.size), snap_m=snap, skipped=[])
     nodes = []
     supports = []

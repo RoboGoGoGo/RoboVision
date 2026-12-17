@@ -70,7 +70,11 @@ The fitter back-projects foreground pixels, trims depth outliers, estimates a pr
 | Input | Matched targets | Median center error | 90th percentile | Scenes without geometric findings |
 | --- | ---: | ---: | ---: | ---: |
 | RGB only, automatic detection and CLIP fallback | 29/52 | 149 mm | 305 mm | 3/12 |
-| Sensor depth, supplied masks, intrinsics and up, box proxies | 52/52 supplied | 14 mm | 39 mm | 1/12 |
+| Sensor depth, supplied masks, intrinsics and up, box proxies | 52/52 supplied | 14 mm | 39 mm | 3/12 |
+
+For sensor images with a supplied up vector and no height or plane mask, the fitter samples a band of background adjacent to objects. This reduces cases where the distant room floor becomes the support for objects on a table.
+
+**Optional placement repair.** Add `--refine 0.03` to `scene` or call `adjusted = rv.refine(scene, limit=0.03)`. The solver tries translations of at most 3 cm per movable object to seat unsupported objects or separate overlapping boxes. It keeps a change only when the set of geometric findings strictly shrinks without introducing a new finding. The original positions and adjustments are recorded. No objects are dropped. On these 12 frames it increased geometrically clean scenes to 4/12 RGB and 8/12 with sensor inputs. Median position error rose to 150 mm and 16 mm respectively. Keep the original scene for measurement tasks.
 
 These are development measurements. The supplied masks remove detection from the second check. Errors cover matched targets only. Fewer detections can hide placement problems. A scene without findings can still be incomplete. Reproduce with `python examples/evaluate_scene.py build/real build/scene-check --device cuda` after installing the vision and camera extras and downloading the [BOP test archive](#real-image-checks). The output includes both sets of editable scenes and per-frame errors.
 

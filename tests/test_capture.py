@@ -113,3 +113,22 @@ def test_monocular_and_missing_depth():
     assert scene.nodes[0].label == "cup"
     with pytest.raises(ValueError, match="No instances"):
         rv.capture(rgb, instances=[], depth=depth, **CAL)
+
+
+def test_distant_floor_does_not_dominate_table():
+    frame = np.zeros((200, 200, 3), np.uint8)
+    mask = np.zeros(frame.shape[:2], bool)
+    mask[90:110, 80:120] = True
+    depth = np.full(mask.shape, 2.0)
+    depth[60:140, 55:145] = 1.0
+    depth[mask] = 0.9
+    scene = rv.capture(
+        frame,
+        instances=[rv.Instance("part", 1.0, mask)],
+        depth=depth,
+        intrinsics=(200, 200, 99.5, 99.5),
+        up=(0, 0, -1),
+    )
+    assert scene.evidence["plane_mask"] == "adjacent_background"
+    assert scene.camera.height_m == pytest.approx(1)
+    assert scene.nodes[0].place.bounds[1, 2] == pytest.approx(0.1)

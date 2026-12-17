@@ -1,5 +1,6 @@
 """Collision and support checks with an optional independent RoboPhysics rollout."""
 
+from dataclasses import replace
 from itertools import combinations
 
 import numpy as np
@@ -140,3 +141,79 @@ def validate(scene, *, tolerance=0.003, steps=0):
         if simulation["status"] == "requires_coupled_solver":
             issues.append({"kind": "incomplete_simulation"})
     return {"ok": not issues, "issues": issues, "simulation": simulation, "tolerance_m": tolerance}
+
+
+def _corrections(scene, issues):
+    nodes = {n.name: n for n in scene.nodes}
+    boxes = {n.name: box(n.place) for n in scene.nodes}
+
+    def movable(name):
+        return nodes[name].role not in {"wall", "support"} and nodes[name].place.asset.movable
+
+    for issue in issues:
+        name = issue["object"]
+        item = boxes[name]
+        if issue["kind"] in ("unsupported", "below_ground") and movable(name):
+            levels = [0.0]
+            for key, other in boxes.items():
+                if (
+                    key != name
+                    and other.center[2] < item.center[2]
+                    and other.contains_xy(item.center)
+                ):
+                    levels.append(other.top)
+            for z in sorted(levels, key=lambda z: abs(z - item.bottom)):
+                yield {name: np.array([0.0, 0.0, z - item.bottom])}
+        elif issue["kind"] == "intersection":
+            key = issue["other"]
+            depth, axis = item.separation(boxes[key])
+            if depth <= 0:
+                continue
+            delta = np.r_[axis * (depth + 0.0001), 0.0]
+            if movable(name) and movable(key):
+                yield {name: delta / 2, key: -delta / 2}
+            if movable(name):
+                yield {name: delta}
+            if movable(key):
+                yield {key: -delta}
+
+
+def refine(scene, *, limit=0.03):
+    """Try small rigid translations. Keep only strict subsets of the original findings."""
+    if not 0 < limit < np.inf:
+        raise ValueError("Use a positive displacement budget in metres")
+    start = {n.name: np.array(n.translation) for n in scene.nodes}
+    current = scene
+    findings = validate(current)["issues"]
+
+    def signatures(issues):
+        return {(i["kind"], i["object"], i.get("other")) for i in issues}
+
+    while findings:
+        before = signatures(findings)
+        for offsets in _corrections(current, findings):
+            nodes = []
+            for n in current.nodes:
+                if n.name not in offsets:
+                    nodes.append(n)
+                    continue
+                xyz = n.translation + offsets[n.name]
+                shift = xyz - start[n.name]
+                if np.linalg.norm(shift) > limit:
+                    break
+                evidence = {
+                    **n.evidence,
+                    "adjustment_m": shift.tolist(),
+                    "initial_translation_m": start[n.name].tolist(),
+                }
+                nodes.append(replace(n, translation=tuple(xyz), evidence=evidence))
+            if len(nodes) != len(current.nodes):
+                continue
+            candidate = replace(current, nodes=tuple(nodes))
+            issues = validate(candidate)["issues"]
+            if signatures(issues) < before:
+                current, findings = candidate, issues
+                break
+        else:
+            break
+    return current

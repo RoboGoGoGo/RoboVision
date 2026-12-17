@@ -11,7 +11,7 @@ from .image import _read
 from .monocular import IndoorDepth
 from .recognition import Recognizer
 from .segment import Instance, Segmenter
-from .validation import validate
+from .validation import refine, validate
 
 
 def register(commands):
@@ -29,6 +29,9 @@ def register(commands):
         "--camera-height", dest="height", type=float, help="Above the support plane, metres"
     )
     cmd.add_argument("--plane-mask", type=Path)
+    cmd.add_argument(
+        "--refine", dest="budget", type=float, help="Maximum scene repair translation in metres"
+    )
     cmd.add_argument("--snap", type=float, default=0.03)
     cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
     cmd.add_argument("--clip-dir", type=Path)
@@ -70,6 +73,7 @@ def run(
     depth_dir,
     device,
     steps,
+    budget,
     **options,
 ):
     if output.exists():
@@ -99,6 +103,8 @@ def run(
         device=device,
         **options,
     )
+    if budget is not None:
+        scene = refine(scene, limit=budget)
     report = validate(scene, steps=steps)
     manifest = scene.save(output)
     (output / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

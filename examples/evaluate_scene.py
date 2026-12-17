@@ -81,6 +81,9 @@ def main():
                 result["errors_m"] = score(scene, observations, truth)
                 result["findings"] = rv.validate(scene)["issues"]
                 result["nodes"] = len(scene.nodes)
+                refined = rv.refine(scene)
+                result["refined_errors_m"] = score(refined, observations, truth)
+                result["refined_findings"] = rv.validate(refined)["issues"]
                 print(
                     root,
                     mode,
@@ -96,6 +99,16 @@ def main():
     for mode in ("sensor", "rgb"):
         cohort = [r for r in rows if r["mode"] == mode]
         distances = [err for r in cohort for err in r["errors_m"]]
+        refined_distances = [d for r in cohort for d in r.get("refined_errors_m", [])]
+        print(
+            mode,
+            "refined median/p90 mm",
+            np.percentile(refined_distances, [50, 90]) * 1000 if refined_distances else None,
+            "clean",
+            sum(r.get("refined_findings") == [] for r in cohort),
+            "findings",
+            sum(len(r.get("refined_findings", [])) for r in cohort),
+        )
         print(
             mode,
             len(distances),

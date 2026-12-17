@@ -14,11 +14,12 @@ from .reconstruction import Scan, View, from_manifest, reconstruct
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
-from .validation import validate
+from .validation import refine, validate
 
 __all__ = [
     "capture",
     "validate",
+    "refine",
     "Scene",
     "Node",
     "Camera",

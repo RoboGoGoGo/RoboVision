@@ -82,3 +82,16 @@ def test_physics_probe():
     assert {e["kind"] for e in report["issues"]} == {"unsupported", "unstable"}
     assert report["simulation"]["peak_displacement_m"]["cube"] > 0.07
     assert falling.nodes[0].translation[2] == 0.08
+
+
+def test_bounded_refinement():
+    left = block("a", (0, 0, 0))
+    right = block("b", (0.09, 0, 0))
+    top = block("c", (0, 0, 0.11))
+    scene = rv.Scene(CAM, (left, right, top))
+    assert rv.refine(scene, limit=0.002) == scene
+    fixed = rv.refine(scene, limit=0.02)
+    assert rv.validate(fixed)["ok"]
+    assert all(np.linalg.norm(n.evidence["adjustment_m"]) <= 0.02 for n in fixed.nodes)
+    assert not rv.validate(scene)["ok"]
+    assert rv.refine(fixed) == fixed
