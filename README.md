@@ -634,6 +634,22 @@ The optional rollout builds a fresh RoboPhysics world and samples every ten step
 
 ## Predict indoor depth from RGB
 
+### Choose a model and a scale source
+
+`MetricDepth` uses [Depth Anything 3 Metric Large](https://huggingface.co/depth-anything/DA3METRIC-LARGE). It runs a ViT-L/14 encoder and dense depth decoder directly in PyTorch. The weights are downloaded once (1.34 GB) and SHA-256 checked. Pass `--model-dir` to `depth` or `--depth-dir` to `scene`, `asset` or `fuse` for an offline copy containing the pinned `model.safetensors`. The standard `indoor` model remains the smaller default.
+
+```bash
+python -m pip install '.[metric,mesh,vision]'
+robovision depth room.jpg --depth-model da3 --device cuda -o build/depth.npy
+robovision asset room.jpg --depth-model da3 --scan-all --device cuda -o build/observations
+```
+
+In Python, `rv.MetricDepth(device="cuda")(image, intrinsics=(fx, fy, cx, cy))` returns an H × W map of estimated axial distances in metres. Camera intrinsics refer to the input resolution. Without them, EXIF, vanishing points or a 60° fallback supply the focal estimate. `--intrinsics FX FY CX CY` helps resolve the distance ambiguity. Add `--anchor U V Z` to an RGB photo when one or more **measured** axial distances in metres are available. Each anchor samples a small neighborhood. Stay away from depth edges. A wrong value can rescale every object.
+
+On an RTX A6000, depth inference alone took a median 84 ms across 22 photos after loading. Against the [upstream implementation](https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d835ec1a5802d64a8b8b15f817a1ab54809bfe4) on the same GPU, at 504 pixels on the long side with the same focal lengths, maximum per-pixel relative difference was below 0.06%. This compares implementations. It does not measure error against the real world.
+
+### Smaller indoor model
+
 ```bash
 python -m pip install '.[vision]'
 robovision depth room.jpg -o room.npy --device cuda
@@ -1102,6 +1118,27 @@ python examples/real_score.py build/real build/takes build/results
 ```
 
 The [capture script](examples/real_capture.py) receives images and optional calibration. It exports each model and retains failures. The [scorer](examples/real_score.py) reloads the GGG and any attached GLB through RoboAssets. It checks their bytes, matches the first-frame masks and scores sampled surfaces against the reference models. Video uses ordered MJPEG frames, reserving indices 2, 7, 12 and so on for evaluation. For each eligible object the scorer picks the reserved view closest to 30° away, requiring at least 15° of change and half visibility. It renders the exported asset alone from that camera and compares it to the full reference silhouette. HOPE uses one input photo per scene. `scores.json` contains per-object results and aggregate counts including failures.
+
+### What the 3D exports get right
+
+These runs fit every object from the image with `--scan-all`. They use the default threshold on YCB-V and 0.20 on HOPE. All four rows share the same detections per dataset. Reconstructed masks matched 51 of 52 YCB-V targets and 156 of 174 HOPE targets (155 with sensor depth). These counts include a match even when the class name was wrong. All rows keep original placements without scene refinement or simulation.
+
+| Input | YCB-V within 20% diameter | YCB-V center error | YCB-V unseen IoU ≥ 0.50 | HOPE within 20% diameter | HOPE center error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DA3 from RGB | 38 / 52 | 333 mm | 1 / 52 | 101 / 174 | 214 mm |
+| DA3 with camera intrinsics | 26 / 52 | 69 mm | 12 / 52 | 119 / 174 | 61 mm |
+| DA3 with intrinsics and one center-pixel range | 29 / 52 | 31 mm | 39 / 52 | 127 / 174 | 22 mm |
+| Registered depth and intrinsics | 45 / 52 | 17 mm | 45 / 52 | 133 / 174 | 10 mm |
+
+Center error is the median distance from the exported mesh bounding-box center to the reference model origin among matches. Diameter is the longest 3D span. Absolute counts include missed targets. Correct apparent size can hide a large position error. A single range is useful when registered depth is unavailable. These results cover cluttered tabletop and toy grocery photos. They do not certify precise fits, physical materials or interaction behavior.
+
+```bash
+# Reuse the default YCB-V masks above. Set --threshold 0.20 in real_perception.py for HOPE.
+python examples/real_capture.py build/real/ycbv_test_bop19.zip build/models-check \
+  --perception build/masks --device cuda --depth-model da3 --scan-all \
+  --allow-unanchored --as-captured --steps 0 --mode rgb rgb-k rgb-k-anchor depth
+python examples/real_score.py build/real build/models-check build/geometry
+```
 
 ### Earlier sampled checks
 

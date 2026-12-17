@@ -9,7 +9,7 @@ from .capture import capture
 from .depth import DepthFrame
 from .image import _read
 from .materials import MaterialEstimator
-from .monocular import IndoorDepth
+from .monocular import depth_model as load_depth
 from .recognition import Recognizer
 from .recording import Writer, entities_for, publish, world_from_first
 from .segment import Instance, Segmenter
@@ -33,6 +33,11 @@ def detector_options(cmd):
 def photo_options(cmd):
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
     cmd.add_argument("--materials", action="store_true")
+    cmd.add_argument(
+        "--depth-model",
+        choices=("indoor", "da3"),
+        help="Monocular estimator for RGB (default indoor)",
+    )
     cmd.add_argument("--depth", type=Path, help="Aligned sensor depth .npy or 16-bit PNG")
     cmd.add_argument("--depth-scale", type=float, help="Metres per sensor unit")
     cmd.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
@@ -136,6 +141,7 @@ def run(
     materials=False,
     record=False,
     depth_dir=None,
+    depth_model=None,
     device="cpu",
     steps=0,
     budget=None,
@@ -158,8 +164,8 @@ def run(
         raise ValueError("Use a new scene directory")
     if options.get("anchors") and (depth is not None or options.get("height") is not None):
         raise ValueError("Choose --anchor, --depth or --camera-height for metric scale")
-    if depth is not None and depth_dir is not None:
-        raise ValueError("Choose sensor depth or a monocular model directory")
+    if depth is not None and (depth_dir is not None or depth_model is not None):
+        raise ValueError("Choose sensor depth or a monocular model")
     if depth_scale is not None and (depth is None or not 0 < depth_scale < np.inf):
         raise ValueError("Specify positive --depth-scale with --depth")
     if depth is not None:
@@ -189,7 +195,9 @@ def run(
         instances=objects,
         depth=depth,
         plane_mask=plane_mask,
-        predictor=IndoorDepth(device=device, model_dir=depth_dir) if depth is None else None,
+        predictor=load_depth(depth_model, device=device, model_dir=depth_dir)
+        if depth is None
+        else None,
         recognizer=Recognizer(device=device, model_dir=clip_dir)
         if clip or (clip_dir and not materials)
         else None,

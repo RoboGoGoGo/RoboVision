@@ -64,7 +64,13 @@ def main():
     parser.add_argument("archive", type=Path, help="ycbv_test_bop19.zip or hope_val_realsense.zip")
     parser.add_argument("output", type=Path)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--mode", nargs="+", choices=["rgb", "depth", "video", "video-depth"])
+    parser.add_argument(
+        "--mode",
+        nargs="+",
+        choices=["rgb", "rgb-k", "rgb-k-anchor", "depth", "video", "video-depth"],
+    )
+    parser.add_argument("--depth-model", choices=("indoor", "da3"))
+    parser.add_argument("--threshold", type=float)
     parser.add_argument("--scenes", nargs="+", type=int)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--allow-unanchored", action="store_true")
@@ -85,19 +91,28 @@ def main():
     modes = args.mode or (["rgb", "depth"] if hope else ["rgb", "depth", "video", "video-depth"])
     if hope and any(mode.startswith("video") for mode in modes):
         raise ValueError("Use HOPE for single photos")
+    if (
+        args.perception
+        and args.threshold is not None
+        and not any(m.startswith("video") for m in modes)
+    ):
+        raise ValueError("Set the threshold when building the perception cache")
+    if args.perception and args.depth_model is None and any(m.startswith("rgb-k") for m in modes):
+        raise ValueError("Specify --depth-model to recompute depth with supplied intrinsics")
     detector = predictor = None
     if not args.perception or any(mode.startswith("video") for mode in modes):
         detector = rv.Segmenter(
             "hybrid", device=args.device, detector_dir=args.detector_dir, sam_dir=args.sam_dir
         )
-    predictor = (
-        rv.IndoorDepth(device=args.device, model_dir=args.depth_dir)
-        if "rgb" in modes and not args.perception
-        else None
-    )
+    use_cache_depth = args.perception and args.depth_model is None
+    if any(m.startswith("rgb") for m in modes) and not use_cache_depth:
+        model = rv.MetricDepth if args.depth_model == "da3" else rv.IndoorDepth
+        predictor = model(device=args.device, model_dir=args.depth_dir)
     results = {
         "archive": args.archive.name,
         "steps": args.steps,
+        "depth_model": "cached" if use_cache_depth else args.depth_model or "indoor",
+        "threshold": args.threshold,
         "refine_photos": not args.as_captured,
         "allow_unanchored": args.allow_unanchored,
         "scan_all": args.scan_all,
@@ -128,8 +143,10 @@ def main():
                     args.perception / f"{Path(root).name}.npz", f"{root}/rgb/{filename}"
                 )
 
-                def predictor(image, depth=estimated):
-                    return depth
+                if use_cache_depth:
+
+                    def predictor(image, depth=estimated):
+                        return depth
 
             clip = None
             with TemporaryDirectory(dir=args.output) as work:
@@ -162,6 +179,7 @@ def main():
                                 scene_dir,
                                 device=args.device,
                                 detector=detector,
+                                threshold=args.threshold,
                                 tabletop=True,
                                 min_views=5,
                                 limit=12,
@@ -171,7 +189,14 @@ def main():
                             )
                         else:
                             if instances is None:
-                                instances = detector(image)
+                                instances = detector(image, threshold=args.threshold)
+                            anchors = None
+                            if mode == "rgb-k-anchor":
+                                u, v = image.width // 2, image.height // 2
+                                # One measured axial range at the image center, without searching for a good pixel.
+                                if not measured[v, u] > 0:
+                                    raise ValueError("Missing center depth")
+                                anchors = [(u, v, float(measured[v, u]))]
                             save_photo(
                                 scene_dir,
                                 image,
@@ -180,11 +205,9 @@ def main():
                                 {
                                     "allow_unanchored": args.allow_unanchored,
                                     "scan_all": args.scan_all,
-                                    **(
-                                        {"intrinsics": k}
-                                        if mode == "depth"
-                                        else {"predictor": predictor}
-                                    ),
+                                    "intrinsics": None if mode == "rgb" else k,
+                                    "anchors": anchors,
+                                    "predictor": None if mode == "depth" else predictor,
                                 },
                                 adjust=not args.as_captured,
                             )

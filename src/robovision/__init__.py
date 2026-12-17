@@ -14,6 +14,7 @@ from .graph import SceneGraph, build_graph, export_graph
 from .image import Subject, isolate
 from .materials import MaterialEstimator
 from .mechanism import calibrate_drive, exercise, export_mechanism, transfer
+from .metric import MetricDepth
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
@@ -66,6 +67,7 @@ __all__ = [
     "estimate_intrinsics",
     "MaterialEstimator",
     "IndoorDepth",
+    "MetricDepth",
     "propose",
     "Prediction",
     "Recognizer",

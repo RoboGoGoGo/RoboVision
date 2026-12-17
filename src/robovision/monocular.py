@@ -10,6 +10,8 @@ REVISION = "8078d68a9c75a972131914f6afd0c1723be0da7f"
 
 
 class IndoorDepth:
+    backend = "indoor"
+
     def __init__(self, *, device="cpu", model_dir=None):
         try:
             from transformers import AutoImageProcessor, AutoModelForDepthEstimation
@@ -41,3 +43,19 @@ class IndoorDepth:
         if not np.isfinite(depth).all() or depth.min() <= 0:
             raise ValueError("Depth estimation returned invalid values")
         return depth
+
+
+def depth_model(name=None, *, device="cpu", model_dir=None):
+    if name in (None, "indoor"):
+        return IndoorDepth(device=device, model_dir=model_dir)
+    if name == "da3":
+        from .metric import MetricDepth
+
+        return MetricDepth(device=device, model_dir=model_dir)
+    raise ValueError("Choose indoor or da3 for depth estimation")
+
+
+def estimate_depth(model, image, intrinsics):
+    if getattr(model, "backend", None) == "da3":
+        return model(image, intrinsics=intrinsics)
+    return model(image)

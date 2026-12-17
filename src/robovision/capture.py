@@ -4,10 +4,10 @@ import numpy as np
 import roboassets as ra
 from scipy import ndimage
 
-from .camera import calibrate
+from .camera import calibrate, estimate_intrinsics
 from .decision import classify
 from .image import _read
-from .monocular import IndoorDepth
+from .monocular import IndoorDepth, estimate_depth
 from .recognition import propose
 from .scene import Node, Scene
 from .segment import Segmenter
@@ -305,8 +305,12 @@ def capture(
         if item.reference and item.reference not in ra.REFERENCES:
             raise ValueError("Unknown reference override")
     predicted = depth is None
+    intrinsic_source = None
     if predicted:
-        depth = (predictor or IndoorDepth(device=device))(frame)
+        predictor = predictor or IndoorDepth(device=device)
+        if intrinsics is None and getattr(predictor, "backend", None) == "da3":
+            intrinsics, intrinsic_source = estimate_intrinsics(frame)
+        depth = estimate_depth(predictor, frame, intrinsics)
     plane_source = "supplied" if plane_mask is not None else "full_frame"
     if tabletop and plane_mask is None:
         surfaces = [it for it in instances if _is_support(it)]
@@ -346,6 +350,10 @@ def capture(
         anchors=anchors,
         allow_unanchored=allow_unanchored and not tabletop and plane_source != "supplied",
     )
+    if intrinsic_source:
+        evidence["intrinsics"] = intrinsic_source
+    if predicted:
+        evidence["depth_model"] = getattr(predictor, "backend", "custom")
     evidence["plane_mask"] = plane_source
     if mesh:
         evidence["mesh_resolution"] = resolution

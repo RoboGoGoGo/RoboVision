@@ -18,6 +18,7 @@ dependencies = [
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
 camera = ["opencv-python-headless>=4.10"]
 vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]
+metric = ["torch>=2.7", "huggingface-hub>=0.34", "safetensors>=0.5", "opencv-python-headless>=4.10"]
 ml = ["torch>=2.7", "torchvision>=0.22"]
 render = [
     "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@562527a05b7ef4963f9180ed9a9209cd4fc14b02",

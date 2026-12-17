@@ -280,6 +280,7 @@ def fuse_manifest(
     completion=False,
     estimate_scale=False,
     depth_dir=None,
+    depth_model=None,
     materials=False,
     clip_dir=None,
 ):
@@ -306,8 +307,9 @@ def fuse_manifest(
             Frame.capture(path.parent / row["image"], intrinsics=k, mask=mask, depth=depth)
         )
     scale_depth = None
-    if estimate_scale or depth_dir:
-        from .monocular import IndoorDepth
+    if estimate_scale or depth_dir or depth_model:
+        from .monocular import depth_model as load_depth
+        from .monocular import estimate_depth
 
         if (
             len(frames) < 2
@@ -315,7 +317,11 @@ def fuse_manifest(
             or any(f.depth is not None for f in frames)
         ):
             raise ValueError("Estimate scale from two or more RGB frames without depth or baseline")
-        scale_depth = IndoorDepth(device=device, model_dir=depth_dir)(frames[0].rgb)
+        scale_depth = estimate_depth(
+            load_depth(depth_model, device=device, model_dir=depth_dir),
+            frames[0].rgb,
+            frames[0].intrinsics,
+        )
     from .materials import MaterialEstimator
 
     estimator = None

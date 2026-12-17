@@ -16,7 +16,7 @@ from .exports import export_assets, export_scenario
 from .graph import export_graph
 from .image import isolate
 from .mechanism import export_mechanism
-from .monocular import IndoorDepth
+from .monocular import depth_model, estimate_depth
 from .motion import export_motion
 from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
@@ -49,6 +49,7 @@ def _convert(command, output, options):
                 "resolution",
                 "depth",
                 "depth_scale",
+                "depth_model",
                 "intrinsics",
                 "up",
                 "height",
@@ -177,6 +178,8 @@ def main(argv=None):
     mono.add_argument("-o", "--output", required=True, type=Path)
     mono.add_argument("--device", default="cpu")
     mono.add_argument("--model-dir", type=Path)
+    mono.add_argument("--depth-model", choices=("indoor", "da3"), default="indoor")
+    mono.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
     identify = commands.add_parser(
         "recognize", help="Compare a cutout to catalog and free-text names with CLIP"
     )
@@ -221,6 +224,7 @@ def main(argv=None):
         action="store_true",
         help="Estimate RGB scale from first-frame indoor depth",
     )
+    fusion.add_argument("--depth-model", choices=("indoor", "da3"))
     fusion.add_argument("--depth-dir", type=Path, help="Local model for estimating RGB scale")
     fusion.add_argument("--materials", action="store_true")
     fusion.add_argument("--clip-dir", type=Path)
@@ -358,13 +362,19 @@ def main(argv=None):
             if output.suffix != ".npy" or output.exists():
                 raise ValueError("Provide a new .npy path")
             frame = options.pop("image")
-            depth = IndoorDepth(**options)(frame)
+            name = options.pop("depth_model")
+            k = options.pop("intrinsics")
+            if k is not None and name != "da3":
+                raise ValueError(
+                    "Focal calibration for the depth command requires --depth-model da3"
+                )
+            depth = estimate_depth(depth_model(name, **options), frame, k)
             with output.open("xb") as stream:
                 np.save(stream, depth, allow_pickle=False)
             print(
                 json.dumps(
                     {
-                        "source": "monocular_indoor",
+                        "source": "monocular_" + name,
                         "shape": depth.shape,
                         "median_m": float(np.median(depth)),
                     }
@@ -410,6 +420,7 @@ def main(argv=None):
                 clip_dir=options["clip_dir"],
                 estimate_scale=options["estimate_scale"],
                 depth_dir=options["depth_dir"],
+                depth_model=options["depth_model"],
             )
             print(json.dumps(scan.save(output, texture=not options["no_texture"]), indent=2))
             return
