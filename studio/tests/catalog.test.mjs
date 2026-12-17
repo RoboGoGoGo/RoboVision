@@ -311,3 +311,85 @@ test("preview streaming never accepts arbitrary file names, media or times", asy
     );
   }
 });
+
+test("native episodes preserve timing, multiple commands and terminal semantics", (t) => {
+  const { root } = temp(t);
+  const filename = "observations/" + hash("frame") + ".png";
+  const steps = [
+    {
+      step: 0,
+      time_s: 12,
+      state: [0.25],
+      actions: [[1], [2]],
+      action_valid: true,
+      rgb: filename,
+    },
+    {
+      step: 1,
+      time_s: 12.25,
+      state: [0.5],
+      actions: null,
+      action_valid: false,
+      rgb: filename,
+    },
+  ];
+  const publish = () => {
+    const payload = steps.map((s) => JSON.stringify(s)).join("\n") + "\n";
+    writeFileSync(join(root, "steps.jsonl"), payload);
+    write(join(root, "episode.json"), {
+      schema: "robovision/episode/1",
+      steps: steps.length,
+      steps_sha256: hash(payload),
+      duration_s: 0.25,
+      controls: {
+        source: "simulation",
+        state_names: ["x"],
+        action_names: ["force"],
+        commands_per_step: 2,
+      },
+    });
+    return buildSnapshot({ ...config, roots: [root], examples: false });
+  };
+  const { catalog, details } = publish();
+  const meta = catalog.episodes[0];
+  const d = details.get(meta.id)();
+  assert.deepEqual(d.times, [0, 0.25]);
+  assert.deepEqual(d.actions, [[1], [2]]);
+  assert.equal(d.commandsPerStep, 2);
+  assert.equal(meta.fps, 4);
+  steps[1].action_valid = true;
+  assert.equal(publish().catalog.episodes.length, 0);
+  steps[1].action_valid = false;
+  steps[0].actions = [[1]];
+  assert.equal(publish().catalog.episodes.length, 0);
+  steps[0].actions = [[1], [2]];
+  steps[0].time_s = 15;
+  assert.equal(publish().catalog.warnings.length, 1);
+});
+
+test("a shifted video offset cannot silently select the wrong observation", (t) => {
+  const { root } = temp(t),
+    dir = join(root, ".robovision");
+  mkdirSync(dir);
+  const clip = {
+    file: "videos/wrist/chunk-000/file-000.mp4",
+    name: "wrist",
+    start: 5.03,
+    stop: 6.03,
+  };
+  const data = {
+    schema: "robovision/studio-episodes/1",
+    fps: 10,
+    state_names: ["x"],
+    action_names: ["vx"],
+    episodes: [{ index: 1, steps: 10, streams: [clip] }],
+  };
+  write(join(dir, "index.json"), data);
+  const { catalog } = buildSnapshot({
+    ...config,
+    roots: [root],
+    examples: false,
+  });
+  assert.equal(catalog.episodes.length, 0);
+  assert.equal(catalog.warnings.length, 1);
+});

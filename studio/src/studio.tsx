@@ -7,9 +7,15 @@ import { Empty, home, href, type Nav, type Params } from "./ui/shared";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
 import { Scenes } from "./ui/scenes";
+import { Episodes } from "./ui/episodes";
 
 const STORAGE = "robovision.studio.saved.1";
-const views = { library: "Library", runs: "Runs", scenes: "Scenes" };
+const views = {
+  library: "Library",
+  runs: "Runs",
+  scenes: "Scenes",
+  episodes: "Episodes",
+};
 const selection = (view: string): keyof typeof views =>
   Object.hasOwn(views, view) ? (view as keyof typeof views) : "library";
 const params = () => Object.fromEntries(new URLSearchParams(location.search));
@@ -135,7 +141,12 @@ export function Studio() {
       (item?.name ?? (showSaved ? "Saved" : views[view])) +
       " · RoboVision Studio";
   }, [data, view, detail, showSaved]);
-  const Panel = { library: Library, runs: Runs, scenes: Scenes }[view];
+  const Panel = {
+    library: Library,
+    runs: Runs,
+    scenes: Scenes,
+    episodes: Episodes,
+  }[view];
   const status = offline ? "Offline" : live ? "Live" : "Paused";
   return (
     <>

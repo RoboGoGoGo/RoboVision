@@ -150,8 +150,34 @@ function addEpisode(store: Store, root: string, dir: string, header: Doc) {
     return store.files(root, join(dir, name), basename(name, ".png"));
   });
   const controls = doc(header.controls);
-  const times = steps.map((s) => num(s.time_s) ?? 0);
+  const times = steps.map(
+    (s) => (num(s.time_s) ?? NaN) - (num(steps[0].time_s) ?? 0),
+  );
+  const width = rows(controls.state_names).length;
+  const count = num(controls.commands_per_step) ?? 1;
+  const actions = rows(controls.action_names).length;
+  if (steps.length < 2 || !Number.isSafeInteger(count) || count < 1)
+    throw new Error("Invalid episode length");
+  for (const [i, s] of steps.entries()) {
+    if (
+      !Number.isFinite(times[i]) ||
+      (i > 0 && times[i] <= times[i - 1]) ||
+      s.step !== i
+    )
+      throw new Error("Unordered observations");
+    if (numbers(s.state).length !== width) throw new Error("Invalid state");
+    const valid = actions > 0 && i < steps.length - 1;
+    const commands = matrix(s.actions);
+    if (
+      s.action_valid !== valid ||
+      commands.length !== (valid ? count : 0) ||
+      commands.some((row) => row.length !== actions)
+    )
+      throw new Error("Commands do not align with observations");
+  }
   const seconds = num(header.duration_s) ?? 0;
+  if (Math.abs(times[steps.length - 1] - seconds) > 1e-6)
+    throw new Error("Invalid duration");
   const meta: Episode = {
     id: id("episode" + dir),
     index: store.catalog.episodes.length,
@@ -169,8 +195,8 @@ function addEpisode(store: Store, root: string, dir: string, header: Doc) {
     seconds,
     fps: seconds ? (steps.length - 1) / seconds : 0,
     cameras: 1,
-    width: rows(controls.state_names).length,
-    controls: rows(controls.action_names).length,
+    width,
+    controls: actions,
     example: false,
     thumb: images[0],
     json: store.files(root, join(dir, "episode.json")),
@@ -179,7 +205,7 @@ function addEpisode(store: Store, root: string, dir: string, header: Doc) {
   store.details.set(meta.id, () => ({
     images,
     times,
-    commandsPerStep: num(controls.commands_per_step) ?? 1,
+    commandsPerStep: count,
     streams: [],
     states: steps.map((s) => numbers(s.state)),
     actions: steps.flatMap((s) => (s.action_valid ? matrix(s.actions) : [])),
@@ -197,20 +223,39 @@ function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
   for (const row of rows(header.episodes).map(doc)) {
     const i = num(row.index),
       steps = num(row.steps);
-    if (i === null || i < 0 || !Number.isSafeInteger(i) || !steps) continue;
+    if (
+      i === null ||
+      i < 0 ||
+      !Number.isSafeInteger(i) ||
+      !steps ||
+      !Number.isSafeInteger(steps) ||
+      steps < 2
+    )
+      throw new Error("Invalid episode");
     const streams = rows(row.streams)
       .map(doc)
       .map((stream) => {
         const name = str(stream.file);
         if (!/^videos\/[\w.-]+\/chunk-\d+\/file-\d+\.mp4$/.test(name))
           throw new Error("Unsupported video key");
+        const start = num(stream.start),
+          stop = num(stream.stop);
+        if (
+          start === null ||
+          stop === null ||
+          start < 0 ||
+          Math.abs((stop - start) * fps - steps) > 0.02 ||
+          Math.abs(start * fps - Math.round(start * fps)) > 0.01
+        )
+          throw new Error("Invalid clip offsets");
         return {
           name: str(stream.name).replace(/^observation\.images\./, ""),
           url: store.files(root, join(dir, name)),
-          start: num(stream.start) ?? 0,
-          stop: num(stream.stop) ?? 0,
+          start,
+          stop,
         };
       });
+    if (!streams.length) throw new Error("No cameras");
     const key = id("lerobot" + dir + "@" + i);
     const meta: Episode = {
       id: key,
