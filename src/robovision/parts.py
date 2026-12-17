@@ -1,0 +1,210 @@
+"""Build anchored, independently actuated links from a reviewed rigid reconstruction."""
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import roboassets as ra
+
+from .motion import fit_joint
+from .proposals import describe_controls
+from .recording import _digest, encode
+
+
+def _fields(doc, required, optional=()):
+    if not isinstance(doc, dict) or not set(required) <= doc.keys() <= set(required) | set(
+        optional
+    ):
+        raise ValueError(f"Expected {required} with optional fields {optional}")
+
+
+def _partition(box, region):
+    """Clip one box, leaving up to six disjoint slabs outside the cut."""
+    lo, hi = box.copy()
+    a, b = np.maximum(lo, region[0]), np.minimum(hi, region[1])
+    if np.any(b - a < 1e-8):
+        return [box], None
+    pieces = []
+    for k in range(3):
+        if a[k] - lo[k] > 1e-8:
+            slab = np.array([lo, hi])
+            slab[1, k] = lo[k] = a[k]
+            pieces.append(slab)
+        if hi[k] - b[k] > 1e-8:
+            slab = np.array([lo, hi])
+            slab[0, k] = hi[k] = b[k]
+            pieces.append(slab)
+    return pieces, np.array([a, b])
+
+
+def _cut(boxes, bounds):
+    region = np.asarray(bounds, dtype=float)
+    if region.shape != (2, 3) or not np.isfinite(region).all() or np.any(region[0] >= region[1]):
+        raise ValueError("Supply lower and upper local XYZ bounds in metres")
+    rest, group = [], []
+    for box, finish in boxes:
+        outside, inside = _partition(box, region)
+        rest.extend((slab, finish) for slab in outside)
+        if inside is not None:
+            group.append((inside, finish))
+    if not group:
+        raise ValueError("Region misses the remaining proxy")
+    return rest, group
+
+
+def _pieces(group, link, mass, material):
+    volumes = [np.prod(b[1] - b[0]) for b, _ in group]
+    total = sum(volumes)
+    for index, ((box, finish), volume) in enumerate(zip(group, volumes, strict=True)):
+        yield ra.Part(
+            f"{link}_{index}",
+            tuple(box.mean(axis=0)),
+            tuple(box[1] - box[0]),
+            finish,
+            link=link,
+            mass=float(mass * volume / total),
+            friction=material.friction,
+            material=material.material,
+        )
+
+
+def _check_sweep(asset):
+    """Test every moving box against all other links at rest, including the base."""
+    for joint in asset.joints:
+        obstacles = [p for p in asset.parts if p.link != joint.name]
+        centers = np.array([p.center for p in obstacles])
+        half = np.array([p.half for p in obstacles])
+        for q in np.linspace(0, joint.travel, 65)[1:]:
+            frame = joint.transform(q)
+            rotation = frame[:3, :3]
+            # Separating axes of an oriented box against axis-aligned boxes.
+            basis = np.eye(3)
+            cross = np.cross(rotation.T[:, None], basis).reshape(-1, 3)
+            axes = np.vstack([basis, rotation.T, cross])
+            lengths = np.linalg.norm(axes, axis=1)
+            axes = axes[lengths > 1e-9] / lengths[lengths > 1e-9, None]
+            extents = half @ abs(axes.T)
+            for part in asset.parts:
+                if part.link != joint.name:
+                    continue
+                center = rotation @ part.center + frame[:3, 3]
+                radius = abs(axes @ rotation) @ part.half
+                depths = extents + radius - abs((centers - center) @ axes.T)
+                if np.any((depths > 1e-6).all(axis=1)):
+                    raise ValueError(f"Blocked stroke for {joint.name} near {q:.6g}")
+
+
+def _split(source, spec):
+    _fields(spec, ("asset_sha256", "joints"), ("voids_m",))
+    joints = spec["joints"]
+    if not isinstance(joints, dict) or not 1 <= len(joints) <= 16:
+        raise ValueError("Supply 1 to 16 named joint regions")
+    voids = spec.get("voids_m", [])
+    if not isinstance(voids, list) or len(voids) > 16:
+        raise ValueError("Supply at most 16 cavities")
+    visible = [p for p in source.parts if p.visible]
+    if any(len(p.size) != 3 or p.round_axis for p in visible) or (
+        len(visible) > 1 and source.name != "scan"
+    ):
+        raise ValueError("Use a box proxy or a reconstructed box scan")
+    material = next(p for p in source.parts if p.collision)
+    boxes = [(np.array([p.center - p.half, p.center + p.half]), p.finish) for p in visible]
+    for bounds in voids:
+        boxes, _ = _cut(boxes, bounds)
+        if len(boxes) > 256:
+            raise ValueError("Simplify the cuts to at most 256 boxes")
+    links, parts, sites, observed = [], [], [], {}
+    regions = []
+    for name, data in joints.items():
+        _fields(data, ("bounds_m", "trace_m", "mass_kg"), ("tolerance_m",))
+        mass = data["mass_kg"]
+        if type(mass) not in (int, float) or not 0 < mass < np.inf:
+            raise ValueError("Supply a positive moving mass in kg")
+        boxes, group = _cut(boxes, data["bounds_m"])
+        low, high = np.asarray(data["bounds_m"], dtype=float)
+        if any(np.all(np.minimum(b, high) > np.maximum(a, low) + 1e-8) for a, b in regions):
+            raise ValueError("Moving regions overlap")
+        regions.append((low, high))
+        if len(parts) + len(group) + len(boxes) > 256:
+            raise ValueError("Simplify the cuts to at most 256 boxes")
+        fit = fit_joint(data["trace_m"], tolerance=data.get("tolerance_m", 0.001))
+        joint = replace(fit.joint, name=name)
+        moving = list(_pieces(group, name, mass, material))
+        for part in moving:
+            offset = np.subtract(joint.handle, part.center) / part.half
+            if np.max(abs(offset)) <= 1 + 1e-8:
+                break
+        else:
+            raise ValueError(f"Starting handle misses moving geometry for {name}")
+        actions = (
+            ("grasp", "rotate")
+            if joint.pivot is not None
+            else (("press",) if joint.travel <= 0.012 else ("grasp", "pull", "push"))
+        )
+        sites.append(ra.Site(name, part.name, actions, tuple(np.clip(offset, -1, 1))))
+        links.append(joint)
+        parts.extend(moving)
+        observed[name] = {
+            "rms_m": fit.rms_m,
+            "samples": len(fit.positions),
+            "bounds_m": data["bounds_m"],
+        }
+    if not boxes:
+        raise ValueError("A fixture needs a remaining fixed base")
+    parts.extend(_pieces(boxes, "fixed", 0, material))
+    asset = ra.Asset("observed_fixture", tuple(parts), tuple(links), sites=tuple(sites))
+    _check_sweep(asset)
+    return asset, {
+        "geometry": "split_proxy",
+        "mass_source": "supplied",
+        "motion": observed,
+        "voids_m": voids,
+        "self_clearance_samples": 64,
+        "dynamics_source": "default",
+    }
+
+
+def _bind(node, spec):
+    digest = _digest(node.record)
+    if not isinstance(spec, dict) or spec.get("asset_sha256") != digest:
+        raise ValueError(f"Parts review does not match asset checksum for {node.name}")
+    source = node.place.asset
+    if node.role not in ("object", "container") or source.joints or source.behavior:
+        raise ValueError("Choose a rigid object without existing mechanisms")
+    asset, report = _split(source, spec)
+    record = ra.ggg.dumps(asset, inline=True)
+    report.update(
+        source_asset_sha256=digest,
+        plan_sha256=_digest(encode(spec)),
+        controls=describe_controls(ra.ggg.loads(record)),
+    )
+    if node.visual:
+        report["source_glb_sha256"] = _digest(node.visual)
+    evidence = {**node.evidence, "geometry": report["geometry"], "functional": report}
+    return replace(node, record=record, visual=None, evidence=evidence)
+
+
+def _unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("Duplicate field in parts document")
+    return dict(pairs)
+
+
+def bind_parts(nodes, plan):
+    """Apply a checked plan to selected objects, retaining names and scene poses."""
+    if isinstance(plan, (str, Path)):
+        plan = json.loads(Path(plan).read_bytes(), object_pairs_hook=_unique)
+    _fields(plan, ("schema", "objects"))
+    specs = plan["objects"]
+    if plan["schema"] != "robovision/parts/1" or not isinstance(specs, dict) or not specs:
+        raise ValueError("Expected robovision/parts/1 with at least one object")
+    nodes = tuple(nodes)
+    if specs.keys() - {n.name for n in nodes}:
+        raise ValueError("Unknown object in parts review")
+    return tuple(_bind(n, specs[n.name]) if n.name in specs else n for n in nodes)
+
+
+def functionalize(scene, plan):
+    """Return an independent scene with the reviewed mechanisms attached."""
+    return replace(scene, nodes=bind_parts(scene.nodes, plan))

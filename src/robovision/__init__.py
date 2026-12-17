@@ -20,6 +20,7 @@ from .metric import MetricDepth
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
+from .parts import functionalize
 from .photogrammetry import register_rgb
 from .pose import CameraMotion
 from .proposals import describe_controls
@@ -39,6 +40,7 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "functionalize",
     "SceneGraph",
     "build_graph",
     "export_graph",

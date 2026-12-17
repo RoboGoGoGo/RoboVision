@@ -146,6 +146,10 @@ def main(argv=None):
     scenario.add_argument("recording", type=Path)
     scenario.add_argument("--steps", type=int, default=0)
     scenario.add_argument("-o", "--output", type=Path, required=True)
+    for exporter in (asset, scenario):
+        exporter.add_argument(
+            "--parts", type=Path, help="Reviewed functional part regions and motion"
+        )
     demo = commands.add_parser(
         "demonstration", help="Export a timed visual episode, optionally paired with robot commands"
     )

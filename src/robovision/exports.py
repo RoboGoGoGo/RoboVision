@@ -9,6 +9,7 @@ import roboassets as ra
 from roboassets.solids import body_frame
 
 from .graph import SceneGraph
+from .parts import bind_parts, functionalize
 from .proposals import describe_controls
 from .recording import Recording, _digest, encode, publish
 from .scene import Node, Scene
@@ -74,6 +75,13 @@ def _observation_evidence(kind, scene, node):
             warnings.append("predicted_label")
         elif recognition.get("source") == "unknown":
             warnings.append("unidentified_object")
+    if "functional" in obs:
+        report = obs["functional"]
+        result.update(
+            functional=report,
+            mass_source=report["mass_source"],
+            dynamics_source=report["dynamics_source"],
+        )
     result["warnings"] = sorted(set(warnings))
     return result
 
@@ -107,7 +115,7 @@ def _label_reviews(reviews):
     return names
 
 
-def export_assets(recordings, output, *, select=None, graph=None, reviews=()):
+def export_assets(recordings, output, *, select=None, graph=None, reviews=(), parts=None):
     """Export one asset or a native GGG catalog with per-observation visual references."""
     if isinstance(recordings, (str, Path)):
         recordings = [recordings]
@@ -119,6 +127,10 @@ def export_assets(recordings, output, *, select=None, graph=None, reviews=()):
         recordings = list(recordings)
         if len(recordings) != 1 or output.suffix == ".ggg":
             raise ValueError("Graph annotations require one recording and a catalog directory")
+    if parts is not None:
+        recordings = list(recordings)
+        if len(recordings) != 1 or graph is not None:
+            raise ValueError("Parts require one source without a pre-existing graph")
     unique = {}
     occurrences = []
     seen = set()
@@ -150,6 +162,8 @@ def export_assets(recordings, output, *, select=None, graph=None, reviews=()):
             if key in seen:
                 continue
             seen.add(key)
+            if parts is not None:
+                nodes = bind_parts([n for n in nodes if select is None or n.name == select], parts)
             for node in nodes:
                 if select is not None and node.name != select:
                     continue
@@ -283,9 +297,11 @@ class Scenario:
         return ra.Visuals(self.places, **options)
 
 
-def export_scenario(recording, output, *, steps=0, graph=None):
+def export_scenario(recording, output, *, steps=0, graph=None, parts=None):
     """Copy only simulation data. No source frames, masks or inferred architecture."""
     take = Recording.load(recording)
+    if parts is not None and (graph is not None or take.data["kind"] == "mechanism"):
+        raise ValueError("Parts require a rigid scene without a pre-existing graph")
     doc = {"schema": "robovision/scenario/1", "recording": take.id, "units": "m", "up": "Z"}
     if graph is not None:
         doc["graph"] = SceneGraph.load(graph, take).summary()
@@ -312,6 +328,8 @@ def export_scenario(recording, output, *, steps=0, graph=None):
                 raise ValueError(
                     "Asset-only recording has no support frame. Supply up and camera height for a scenario"
                 )
+            if parts is not None:
+                scene = functionalize(scene, parts)
             scene._write(root)
             nodes = scene.nodes
             doc["validation"] = validate(scene, steps=steps)
