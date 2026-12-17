@@ -106,7 +106,9 @@ def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
 
     output = tmp_path / "results"
     output.mkdir()
-    args = SimpleNamespace(root=tmp_path, output=output, mode="rgb", score_only=True, resume=False)
+    args = SimpleNamespace(
+        root=tmp_path, output=output, mode="rgb", score_only=True, resume=False, flat_base=False
+    )
     sequences = []
     for key in ("cup", "spoon"):
         video = tmp_path / "dining" / key / "clip" / "rgb_video.mp4"
@@ -171,3 +173,18 @@ def test_scoring_rejects_reusing_another_camera_mode(benchmark, monkeypatch, mod
     monkeypatch.setattr(benchmark, "registered", lambda *args: (None, report, 0))
     with pytest.raises(ValueError, match="refinement mode"):
         benchmark.score(sequence, None, mode)
+
+
+def test_scoring_checks_flat_base_setting(benchmark, monkeypatch):
+    from types import SimpleNamespace
+
+    sequence = SimpleNamespace(category="box")
+    fusion = {
+        "registration": [{"method": "da3"}],
+        "sweep": {"masks": "slimsam"},
+        "object_label": "box",
+        "flat_base": {"applied": False},
+    }
+    monkeypatch.setattr(benchmark, "registered", lambda *args: (None, {"fusion": fusion}, 0))
+    with pytest.raises(ValueError, match="base assumption"):
+        benchmark.score(sequence, None, "rgb")

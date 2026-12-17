@@ -442,6 +442,15 @@ test("compares a unique RGB baseline with the same source frames only", (t) => {
   create("checked", "refined", "a", 1, 0.6);
   assert.equal(scan().change, -30);
   assert.ok(scan().rgbId);
+  write(join(root, "checked", "scores.json"), {
+    mode: "refined",
+    flat_base: true,
+    rows: [
+      { category: "item", sequence: "a", targets: [{ frame: 1, iou: 0.75 }] },
+    ],
+  });
+  assert.equal(scan().change, undefined);
+  create("checked", "refined", "a", 1, 0.6);
   create("copy", "rgb", "a", 1, 0.8);
   assert.equal(scan().change, undefined);
 });

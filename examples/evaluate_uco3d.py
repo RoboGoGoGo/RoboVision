@@ -147,10 +147,10 @@ class Sequence:
             image, k = self.rectify(frame, j)
             yield j, image > 127 if masks else image, k
 
-    def capture(self, scanner, mode):
+    def capture(self, scanner, mode, flat_base=False):
         label = self.category.replace("_", " ")
         if mode in ("rgb", "refined"):
-            return scanner.video(self.path, label=label)
+            return scanner.video(self.path, label=label, flat_base=flat_base)
         rgb = _decode(self.path, self.training, self.shape)
         masks = (
             _decode(self.mask, self.training, self.shape, True) if mode == "masks" else [None] * 16
@@ -165,7 +165,7 @@ class Sequence:
         poses = self.reference @ np.linalg.inv(self.reference[0])
         alignment = rv.Registration(tuple(poses), ({"method": "uco3d"},), "arbitrary")
         up = self.reference[0, :3, :3] @ self.up
-        scan = scanner.scan(views, alignment, up=up, label=label)
+        scan = scanner.scan(views, alignment, up=up, label=label, flat_base=flat_base)
         scan.fusion["sweep"]["video_frames"] = self.training.tolist()
         return scan
 
@@ -257,7 +257,7 @@ def surface_distances(points, samples):
     }
 
 
-def score(sequence, directory, mode):
+def score(sequence, directory, mode, flat_base=False):
     mesh, report, angle = registered(sequence, directory)
     fusion = report["fusion"]
     method = fusion["registration"][0]["method"]
@@ -277,6 +277,8 @@ def score(sequence, directory, mode):
     )
     if (refinement is not None) != (mode == "refined"):
         raise ValueError("Saved scan does not match the requested refinement mode")
+    if ("flat_base" in fusion) != flat_base:
+        raise ValueError("Saved scan does not match the requested base assumption")
     targets = []
     for j, mask, k in sequence.images(masks=True):
         if mask.sum() < 32:
@@ -294,6 +296,7 @@ def score(sequence, directory, mode):
         "median_rotation_error_deg": round(angle, 4),
         "targets": targets,
         **surface_distances(points, mesh.sample(32768, seed=42)),
+        **({"flat_base": fusion["flat_base"]} if flat_base else {}),
         **(
             {"refinement": refinement, "edge_recovery": fusion["sweep"].get("edge_recovery", False)}
             if refinement is not None
@@ -332,6 +335,9 @@ def main():
     parser.add_argument("root", type=Path, help="Downloaded uco3d directory")
     parser.add_argument("output", type=Path, help="Output directory for scans and scores")
     parser.add_argument("--mode", choices=["rgb", "refined", "calibrated", "masks"], default="rgb")
+    parser.add_argument(
+        "--flat-base", action="store_true", help="Test the horizontal support assumption separately"
+    )
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     for name in ("pose", "sam", "depth"):
         parser.add_argument(f"--{name}-dir", type=Path)
@@ -378,6 +384,7 @@ def evaluate(args, scanner):
             {
                 "schema": "robovision/run/1",
                 "mode": args.mode,
+                **({"flat_base": True} if args.flat_base else {}),
                 "started_ms": started,
                 "updated_ms": time.time_ns() // 1_000_000,
                 "total": total,
@@ -400,11 +407,11 @@ def evaluate(args, scanner):
                         "Use a new output directory for each run, or --score-only to evaluate an existing run"
                     )
                 try:
-                    sequence.capture(scanner, args.mode).save(dest)
+                    sequence.capture(scanner, args.mode, args.flat_base).save(dest)
                 except (SurfaceError, ValueError) as exc:
                     print(sequence.category, "reconstruction failed", exc, flush=True)
             if dest.exists():
-                row = score(sequence, dest, args.mode)
+                row = score(sequence, dest, args.mode, args.flat_base)
                 print(sequence.category, [round(t["iou"], 2) for t in row["targets"]], flush=True)
             else:
                 row = {
@@ -418,6 +425,8 @@ def evaluate(args, scanner):
             rows.append(row)
             current = None
         report = {"mode": args.mode, "summary": summarize(rows), "rows": rows}
+        if args.flat_base:
+            report["flat_base"] = True
         _publish(args.output / "scores.json", report)
     except BaseException:
         publish("failed")

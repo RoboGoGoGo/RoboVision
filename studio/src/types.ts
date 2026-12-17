@@ -44,6 +44,7 @@ export type Run = {
   id: string;
   name: string;
   mode: Mode;
+  flatBase: boolean;
   state: RunState;
   example: boolean;
   expected: number | null;
@@ -69,6 +70,12 @@ export type ScanDetails = {
   samples: number[];
   agreement: number[];
   recovered: boolean;
+  base?: {
+    applied: boolean;
+    height: number | null;
+    loss: number | null;
+    reason: string;
+  };
   refinement?: {
     accepted: boolean;
     windows: boolean;

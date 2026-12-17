@@ -914,6 +914,20 @@ scan.save("build/tool")
 - To reconsider a weak foreground selection, use `rv.ObjectScanner(masker=rv.ObjectMasker(device="cuda", recover=True))`. Below 60% mean agreement or after a failed selection, it ranks the same proposals against visible color edges and compactness. A retry must improve mean agreement by more than three percentage points if the original succeeded. A changed selection sets `fusion.sweep.edge_recovery` in the report. The retry needs no extra neural inference.
 - Mask agreement measures internal consistency. A table or stand can be selected consistently. Silhouettes alone can fill holes and concavities, miss thin parts or warp shiny and transparent objects. The result is a rigid approximation. Hidden functions, joints and material properties require additional observations or authoring.
 
+### Objects with a flat underside
+
+When every camera looks down on an object, the silhouettes can leave a pointed extension under it. For a box or appliance resting on a broad, flat base, try the following command.
+
+```bash
+robovision object my-sweep.mp4 -o runs/tool --device cuda --refine --flat-base
+```
+
+![Side views of the muffin and telephone reconstructed with and without trimming the hidden base](docs/base-plane.webp)
+
+In Python, pass `flat_base=True` to `scanner.video`, `scanner.scan` or `rv.fuse`. The scanner tests horizontal slices before it builds the mesh and collision shapes. Each input view must retain at least 99.5% of its previously matched coarse foreground samples with a one-cell tolerance. A narrow support, a split object, a loss of over a third of the occupied volume or supplied depth keeps the original hull. Studio and `scan.json` report the decision under `fusion.flat_base`, including the reason and any height removed.
+
+**Leave this off for round objects, legs, wheels or a tilted support.** A wrong up direction can cut away real geometry. Even an accurate cut leaves the top, concavities, contact footprint and scale uncertain. The side renders show the same objects at the same scale before and after, aligned to their lowest points. No underside was photographed.
+
 ### How well does an object sweep reconstruct the shape?
 
 We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/facebook/uco3d) through `rv.ObjectScanner`. Each run sampled 16 evenly spaced input frames. We reloaded each saved GLB, checked that its bounds matched the GGG and rendered its silhouette at four intermediate video frames omitted from the input. The RGB run uses the original MP4 with no lens correction, reference masks or known camera poses. The category supplies the catalog label and density prior.
@@ -922,10 +936,11 @@ We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Original RGB video | 193/208 | 145/208 | 0.818 | 48/52 | 75.4% | 70.4% |
 | Original RGB video + `--refine` | 205/208 | 168/208 | 0.844 | 52/52 | 75.6% | 73.4% |
+| Original RGB video + `--refine --flat-base` | 205/208 | 168/208 | 0.847 | 52/52 | 77.3% | 78.9% |
 | RGB + dataset cameras, distortion correction and up direction | 198/208 | 191/208 | 0.906 | 50/52 | 85.8% | 79.0% |
 | Same cameras + dataset masks | 208/208 | 205/208 | 0.928 | 52/52 | 87.4% | 82.6% |
 
-**Cost and tradeoffs.** Both RGB runs produced 52 loadable assets. Median time on an RTX A6000 including frame sampling and export was 2.87 seconds per clip by default and 3.74 seconds with `--refine`. The fit changed 23 camera paths. Median camera rotation error across clips fell from 1.72° to 1.28°. Median projected texture coverage fell from 77.5% to 75.3%.
+**Cost and tradeoffs.** All three RGB runs produced 52 loadable assets. Median time on an RTX A6000 including frame sampling and export was 2.87 seconds per clip by default and 3.74 seconds with `--refine`. The fit changed 23 camera paths. Median camera rotation error across clips fell from 1.72° to 1.28°. Median projected texture coverage fell from 77.5% to 75.3%.
 
 | Object | Original median IoU | Refined median IoU |
 | --- | ---: | ---: |
@@ -936,6 +951,8 @@ We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/
 
 Median silhouette IoU improved on 21 clips, stayed unchanged on 29, and declined on the binoculars and battery by 2.6 and 0.1 percentage points respectively. The collar still has a filled center. A strong silhouette can hide errors in holes, unseen geometry and texture.
 
+**Flat-base experiment.** We applied the same assumption to all 52 clips, including objects that do not have flat bases. It trimmed 33 and skipped 19. The nearby surface fraction improved for 32 objects, fell by 0.2 percentage points for the vase and stayed unchanged for 19. The median silhouette score fell for 13 objects, most for the soap (1.5 points). [Inspect the decisions and scores](docs/flat-base.json).
+
 **What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
 
 The final columns check shape in both directions. The **nearby cloud points** column shows how much of the reference cloud the mesh covers. The **nearby surface** column shows how much of the reconstructed surface lies close to the cloud. A low second score can reveal extra geometry, but the reference cloud can also have gaps. Each comparison uses 32,768 area-weighted mesh samples and a nearest-neighbor threshold of 5% of the cloud’s bounding-box diagonal, measured between the 2nd and 98th coordinate percentiles. The table gives medians across objects. [Per-clip results](docs/uco3d.json) include every test frame, rotation error, texture coverage and cloud distances.
@@ -944,6 +961,7 @@ The final columns check shape in both directions. The **nearby cloud points** co
 python examples/huggingface_data.py build/hub --uco3d 52 --max-gib 6
 python examples/evaluate_uco3d.py build/hub/uco3d build/rgb --device cuda
 python examples/evaluate_uco3d.py build/hub/uco3d build/refined --mode refined --device cuda
+python examples/evaluate_uco3d.py build/hub/uco3d build/flat --mode refined --flat-base --device cuda
 python examples/evaluate_uco3d.py build/hub/uco3d build/calibrated --mode calibrated --device cuda
 python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --device cuda
 ```

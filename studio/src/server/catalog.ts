@@ -422,6 +422,7 @@ function scanDetails(
     sweep = doc(fusion.sweep),
     mass = doc(report.mass_kg);
   const first = matrix(fusion.first_camera_from_asset);
+  const plane = doc(fusion.flat_base);
   const records = rows(fusion.registration).map(doc);
   const reg = records[0] ?? {};
   const fit =
@@ -437,6 +438,15 @@ function scanDetails(
     samples: numbers(sweep.video_frames),
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
+    base:
+      typeof plane.applied === "boolean"
+        ? {
+            applied: plane.applied,
+            height: num(plane.trimmed_height_m),
+            loss: num(plane.max_support_loss),
+            reason: str(plane.reason),
+          }
+        : undefined,
     refinement:
       fit.method === "feature_refinement"
         ? {
@@ -507,9 +517,14 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
   if (progress.status === "running")
     state = now - updated > 120000 ? "interrupted" : "running";
   if (progress.status === "failed") state = "failed";
+  const flatBase = score.flat_base === true;
   return {
     id: id(run),
-    name: mode === "local" ? pretty(basename(run)) : modeNames[mode],
+    name:
+      mode === "local"
+        ? pretty(basename(run))
+        : modeNames[mode] + (flatBase ? " · flat base" : ""),
+    flatBase,
     mode,
     state,
     example,
@@ -529,8 +544,14 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
 function linkRefinements(catalog: Catalog) {
   // Compare the same sequence and frame numbers only. Multiple baselines are ambiguous.
   const modes = new Map(catalog.runs.map((r) => [r.id, r.mode]));
+  const flat = new Set(catalog.runs.filter((r) => r.flatBase).map((r) => r.id));
   const signature = (s: Scan) =>
-    JSON.stringify([s.key, s.sequence, s.targets.map((t) => t.frame)]);
+    JSON.stringify([
+      flat.has(s.run),
+      s.key,
+      s.sequence,
+      s.targets.map((t) => t.frame),
+    ]);
   const originals = new Map<string, Scan | null>();
   for (const s of catalog.scans) {
     if (modes.get(s.run) !== "rgb" || !s.sequence || s.median === null)

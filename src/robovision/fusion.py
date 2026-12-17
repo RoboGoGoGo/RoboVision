@@ -197,6 +197,7 @@ def fuse(
     foreground=False,
     orient=False,
     completion=False,
+    flat_base=False,
     resolution=64,
     device="cpu",
     max_misses=None,
@@ -263,6 +264,11 @@ def fuse(
         projection = frame.k @ np.column_stack((rotation, rotation @ low + p[:3, 3]))
         views.append(View(frame.rgb, frame.mask, projection, frame.depth))
     grid, protected = _integrate(views, size, resolution, device, max_misses)
+    base_info = None
+    if flat_base:
+        from .base_plane import trim_base
+
+        grid, base_info = trim_base(grid, size, views)
     before = int(grid.sum())
     from .materials import bulk_density, record_priors
 
@@ -346,6 +352,12 @@ def fuse(
         "intrinsics": [list(f.intrinsics) for f in frames],
         "depth_views": sum(f.depth is not None for f in frames),
     }
+    if base_info is not None:
+        if base_info["applied"]:
+            base_info["trimmed_height_m"] = float(
+                base_info["trimmed_layers"] * scan.size[2] / grid.shape[2]
+            )
+        scan.fusion["flat_base"] = base_info
     record_priors(
         scan, decision, label=label, mass=mass, density=supplied_density, friction=friction
     )

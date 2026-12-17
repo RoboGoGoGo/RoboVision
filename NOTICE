@@ -57,7 +57,8 @@ RoboVision uses a camera-only implementation. No weights are redistributed.
 https://huggingface.co/depth-anything/DA3-BASE/tree/f4a6c9b3c95e41c82048423d3493a81ec3fa810e
 https://huggingface.co/depth-anything/DA3-SMALL/tree/e08cab65ca0ec38e7826075418411ab90cab4da3
 
-The object sweep evaluation (docs/uco3d.json) reports measurements derived
+The object sweep evaluations (docs/uco3d.json and docs/flat-base.json)
+and the rendered comparison in docs/base-plane.webp are derived
 from the 52-video preview of UnCommon Objects in 3D (uCO3D), Liu, Xingchen
 et al., 2025. Data released by Meta under CC BY 4.0. Changes include
 video sampling, camera interpolation, reconstruction and numerical analysis.

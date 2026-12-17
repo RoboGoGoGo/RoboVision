@@ -152,6 +152,7 @@ class ObjectScanner:
         finish=None,
         material_estimator=None,
         max_misses=None,
+        flat_base=False,
     ):
         """Fuse registered frames, with optional input masks or a reviewed foreground selection."""
         views = tuple(views)
@@ -195,6 +196,7 @@ class ObjectScanner:
             label=label,
             device=self.device,
             max_misses=max_misses,
+            flat_base=flat_base,
         )
         scan.fusion["sweep"] = {
             "inputs": len(views),
@@ -225,6 +227,11 @@ def register_cli(commands):
         "--refine",
         action="store_true",
         help="Check camera geometry with feature tracks and retry weak foreground selections",
+    )
+    parser.add_argument(
+        "--flat-base",
+        action="store_true",
+        help="Trim hidden geometry under an object known to rest on a flat horizontal base",
     )
     parser.add_argument("--pose-dir", type=Path)
     parser.add_argument("--sam-dir", type=Path)

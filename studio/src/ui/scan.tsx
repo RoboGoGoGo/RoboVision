@@ -393,6 +393,24 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
               s.surface === null ? null : percent(s.surface, 1),
             ],
             ["Mask recovery", d.recovered ? "Used image edges" : null],
+            [
+              "Flat base",
+              d.base ? (d.base.applied ? "Trimmed" : "Kept original") : null,
+            ],
+            [
+              "Base check",
+              d.base && !d.base.applied ? pretty(d.base.reason) : null,
+            ],
+            [
+              "Height removed",
+              d.base?.height != null
+                ? (1000 * d.base.height).toFixed(1) + " mm"
+                : null,
+            ],
+            [
+              "Max support loss",
+              d.base?.loss != null ? percent(d.base.loss, 2) : null,
+            ],
             ["Voxel resolution", d.resolution],
             [s.preview ? "Preview file" : "Export size", bytes(s.bytes)],
           ]}
