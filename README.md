@@ -896,7 +896,7 @@ with ra.ObservationLibrary("build/bottles") as library:
     print(bottle.data["evidence"]["scale_source"])
 
 # Load the models once and process more videos.
-scanner = rv.ObjectScanner(device="cuda")
+scanner = rv.ObjectScanner(device="cuda", refine=True)
 scan = scanner.video("my-sweep.mp4", samples=16, label="tool", mass=0.34)
 scan.save("build/tool")
 ```
@@ -904,6 +904,8 @@ scan.save("build/tool")
 - `--extent` measures the longest edge of the aligned bounding box in metres. `--baseline` measures the distance between the first two **sampled** camera centers. With neither option, the scanner estimates size from DA3 Metric Large. Use a measurement when fit, mass or placement matters.
 - `--start 30 --stop 210 --samples 16` takes 16 evenly spaced frames in the range 30 through 209. `--long-edge` defaults to 640 pixels. For photographs, pass file names in view order. CPU is the default. Models download on first use. `--pose-dir`, `--sam-dir` and `--depth-dir` accept local checkpoints.
 - [DA3 Base](#predict-cameras-from-a-short-sweep) predicts cameras. SlimSAM uses one image encoding per frame and proposes masks from several points and boxes. The scanner projects them into a coarse 3D volume, checks their agreement from each viewpoint and drops inconsistent views. It then carves a higher-resolution surface and bakes the selected images into a texture. A supplied `--label` describes the object and informs density estimates. It has no effect on segmentation or geometry.
+- Add `--refine` or use `rv.ObjectScanner(refine=True)` to check the estimated cameras. It tracks RootSIFT features on the CPU, fits camera poses, one focal length and 3D landmarks together, and retries difficult paths in three overlapping windows. It assumes a static scene, square pixels and fixed zoom. It preserves a supplied baseline. It never changes poses passed directly to `scanner.scan`.
+- Inspect `fusion.registration` in `scan.json`. The `feature_refinement` entry reports whether the fit was accepted, its reason, feature support and the median reprojection errors in input pixels when available. Weak or inconsistent tracks leave the original cameras in place. The default path skips this work. Refinement also enables foreground recovery for the built-in masker.
 - With existing pinhole poses, pass `rv.Frame` objects and `rv.Registration` to `scanner.scan(views, alignment)`. To review the selection first, call `scanner.foreground(views, alignment)`. Supply masks on every view to bypass segmentation. Supply `--up X Y Z` in first-camera coordinates when image vertical is unreliable.
 - To reconsider a weak foreground selection, use `rv.ObjectScanner(masker=rv.ObjectMasker(device="cuda", recover=True))`. Below 60% mean agreement or after a failed selection, it ranks the same proposals against visible color edges and compactness. A retry must improve mean agreement by more than three percentage points if the original succeeded. A changed selection sets `fusion.sweep.edge_recovery` in the report. The retry needs no extra neural inference.
 - Mask agreement measures internal consistency. A table or stand can be selected consistently. Silhouettes alone can fill holes and concavities, miss thin parts or warp shiny and transparent objects. The result is a rigid approximation. Hidden functions, joints and material properties require additional observations or authoring.
@@ -927,6 +929,7 @@ The final columns check shape in both directions. The **nearby cloud points** co
 ```bash
 python examples/huggingface_data.py build/hub --uco3d 52 --max-gib 6
 python examples/evaluate_uco3d.py build/hub/uco3d build/rgb --device cuda
+python examples/evaluate_uco3d.py build/hub/uco3d build/refined --mode refined --device cuda
 python examples/evaluate_uco3d.py build/hub/uco3d build/calibrated --mode calibrated --device cuda
 python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --device cuda
 ```

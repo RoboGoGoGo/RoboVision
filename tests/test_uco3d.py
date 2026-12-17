@@ -151,3 +151,23 @@ def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
     status = json.loads(progress.read_text())
     assert status["status"] == "failed" and status["current"] == "spoon"
     assert json.loads((output / "scores.json").read_text()) == report
+
+
+@pytest.mark.parametrize("mode,refined", [("rgb", True), ("refined", False)])
+def test_scoring_rejects_reusing_another_camera_mode(benchmark, monkeypatch, mode, refined):
+    from types import SimpleNamespace
+
+    sequence = SimpleNamespace(category="box")
+    registration = [{"method": "da3"}]
+    if refined:
+        registration.append({"method": "feature_refinement", "accepted": False})
+    report = {
+        "fusion": {
+            "registration": registration,
+            "sweep": {"masks": "slimsam"},
+            "object_label": "box",
+        }
+    }
+    monkeypatch.setattr(benchmark, "registered", lambda *args: (None, report, 0))
+    with pytest.raises(ValueError, match="refinement mode"):
+        benchmark.score(sequence, None, mode)

@@ -133,6 +133,7 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
             str(path),
             "--extent",
             ".24",
+            "--refine",
             "--samples",
             "8",
             "--label",
@@ -145,6 +146,8 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
     report = json.loads((output / "scan.json").read_text())
     assert max(report["size_m"]) == pytest.approx(0.24)
     assert report["fusion"]["sweep"]["video_frames"] == np.linspace(0, 19, 8).round().tolist()
+    assert report["fusion"]["registration"][-1]["method"] == "feature_refinement"
+    assert not report["fusion"]["registration"][-1]["accepted"]
     assert rv.Node.from_scan(output).label == "orb"
 
 

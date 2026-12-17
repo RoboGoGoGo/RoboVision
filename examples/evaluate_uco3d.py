@@ -149,7 +149,7 @@ class Sequence:
 
     def capture(self, scanner, mode):
         label = self.category.replace("_", " ")
-        if mode == "rgb":
+        if mode in ("rgb", "refined"):
             return scanner.video(self.path, label=label)
         rgb = _decode(self.path, self.training, self.shape)
         masks = (
@@ -264,6 +264,7 @@ def score(sequence, directory, mode):
     selection = fusion["sweep"]["masks"]
     expected = {
         "rgb": ("da3", "slimsam"),
+        "refined": ("da3", "slimsam"),
         "calibrated": ("uco3d", "slimsam"),
         "masks": ("uco3d", "supplied"),
     }
@@ -271,6 +272,11 @@ def score(sequence, directory, mode):
         "_", " "
     ):
         raise ValueError("Saved scan does not match the requested category and mode")
+    refinement = next(
+        (r for r in fusion["registration"] if r.get("method") == "feature_refinement"), None
+    )
+    if (refinement is not None) != (mode == "refined"):
+        raise ValueError("Saved scan does not match the requested refinement mode")
     targets = []
     for j, mask, k in sequence.images(masks=True):
         if mask.sum() < 32:
@@ -288,6 +294,11 @@ def score(sequence, directory, mode):
         "median_rotation_error_deg": round(angle, 4),
         "targets": targets,
         **surface_distances(points, mesh.sample(32768, seed=42)),
+        **(
+            {"refinement": refinement, "edge_recovery": fusion["sweep"].get("edge_recovery", False)}
+            if refinement is not None
+            else {}
+        ),
     }
 
 
@@ -320,7 +331,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="Downloaded uco3d directory")
     parser.add_argument("output", type=Path, help="Output directory for scans and scores")
-    parser.add_argument("--mode", choices=["rgb", "calibrated", "masks"], default="rgb")
+    parser.add_argument("--mode", choices=["rgb", "refined", "calibrated", "masks"], default="rgb")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     for name in ("pose", "sam", "depth"):
         parser.add_argument(f"--{name}-dir", type=Path)
@@ -334,7 +345,11 @@ def main():
     args = parser.parse_args()
     cv.setNumThreads(1)
     scanner = rv.ObjectScanner(
-        device=args.device, pose_dir=args.pose_dir, sam_dir=args.sam_dir, depth_dir=args.depth_dir
+        device=args.device,
+        pose_dir=args.pose_dir,
+        sam_dir=args.sam_dir,
+        depth_dir=args.depth_dir,
+        refine=args.mode == "refined",
     )
     args.output.mkdir(exist_ok=True, parents=True)
     if not args.score_only and not args.resume and any(args.output.glob("*/scan.json")):

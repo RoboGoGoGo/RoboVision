@@ -81,6 +81,7 @@ class ObjectScanner:
         *,
         device="cpu",
         pose_model="base",
+        refine=False,
         pose_dir=None,
         sam_dir=None,
         depth_dir=None,
@@ -90,6 +91,7 @@ class ObjectScanner:
     ):
         self.device = device
         self.pose_model = pose_model
+        self.refine = refine
         self.pose_dir, self.sam_dir, self.depth_dir = pose_dir, sam_dir, depth_dir
         self.motion = motion
         self.masker = masker
@@ -104,6 +106,11 @@ class ObjectScanner:
                 device=self.device, model=self.pose_model, model_dir=self.pose_dir
             )
         views, alignment = self.motion(images, baseline=baseline)
+        if self.refine:
+            from .refinement import refine_cameras
+
+            motion = self.motion if isinstance(self.motion, CameraMotion) else None
+            views, alignment = refine_cameras(views, alignment, motion=motion)
         return self.scan(views, alignment, **options)
 
     def video(self, path, *, samples=16, long_edge=640, start=0, stop=None, **options):
@@ -124,7 +131,9 @@ class ObjectScanner:
                 raise ValueError("Provide a mask on every view or leave all masks unspecified")
             return ObjectMasks(tuple(f.mask for f in views), tuple(range(len(views))), ())
         if self.masker is None:
-            self.masker = ObjectMasker(device=self.device, model_dir=self.sam_dir)
+            self.masker = ObjectMasker(
+                device=self.device, model_dir=self.sam_dir, recover=self.refine
+            )
         return self.masker(views, alignment)
 
     def scan(
@@ -212,6 +221,11 @@ def register_cli(commands):
         "--label", default="", help="Object label for the catalog and physical priors"
     )
     parser.add_argument("--pose-model", choices=("base", "small"), default="base")
+    parser.add_argument(
+        "--refine",
+        action="store_true",
+        help="Check camera geometry with feature tracks and retry weak foreground selections",
+    )
     parser.add_argument("--pose-dir", type=Path)
     parser.add_argument("--sam-dir", type=Path)
     parser.add_argument("--depth-dir", type=Path)
@@ -233,12 +247,15 @@ def register_cli(commands):
     parser.add_argument("--finish", choices=sorted(FINISHES))
 
 
-def run(inputs, output, *, device, pose_model, pose_dir, sam_dir, depth_dir, **options):
+def run(
+    inputs, output, *, device, pose_model, pose_dir, sam_dir, depth_dir, refine=False, **options
+):
     if Path(output).exists():
         raise FileExistsError("Use a new output directory")
     scanner = ObjectScanner(
         device=device,
         pose_model=pose_model,
+        refine=refine,
         pose_dir=pose_dir,
         sam_dir=sam_dir,
         depth_dir=depth_dir,
