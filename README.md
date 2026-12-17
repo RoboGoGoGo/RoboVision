@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [Grow an asset library](#enrich-an-asset-library) | `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
-| [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` | Timed RGB, instructions, object tracks and optional synchronized robot commands |
+| [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
 ### How well does it work on real images and videos?
 
@@ -352,6 +352,40 @@ print(sample["rgb"].shape, sample["state"].shape, sample["actions"].shape)
 
 Each of the 311 two-interval windows uses the first observation, instruction and robot state with the following 20 command targets. No overlay or future image enters the input. The reader refuses observation-only episodes for action training. Use `episode.steps` and `episode.read(episode.steps[0]["rgb"])` for visual learning. This is a portable source format. Policy-specific normalization, tokenization and retargeting remain downstream work.
 
+
+### Stream robot commands from Hugging Face
+
+From a checkout, install the optional reader. The [download](#public-video-data) is about 964 MB. Inspect the camera keys, then export an episode with the wrist camera.
+
+```bash
+python -m pip install -e '.[lerobot]'
+python examples/huggingface_data.py build/hub --droid
+robovision lerobot build/hub/droid_100
+robovision lerobot build/hub/droid_100 --episode 0 \
+  --camera observation.images.wrist_image_left --source robot \
+  --controller "lerobot/droid_100 action" -o build/wrist-0
+python examples/check_droid.py build/hub/droid_100
+```
+
+For multiple views, read from the compressed MP4 and Parquet files directly. This avoids expanding an entire dataset into PNGs.
+
+```python
+import robovision as rv
+
+data = rv.LeRobotSource("build/hub/droid_100")
+episode = data.episode(data.labeled_episodes[0])
+sample = next(episode.training_windows(horizon=8))
+print(sample["instruction"])  # Put the marker in the pot
+print(sample["state"].shape, sample["actions"].shape)  # (7,) (8, 7)
+for camera, image in sample["images"].items():
+    print(camera, image.shape)  # (180, 320, 3)
+```
+
+[LeRobot v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) stores many episodes in shared files. The reader checks frame indices, timestamps, camera offsets, vector widths, finite values and the task label. Each window starts at one observation and ends inside the same episode. The final observation has no successor, so its command is excluded. `sample["rgb"]` selects the first view. Use `cameras=[data.cameras[0]]` to decode one stream. For uncaptioned footage, `episode.frames()` still returns the synchronized images.
+
+The [DROID 100 audit](examples/check_droid.py) matched all 96,636 decoded camera frames to independent sequential reads and checked all 32,212 state and action rows. **46 of 100 episodes have nonempty instructions.** Those 15,898 observations yield 15,530 windows with eight actions each. The other 54 episodes require an independently verified instruction for language training. Supply one with `--instruction` or skip them. No labels are generated.
+
+The reader supports a single task per episode, flat state and action vectors, and constant-rate RGB MP4 streams with episode metadata. DROID 100 requires an AV1 decoder. This release labels both vectors `motor_0` through `motor_6` without units. Preserve the source encoding and verify its controller semantics before mapping commands to a robot. The CLI exports a single camera to a portable `rv.Episode` and records whether the instruction was supplied.
 
 ## More examples
 

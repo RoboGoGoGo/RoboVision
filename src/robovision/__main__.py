@@ -143,6 +143,16 @@ def main(argv=None):
     demo.add_argument("-o", "--output", required=True, type=Path)
     demo.add_argument("--instruction", required=True)
     demo.add_argument("--controls", type=Path, help="Frame-aligned robot or simulation command log")
+    lerobot = commands.add_parser(
+        "lerobot", help="Inspect a local LeRobot v3 dataset or export a robot episode"
+    )
+    lerobot.add_argument("directory", type=Path)
+    lerobot.add_argument("--episode", type=int)
+    lerobot.add_argument("--camera", help="Full RGB video feature key")
+    lerobot.add_argument("--source", choices=("robot", "simulation"))
+    lerobot.add_argument("--controller", help="Source controller or command encoding")
+    lerobot.add_argument("--instruction", help="Supply a verified instruction for the episode")
+    lerobot.add_argument("-o", "--output", type=Path)
     for cmd in (asset, scenario, demo):
         cmd.add_argument("--graph", type=Path, help="Attach graph evidence from the same recording")
         cmd.add_argument(
@@ -342,6 +352,11 @@ def main(argv=None):
     try:
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
+            return
+        if command == "lerobot":
+            from .lerobot import convert_lerobot
+
+            print(json.dumps(convert_lerobot(output=output, **options), indent=2))
             return
         if command == "graph":
             print(json.dumps(export_graph(output=output, **options), indent=2))

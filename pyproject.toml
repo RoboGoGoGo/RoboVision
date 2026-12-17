@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
+lerobot = ["pyarrow>=16", "opencv-python-headless>=4.10"]
 camera = ["opencv-python-headless>=4.10"]
 photogrammetry = ["pycolmap>=4.2.1,<5", "opencv-python-headless>=4.10"]
 vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]

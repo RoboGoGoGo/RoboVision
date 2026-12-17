@@ -12,6 +12,7 @@ from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
 from .graph import SceneGraph, build_graph, export_graph
 from .image import Subject, isolate
+from .lerobot import LeRobotEpisode, LeRobotSource
 from .materials import MaterialEstimator
 from .mechanism import calibrate_drive, exercise, export_mechanism, transfer
 from .metric import MetricDepth
@@ -38,6 +39,8 @@ __all__ = [
     "build_graph",
     "export_graph",
     "Episode",
+    "LeRobotSource",
+    "LeRobotEpisode",
     "export_demonstration",
     "Scenario",
     "export_assets",
