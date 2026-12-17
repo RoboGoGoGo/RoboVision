@@ -201,12 +201,25 @@ def _crop(images, rect):
         yield image[y : y + h, x : x + w]
 
 
-def export_mechanism(manifest, directory, *, validate=False, record=False, fps=None):
+def export_mechanism(
+    manifest, directory, *, validate=False, record=False, fps=None, chord_m=None, crop_xywh=None
+):
+    path = Path(manifest)
+    if path.suffix.lower() == ".json":
+        if chord_m is not None or crop_xywh is not None:
+            raise ValueError("Set calibration and crop in the manifest")
+        doc = json.loads(path.read_text())
+    else:
+        if chord_m is None:
+            raise ValueError("For a video, supply --chord-m in metres")
+        doc = {"video": path.name, "chord_m": chord_m}
+        if crop_xywh is not None:
+            doc["crop_xywh"] = crop_xywh
     with publish(directory) as root:
         if fps is not None and not record:
             raise ValueError("Use --record with --fps")
         return _export(
-            Path(manifest), root, validate, Writer(root, "mechanism") if record else None, fps
+            path, root, validate, Writer(root, "mechanism") if record else None, fps, doc
         )
 
 
@@ -224,9 +237,13 @@ def _depths(root, names, writer):
         yield depth
 
 
-def _export(path, out, validate, writer, fps):
-    doc = json.loads(path.read_text())
+def _export(path, out, validate, writer, fps, doc):
     options = {"tolerance_m": doc.get("tolerance_m", 0.003), "plane": doc.get("plane")}
+    if "chord_m" in doc:
+        chord = float(doc["chord_m"])
+        if not 0 < chord < np.inf or "plane" in doc or "depth" in doc or "template" in doc:
+            raise ValueError("Use a positive finite chord alone for automatic storage fitting")
+        options.update(chord_m=chord, tolerance_m=doc.get("tolerance_m", 0.025 * chord))
     if "depth" in doc:
         options.update(
             intrinsics=doc["intrinsics"],
@@ -246,8 +263,17 @@ def _export(path, out, validate, writer, fps):
     if writer:
         images = _keep_frames(images, writer)
     stroke = track_stroke(images, doc["roi_xywh"], **options)
+    image_fit = None
+    if "chord_m" in doc:
+        from .discovery import storage_fit
+
+        stroke, settings, image_fit = storage_fit(stroke)
+        spec = {"storage": settings}
+    else:
+        spec = doc.get("template")
+        if not isinstance(spec, dict):
+            raise ValueError("Supply a calibrated template or use chord_m")
     motion = stroke.motion
-    spec = doc["template"]
     if ("reference" in spec) == ("storage" in spec):
         raise ValueError("Select one reference or storage template")
     if "reference" in spec:
@@ -275,8 +301,13 @@ def _export(path, out, validate, writer, fps):
         "template": spec,
         "link": link,
         "alignment": alignment,
-        "scale_source": "supplied plane" if options["plane"] is not None else "aligned depth",
-        "geometry_source": "template",
+        "image_fit": image_fit,
+        "scale_source": "supplied endpoint distance"
+        if image_fit
+        else "supplied plane"
+        if options["plane"] is not None
+        else "aligned depth",
+        "geometry_source": "inferred storage template" if image_fit else "template",
         "calibration": calibration,
         "damping": drive.damping,
         "resistance": drive.resistance,
@@ -321,7 +352,7 @@ def _export(path, out, validate, writer, fps):
             },
             calibration={
                 k: doc[k]
-                for k in ("plane", "intrinsics", "world_from_camera", "crop_xywh")
+                for k in ("plane", "intrinsics", "world_from_camera", "crop_xywh", "chord_m")
                 if k in doc
             },
             fps=fps,

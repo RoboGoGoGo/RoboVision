@@ -156,7 +156,15 @@ def main(argv=None):
     mechanism = commands.add_parser(
         "mechanism", help="Track a control in video and fit a functional template"
     )
-    mechanism.add_argument("manifest", type=Path)
+    mechanism.add_argument("manifest", type=Path, help="JSON manifest or a single opening video")
+    mechanism.add_argument(
+        "--chord-m",
+        type=float,
+        help="Straight-line distance between control endpoints for a storage video",
+    )
+    mechanism.add_argument(
+        "--crop-xywh", type=int, nargs=4, help="Restrict input video to one camera view"
+    )
     mechanism.add_argument(
         "--record",
         action="store_true",

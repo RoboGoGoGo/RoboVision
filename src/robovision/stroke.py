@@ -87,12 +87,18 @@ def track_stroke(
     intrinsics=None,
     world_from_camera=None,
     tolerance_m=0.003,
+    chord_m=None,
 ):
     """Follow textured controls from rest, with a plane or aligned depth in metres."""
     cv = _cv()
-    if (depths is None) == (plane is None):
-        raise ValueError("Supply either an RGB plane calibration or aligned depth")
-    if plane is not None:
+    if sum(x is not None for x in (depths, plane, chord_m)) != 1:
+        raise ValueError(
+            "Supply exactly one plane calibration, depth sequence or endpoint distance"
+        )
+    if chord_m is not None:
+        if not 0 < chord_m < np.inf:
+            raise ValueError("Supply a positive finite endpoint distance")
+    elif plane is not None:
         project = _plane(plane["pixels"], plane["xyz_m"], tolerance_m)
     else:
         depths = iter(depths)
@@ -160,7 +166,9 @@ def track_stroke(
         if distance >= 3 and abs(distance - 14) < best:
             best = abs(distance - 14)
             sample, delta, index = g, offset, i
-        if plane is not None:
+        if chord_m is not None:
+            point = np.r_[pixel[0], -pixel[1], 0.0]
+        elif plane is not None:
             point = project(pixel)
         else:
             d = np.asarray(next(depths, None), float)
@@ -178,6 +186,11 @@ def track_stroke(
     if len(points) < 5 or not np.isfinite(best):
         raise ValueError("Need at least five frames and visible control motion")
     smooth = median_filter(np.asarray(points), size=(3, 1), mode="nearest")
+    if chord_m is not None:
+        length = np.linalg.norm(smooth[-1] - smooth[0])
+        if length < 6:
+            raise ValueError("Insufficient projected net motion for endpoint scaling")
+        smooth = (smooth - smooth[0]) * (chord_m / length)
     motion = fit_joint(smooth, tolerance=tolerance_m)
     # A pause or a repeated frame supplies no extra geometric evidence.
     distinct = 1

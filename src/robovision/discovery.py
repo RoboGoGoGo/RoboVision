@@ -85,3 +85,63 @@ def discover_control(images):
         "background_tracks": len(stationary),
         "displacement_px": np.median(delta[group], axis=0).tolist(),
     }
+
+
+def storage_fit(stroke):
+    """Map image-plane motion to a canonical storage fixture, keeping the scale prior."""
+    from dataclasses import replace
+
+    import roboassets as ra
+    from scipy.optimize import brentq
+    from scipy.spatial.transform import Rotation
+
+    motion = stroke.motion
+    joint = motion.joint
+    hinged = joint.pivot is not None
+    settings = {"drawers": int(not hinged)}
+    source = [joint.axis]
+    if hinged:
+        arm = np.subtract(joint.handle, joint.pivot)
+        radius = np.linalg.norm(arm)
+
+        def difference(width):
+            door = ra.storage(width=width).joints[0]
+            return np.linalg.norm(np.subtract(door.handle, door.pivot)) - radius
+
+        if difference(0.35) > 0 or difference(1.25) < 0:
+            raise ValueError("Observed hinge radius outside storage template range")
+        settings["width"] = brentq(difference, 0.35, 1.25)
+        source.append(arm / radius)
+    else:
+        # The storage preset opens to 72% of its depth.
+        settings["depth"] = float(np.clip(joint.travel / 0.72, 0.32, 1.0))
+    canonical = ra.storage(**settings).joints[0]
+    target = [canonical.axis]
+    if hinged:
+        target.append(np.subtract(canonical.handle, canonical.pivot) / radius)
+    rotation, _ = Rotation.align_vectors(np.asarray(target), np.asarray(source))
+    shift = canonical.handle - rotation.apply(joint.handle)
+    # Keep the actual fitted axis and pivot after the rigid coordinate change.
+    aligned = replace(
+        joint,
+        axis=tuple(rotation.apply(joint.axis)),
+        handle=canonical.handle,
+        pivot=tuple(rotation.apply(joint.pivot) + shift) if hinged else None,
+    )
+    transformed = replace(
+        stroke, points=rotation.apply(stroke.points) + shift, motion=replace(motion, joint=aligned)
+    )
+    return (
+        transformed,
+        settings,
+        {
+            "projection": "scaled image plane, X right and Y up, origin at first control",
+            "rotation": rotation.as_matrix().tolist(),
+            "translation_m": shift.tolist(),
+            "assumptions": "Fixed camera and approximately frontoparallel motion. Canonical storage placement and unmeasured case dimensions.",
+            "case_dimensions_m": {
+                **{"width": 0.60, "depth": 0.58, "height": 0.90},
+                **{k: v for k, v in settings.items() if k != "drawers"},
+            },
+        },
+    )

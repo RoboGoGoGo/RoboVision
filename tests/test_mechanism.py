@@ -141,3 +141,39 @@ def test_mechanism_command(tmp_path):
     rv.export_demonstration(depth_take, tmp_path / "dataset", instruction="Pull the drawer")
     episode = rv.Episode(tmp_path / "dataset")
     np.testing.assert_array_equal(episode.read(episode.steps[-1]["depth_m"]), np.ones((180, 220)))
+
+
+@pytest.mark.parametrize("hinge", [False, True])
+def test_storage_from_video_without_manifest(tmp_path, hinge):
+    cv = pytest.importorskip("cv2")
+    rng = np.random.default_rng(13)
+    path = tmp_path / "opening.avi"
+    writer = cv.VideoWriter(str(path), cv.VideoWriter_fourcc(*"MJPG"), 20, (360, 280))
+    if not writer.isOpened():
+        pytest.skip("No MJPG")
+    background = rng.integers(30, 96, (280, 360, 3), np.uint8)
+    tile = rng.integers(50, 255, (34, 34, 3), np.uint8)
+    for t in np.linspace(0, 1, 36):
+        rgb = background.copy()
+        x, y = (110 + 140 * np.cos(t), 65 + 140 * np.sin(t)) if hinge else (105 + 110 * t, 110)
+        x, y = round(x), round(y)
+        rgb[y - 17 : y + 17, x - 17 : x + 17] = tile
+        writer.write(rgb)
+    writer.release()
+    distance = 2 * 0.45 * np.sin(0.5) if hinge else 0.26
+    out = tmp_path / "fit"
+    main(["mechanism", str(path), "--chord-m", str(distance), "--record", "-o", str(out)])
+    report = json.loads((out / "motion.json").read_bytes())
+    assert report["discovery"]["coherent_tracks"] >= 3
+    assert report["geometry_source"] == "inferred storage template"
+    assert report["scale_source"] == "supplied endpoint distance"
+    model = ra.ggg.loads((out / "mechanism.ggg").read_bytes())
+    joint = model.joints[0]
+    assert (joint.pivot is not None) == hinge
+    assert joint.travel == pytest.approx(1 if hinge else 0.26, abs=0.04 if hinge else 0.003)
+    graph = rv.build_graph(out)
+    assert [e["event"] for e in graph.data["events"]] == ["open"]
+    assert graph.at(35)["observations"]["fixture"]["unit"] == ("rad" if hinge else "m")
+    with pytest.raises(ValueError, match="chord"):
+        rv.export_mechanism(path, tmp_path / "bad", chord_m=-1)
+    assert not (tmp_path / "bad").exists()
