@@ -237,7 +237,7 @@ def _depths(root, names, writer):
         yield depth
 
 
-def _export(path, out, validate, writer, fps, doc):
+def _measure_stroke(path, doc, writer=None):
     options = {"tolerance_m": doc.get("tolerance_m", 0.003), "plane": doc.get("plane")}
     if "chord_m" in doc:
         chord = float(doc["chord_m"])
@@ -263,6 +263,11 @@ def _export(path, out, validate, writer, fps, doc):
     if writer:
         images = _keep_frames(images, writer)
     stroke = track_stroke(images, doc["roi_xywh"], **options)
+    return stroke, options, discovery
+
+
+def _export(path, out, validate, writer, fps, doc):
+    stroke, options, discovery = _measure_stroke(path, doc, writer)
     image_fit = None
     if "chord_m" in doc:
         from .discovery import storage_fit

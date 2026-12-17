@@ -187,3 +187,63 @@ def test_no_silent_replacement():
         spec["reference"] = name
         with pytest.raises(ValueError, match="reference|Reference"):
             rv.functionalize(scene, plan)
+
+
+def test_video_to_plan(case, tmp_path):
+    cv = pytest.importorskip("cv2")
+    scene, _ = case
+    take = tmp_path / "take"
+    scene.save(take)
+    w = Writer(take, "photo")
+    w.frame(0, np.zeros((400, 400, 3), np.uint8))
+    w.finish(entities=entities_for(scene, []))
+    video = tmp_path / "clip.avi"
+    writer = cv.VideoWriter(str(video), cv.VideoWriter_fourcc(*"MJPG"), 15, (220, 180))
+    if not writer.isOpened():
+        pytest.skip("Need MJPEG support")
+    tile = np.random.default_rng(22).integers(80, 255, (60, 60, 3), dtype=np.uint8)
+    for i in range(16):
+        frame = np.zeros((180, 220, 3), np.uint8)
+        frame[20 + i * 4 : 80 + i * 4, 80:140] = tile
+        writer.write(frame)
+    writer.release()
+    doc = {
+        "video": video.name,
+        "roi_xywh": [98, 38, 24, 24],
+        "plane": {
+            "pixels": [[110, 50], [210, 50], [110, 150]],
+            "xyz_m": [[0, -0.07, 0.3], [0.2, -0.07, 0.3], [0, -0.27, 0.3]],
+        },
+    }
+    stroke = tmp_path / "clip.json"
+    stroke.write_text(json.dumps(doc))
+    path = tmp_path / "plan.json"
+    main(
+        [
+            "parts",
+            str(take),
+            "--select",
+            "case",
+            "--stroke",
+            str(stroke),
+            "--link",
+            "upper",
+            "--bounds-m",
+            "-.2",
+            "-.075",
+            ".2",
+            ".2",
+            ".045",
+            ".4",
+            "--mass-kg",
+            ".6",
+            "-o",
+            str(path),
+        ]
+    )
+    assert video.name not in path.read_text()
+    out = tmp_path / "result.ggg"
+    main(["asset", str(take), "--parts", str(path), "-o", str(out)])
+    (joint,) = ra.ggg.loads(out.read_bytes()).joints
+    assert joint.travel == pytest.approx(0.12, abs=0.002)
+    assert joint.name == "upper"

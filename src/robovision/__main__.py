@@ -18,6 +18,7 @@ from .image import isolate
 from .mechanism import export_mechanism
 from .monocular import depth_model, estimate_depth
 from .motion import export_motion
+from .parts import prepare_parts
 from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
 from .retrack import retrack
@@ -150,6 +151,28 @@ def main(argv=None):
         exporter.add_argument(
             "--parts", type=Path, help="Reviewed functional part regions and motion"
         )
+    parts = commands.add_parser(
+        "parts", help="Prepare a checked parts plan from a scan or recording"
+    )
+    parts.add_argument("source", type=Path)
+    parts.add_argument("--select", help="Object name in a recording")
+    parts.add_argument("--reference", help="Reviewed articulated RoboAssets model")
+    parts.add_argument("--quarter-turns", type=int, choices=range(4), default=0)
+    parts.add_argument(
+        "--stroke", type=Path, help="Video calibration JSON in the source object's frame"
+    )
+    parts.add_argument("--link", help="Joint name for the observed stroke")
+    parts.add_argument("--mass-kg", type=float, help="Moving mass for a cut region")
+    parts.add_argument("--bounds-m", type=float, nargs=6, help="Lower then upper XYZ in metres")
+    parts.add_argument(
+        "--void-m",
+        type=float,
+        nargs=6,
+        action="append",
+        default=[],
+        help="Remove a cavity before cutting. Repeat as needed",
+    )
+    parts.add_argument("-o", "--output", type=Path, required=True)
     demo = commands.add_parser(
         "demonstration", help="Export a timed visual episode, optionally paired with robot commands"
     )
@@ -366,6 +389,9 @@ def main(argv=None):
     try:
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
+            return
+        if command == "parts":
+            print(json.dumps(prepare_parts(output=output, **options), indent=2))
             return
         if command == "object":
             print(json.dumps(sweep.run(output=output, **options), indent=2))

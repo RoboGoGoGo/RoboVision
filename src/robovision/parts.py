@@ -7,10 +7,11 @@ from pathlib import Path
 import numpy as np
 import roboassets as ra
 
-from .mechanism import transfer
+from .mechanism import _measure_stroke, transfer
 from .motion import fit_joint
 from .proposals import describe_controls
-from .recording import _digest, encode
+from .recording import Recording, _digest, encode
+from .scene import Node
 
 
 def _fields(doc, required, optional=()):
@@ -275,3 +276,79 @@ def bind_parts(nodes, plan):
 def functionalize(scene, plan):
     """Return an independent scene with the reviewed mechanisms attached."""
     return replace(scene, nodes=bind_parts(scene.nodes, plan))
+
+
+def prepare_parts(
+    source,
+    output,
+    *,
+    select=None,
+    reference=None,
+    quarter_turns=0,
+    stroke=None,
+    link=None,
+    mass_kg=None,
+    bounds_m=None,
+    void_m=(),
+):
+    """Track a calibrated video into a portable, reviewable plan without storing pixels."""
+    root = Path(source)
+    if (root / "scan.json").is_file() and not (root / "recording.json").exists():
+        nodes = [Node.from_scan(root)]
+    else:
+        nodes = Recording.load(root).nodes()
+    chosen = [n for n in nodes if select is None or n.name == select]
+    if len(chosen) != 1:
+        raise ValueError("Choose one reconstructed object with --select")
+    node = chosen[0]
+    spec = {"asset_sha256": _digest(node.record)}
+    if (stroke is None) != (link is None):
+        raise ValueError("Use --stroke and --link together")
+    if reference is None:
+        if stroke is None or bounds_m is None or mass_kg is None or quarter_turns:
+            raise ValueError(
+                "A cut needs --stroke, --link, --bounds-m and --mass-kg in the scan frame"
+            )
+        spec["voids_m"] = np.asarray(void_m).reshape(-1, 2, 3).tolist()
+    else:
+        if bounds_m is not None or mass_kg is not None or void_m:
+            raise ValueError("Reference models supply their own regions and masses")
+        spec.update(reference=reference, quarter_turns=quarter_turns)
+    result = {"object": node.name}
+    if stroke is not None:
+        path = Path(stroke)
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+        if not isinstance(doc, dict) or ("plane" in doc) == ("depth" in doc) or "chord_m" in doc:
+            raise ValueError("Supply a plane or depth calibration in scan coordinates")
+        measured, options, discovery = _measure_stroke(path, doc)
+        data = {"trace_m": measured.points.tolist(), "tolerance_m": options["tolerance_m"]}
+        if reference is not None:
+            spec["strokes"] = {link: data}
+        else:
+            spec["joints"] = {
+                link: {
+                    **data,
+                    "bounds_m": np.asarray(bounds_m).reshape(2, 3).tolist(),
+                    "mass_kg": mass_kg,
+                }
+            }
+        result.update(
+            roi_xywh=doc["roi_xywh"],
+            discovery=discovery,
+            distinct_poses=measured.distinct,
+            surviving_tracks=measured.tracks,
+        )
+    plan = {"schema": "robovision/parts/1", "objects": {node.name: spec}}
+    (bound,) = bind_parts([node], plan)
+    report = bound.evidence["functional"]
+    result.update(
+        joints=report["controls"]["joints"],
+        motion=report["motion"],
+        behavior=report["controls"]["behavior"],
+    )
+    payload = json.dumps(plan, indent=2, allow_nan=False) + "\n"
+    path = Path(output)
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with path.open("x") as stream:
+        stream.write(payload)
+    return result
