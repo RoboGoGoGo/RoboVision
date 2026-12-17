@@ -2,7 +2,11 @@
 
 **Build editable 3D scenes and simulation assets from images.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**New in 0.6** · [Recover textured meshes for unknown objects](#textured-meshes-for-unknown-objects) from a single view. [Find objects by name](#find-objects-by-name), [compare detectors](#which-detector-should-i-use) or [calibrate scale with sparse depth readings](#improve-scale-with-sparse-measurements).
+**New in 0.7** · [Fuse overlapping photographs](#fuse-photographs-of-one-object) or [pick keyframes from a video](#start-with-a-video). RoboVision estimates camera poses and exports a textured GLB and a GGG collision model. [Try the included example](#rebuild-the-carton-on-cpu) or see [results on real objects](#real-multi-view-results).
+
+![Three masked views of a milk carton and a new view of its reconstructed textured mesh](docs/multiview.png)
+
+The [carton example](examples/carton.py) uses seven synthetic RGB-D views, supplied masks, camera intrinsics and an up direction. Three inputs are shown with the background removed. The right panel shows the reloaded mesh. RoboVision recovered a height of 223 mm for a 222 mm carton. The unseen back extends too far, giving a depth of 96 mm against 73 mm. The collision model passed a 100-step gravity check.
 
 ![A single calibrated input of a bridge, recovered lettering and arch from another angle, and the coarser contact blocks](docs/single-view.png)
 
@@ -18,6 +22,8 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 | What you have | Command | What you get |
 | --- | --- | --- |
+| Overlapping masked photos | `fuse` | Estimated camera poses, textured GLB and GGG contact geometry |
+| Video of a stationary object and a first-frame mask | `keyframes` | Selected views, tracked masks and a manifest for `fuse` |
 | Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
 | A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
 | Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
@@ -43,6 +49,17 @@ robovision rank examples/images/fan.png --limit 3
 robovision fit examples/images/fan.png --reference cooling_fan --height 0.40 -o fan.ggg
 robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.004 -o vase.ggg
 ```
+
+### Rebuild the carton on CPU
+
+```bash
+python -m pip install '.[camera,mesh]'
+robovision fuse examples/images/carton/views.json -o carton-scan
+```
+
+Open `carton-scan/model.glb` in a glTF viewer. The same folder contains `model.ggg` for simulation and `scan.json` with the camera poses, size and estimated physical properties. To try color alone, run `robovision fuse examples/images/carton/rgb.json -o carton-rgb`. That manifest supplies the distance between the first two cameras for scale.
+
+To render the source views and repeat the gravity check, install `.[camera,mesh,render,physics]` and run `python examples/carton.py build/carton-demo`.
 
 ### Rebuild the pictured arch without model downloads
 
@@ -487,13 +504,13 @@ The [fusion benchmark](examples/evaluate_fusion.py) uses the same 53 YCB-V targe
 | Inputs | One view from v0.6 | Multi-view geometry | With learned completion |
 | --- | ---: | ---: | ---: |
 | RGB with measured first-pair baseline for multi-view scale | 0.271 | **0.577** | 0.569 |
-| RGB-D | 0.819 | 0.765 | **0.867** |
+| RGB-D | 0.819 | **0.874** | **0.874** |
 
-Use `--complete` selectively. It improved 43 of 53 RGB-D fits, with two automatic fallbacks to the geometric result when too little volume remained. For RGB alone it reduced median accuracy slightly, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
+Use `--complete` selectively. It improved 23 of 53 RGB-D fits and 29 of 53 RGB fits. The median barely changed for RGB-D and fell slightly for RGB, so the prior stays off by default. In the absence of near-surface depth evidence it retains at least two thirds of the initial occupied voxels before connected-component filtering. Inspect `fusion.completion` in `scan.json` for the applied mode.
 
 These are development measurements. We used the results to improve camera fitting and training. Each trial uses 8–10 visible masks of the same instance, calibrated intrinsics and an up direction. Annotated camera positions select input viewpoints and give the RGB run one baseline length. Registration itself estimates relative poses from the images and available depth. All evaluation frames are excluded from the inputs for that sequence. The score includes placement error and compares each object rendered alone to its full annotated silhouette. It does not measure autonomous detection or motion tracking.
 
-On the local RTX A6000 run, median per-object fusion with completion took 34 ms for RGB-D after registration. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
+On the local RTX A6000 run, median per-object fusion with completion took 38 ms for RGB-D after registration. Camera registration took a median of 424 ms across RGB-D trials. This excludes disk access, rendering and texture export. Register once and reuse the poses across objects. Install `.[camera,mesh,render,ml]` and use the [BOP test archive](#real-image-checks) to reproduce the comparison.
 
 ```bash
 python examples/evaluate_fusion.py build/real build/fusion-results --device cuda

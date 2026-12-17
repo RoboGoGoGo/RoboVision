@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -86,3 +87,24 @@ def test_learned_hull_completion():
     assert result.mesh.is_watertight
     assert result.fusion["completion"] == "synthetic_v1"
     assert result.fusion["prior_removed_voxels"] > 0
+
+
+@pytest.mark.parametrize("manifest,source", [("views.json", "depth"), ("rgb.json", "baseline")])
+def test_carton_cli(tmp_path, manifest, source):
+    pytest.importorskip("cv2")
+    from robovision.__main__ import main
+
+    path = Path(__file__).parents[1] / "examples" / "images" / "carton" / manifest
+    output = tmp_path / "scan"
+    main(["fuse", str(path), "-o", str(output)])
+    report = json.loads((output / "scan.json").read_text())
+    assert report["fusion"]["scale_source"] == source
+    assert report["views"] == 7
+    assert (output / "model.glb").read_bytes().startswith(b"glTF")
+    assert (output / "model.ggg").stat().st_size > 0
+    if source == "depth":
+        # Counting the floor as an occluder used to produce a wide slab under the carton.
+        assert report["projected_area_fraction"] > 0.30
+        width, _, height = report["size_m"]
+        assert width == pytest.approx(0.072, abs=0.014)
+        assert height == pytest.approx(0.222, abs=0.02)

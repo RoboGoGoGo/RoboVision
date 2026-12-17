@@ -1,0 +1,53 @@
+{
+  "intrinsics": [
+    740.0,
+    740.0,
+    239.5,
+    239.5
+  ],
+  "up": [
+    0,
+    -0.44,
+    -0.13
+  ],
+  "depth_scale": 0.001,
+  "resolution": 96,
+  "max_misses": 0,
+  "views": [
+    {
+      "image": "0.png",
+      "mask": "0-mask.png",
+      "depth": "0-depth.png"
+    },
+    {
+      "image": "1.png",
+      "mask": "1-mask.png",
+      "depth": "1-depth.png"
+    },
+    {
+      "image": "2.png",
+      "mask": "2-mask.png",
+      "depth": "2-depth.png"
+    },
+    {
+      "image": "3.png",
+      "mask": "3-mask.png",
+      "depth": "3-depth.png"
+    },
+    {
+      "image": "4.png",
+      "mask": "4-mask.png",
+      "depth": "4-depth.png"
+    },
+    {
+      "image": "5.png",
+      "mask": "5-mask.png",
+      "depth": "5-depth.png"
+    },
+    {
+      "image": "6.png",
+      "mask": "6-mask.png",
+      "depth": "6-depth.png"
+    }
+  ]
+}

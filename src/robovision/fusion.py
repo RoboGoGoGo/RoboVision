@@ -36,7 +36,11 @@ def _volume(frames, poses, basis):
         span = hi - lo
         if span.max() < 1e-5:
             raise ValueError("Insufficient spatial extent for fusion")
-        pad = span.max() * 0.12
+        # A support plane can hide voxels below the base in every view. Keep
+        # vertical margins close to the observed height while leaving room at the back.
+        pad = span.max() * np.array([0.06, 0.12, 0.018])
+        if span[2] < 0.1 * span.max():
+            pad[2] = span.max() * 0.12
         # Leave room behind the closest observed face for unobserved material.
         return lo - pad, span + 2 * pad
     a = np.array([np.eye(3) - np.outer(d, d) for _, d, _ in lines])
@@ -77,7 +81,12 @@ def _integrate(views, size, resolution, device, misses):
     for view in views:
         p = array(view.matrix(size).astype(np.float32))
         depth = None if view.depth is None else array(view.depth.astype(np.float32))
-        prepared.append((p, array(view.mask), depth))
+        front = 0.0
+        if depth is not None:
+            measured = view.depth[view.mask & np.isfinite(view.depth) & (view.depth > 0)]
+            if len(measured):
+                front = float(np.percentile(measured, 15))
+        prepared.append((p, array(view.mask), depth, front))
     count = int(np.prod(shape))
     flat = np.empty(count, bool)
     protected = np.empty(count, bool)
@@ -95,7 +104,7 @@ def _integrate(views, size, resolution, device, misses):
         free = idx * 0
         total = points[:, 0] * 0
         weight = idx * 0
-        for p, mask, depth in prepared:
+        for p, mask, depth, front in prepared:
             q = points @ p[:, :3].T + p[:, 3]
             h, w = mask.shape
             z = q[:, 2]
@@ -110,7 +119,7 @@ def _integrate(views, size, resolution, device, misses):
                 d = depth[v, u]
                 good = (d > 0) & xp.isfinite(d) & valid
                 delta = (z - d) / trunc
-                hidden += good & ~hit & (delta > 1)
+                hidden += good & ~hit & (delta > 1) & (d < front)
                 free += good & hit & (delta < -1)
                 near = good & hit & (abs(delta) <= 1)
                 weight += near
