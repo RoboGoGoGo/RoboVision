@@ -72,6 +72,8 @@ def main(argv=None):
         help="Estimate RGB scale from first-frame indoor depth",
     )
     fusion.add_argument("--depth-dir", type=Path, help="Local model for estimating RGB scale")
+    fusion.add_argument("--materials", action="store_true")
+    fusion.add_argument("--clip-dir", type=Path)
     fusion.add_argument("--no-texture", action="store_true")
     priors = fusion.add_mutually_exclusive_group()
     priors.add_argument(
@@ -230,6 +232,8 @@ def main(argv=None):
                 options["manifest"],
                 device=options["device"],
                 completion=options["complete"],
+                materials=options["materials"],
+                clip_dir=options["clip_dir"],
                 estimate_scale=options["estimate_scale"],
                 depth_dir=options["depth_dir"],
             )

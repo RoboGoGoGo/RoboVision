@@ -82,7 +82,7 @@ class Prediction:
 class Recognizer:
     """Rank reference names and competing free-text labels by CLIP cosine similarity."""
 
-    def __init__(self, *, device="cpu", model_dir=None, extra_labels=()):
+    def __init__(self, *, device="cpu", model_dir=None, extra_labels=(), vocabulary=None):
         try:
             import torch
             from transformers import CLIPModel, CLIPProcessor
@@ -94,6 +94,9 @@ class Recognizer:
         self.model = CLIPModel.from_pretrained(name, **args).eval().to(device)
         self.labels = tuple(dict.fromkeys([*sorted(ra.REFERENCES), *OTHER, *extra_labels]))
         prompts = ("a photo of a {}.", "a close-up photo of the {} on a table.")
+        if vocabulary is not None:
+            self.labels = tuple(vocabulary)
+            prompts = ("a photo of an object made of {}.", "a close-up of a {} surface.")
         names = [DESCRIPTIONS.get(label, label.replace("_", " ")) for label in self.labels]
         with torch.inference_mode():
             features = []

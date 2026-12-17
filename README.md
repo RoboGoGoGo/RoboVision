@@ -658,7 +658,7 @@ The implementation intersects silhouettes, removes space in front of valid depth
 
 The GLB embeds a UV texture atlas from masked foreground pixels. Each triangle picks a facing camera using approximate visibility and optional depth checks. The label, stripes, vents and screw heads in the example are source pixels. They do not create mechanical parts. Surfaces with no selected view receive the first image's median foreground color. `scan.json` reports the area fraction assigned a source image. Input lighting, mask errors and seams can remain visible. Check the masks before sharing. Use `--no-texture` to omit the atlas.
 
-The `finish` option selects a roughness and metallic preset (`matte`, `polymer`, `ceramic`, `steel` or `rubber`). These values are assumptions. A color photograph alone cannot measure reflectance or friction. GGG keeps the color and finish on the proxy. To attach the higher-detail skin in a simulation, install the render and mesh extras and use both files together.
+The `finish` option selects a roughness and metallic preset (`matte`, `polymer`, `ceramic`, `steel`, `rubber`, `wood`, `glass`, `fabric` or `paperboard`). These values are assumptions. A color photograph alone cannot measure reflectance or friction. GGG keeps the color and finish on the proxy. To attach the higher-detail skin in a simulation, install the render and mesh extras and use both files together.
 
 ```python
 from dataclasses import replace
@@ -670,9 +670,23 @@ placed = ra.Place("bridge", asset)
 scene = ra.Visuals([placed], skins={"bridge": replace(visual, asset=asset)}).scene
 ```
 
+### Estimate an object material
+
+Install `.[camera,mesh,vision]` and add `--materials` to `fuse`, `video` or `scene --mesh`. The estimator runs CLIP on up to six masked views at once. Use `--clip-dir` for local weights. On a single photograph it applies to recovered meshes, leaving existing catalog materials unchanged. Use `rv.MaterialEstimator` to reuse the model in Python.
+
+```bash
+robovision fuse examples/images/carton/views.json --materials -o material-scan
+```
+
+The [material estimator](src/robovision/materials.py) compares eight broad material prompts. It falls back to matte if the top mean cosine is below 0.18, the lead is below 0.005 or fewer than half the views agree. On the rendered carton, cardboard ranked first but the lead was just 0.0028, so the estimator kept matte. Metal maps to a steel preset. Glass stays opaque and textiles stay rigid.
+
+For `fuse`, supply `label` in the manifest to distinguish common hollow containers and appliances from solid objects. Video and single-view mesh recognition use detected labels. These simulation presets account for approximate empty volume. Contents are unknown. An explicit `finish`, `mass_kg`, `density_kg_m3` or `friction` overrides the corresponding inference.
+
+Inspect `fusion.appearance` for scores and `physics` for the local center of mass of the uniform-density contact blocks and the visual mesh centroid. GGG stores mass, density and friction readings. The uncertainty values are sensitivity assumptions, including 75% for inferred bulk density and 0.2 for dry friction. They are not calibrated confidence intervals. Restitution is an advisory estimate in the scan report. The current GGG adapter does not pass it to the solver.
+
 ### Simulation assumptions and proposed controls
 
-Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied volume by `density_kg_m3` or a material prior. The [simulation priors](src/robovision/proposals.py) cover polymer, ceramic, steel and rubber. Specify `friction` to override the generic contact estimate. A visual hull can fill cavities, and using solid density for a hollow appliance can greatly overestimate mass. The GGG collider and `scan.json` retain the input source for each assumption. Values are classified as estimates until independently verified.
+Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied volume by `density_kg_m3` or a material prior. The [simulation priors](src/robovision/proposals.py) include solid and effective density presets. Specify `friction` to override the generic contact estimate. A visual hull can fill cavities, and using solid density for a hollow appliance can greatly overestimate mass. The GGG collider and `scan.json` retain the input source for each assumption. Values are classified as estimates until independently verified.
 
 `segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
 

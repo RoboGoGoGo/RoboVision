@@ -114,6 +114,8 @@ class Scan:
     fusion: dict | None = None
 
     def _encode(self, texture):
+        from .materials import properties
+
         mesh, coverage = bake(self) if texture else (self.mesh.copy(), 0.0)
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
@@ -122,6 +124,7 @@ class Scan:
             "schema": "robovision/scan/1",
             "projected_area_fraction": coverage,
             "finish_preset": self.finish,
+            "physics": properties(self),
             "base_color_srgb": self.asset.parts[0].finish.rgb,
             "origin_m": self.origin.tolist(),
             "size_m": np.ptp(self.asset.bounds, axis=0).tolist(),

@@ -7,6 +7,7 @@ from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
 from .fusion import fuse
 from .image import Subject, isolate
+from .materials import MaterialEstimator
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
@@ -42,6 +43,7 @@ __all__ = [
     "Camera",
     "calibrate",
     "estimate_intrinsics",
+    "MaterialEstimator",
     "IndoorDepth",
     "propose",
     "Prediction",

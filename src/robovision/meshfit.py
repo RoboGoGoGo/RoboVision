@@ -24,7 +24,7 @@ def _projection(camera, rotation, origin):
     return k @ extrinsic
 
 
-def _recover(node, mask, rgb, depth, camera, resolution):
+def _recover(node, mask, rgb, depth, camera, resolution, material_estimator=None):
     place = node.place
     rotation = place.root[:3, :3]
     size = np.ptp(place.asset.bounds, axis=0)
@@ -42,9 +42,21 @@ def _recover(node, mask, rgb, depth, camera, resolution):
         raise SurfaceError("Volume crosses the camera plane")
     view = View(rgb, mask, projection, depth)
     voxel = size.max() / resolution
+    from .materials import bulk_density, record_priors
+
+    decision = material_estimator([view]) if material_estimator is not None else None
+    finish = decision["finish"] if decision else "matte"
     scan = reconstruct(
-        [view], size=size, resolution=resolution, density=300, depth_tolerance=min(2 * pixel, voxel)
+        [view],
+        size=size,
+        resolution=resolution,
+        density=bulk_density(finish, node.label) if decision else 300,
+        finish=finish,
+        depth_tolerance=min(2 * pixel, voxel),
     )
+    if decision:
+        scan.fusion = {}
+        record_priors(scan, decision, label=node.label, mass=None, density=None, friction=None)
     bottom = origin + rotation @ scan.origin
     # Check alignment before snapping the bottom to a support. A small isolated
     # component can be watertight while accounting for very little of the input.
@@ -69,10 +81,12 @@ def _recover(node, mask, rgb, depth, camera, resolution):
     return replace(result, role=node.role, evidence=evidence)
 
 
-def fit_surface(node, mask, rgb, depth, camera, resolution):
+def fit_surface(node, mask, rgb, depth, camera, resolution, material_estimator=None):
     """Retain the original box with a recorded reason when reconstruction is inconclusive."""
     try:
-        return _recover(node, np.asarray(mask, bool), rgb, depth, camera, resolution)
+        return _recover(
+            node, np.asarray(mask, bool), rgb, depth, camera, resolution, material_estimator
+        )
     except SurfaceError as error:
         return replace(
             node,

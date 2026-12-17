@@ -8,6 +8,7 @@ import numpy as np
 from .capture import capture
 from .depth import DepthFrame
 from .image import _read
+from .materials import MaterialEstimator
 from .monocular import IndoorDepth
 from .recognition import Recognizer
 from .segment import Instance, Segmenter
@@ -34,6 +35,7 @@ def register(commands):
     cmd.add_argument("--output", "-o", type=Path, required=True)
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
     detector_options(cmd)
+    cmd.add_argument("--materials", action="store_true")
     cmd.add_argument("--depth", type=Path, help="Aligned sensor depth .npy or 16-bit PNG")
     cmd.add_argument("--depth-scale", type=float, help="Metres per sensor unit")
     cmd.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
@@ -113,6 +115,7 @@ def run(
     plane_mask,
     clip,
     clip_dir,
+    materials=False,
     depth_dir,
     device,
     steps,
@@ -120,6 +123,8 @@ def run(
     joint,
     **options,
 ):
+    if materials and not options.get("mesh"):
+        raise ValueError("Use --materials with --mesh")
     if options.get("resolution") is None:
         options.pop("resolution", None)
     elif not options.get("mesh"):
@@ -161,7 +166,12 @@ def run(
         depth=depth,
         plane_mask=plane_mask,
         predictor=IndoorDepth(device=device, model_dir=depth_dir) if depth is None else None,
-        recognizer=Recognizer(device=device, model_dir=clip_dir) if clip or clip_dir else None,
+        recognizer=Recognizer(device=device, model_dir=clip_dir)
+        if clip or (clip_dir and not materials)
+        else None,
+        material_estimator=MaterialEstimator(device=device, model_dir=clip_dir)
+        if materials
+        else None,
         device=device,
         **options,
     )

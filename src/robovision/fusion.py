@@ -149,7 +149,9 @@ def fuse(
     mass=None,
     density=None,
     friction=None,
-    finish="matte",
+    finish=None,
+    material_estimator=None,
+    label="",
 ):
     """Fuse one static object from aligned masks. Poses can be shared across objects."""
     frames = tuple(frames)
@@ -194,6 +196,22 @@ def fuse(
         views.append(View(frame.rgb, frame.mask, projection, frame.depth))
     grid, protected = _integrate(views, size, resolution, device, max_misses)
     before = int(grid.sum())
+    from .materials import bulk_density, record_priors
+
+    if not isinstance(label, str):
+        raise ValueError("Use a string object label")
+    supplied_density = density
+    if finish is None and material_estimator is not None:
+        decision = material_estimator(frames)
+        finish = decision["finish"]
+    else:
+        decision = {
+            "method": "default" if finish is None else "manual",
+            "finish": "matte" if finish is None else finish,
+        }
+        finish = decision["finish"]
+    if density is None and (material_estimator is not None or label):
+        density = bulk_density(finish, label)
     if mass is None and density is None and finish == "matte":
         density = 300.0
     surface_args = (tuple(views), size, resolution, mass, density, friction, finish)
@@ -230,10 +248,22 @@ def fuse(
         "intrinsics": [list(f.intrinsics) for f in frames],
         "depth_views": sum(f.depth is not None for f in frames),
     }
+    record_priors(
+        scan, decision, label=label, mass=mass, density=supplied_density, friction=friction
+    )
     return scan
 
 
-def fuse_manifest(path, *, device="cpu", completion=False, estimate_scale=False, depth_dir=None):
+def fuse_manifest(
+    path,
+    *,
+    device="cpu",
+    completion=False,
+    estimate_scale=False,
+    depth_dir=None,
+    materials=False,
+    clip_dir=None,
+):
     """Read one masked object from a relative-path view list without camera extrinsics."""
     import json
     from pathlib import Path
@@ -267,6 +297,11 @@ def fuse_manifest(path, *, device="cpu", completion=False, estimate_scale=False,
         ):
             raise ValueError("Estimate scale from two or more RGB frames without depth or baseline")
         scale_depth = IndoorDepth(device=device, model_dir=depth_dir)(frames[0].rgb)
+    from .materials import MaterialEstimator
+
+    estimator = None
+    if (materials or clip_dir) and doc.get("finish") is None:
+        estimator = MaterialEstimator(device=device, model_dir=clip_dir)
     return fuse(
         frames,
         scale_depth=scale_depth,
@@ -280,5 +315,7 @@ def fuse_manifest(path, *, device="cpu", completion=False, estimate_scale=False,
         mass=doc.get("mass_kg"),
         density=doc.get("density_kg_m3"),
         friction=doc.get("friction"),
-        finish=doc.get("finish", "matte"),
+        finish=doc.get("finish"),
+        label=doc.get("label", ""),
+        material_estimator=estimator,
     )

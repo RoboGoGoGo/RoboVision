@@ -260,11 +260,14 @@ def capture(
     anchors=None,
     tabletop=False,
     mesh=False,
+    material_estimator=None,
     resolution=48,
     device="cpu",
     snap=0.03,
 ):
     """Build an editable object graph. Pass sensor depth in metres or infer indoor depth."""
+    if material_estimator is not None and not mesh:
+        raise ValueError("Enable mesh reconstruction to estimate material")
     if mesh:
         from .meshfit import check_mesh, fit_surface
 
@@ -346,7 +349,9 @@ def capture(
                 raise ValueError("reference_surface")
             node = _build_node(name, item, rgb, depth, camera, supports, recognizer, snap)
             if mesh and node.evidence["geometry"] == "box_proxy":
-                node = fit_surface(node, item.mask, rgb, depth, camera, resolution)
+                node = fit_surface(
+                    node, item.mask, rgb, depth, camera, resolution, material_estimator
+                )
             if tabletop:
                 node = _seat(node, footprint, snap)
         except ValueError as error:

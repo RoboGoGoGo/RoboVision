@@ -110,3 +110,35 @@ def test_carton_cli(tmp_path, manifest, source):
         width, _, height = report["size_m"]
         assert width == pytest.approx(0.072, abs=0.014)
         assert height == pytest.approx(0.222, abs=0.02)
+
+
+def test_material_priors_and_override(tmp_path):
+    import roboassets as ra
+
+    frames, alignment = sphere()
+
+    def classify(frames):
+        return {"finish": "glass", "method": "test"}
+
+    scan = rv.fuse(
+        frames, alignment=alignment, label="cup", material_estimator=classify, resolution=36
+    )
+    report = scan.save(tmp_path / "glass")
+    body = ra.ggg.loads((tmp_path / "glass" / "model.ggg").read_bytes()).parts[0]
+    assert body.material.density.value == pytest.approx(450)
+    assert body.mass_source.uncertainty == pytest.approx(body.mass * 0.75)
+    assert body.friction == pytest.approx(0.35)
+    assert not report["physics"]["restitution"]["applied_to_solver"]
+    assert len(report["physics"]["center_of_mass_m"]) == 3
+    fixed = rv.fuse(
+        frames,
+        alignment=alignment,
+        material_estimator=classify,
+        finish="wood",
+        mass=0.35,
+        friction=0.49,
+        resolution=36,
+    )
+    p = fixed.asset.parts[0]
+    assert p.mass == 0.35 and p.friction == 0.49 and p.material.name == "wood"
+    assert p.mass_source.uncertainty is None and p.material.friction.uncertainty is None

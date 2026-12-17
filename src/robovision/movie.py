@@ -72,7 +72,13 @@ def _scan(track, views, registration, camera, options):
     local = Registration(
         tuple(registration.poses[i] @ inverse for i in indices), (), registration.scale_source
     )
-    scan = fuse(frames, alignment=local, up=anchor[:3, :3] @ camera.up, **options)
+    scan = fuse(
+        frames,
+        alignment=local,
+        up=anchor[:3, :3] @ camera.up,
+        label=track.label if options["material_estimator"] is not None else "",
+        **options,
+    )
     transform = inverse @ np.asarray(scan.fusion["first_camera_from_asset"])
     bottom = camera.basis @ transform[:3, 3] + [0, 0, camera.height_m]
     right = camera.basis @ transform[:3, 0]
@@ -94,6 +100,7 @@ def assemble(
     completion=False,
     budget=0.03,
     tabletop=False,
+    material_estimator=None,
 ):
     """Fuse detections in one Z-up frame, reporting rejected tracks alongside the scene."""
     tracks = tuple(tracks)
@@ -113,7 +120,12 @@ def assemble(
         height = _support_height(views[0].frame, tracks, up)
         height_source = "detected_table_depth"
     camera = Camera(views[0].frame.intrinsics, up, 1 if height is None else height)
-    options = {"resolution": resolution, "device": device, "completion": completion}
+    options = {
+        "material_estimator": material_estimator,
+        "resolution": resolution,
+        "device": device,
+        "completion": completion,
+    }
     h, w = views[0].frame.rgb.shape[:2]
     nodes = []
     rejected = {}
@@ -281,6 +293,8 @@ def video_scene(
     steps=0,
     preview="tracks",
     detector=None,
+    materials=False,
+    clip_dir=None,
 ):
     """Decode a recording, estimate a single camera trajectory and save a portable scene."""
     output = Path(output)
@@ -361,6 +375,11 @@ def video_scene(
         namespace=namespace,
     )
     tracks = associate(views, found, max_gap=max_gap)
+    from .materials import MaterialEstimator
+
+    estimator = (
+        MaterialEstimator(device=device, model_dir=clip_dir) if materials or clip_dir else None
+    )
     scene = assemble(
         views,
         tracks,
@@ -373,6 +392,7 @@ def video_scene(
         completion=completion,
         budget=budget,
         tabletop=tabletop,
+        material_estimator=estimator,
     )
     scene.evidence.update(evidence)
     check = validate(scene, steps=steps)
@@ -413,6 +433,8 @@ def register_cli(commands):
     cmd.add_argument("--max-gap", type=int, default=4)
     cmd.add_argument("--resolution", type=int, default=64)
     cmd.add_argument("--batch-size", type=int, default=2)
+    cmd.add_argument("--materials", action="store_true")
+    cmd.add_argument("--clip-dir", type=Path)
     cmd.add_argument("--cache", type=Path)
     priors = cmd.add_mutually_exclusive_group()
     priors.add_argument("--complete", dest="completion", action="store_true")
