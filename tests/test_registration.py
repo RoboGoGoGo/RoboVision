@@ -1,0 +1,64 @@
+import json
+
+import numpy as np
+import pytest
+
+import robovision as rv
+from robovision.registration import _bootstrap
+
+cv = pytest.importorskip("cv2")
+K = (300, 300, 159.5, 119.5)
+
+
+def test_metric_registration():
+    rng = np.random.default_rng(4)
+    image = rng.integers(0, 256, (240, 320, 3), dtype=np.uint8)
+    frames = [
+        rv.Frame.capture(np.roll(image, x, axis=1), intrinsics=K, depth=np.ones((240, 320)))
+        for x in (0, 12, 21)
+    ]
+    registered = rv.register(frames)
+    assert len(registered.poses) == 3
+    for transform, shift in zip(registered.poses, [0, 0.04, 0.07], strict=True):
+        np.testing.assert_allclose(transform[:3, 3], [shift, 0, 0], atol=0.002)
+        np.testing.assert_allclose(transform[:3, :3], np.eye(3), atol=0.002)
+    assert registered.diagnostics[1]["inliers"] > 30
+    json.dumps(registered.report(), allow_nan=False)
+    with pytest.raises(ValueError, match="baseline"):
+        rv.register(frames, baseline=0.1)
+    with pytest.raises(ValueError, match="masks"):
+        rv.register(frames, foreground=True)
+
+
+def test_rgb_scale_and_outliers():
+    p = np.random.default_rng(30).uniform([-0.3, -0.2, 0.7], [0.3, 0.2, 1.6], (120, 3))
+    k = np.array([[520.0, 0, 320], [0, 520, 240], [0, 0, 1]])
+    r = cv.Rodrigues(np.array([0.02, 0.1, -0.05]))[0]
+    t = np.array([-0.15, 0.01, 0.01])
+
+    def project(x):
+        q = x @ k.T
+        return q[:, :2] / q[:, 2:]
+
+    a = project(p)
+    b = project(p @ r.T + t)
+    b[:15] = np.roll(b[:15], 4, axis=0)
+    transform, xyz, valid, report = _bootstrap(a, b, k, k, np.linalg.norm(t))
+    assert report["inliers"] >= 100
+    np.testing.assert_allclose(transform[:3, :3], r, atol=1e-5)
+    np.testing.assert_allclose(transform[:3, 3], t, atol=1e-5)
+    np.testing.assert_allclose(xyz[valid], p[valid], atol=1e-4)
+    with pytest.raises(ValueError):
+        _bootstrap(a, a, k, k, 0.3)
+
+
+def test_invalid_frames():
+    frame = rv.Frame.capture(np.zeros((64, 64, 3), np.uint8), intrinsics=K)
+    with pytest.raises(ValueError, match="baseline"):
+        rv.register([frame, frame])
+    with pytest.raises(ValueError, match="texture"):
+        rv.register([frame, frame], baseline=0.1)
+    with pytest.raises(ValueError, match="Depth"):
+        rv.Frame(frame.rgb, K, depth=np.ones((3, 2)))
+    with pytest.raises(ValueError, match="mask"):
+        rv.Frame(frame.rgb, K, mask=np.zeros((64, 64)))

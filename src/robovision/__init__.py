@@ -11,6 +11,7 @@ from .motion import Motion, articulate, fit_joint, marker_path
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
+from .registration import Frame, Registration, register
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
@@ -18,6 +19,9 @@ from .validation import refine, validate
 
 __all__ = [
     "capture",
+    "Frame",
+    "Registration",
+    "register",
     "validate",
     "refine",
     "Scene",

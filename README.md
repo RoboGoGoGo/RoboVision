@@ -432,6 +432,23 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
+## Register photographs automatically
+
+Install `.[camera]`. Take overlapping pictures of a stationary scene with some translation between exposures. Use rectified images. Supply each camera’s `(fx, fy, cx, cy)` in pixels when known. Without these, `Frame.capture` estimates intrinsics. Each pose maps a point in the **first camera** into the current camera, with X right, Y down and Z forward.
+
+```python
+import robovision as rv
+
+frames = [rv.Frame.capture(path, intrinsics=(600, 600, 319.5, 239.5))
+          for path in ["left.jpg", "center.jpg", "right.jpg"]]
+alignment = rv.register(frames, baseline=0.12)
+print(alignment.report())
+```
+
+Here `0.12` is the measured distance in metres between the first two camera centers. With aligned axial depth, pass `depth=depth_m` into `Frame.capture` and omit the baseline. Supply `mask=mask_path` and use `foreground=True` to restrict matching to one rigid object against a changing background. Full-frame matching assumes a static scene.
+
+Registration matches local features. The first RGB pair estimates an essential matrix and triangulates landmarks. Depth observations supply metric landmarks directly. Subsequent views use robust perspective-n-point fitting with recent frames and the first frame as references. Inspect the per-view inlier counts and reprojection errors. A small pixel error can coexist with an incorrect pose on repeated patterns. Pure rotation, motion blur, weak texture and large jumps can prevent alignment.
+
 ## Reconstruct a shape outside the catalog
 
 ![Orthographic front and side images, collision proxy and textured reconstruction of a marked bridge](docs/bridge.png)
