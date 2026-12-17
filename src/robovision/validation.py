@@ -5,6 +5,7 @@ from itertools import combinations
 
 import numpy as np
 import roboassets as ra
+from roboassets.solids import body_frame
 from scipy.spatial import ConvexHull
 
 from .spatial import box
@@ -55,6 +56,43 @@ def shared_volume(a, b):
             area = abs(u @ np.roll(v, 1) - v @ np.roll(u, 1)) * 0.5
             overlap += height * area
     return float(min(overlap / smaller, 1))
+
+
+def _support_center(place):
+    if not place.asset.movable:
+        return box(place).center
+    principal, _ = body_frame(place.asset)
+    return (place.root @ principal)[:3, 3]
+
+
+def _balance_shifts(place, others, tolerance=0.003):
+    """Move the body's mass center just inside the support polygon, then recheck contacts."""
+    center = _support_center(place)[:2]
+    lower = _shapes(place)
+    patches = []
+    for other in others:
+        for base in _shapes(other):
+            for foot in lower:
+                if abs(foot.bottom - base.top) <= tolerance and foot.center[2] > base.center[2]:
+                    patch = _patch(foot, base)
+                    if len(patch) >= 3:
+                        patches.extend(patch)
+    if len(patches) < 3:
+        return
+    xy = np.asarray(patches) - center
+    if np.linalg.matrix_rank(xy - xy[0]) < 2:
+        return
+    hull = ConvexHull(xy)
+    points = xy[hull.vertices]
+    edges = np.roll(points, -1, axis=0) - points
+    # Project the origin on each edge, clamping to its two endpoints.
+    t = -np.sum(edges * points, axis=1) / np.sum(edges * edges, axis=1)
+    projections = points + edges * t.clip(0, 1)[:, None]
+    nearest = projections[np.argmin(np.linalg.norm(projections, axis=1))]
+    inward = points.mean(axis=0) - nearest
+    inward /= max(1e-12, np.linalg.norm(inward))
+    for margin in (0.003, 0.006, 0.012):
+        yield np.r_[nearest + margin * inward, 0.0]
 
 
 def _balanced(patches, center, tolerance):
@@ -186,19 +224,7 @@ def validate(scene, *, tolerance=0.003, steps=0):
         if name in mounted:
             continue
         if patches[name]:
-            body = places[name].asset
-            center = (
-                shapes[name][0].center
-                if body.movable and not body.compound
-                else bounds[name].center
-            )
-            if body.compound and scene.evidence.get("source") == "video":
-                # Scan proxy blocks are disjoint and homogeneous.
-                center = np.average(
-                    [b.center for b in shapes[name]],
-                    axis=0,
-                    weights=[np.prod(b.half) for b in shapes[name]],
-                )
+            center = _support_center(places[name])
             if _balanced(patches[name], center, tolerance):
                 centered.add(name)
         if name not in supported:
@@ -275,6 +301,10 @@ def _corrections(scene, issues):
                     levels.append(other.top)
             for z in sorted(levels, key=lambda z: abs(z - item.bottom)):
                 yield {name: np.array([0.0, 0.0, z - item.bottom])}
+        elif issue["kind"] == "overhang" and movable(name):
+            others = [n.place for n in scene.nodes if n.name != name]
+            for shift in _balance_shifts(nodes[name].place, others):
+                yield {name: shift}
         elif issue["kind"] == "intersection":
             key = issue["other"]
             depth, axis = item.separation(boxes[key])

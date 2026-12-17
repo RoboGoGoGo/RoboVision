@@ -171,3 +171,22 @@ def test_oriented_refusion_keeps_group_and_budget(monkeypatch):
     shift = 0.02
     assert retry() is initial
     assert movie._retry_contacts(initial, improved, (), (), None, {}, 0.01) is improved
+
+
+def test_rebalance_overhang_within_displacement_budget():
+    base = block("base", (0, 0, 0), (0.24, 0.18, 0.10), role="support", mass=0)
+    upper = block("parcel", (0.132, 0, 0.10), (0.09, 0.08, 0.05), yaw=0.2)
+    scene = rv.Scene(CAM, (base, upper))
+    assert [i["kind"] for i in rv.validate(scene)["issues"]] == ["overhang"]
+    assert rv.refine(scene, limit=0.009) == scene
+    fixed = rv.refine(scene, limit=0.02)
+    assert rv.validate(fixed)["ok"]
+    assert fixed.nodes[0] == base and fixed.nodes[1].record == upper.record
+    adjustment = fixed.nodes[1].evidence["adjustment_m"]
+    assert -0.02 < adjustment[0] < -0.012 and adjustment[-1] == 0
+    assert rv.refine(fixed) == fixed
+    fixed_upper = block("static", (0.132, 0, 0.10), (0.09, 0.08, 0.05), mass=0)
+    frozen = rv.Scene(CAM, (base, fixed_upper))
+    assert rv.refine(frozen) == frozen
+    pytest.importorskip("robophysics")
+    assert rv.validate(fixed, steps=100)["ok"]
