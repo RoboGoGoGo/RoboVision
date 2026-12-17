@@ -1,0 +1,280 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  symlinkSync,
+  rmSync,
+  readFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { buildSnapshot } from "../src/server/catalog.ts";
+import {
+  allowed,
+  checked,
+  byteRange,
+  hash,
+  register,
+  stream,
+} from "../src/server/files.ts";
+import { median, quality, duration } from "../src/types.ts";
+
+function temp(t) {
+  const base = mkdtempSync(join(tmpdir(), "vision-test-"));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, "run");
+  mkdirSync(root);
+  return { root, base };
+}
+const local = "http://127.0.0.1:3020";
+function request(headers = {}, method = "GET") {
+  return new Request(local + "/api/catalog", {
+    headers: { host: "127.0.0.1:3020", ...headers },
+    method,
+  });
+}
+const write = (file, data) => writeFileSync(file, JSON.stringify(data));
+const config = { roots: [], videos: [] };
+
+test("published examples are local, small and internally consistent", () => {
+  const { catalog, media, details } = buildSnapshot(config);
+  const { runs, scans, scenes, episodes, warnings } = catalog;
+  assert.deepEqual(warnings, []);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].example, true);
+  assert.equal(runs[0].testScores.length, 208);
+  assert.equal(runs[0].testScores.filter((n) => n >= 0.5).length, 193);
+  assert.equal(catalog.benchmarks.length, 3);
+  assert.equal(scans.length, 52);
+  assert.equal(scans.filter((item) => item.median < 0.5).length, 4);
+  assert.equal(new Set(scans.map((s) => s.id)).size, 52);
+  for (const scan of scans) {
+    assert.ok(scan.preview && scan.original && scan.thumb);
+    assert.equal(scan.targets.length, 4);
+    assert.ok(scan.targets.every((t, i) => t.overlay && t.tile === i));
+    const d = details.get(scan.id)();
+    assert.ok(d.boxes.length > 0 && d.first && d.cameras.length === scan.views);
+  }
+  assert.equal(scenes.length, 2);
+  assert.ok(scenes.some((s) => s.ok) && scenes.some((s) => !s.ok));
+  for (const scene of scenes) {
+    const v = details.get(scene.id)();
+    assert.equal(v.frames.length, scene.frames);
+    assert.ok(
+      v.objects.every(
+        (o) => o.model && o.boxes.length && o.name in v.frames[0].objects,
+      ),
+    );
+  }
+  const ep = episodes[0],
+    commands = details.get(ep.id)();
+  assert.equal(commands.states.length, ep.stepCount);
+  assert.equal(
+    commands.actions.length,
+    (ep.stepCount - 1) * commands.commandsPerStep,
+  );
+  assert.equal(commands.streams.length, 1);
+  for (const [key, ref] of media) {
+    assert.match(key, /^[a-f0-9]{24}\.[a-z0-9]+$/);
+    checked(ref.root, ref.file);
+    if (ref.compressed)
+      assert.equal(
+        gunzipSync(readFileSync(ref.file)).toString("ascii", 0, 4),
+        "glTF",
+      );
+  }
+  assert.ok(!JSON.stringify(catalog).includes(process.cwd()));
+  assert.equal(buildSnapshot(config).catalog.revision, catalog.revision);
+});
+
+test("run progress supersedes old scores, recovers, flags stale data and isolates bad scans", (t) => {
+  const { root } = temp(t);
+  const base = join(root, "masks");
+  const dir = join(base, "tea");
+  mkdirSync(dir, { recursive: true });
+  write(join(base, "scores.json"), {
+    mode: "rgb",
+    rows: [{ category: "tea", targets: [{ iou: 0.8 }] }],
+  });
+  const file = join(base, "progress.json");
+  const run = {
+    schema: "robovision/run/1",
+    mode: "masks",
+    status: "running",
+    total: 3,
+    updated_ms: Date.now() + 1000,
+    current: "apple",
+    rows: [{ category: "tea", targets: [{ iou: 0.25 }] }],
+  };
+  write(file, run);
+  const bad = join(root, "broken");
+  mkdirSync(bad);
+  writeFileSync(join(bad, "scan.json"), "{");
+  write(join(dir, "scan.json"), {
+    schema: "robovision/scan/1",
+    views: 8,
+    triangles: 35,
+    sha256: { "model.glb": hash("different") },
+  });
+  for (const name of ["model.glb", "model.ggg", "preview.webp"])
+    writeFileSync(join(dir, name), "fixture");
+  const load = (now) =>
+    buildSnapshot({ ...config, now, examples: false, roots: [root, base] });
+  const { catalog, media, details } = load(run.updated_ms);
+  assert.equal(catalog.runs.length, 1);
+  assert.equal(catalog.runs[0].mode, "masks");
+  assert.equal(catalog.runs[0].state, "running");
+  assert.equal(catalog.runs[0].active, "apple");
+  assert.equal(catalog.scans.length, 1);
+  assert.equal(catalog.scans[0].median, 0.25);
+  assert.ok(catalog.scans[0].thumb);
+  assert.equal(catalog.warnings.length, 1);
+  assert.throws(details.get(catalog.scans[0].id), /Invalid GGG/);
+  assert.equal(
+    stream(request(), media.get(catalog.scans[0].model.split("/").pop()))
+      .status,
+    409,
+  );
+  assert.equal(
+    load(run.updated_ms + 121000).catalog.runs[0].state,
+    "interrupted",
+  );
+  write(file, { ...run, status: "failed" });
+  assert.equal(load().catalog.runs[0].state, "failed");
+  write(join(base, "scores.json"), {
+    mode: "masks",
+    rows: [{ category: "tea", targets: [{ iou: 0.98 }] }],
+  });
+  write(file, { ...run, status: "complete", total: 1 });
+  const completed = load().catalog;
+  assert.equal(completed.runs[0].state, "complete");
+  assert.equal(completed.scans[0].median, 0.98);
+  assert.notEqual(completed.revision, catalog.revision);
+});
+
+test("LeRobot episode joins camera offsets and omits terminal actions", (t) => {
+  const { root } = temp(t);
+  const dir = join(root, ".robovision");
+  mkdirSync(dir);
+  const f = join(dir, "index.json");
+  const meta = {
+    schema: "robovision/studio-episodes/1",
+    fps: 2,
+    state_names: ["x"],
+    action_names: ["x_velocity"],
+    episodes: [
+      {
+        index: 3,
+        steps: 3,
+        instruction: "",
+        streams: [
+          {
+            name: "front",
+            file: "videos/front/chunk-000/file-000.mp4",
+            start: 10,
+            stop: 11.5,
+          },
+        ],
+      },
+    ],
+  };
+  write(f, meta);
+  const signals = join(dir, "3.json.gz");
+  const values = { states: [[0], [1], [1]], actions: [[1], [0]] };
+  writeFileSync(signals, gzipSync(JSON.stringify(values)));
+  const snapshot = buildSnapshot({ ...config, roots: [root], examples: false });
+  const ep = snapshot.catalog.episodes[0];
+  assert.equal(ep.instruction, "");
+  assert.equal(ep.seconds, 1);
+  const details = snapshot.details.get(ep.id);
+  assert.deepEqual(details().actions, values.actions);
+  assert.equal(details().streams[0].start, 10);
+  writeFileSync(
+    signals,
+    gzipSync(JSON.stringify({ ...values, actions: values.states })),
+  );
+  assert.throws(details, /Command shape/);
+  meta.episodes[0].streams[0].file = "../private.mp4";
+  write(f, meta);
+  const denied = buildSnapshot({ ...config, roots: [root], examples: false });
+  assert.equal(denied.catalog.episodes.length, 0);
+  assert.equal(denied.catalog.warnings.length, 1);
+});
+
+test("paths, hosts and origins stay inside the local catalog", (t) => {
+  const { root, base } = temp(t);
+  const outside = join(base, "elsewhere.mp4");
+  writeFileSync(outside, "data");
+  symlinkSync(outside, join(root, "link.mp4"));
+  symlinkSync(base, join(root, "sub"));
+  assert.throws(() => checked(root, outside));
+  assert.throws(() => checked(root, join(root, "link.mp4")));
+  assert.throws(() => checked(root, join(root, "sub", "elsewhere.mp4")));
+  assert.throws(() => register(new Map(), root, outside));
+  assert.throws(() => register(new Map(), root, join(root, ".env")));
+  assert.ok(allowed(request({ origin: local })));
+  assert.ok(allowed(request({ host: "localhost:4000" })));
+  assert.ok(!allowed(request({ origin: "http://localhost:4000" })));
+  assert.ok(!allowed(request({ "sec-fetch-site": "cross-site" })));
+  assert.ok(!allowed(request({ host: "127.0.0.1.example.org" })));
+});
+
+test("byte ranges, validators, HEAD and gzip playback", async (t) => {
+  const { root } = temp(t);
+  const file = join(root, "video.mp4"),
+    content = "abcdefghij";
+  writeFileSync(file, content);
+  const media = new Map();
+  register(media, root, file);
+  const ref = Array.from(media.values())[0];
+  const full = stream(request(), ref);
+  assert.equal(await full.text(), content);
+  const etag = full.headers.get("ETag");
+  assert.equal(stream(request({ "If-None-Match": etag }), ref).status, 304);
+  const partial = stream(request({ Range: "bytes=1-4" }), ref);
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get("Content-Range"), "bytes 1-4/10");
+  assert.equal(await partial.text(), "bcde");
+  assert.equal(stream(request({}, "HEAD"), ref).body, null);
+  assert.deepEqual(byteRange("bytes=4-", 10), [4, 9]);
+  assert.deepEqual(byteRange("bytes=1-45", 10), [1, 9]);
+  assert.deepEqual(byteRange("bytes=-3", 10), [7, 9]);
+  for (const range of [
+    "bytes=-",
+    "bytes=-0",
+    "bytes=1-2,5-9",
+    "bytes=33-",
+    "bytes=8-1",
+    "bits=2-4",
+  ]) {
+    const response = stream(request({ Range: range }), ref);
+    assert.equal(response.status, 416);
+    assert.equal(response.headers.get("Content-Range"), "bytes */10");
+  }
+  const zip = join(root, "demo.glb.gz");
+  writeFileSync(zip, gzipSync(content));
+  const compressed = stream(request({ Range: "bytes=1-3" }), {
+    ...ref,
+    file: zip,
+    compressed: true,
+  });
+  assert.equal(compressed.status, 200);
+  assert.equal(compressed.headers.get("Content-Encoding"), "gzip");
+  assert.equal(
+    gunzipSync(Buffer.from(await compressed.arrayBuffer())).toString(),
+    content,
+  );
+});
+
+test("quality boundaries and formatting", () => {
+  assert.equal(median([]), null);
+  assert.equal(median([4, 2, 1, 9]), 3);
+  assert.equal(quality(null), "Unscored");
+  assert.equal(quality(0.75), "Strong");
+  assert.equal(quality(0.5), "Fair");
+  assert.equal(quality(0), "Needs review");
+  assert.equal(duration(65.5), "1:05");
+});

@@ -1,0 +1,876 @@
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
+import type {
+  Box,
+  Catalog,
+  Episode,
+  EpisodeDetails,
+  Matrix,
+  Mode,
+  Run,
+  Scan,
+  ScanDetails,
+  Scene,
+  SceneDetails,
+  SceneObject,
+} from "../types.ts";
+import { category, median, modeNames, objectName, pretty } from "../types.ts";
+import {
+  boxes,
+  checked,
+  doc,
+  hash,
+  id,
+  json,
+  num,
+  read,
+  register,
+  rows,
+  str,
+  triple,
+  validArtifact,
+  type Doc,
+  type FileRef,
+} from "./files.ts";
+
+const numbers = (x: unknown) =>
+  rows(x).filter((v): v is number => num(v) !== null);
+const strings = (x: unknown) => rows(x).map((v) => str(v));
+const matrix = (x: unknown) => rows(x).map(numbers);
+const realMatrix = (m: Matrix) =>
+  m.length === 4 && m.every((r) => r.length === 4);
+const asMode = (x: unknown): Mode =>
+  x === "rgb" || x === "calibrated" || x === "masks" ? x : "local";
+const localRoots = (name: string, defaultValue = "") =>
+  (process.env[name] ?? defaultValue)
+    .split(delimiter)
+    .filter(Boolean)
+    .map((r) => resolve(r));
+const isFile = (file: string) => existsSync(file) && lstatSync(file).isFile();
+const ordered = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true });
+const directoryNames = (root: string) =>
+  readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort(ordered);
+const filesToSkip = new Set([
+  ".next",
+  "node_modules",
+  "assets",
+  "observations",
+  "frames",
+  "skins",
+  "videos",
+  "data",
+  "meta",
+  "__pycache__",
+  "dist",
+  "catalog",
+  "indexes",
+]);
+const liveModeOrder = { rgb: 0, calibrated: 1, masks: 2, local: 3 };
+type Details = ScanDetails | EpisodeDetails | SceneDetails;
+export type Snapshot = {
+  catalog: Catalog;
+  media: Map<string, FileRef>;
+  details: Map<string, () => Details>;
+};
+type Config = {
+  cwd?: string;
+  roots?: string[];
+  videos?: string[];
+  now?: number;
+  examples?: boolean;
+};
+type Entry = {
+  key: string;
+  root: string;
+  dir: string;
+  report: Doc;
+  time: number;
+  size: number;
+  model: string;
+  ggg?: string;
+  json?: string;
+  preview?: boolean;
+};
+type Batch = {
+  mode: Mode;
+  run: string;
+  score: Doc;
+  progress: Doc;
+  updated: number;
+  scans: Entry[];
+  report?: string;
+};
+type Store = {
+  catalog: Catalog;
+  media: Map<string, FileRef>;
+  details: Map<string, () => Details>;
+  cwd: string;
+  files: (root: string, path: string, digest?: string) => string;
+};
+const cache = new Map<string, { stamp: string; data: Doc }>();
+function manifest(root: string, path: string): Doc {
+  const info = statSync(checked(root, path));
+  const stamp = info.size + "-" + info.mtimeMs + "-" + info.ino;
+  const old = cache.get(path);
+  if (old?.stamp === stamp) return old.data;
+  if (cache.size > 4000) cache.clear();
+  const data = json(root, path);
+  cache.set(path, { stamp, data });
+  return data;
+}
+function lookup(root: string, dir: string, name: string): Doc {
+  const path = join(dir, name);
+  return isFile(path) ? manifest(root, path) : {};
+}
+
+function addEpisode(store: Store, root: string, dir: string, header: Doc) {
+  const file = join(dir, "steps.jsonl");
+  const data = read(root, file, 64 * 1024 * 1024);
+  if (hash(data) !== header.steps_sha256) throw new Error("Bad step checksum");
+  const steps = data
+    .toString()
+    .trim()
+    .split("\n")
+    .map((line) => doc(JSON.parse(line)));
+  if (steps.length !== header.steps) throw new Error("Incomplete episode");
+  const images = steps.map((s) => {
+    const name = str(s.rgb);
+    if (!/^observations\/[0-9a-f]{64}\.png$/.test(name))
+      throw new Error("Unexpected image");
+    return store.files(root, join(dir, name), basename(name, ".png"));
+  });
+  const controls = doc(header.controls);
+  const times = steps.map((s) => num(s.time_s) ?? 0);
+  const seconds = num(header.duration_s) ?? 0;
+  const meta: Episode = {
+    id: id("episode" + dir),
+    index: store.catalog.episodes.length,
+    name:
+      controls.controller === "gantry_joint_effort"
+        ? "Drawer transfer"
+        : pretty(
+            basename(dir) === "episode"
+              ? basename(dirname(dir))
+              : basename(dir),
+          ),
+    source: str(controls.source, "observation"),
+    instruction: str(header.instruction),
+    stepCount: steps.length,
+    seconds,
+    fps: seconds ? (steps.length - 1) / seconds : 0,
+    cameras: 1,
+    width: rows(controls.state_names).length,
+    controls: rows(controls.action_names).length,
+    example: false,
+    thumb: images[0],
+    json: store.files(root, join(dir, "episode.json")),
+  };
+  store.catalog.episodes.push(meta);
+  store.details.set(meta.id, () => ({
+    images,
+    times,
+    commandsPerStep: num(controls.commands_per_step) ?? 1,
+    streams: [],
+    states: steps.map((s) => numbers(s.state)),
+    actions: steps.flatMap((s) => (s.action_valid ? matrix(s.actions) : [])),
+    stateNames: strings(controls.state_names),
+    actionNames: strings(controls.action_names),
+    controller: str(controls.controller),
+  }));
+}
+
+function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
+  const fps = num(header.fps);
+  if (!fps || fps <= 0) return;
+  const stateNames = strings(header.state_names),
+    actionNames = strings(header.action_names);
+  for (const row of rows(header.episodes).map(doc)) {
+    const i = num(row.index),
+      steps = num(row.steps);
+    if (i === null || i < 0 || !Number.isSafeInteger(i) || !steps) continue;
+    const streams = rows(row.streams)
+      .map(doc)
+      .map((stream) => {
+        const name = str(stream.file);
+        if (!/^videos\/[\w.-]+\/chunk-\d+\/file-\d+\.mp4$/.test(name))
+          throw new Error("Unsupported video key");
+        return {
+          name: str(stream.name).replace(/^observation\.images\./, ""),
+          url: store.files(root, join(dir, name)),
+          start: num(stream.start) ?? 0,
+          stop: num(stream.stop) ?? 0,
+        };
+      });
+    const key = id("lerobot" + dir + "@" + i);
+    const meta: Episode = {
+      id: key,
+      source: basename(dir),
+      name: "Episode " + String(i).padStart(3, "0"),
+      index: i,
+      instruction: str(row.instruction),
+      stepCount: steps,
+      seconds: (steps - 1) / fps,
+      fps,
+      cameras: streams.length,
+      width: stateNames.length,
+      controls: actionNames.length,
+      thumb: store.files(root, join(dir, ".robovision", i + ".webp")),
+      example: false,
+    };
+    store.catalog.episodes.push(meta);
+    store.details.set(key, () => {
+      const commands = json(root, join(dir, ".robovision", i + ".json.gz"));
+      const states = matrix(commands.states),
+        actions = matrix(commands.actions);
+      if (
+        states.length !== steps ||
+        actions.length !== steps - 1 ||
+        states.some((s) => s.length !== stateNames.length) ||
+        actions.some((s) => s.length !== actionNames.length)
+      )
+        throw new Error("Command shape mismatch");
+      return {
+        streams,
+        stateNames,
+        actionNames,
+        states,
+        actions,
+        commandsPerStep: 1,
+      };
+    });
+  }
+}
+
+function addScene(store: Store, root: string, dir: string, document: Doc) {
+  const take = lookup(root, dir, "recording.json");
+  const validation = lookup(root, dir, "validation.json");
+  const parent = basename(dirname(dir));
+  const label = ["recording", "scene"].includes(basename(dir))
+    ? parent
+    : basename(dir);
+  const sub = label.startsWith("video-")
+    ? basename(dirname(dirname(dir)))
+    : label;
+  const name = /^\d+$/.test(sub) ? "Scene " + Number(sub) : pretty(sub);
+  const key = id("scene" + dir);
+  const assets = rows(document.objects).map(doc);
+  const models = assets.map((item) => {
+    const glb = str(item.visual),
+      ggg = str(item.asset);
+    return {
+      model: glb
+        ? store.files(root, validArtifact(root, dir, glb, "glb"), glb)
+        : undefined,
+      native: ggg
+        ? store.files(root, validArtifact(root, dir, ggg, "ggg"), ggg)
+        : undefined,
+    };
+  });
+  const frames = rows(take.frames)
+    .map(doc)
+    .map((frame) => {
+      const image = str(frame.rgb);
+      if (!/^frames\/\d+\.png$/.test(image))
+        throw new Error("Unsupported scene image");
+      const objects = Object.fromEntries(
+        Object.entries(doc(frame.objects)).map(([k, raw]) => {
+          const o = doc(raw),
+            mask = str(o.mask);
+          return [
+            k,
+            {
+              label: str(o.label, k),
+              box: numbers(o.box_xyxy),
+              mask: /^masks\/[\w.-]+\.png$/.test(mask)
+                ? store.files(root, join(dir, mask))
+                : undefined,
+            },
+          ];
+        }),
+      );
+      return {
+        image: store.files(
+          root,
+          join(dir, image),
+          str(doc(take.sha256)[image]),
+        ),
+        time: num(frame.time_s) ?? 0,
+        frame: num(frame.frame) ?? 0,
+        objects,
+      };
+    });
+  const evidence = doc(document.evidence);
+  const mode = label.startsWith("video-")
+    ? pretty(label.slice(6))
+    : pretty(str(evidence.scale_source, "scene"));
+  const scene: Scene = {
+    id: key,
+    name,
+    mode,
+    ok: typeof validation.ok === "boolean" ? validation.ok : null,
+    issues: rows(validation.issues)
+      .map(doc)
+      .map(
+        (issue) =>
+          pretty(str(issue.kind, "issue")) +
+          " · " +
+          str(issue.object, str(issue.subject, "Scene")),
+      ),
+    frames: frames.length,
+    objects: assets.length,
+    thumb: frames[0]?.image,
+    json: store.files(root, join(dir, "scene.json")),
+    updated: statSync(join(dir, "scene.json")).mtimeMs,
+    example: false,
+  };
+  store.catalog.scenes.push(scene);
+  store.details.set(key, () => {
+    const objects = assets.map((item, i): SceneObject => {
+      const scan = doc(doc(item.evidence).scan);
+      const ref = str(item.asset);
+      const shape = ref
+        ? boxes(root, validArtifact(root, dir, ref, "ggg"), ref)
+        : [];
+      return {
+        ...models[i],
+        name: str(item.name),
+        label: str(item.label),
+        role: str(item.role, "object"),
+        position: triple(item.translation_m),
+        yaw: num(item.yaw_rad) ?? 0,
+        boxes: shape,
+        size: scan.size_m ? triple(scan.size_m) : undefined,
+        color: triple(scan.base_color_srgb, [164, 175, 190]),
+      };
+    });
+    const relations = relationNames(document);
+    return {
+      frames,
+      objects,
+      relations,
+      scale: str(evidence.scale_source, "unknown"),
+    };
+  });
+}
+
+function scanDetails(report: Doc, shapes: Box[]): ScanDetails {
+  const fusion = doc(report.fusion),
+    sweep = doc(fusion.sweep),
+    mass = doc(report.mass_kg);
+  const first = matrix(fusion.first_camera_from_asset);
+  const reg = doc(rows(fusion.registration)[0]);
+  return {
+    mass: num(mass.value),
+    massSource: str(mass.source, "unknown"),
+    friction: num(doc(doc(report.material).friction).value),
+    finish: str(report.finish_preset, "unknown"),
+    cameras: rows(fusion.camera_from_first).map(matrix).filter(realMatrix),
+    first: realMatrix(first) ? first : undefined,
+    retained: numbers(sweep.retained),
+    samples: numbers(sweep.video_frames),
+    agreement: numbers(sweep.agreement),
+    boxes: shapes,
+    resolution: num(fusion.resolution),
+    method: [str(reg.method), str(reg.model)].filter(Boolean).join(" "),
+    scaleSamples: numbers(fusion.scale_samples),
+  };
+}
+
+function collectVideo(roots: string[]) {
+  const result = new Map<string, { root: string; path: string }>();
+  for (const raw of roots) {
+    if (!existsSync(raw)) continue;
+    const root = realpathSync(raw);
+    for (const family of directoryNames(root)) {
+      const base = join(root, family);
+      for (const category of directoryNames(base)) {
+        const folder = join(base, category);
+        for (const name of directoryNames(folder)) {
+          const file = join(folder, name, "rgb_video.mp4");
+          if (isFile(file)) result.set(name, { root, path: file });
+        }
+      }
+    }
+  }
+  return result;
+}
+function sourceSummary(batch: Batch, now: number, example = false): Run {
+  const { run, mode, scans, progress, score } = batch;
+  const failed = rows(score.rows)
+    .map(doc)
+    .filter((row) => row.error)
+    .map((row) => str(row.category));
+  for (const problem of strings(progress.failed))
+    if (!failed.includes(problem)) failed.push(problem);
+  const expected = num(progress.total) ?? num(doc(score.summary).clips);
+  const evaluated = Array.isArray(score.rows) ? score.rows.length : null;
+  const testScores = rows(score.rows).flatMap((r) =>
+    rows(doc(r).targets)
+      .map((v) => num(doc(v).iou))
+      .filter((v): v is number => v !== null && v >= 0 && v <= 1),
+  );
+  const updated = Math.max(
+    batch.updated,
+    num(progress.updated_ms) ?? 0,
+    ...scans.map((s) => s.time),
+  );
+  let state: Run["state"] = "available";
+  if (expected !== null)
+    state =
+      scans.length + failed.length >= expected
+        ? failed.length
+          ? "failed"
+          : "complete"
+        : "partial";
+  if (progress.status === "running")
+    state = now - updated > 120000 ? "interrupted" : "running";
+  if (progress.status === "failed") state = "failed";
+  return {
+    id: id(run),
+    name: example
+      ? "RGB video"
+      : mode === "local"
+        ? pretty(basename(run))
+        : modeNames[mode],
+    mode,
+    state,
+    example,
+    expected,
+    failed,
+    evaluated,
+    testScores,
+    completed: scans.length,
+    bytes: scans.reduce((sum, x) => sum + x.size, 0),
+    updated,
+    started: num(progress.started_ms) ?? undefined,
+    active: str(progress.current),
+    scores: batch.report,
+  };
+}
+
+export function buildSnapshot(config: Config = {}): Snapshot {
+  const now = config.now ?? Date.now();
+  const cwd = realpathSync(config.cwd ?? process.cwd());
+  const catalog: Catalog = {
+    benchmarks: [],
+    scans: [],
+    runs: [],
+    scenes: [],
+    episodes: [],
+    warnings: [],
+    revision: "",
+  };
+  const media = new Map<string, FileRef>(),
+    details = new Map<string, () => Details>();
+  const store: Store = {
+    catalog,
+    media,
+    details,
+    cwd,
+    files: (root, path, expected) => register(media, root, path, expected),
+  };
+  const samples = join(cwd, "samples");
+  const demos = isFile(join(samples, "scans.json.gz"))
+    ? manifest(samples, join(samples, "scans.json.gz"))
+    : {};
+  const videos = collectVideo(config.videos ?? localRoots("ROBOVISION_VIDEOS"));
+  const batches = new Map<string, Batch>();
+  const visited = new Set<string>();
+  function batch(root: string, dir: string) {
+    const current = batches.get(dir);
+    if (current) return current;
+    const score = lookup(root, dir, "scores.json");
+    const candidate = lookup(root, dir, "progress.json");
+    const progress = candidate.schema === "robovision/run/1" ? candidate : {};
+    const building = !!progress.schema && progress.status !== "complete";
+    const isScore = asMode(score.mode) !== "local";
+    const value: Batch = {
+      run: dir,
+      mode: asMode(progress.mode ?? score.mode),
+      score: building ? progress : isScore ? score : progress,
+      progress,
+      scans: [],
+      updated:
+        isScore && !building ? statSync(join(dir, "scores.json")).mtimeMs : 0,
+      report:
+        isScore && !building
+          ? store.files(root, join(dir, "scores.json"))
+          : undefined,
+    };
+    batches.set(dir, value);
+    return value;
+  }
+  function walk(root: string, dir: string, depth: number) {
+    if (visited.has(dir)) return;
+    visited.add(dir);
+    try {
+      const index = lookup(root, join(dir, ".robovision"), "index.json");
+      if (index.schema === "robovision/studio-episodes/1") {
+        addLeRobot(store, root, dir, index);
+        return;
+      }
+      const episode = lookup(root, dir, "episode.json");
+      if (episode.schema === "robovision/episode/1") {
+        addEpisode(store, root, dir, episode);
+        return;
+      }
+      const scene = lookup(root, dir, "scene.json");
+      if (scene.schema === "robovision/scene/1") {
+        addScene(store, root, dir, scene);
+        return;
+      }
+      const report = lookup(root, dir, "scan.json");
+      if (report.schema === "robovision/scan/1") {
+        const model = checked(root, join(dir, "model.glb"));
+        const ggg = checked(root, join(dir, "model.ggg"));
+        const meta = join(dir, "scan.json");
+        const hashes = doc(report.sha256);
+        const group = batch(root, dir === root ? dir : dirname(dir));
+        group.scans.push({
+          root,
+          dir,
+          key: basename(dir),
+          report,
+          time: statSync(meta).mtimeMs,
+          size: [model, ggg, meta].reduce((n, p) => n + statSync(p).size, 0),
+          model: store.files(root, model, str(hashes["model.glb"])),
+          ggg: store.files(root, ggg, str(hashes["model.ggg"])),
+          json: store.files(root, meta),
+        });
+        return;
+      }
+      if (
+        isFile(join(dir, "progress.json")) ||
+        isFile(join(dir, "scores.json"))
+      )
+        batch(root, dir);
+      if (depth >= 5) return;
+      for (const name of directoryNames(dir))
+        if (!filesToSkip.has(name)) walk(root, join(dir, name), depth + 1);
+    } catch {
+      catalog.warnings.push(
+        "Could not read " +
+          basename(dir) +
+          ". Check its manifest and local files.",
+      );
+    }
+  }
+  for (const dir of config.roots ?? localRoots("ROBOVISION_RUNS", "../runs")) {
+    if (!existsSync(dir)) continue;
+    const root = realpathSync(dir);
+    walk(root, root, 0);
+  }
+  if (
+    config.examples !== false &&
+    Object.keys(demos).length &&
+    ![...batches.values()].some((b) => b.scans.length || b.progress.schema)
+  ) {
+    const docs = resolve(cwd, "../docs");
+    const path = join(docs, "uco3d.json");
+    const benchmarks = rows(manifest(docs, path).runs).map(doc);
+    catalog.benchmarks = benchmarks.map((b) => ({
+      mode: asMode(b.mode),
+      scores: Object.fromEntries(
+        rows(b.rows)
+          .map(doc)
+          .map((r) => [
+            str(r.category),
+            rows(r.targets).map((t) => num(doc(t).iou) ?? 0),
+          ]),
+      ),
+    }));
+    const scores = benchmarks.find((s) => s.mode === "rgb") ?? {};
+    const demo: Batch = {
+      mode: "rgb",
+      run: "published-rgb",
+      updated: 0,
+      progress: {},
+      score: scores,
+      report: store.files(docs, path),
+      scans: [],
+    };
+    for (const [key, data] of Object.entries(demos)) {
+      if (!/^[\w-]+$/.test(key)) continue;
+      const model = join(samples, "models", key + ".glb.gz");
+      if (isFile(model))
+        demo.scans.push({
+          key,
+          root: samples,
+          dir: samples,
+          model: store.files(samples, model),
+          time: 0,
+          preview: true,
+          size: statSync(model).size,
+          report: doc(doc(data).report),
+        });
+    }
+    batches.set(demo.run, demo);
+  }
+  for (const batch of batches.values()) {
+    if (!batch.scans.length && !batch.progress.schema && !batch.score.mode)
+      continue;
+    const run = sourceSummary(batch, now, batch.run === "published-rgb");
+    catalog.runs.push(run);
+    const results = new Map(
+      rows(batch.score.rows)
+        .map(doc)
+        .map((r) => [str(r.category), r]),
+    );
+    for (const entry of batch.scans) {
+      const { root, dir, key, report } = entry;
+      const ref = results.get(key) ?? {};
+      const fusion = doc(report.fusion);
+      const sequence = str(ref.sequence);
+      const demo = doc(demos[key]);
+      const known = !!sequence && sequence === demo.sequence;
+      const matches =
+        known &&
+        (entry.preview ||
+          str(doc(report.sha256)["model.glb"]) === demo.model_sha256);
+      const previewDir = join(
+        cwd,
+        ".local",
+        "previews",
+        run.mode === "rgb" ? "raw" : run.mode,
+      );
+      const file = (name: string) =>
+        isFile(name) ? store.files(cwd, name) : undefined;
+      const poster =
+        matches && run.mode === "rgb"
+          ? file(join(samples, "models", key + ".webp"))
+          : undefined;
+      const thumb = isFile(join(dir, "preview.webp"))
+        ? store.files(root, join(dir, "preview.webp"))
+        : entry.preview
+          ? poster
+          : ((known ? file(join(previewDir, key + ".webp")) : undefined) ??
+            poster);
+      const original = known
+        ? file(join(samples, "models", key + "-source.webp"))
+        : undefined;
+      const tiles = matches
+        ? file(join(samples, "models", key + "-checks.webp"))
+        : undefined;
+      const targets = rows(ref.targets)
+        .map(doc)
+        .filter((t) => num(t.iou) !== null)
+        .map((t, i) => ({
+          frame: num(t.frame) ?? 0,
+          iou: num(t.iou) ?? 0,
+          overlay:
+            tiles ??
+            (known && !entry.preview
+              ? file(join(previewDir, key + "-" + i + ".webp"))
+              : undefined),
+          tile: tiles ? i : undefined,
+        }));
+      const video = videos.get(sequence);
+      const item: Scan = {
+        id: id(batch.run + "/" + key),
+        key,
+        run: run.id,
+        name: objectName(key, str(fusion.object_label, key)),
+        category: category(key),
+        sequence,
+        views: num(report.views) ?? 0,
+        faces: num(report.triangles) ?? 0,
+        size: triple(report.size_m),
+        coverage: num(report.projected_area_fraction),
+        source: str(fusion.scale_source, "unknown"),
+        median: median(targets.map((t) => t.iou)),
+        targets,
+        cloud: num(ref.cloud_within_5pct),
+        rotation: num(ref.median_rotation_error_deg),
+        updated: entry.time,
+        bytes: entry.size,
+        thumb,
+        original,
+        video: video ? store.files(video.root, video.path) : undefined,
+        model: entry.model,
+        native: entry.ggg,
+        json: entry.json,
+        preview: !!entry.preview,
+        fps: known ? (num(demo.fps) ?? undefined) : undefined,
+      };
+      catalog.scans.push(item);
+      details.set(item.id, () =>
+        scanDetails(
+          report,
+          entry.ggg
+            ? boxes(
+                root,
+                join(dir, "model.ggg"),
+                str(doc(report.sha256)["model.ggg"]),
+              )
+            : shapes(demo.boxes),
+        ),
+      );
+    }
+  }
+  catalog.runs.sort(
+    (a, b) =>
+      liveModeOrder[a.mode] - liveModeOrder[b.mode] || b.updated - a.updated,
+  );
+  if (
+    config.examples !== false &&
+    !catalog.episodes.length &&
+    isFile(join(samples, "episode", "commands.json.gz"))
+  )
+    exampleEpisode(store, samples);
+  if (
+    config.examples !== false &&
+    !catalog.scenes.length &&
+    existsSync(join(samples, "scenes"))
+  ) {
+    for (const key of directoryNames(join(samples, "scenes")))
+      exampleScene(store, samples, key);
+  }
+  catalog.episodes.sort(
+    (a, b) => ordered(a.source, b.source) || a.index - b.index,
+  );
+  catalog.scenes.sort(
+    (a, b) => ordered(a.name, b.name) || ordered(a.mode, b.mode),
+  );
+  catalog.revision = id(JSON.stringify(catalog));
+  return { catalog, media, details };
+}
+
+let snapshot: Snapshot | undefined;
+let built = 0;
+export function current(force = false) {
+  if (!snapshot || force || Date.now() - built > 5000) {
+    snapshot = buildSnapshot();
+    built = Date.now();
+  }
+  return snapshot;
+}
+
+function shapes(input: unknown): Box[] {
+  return rows(input)
+    .map(doc)
+    .map((b) => ({
+      size: triple(b.size),
+      center: triple(b.center),
+      color: triple(b.color),
+    }));
+}
+
+// These small, display-only examples do not masquerade as native scene or episode archives.
+function exampleScene(store: Store, root: string, key: string) {
+  const base = join(root, "scenes", key);
+  const data = manifest(root, join(base, "scene.json.gz"));
+  const validation = doc(data.validation);
+  const objects = rows(data.objects)
+    .map(doc)
+    .map((o, i): SceneObject => ({
+      name: str(o.name),
+      label: str(o.label),
+      role: str(o.role),
+      position: triple(o.translation_m),
+      yaw: num(o.yaw_rad) ?? 0,
+      size: triple(o.size_m),
+      boxes: shapes(o.boxes),
+      color: [127, 138, 147],
+      model: store.files(root, join(base, i + ".glb.gz")),
+    }));
+  const frames = rows(data.frames)
+    .map(doc)
+    .map((f, i) => ({
+      image: store.files(root, join(base, i + ".webp")),
+      frame: num(f.frame) ?? i,
+      time: num(f.time_s) ?? 0,
+      objects: Object.fromEntries(
+        Object.entries(doc(f.objects)).map(([name, value]) => [
+          name,
+          { label: str(doc(value).label), box: numbers(doc(value).box_xyxy) },
+        ]),
+      ),
+    }));
+  const scene: Scene = {
+    id: id("sample-scene" + key),
+    name: "Scene " + key,
+    mode: "Depth",
+    ok: validation.ok === true,
+    issues: rows(validation.issues)
+      .map(doc)
+      .map((issue) => pretty(str(issue.kind)) + " · " + str(issue.object)),
+    frames: frames.length,
+    objects: objects.length,
+    thumb: frames[0]?.image,
+    example: true,
+    updated: 0,
+  };
+  store.catalog.scenes.push(scene);
+  store.details.set(scene.id, () => ({
+    frames,
+    objects,
+    relations: relationNames(data),
+    scale: str(data.scale),
+  }));
+}
+
+function relationNames(document: Doc) {
+  return rows(document.relations)
+    .map(doc)
+    .map((r) =>
+      [str(r.subject), str(r.relation, str(r.kind)), str(r.object)]
+        .filter(Boolean)
+        .join(" "),
+    )
+    .filter(Boolean);
+}
+
+function exampleEpisode(store: Store, root: string) {
+  const base = join(root, "episode");
+  const data = manifest(root, join(base, "commands.json.gz"));
+  const times = numbers(data.times),
+    seconds = times.at(-1) ?? 0;
+  const controls = doc(data.controls);
+  const actionNames = strings(controls.action_names),
+    stateNames = strings(controls.state_names);
+  const fps = (times.length - 1) / seconds;
+  const meta: Episode = {
+    id: id("sample-drawer"),
+    index: 0,
+    name: "Drawer transfer",
+    source: "simulation",
+    instruction: str(data.instruction),
+    stepCount: times.length,
+    seconds,
+    fps,
+    cameras: 1,
+    width: stateNames.length,
+    controls: actionNames.length,
+    example: true,
+    thumb: store.files(root, join(base, "drawer.webp")),
+  };
+  const streams = [
+    {
+      name: "Gantry",
+      url: store.files(root, join(base, "drawer.webm")),
+      start: 0,
+      stop: times.length / fps,
+    },
+  ];
+  store.catalog.episodes.push(meta);
+  store.details.set(meta.id, () => ({
+    times,
+    commandsPerStep: num(controls.commands_per_step) ?? 1,
+    streams,
+    states: matrix(data.states),
+    actions: matrix(data.actions),
+    stateNames,
+    actionNames,
+    controller: str(controls.controller),
+  }));
+}

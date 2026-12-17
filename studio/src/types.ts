@@ -1,0 +1,293 @@
+export type Triple = [number, number, number];
+export type Matrix = number[][];
+export type Mode = "rgb" | "calibrated" | "masks" | "local";
+export type RunState =
+  "complete" | "running" | "failed" | "interrupted" | "partial" | "available";
+export type Target = {
+  frame: number;
+  iou: number;
+  overlay?: string;
+  tile?: number;
+};
+export type Scan = {
+  id: string;
+  run: string;
+  key: string;
+  name: string;
+  category: string;
+  sequence?: string;
+  views: number;
+  faces: number;
+  size: Triple;
+  coverage: number | null;
+  source: string;
+  median: number | null;
+  targets: Target[];
+  cloud: number | null;
+  rotation: number | null;
+  updated: number;
+  bytes: number;
+  thumb?: string;
+  original?: string;
+  video?: string;
+  model: string;
+  native?: string;
+  json?: string;
+  preview: boolean;
+  fps?: number;
+};
+export type Run = {
+  id: string;
+  name: string;
+  mode: Mode;
+  state: RunState;
+  example: boolean;
+  expected: number | null;
+  completed: number;
+  failed: string[];
+  active?: string;
+  updated: number;
+  started?: number;
+  bytes: number;
+  scores?: string;
+  evaluated: number | null;
+  testScores: number[];
+};
+export type Box = { center: Triple; size: Triple; color: Triple };
+export type ScanDetails = {
+  mass: number | null;
+  massSource: string;
+  friction: number | null;
+  finish: string;
+  cameras: Matrix[];
+  first?: Matrix;
+  retained: number[];
+  samples: number[];
+  agreement: number[];
+  boxes: Box[];
+  resolution: number | null;
+  method: string;
+  scaleSamples: number[];
+};
+export type Scene = {
+  id: string;
+  name: string;
+  mode: string;
+  ok: boolean | null;
+  issues: string[];
+  objects: number;
+  frames: number;
+  thumb?: string;
+  json?: string;
+  updated: number;
+  example: boolean;
+};
+export type SceneObject = {
+  name: string;
+  label: string;
+  role: string;
+  position: Triple;
+  yaw: number;
+  model?: string;
+  native?: string;
+  boxes: Box[];
+  size?: Triple;
+  color: Triple;
+};
+export type FrameObject = { label: string; box: number[]; mask?: string };
+export type SceneFrame = {
+  image: string;
+  frame: number;
+  time: number;
+  objects: Record<string, FrameObject>;
+};
+export type SceneDetails = {
+  objects: SceneObject[];
+  frames: SceneFrame[];
+  relations: string[];
+  scale: string;
+};
+export type Episode = {
+  id: string;
+  name: string;
+  source: string;
+  index: number;
+  instruction: string;
+  stepCount: number;
+  seconds: number;
+  fps: number;
+  cameras: number;
+  width: number;
+  controls: number;
+  thumb?: string;
+  example: boolean;
+  json?: string;
+};
+export type EpisodeDetails = {
+  stateNames: string[];
+  actionNames: string[];
+  states: number[][];
+  actions: number[][];
+  images?: string[];
+  times?: number[];
+  commandsPerStep: number;
+  controller?: string;
+  streams: { name: string; url: string; start: number; stop: number }[];
+};
+export type Baseline = { mode: Mode; scores: Record<string, number[]> };
+export type Catalog = {
+  benchmarks: Baseline[];
+  runs: Run[];
+  scans: Scan[];
+  scenes: Scene[];
+  episodes: Episode[];
+  warnings: string[];
+  revision: string;
+};
+export type Selection = "library" | "runs" | "scenes" | "episodes";
+export const modeNames: Record<Mode, string> = {
+  rgb: "RGB video",
+  calibrated: "Calibrated video",
+  masks: "Reference masks",
+  local: "Local scans",
+};
+export function median(values: number[]) {
+  if (!values.length) return null;
+  const a = [...values].sort((x, y) => x - y);
+  const i = Math.floor(a.length / 2);
+  return a.length % 2 ? a[i] : (a[i] + a[i - 1]) / 2;
+}
+export function quality(score: number | null) {
+  if (score === null) return "Unscored";
+  return score >= 0.75 ? "Strong" : score >= 0.5 ? "Fair" : "Needs review";
+}
+export const grades = ["Strong", "Fair", "Needs review", "Unscored"] as const;
+export function percent(score: number | null, digits = 0) {
+  return score === null ? "—" : (score * 100).toFixed(digits) + "%";
+}
+export function bytes(size: number) {
+  if (size < 1024) return size + " B";
+  const k = Math.min(Math.floor(Math.log(size) / Math.log(1024)), 4);
+  return (
+    (size / 1024 ** k).toFixed(1) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][k]
+  );
+}
+export function duration(t: number) {
+  if (!Number.isFinite(t) || t < 0) return "0:00";
+  return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+}
+export function pretty(name: string) {
+  return name
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/^./, (s) => s.toUpperCase());
+}
+const names: Record<string, string> = {
+  mouse_computer_equipment: "Computer mouse",
+  cap_headwear: "Baseball cap",
+  ball: "Basketball",
+  speaker_stero_equipment: "Speaker",
+  orange_fruit: "Orange",
+  fireplug: "Fire hydrant",
+  bait: "Fishing lure",
+  truck: "Toy truck",
+  motor_vehicle: "Toy vehicle",
+  motor: "Electric motor",
+  cooker: "Pressure cooker",
+  bass_horn: "Horn",
+  helicopter: "Toy helicopter",
+  "first-aid_kit": "First aid kit",
+  shopping_cart: "Shopping basket",
+};
+export function objectName(key: string, label: string) {
+  return names[key] ?? pretty(label || key);
+}
+const families: Record<string, string[]> = {
+  "Tools & hardware": [
+    "flashlight",
+    "motor",
+    "scraper",
+    "fire_extinguisher",
+    "fireplug",
+    "funnel",
+    "matchbox",
+    "sharpener",
+  ],
+  "Kitchen & dining": [
+    "wineglass",
+    "water_bottle",
+    "pot",
+    "cooker",
+    "fruit_juice",
+    "ashtray",
+  ],
+  "Home & office": [
+    "chair",
+    "sculpture",
+    "flowerpot",
+    "book",
+    "hand_towel",
+    "pillow",
+    "dustpan",
+    "vase",
+    "shopping_cart",
+    "thread",
+    "pinecone",
+  ],
+  Electronics: [
+    "speaker_stero_equipment",
+    "battery",
+    "mouse_computer_equipment",
+    "telephone",
+    "binoculars",
+  ],
+  "Food & grocery": ["bagel", "muffin", "sour_cream", "onion", "orange_fruit"],
+  "Sports & play": [
+    "ball",
+    "helicopter",
+    "motor_vehicle",
+    "truck",
+    "teddy_bear",
+    "bait",
+    "bass_horn",
+  ],
+  "Personal items": [
+    "aerosol_can",
+    "pacifier",
+    "handbag",
+    "perfume",
+    "first-aid_kit",
+    "cap_headwear",
+    "shirt",
+    "shoe",
+    "soap",
+    "dog_collar",
+  ],
+};
+export function category(key: string) {
+  return (
+    Object.keys(families).find((k) => families[k].includes(key)) ?? "Other"
+  );
+}
+export const priorities = [
+  "flashlight",
+  "chair",
+  "truck",
+  "ball",
+  "fire_extinguisher",
+  "pillow",
+  "water_bottle",
+  "vase",
+  "teddy_bear",
+  "soap",
+  "helicopter",
+  "sharpener",
+  "pot",
+  "telephone",
+  "shirt",
+  "funnel",
+];
+export function featured(key: string) {
+  const i = priorities.indexOf(key);
+  return i < 0 ? priorities.length : i;
+}

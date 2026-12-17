@@ -65,3 +65,18 @@ https://arxiv.org/abs/2501.07574
 https://github.com/facebookresearch/uco3d
 https://huggingface.co/datasets/facebook/uco3d/tree/56f6662a6aada86f8da7a6087330ba46e7e48dd3
 https://creativecommons.org/licenses/by/4.0/
+
+RoboVision Studio samples and screenshots
+The reconstructed object previews, foreground crops, simplified meshes,
+camera paths and silhouette comparisons in studio/samples/models and
+studio/samples/scans.json.gz are derived from the same uCO3D preview
+cited above. The source crops use the reference masks. CC BY 4.0,
+reproduced in LICENSE-CONTENT. The two tabletop examples in
+studio/samples/scenes include resized or re-encoded YCB-Video frames,
+simplified reconstructed surfaces and measurements from those frames.
+Copyright (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
+The drawer transfer in studio/samples/episode contains rendered
+RoboAssets geometry and locally simulated commands. Attribution to
+RoboGoGoGo / RoboAssets contributors, CC BY 4.0.
+https://github.com/RoboGoGoGo/RoboAssets/tree/123e4e4929f8b44a52b70d17313484cd9d5d26b5
+No LeRobot camera recordings are bundled with Studio.
