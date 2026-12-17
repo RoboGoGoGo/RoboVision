@@ -8,6 +8,8 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
+**Make an existing scan interactive.** [Cut a working drawer or door from a rigid scan](#make-a-rigid-scan-interactive), or attach a reviewed appliance with switches, keys and a controller. See the [loaded drawer simulation](docs/parts-contact.webp).
+
 ## Explore the results in RoboVision Studio
 
 **Run `make run` from the repository root and open [localhost:3020](http://127.0.0.1:3020).** The first launch installs the locked JavaScript dependencies with npm. Use Node.js 22.13 or newer, Git and Make. The examples run locally without a Python environment, a GPU for inference, model weights or a dataset download.
@@ -120,6 +122,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 | Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
 | A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
 | Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
+| Scan or recorded scene with a moving part | [`parts`](#make-a-rigid-scan-interactive) | Reviewed links, collision shapes and controls for `asset` and `scenario` |
 | Fixed camera, moving control | [`mechanism`](#turn-a-control-video-into-a-working-asset) | Travel, moving region, interactive template and optional physics check |
 | Two part scans and a metric point track | `articulate` | A GGG fixture with a simulated slide or hinge |
 | One photo, cutout or render | `rank` | A shortlist of distinct designs with similarity scores and nearest reference angles |
@@ -1393,6 +1396,68 @@ Inspect `fusion.appearance` for scores and `physics` for the local center of mas
 Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied volume by `density_kg_m3` or a material prior. The [simulation priors](src/robovision/proposals.py) include solid and effective density presets. Specify `friction` to override the generic contact estimate. A visual hull can fill cavities, and using solid density for a hollow appliance can greatly overestimate mass. The GGG collider and `scan.json` retain the input source for each assumption. Values are classified as estimates until independently verified.
 
 `segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
+
+## Make a rigid scan interactive
+
+A scan tells you where surfaces are. Film the control moving to measure its path. Use a reviewed model for effects that cannot be read from a surface, such as a microwave stopping when its door opens.
+
+![Simulated teal drawer carrying a free orange block as the slide opens and closes](docs/parts-contact.webp)
+
+The [drawer example](examples/functional_parts.py) uses the first frame of [ArtModeling cabinet 17](https://artmodeling-iclr.github.io/artmodeling-iclr/) and two manually marked faces to construct a rectangular proxy. It follows seven handle features in the video and fits **25.6 cm of slide travel** with **4.2 mm RMS** residual. Only three poses are distinct at the 18 mm tolerance. Scale, the part boundary, pull shape, cavity, gaps and 650 g moving mass are assumptions. The lower drawer stays fixed. The preview colors the moving boxes teal for visibility.
+
+The [load check](examples/parts_contact.py) reads the asset back from the catalog, puts a free 40 g block in the tray and drives only the slide with force feedback. In 940 simulation steps the drawer opened 25.64 cm and closed within 0.01 mm of rest. The block stayed within 1 mm of its initial position relative to the tray. This checks contact under a gentle motion profile. It gives no estimate of real drawer friction, payload capacity or robot grasp reliability.
+
+To reproduce with an existing local copy of `cabinet17.mp4`, install the `camera`, `mesh` and `physics` extras. The optional preview also uses `render`.
+
+```bash
+python examples/functional_parts.py build/drawer/cabinet17.mp4 build/working
+python examples/parts_contact.py build/working/library
+python examples/parts_contact.py build/working/library --preview build/working/check.webp
+```
+
+### Cut moving links from your own scan
+
+Use a rigid box or a scan built from box proxies. Measure all coordinates in the original object's local Z-up frame, in metres. A saved scan has its origin at the center of the bottom bounds. In a recording, subtract the object's translation and undo its yaw to turn world points into local points.
+
+1. Film one opening with a fixed camera. For `--stroke` use the [calibrated video format](examples/drawer.json) with the plane landmarks in the object's frame. Alternatively supply aligned axial `depth` arrays, `intrinsics` and `world_from_camera` expressed in that same frame. The optional `roi_xywh` selects a textured point. Omit it to search for a moving patch. A chord alone cannot locate the part on the scan. The `template` field from a standalone mechanism example is ignored here.
+2. Choose a moving region using its lower and upper XYZ corners. Specify the mass of that link. Repeat `--void-m` to remove empty boxes before splitting, for example to hollow a tray. Leave clearance where slides run past the housing.
+3. Review the resulting `parts.json`. Use the same plan to export an asset and generate task goals in a recorded scene.
+
+```bash
+# Example coordinates for a 40 cm wide fixture with its front facing -Y
+robovision parts build/take --select case --stroke opening.json --link upper \
+  --bounds-m -0.20 -0.075 0.20 0.20 0.045 0.40 --mass-kg 0.60 \
+  -o build/parts.json
+robovision asset build/take --parts build/parts.json --select case -o build/case.ggg
+robovision scenario build/take --parts build/parts.json --steps 100 -o build/room
+```
+
+For a standalone scan, replace `build/take` with the scan folder and omit `--select`. The default name is `object`. A scenario needs a spatially anchored recording. You can also use `rv.functionalize(scene, plan)` from Python.
+
+The `robovision/parts/1` plan maps `objects` by name. Each entry pins the source GGG with `asset_sha256`. Add more independent moving regions under `joints` using unique names. Each requires `bounds_m`, `mass_kg` and `trace_m`, an ordered list of at least five XYZ samples from rest. A measured trace can be supplied directly without video. The default `tolerance_m` for a handwritten trace is 0.001. The video tracker defaults to 0.003. Each region becomes one link with its own handle, joint and colliders. Mass is distributed by box volume. The remaining base is anchored. The fitter samples 64 positions per stroke against other links at rest and rejects intersections. Check nearby objects and simultaneous motions separately.
+
+### Attach a reviewed appliance
+
+If the object matches a known design, explicitly select a jointed [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) reference. Check the facing direction and change `--quarter-turns` to 0, 1, 2 or 3 around local Z. The fit aligns the bottom center, scales uniformly by the median dimension ratio and rejects scale outside 0.8–1.2 or more than 15% mismatch on any dimension. These gates cannot verify identity.
+
+```bash
+robovision parts build/scan --reference microwave --quarter-turns 0 -o build/controls.json
+robovision asset build/scan --parts build/controls.json -o build/appliance.ggg
+```
+
+```python
+from pathlib import Path
+import roboassets as ra
+
+device = ra.Device(ra.ggg.loads(Path("build/appliance.ggg").read_bytes()))
+device.press("1")
+assert device.press("GO")["load.current"] > 0
+assert device.step({"door": 4}, steps=100)["load.current"] == 0
+```
+
+`ra.Device` runs its own instrumented world for supported controllers. Use `Scenario.world()` for the scene physics. A scene goal checks joint position and does not run a keypad program. To check a reference against measured motion, add `--stroke opening.json --link door`. The aligned start, joint type, direction and path must agree. A functional controller requires a full stroke. Untested joints appear under `unobserved_joints`.
+
+Both paths leave the input intact. The new asset uses moving box visuals or the reference geometry. The original single rigid GLB cannot follow independent joints. Catalog and scene entries retain its digest when present and store control sites, motion checks and assumptions under `evidence.functional`. A bare GGG carries the simulation model alone. Use a single source and omit `--graph` to avoid reusing annotations for the previous geometry.
 
 ## Turn a control video into a working asset
 
