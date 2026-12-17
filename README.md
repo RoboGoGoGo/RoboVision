@@ -10,7 +10,7 @@
 
 ### How well does it work on real images and videos?
 
-[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Reproduce the tests](#real-image-checks)
+[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)
 
 Unzip the report and open `index.html`. Switch between **Centered models** to examine shape and **Original placement** to see the errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The report runs locally.
 
@@ -1160,6 +1160,27 @@ The fitter first tries a straight path. It then fits a circle in a best-fit plan
 This works on a single joint with known part masks and a supplied track. It does not track arbitrary video, determine internal wiring or infer powered behavior. For working electronics use a validated template.
 
 ## Public video data
+
+### Start with Hugging Face
+
+[The Hugging Face sampler](examples/huggingface_data.py) uses the Python standard library. From a checkout, list the available objects, try two with robot data, or fetch the complete preview set.
+
+```bash
+python examples/huggingface_data.py build/hub --list
+python examples/huggingface_data.py build/hub --category chair flashlight --droid
+python examples/huggingface_data.py build/hub --uco3d 52 --droid --max-gib 6
+```
+
+| Dataset | What the command retrieves | Intended use |
+| --- | --- | --- |
+| [Meta uCO3D](https://huggingface.co/datasets/facebook/uco3d) | Up to 52 object videos from the examples archive, each with masks and a segmented point cloud, plus shared camera metadata | Compare reconstructed surfaces and silhouettes across views. Scale is arbitrary. |
+| [LeRobot DROID 100](https://huggingface.co/datasets/lerobot/droid_100) | All 100 episodes in the subset with synchronized state, action, task metadata, two external cameras and a wrist camera | Test video and command alignment before training |
+
+The complete command verified 165 files totaling 4.66 GB. These are small subsets of the full collections. For larger runs see the [uCO3D download guide](https://github.com/facebookresearch/uco3d) and [DROID raw shards](https://huggingface.co/datasets/lerobot-raw/droid_raw). Review the source terms before using or sharing data.
+
+The sampler pins both revisions, reads ZIP members over HTTP ranges and checks their CRCs. It checks DROID files against Hugging Face Git or LFS hashes. Reruns verify local SHA-256 receipts and reuse valid files. The default 2 GiB budget covers new transfers, including the ZIP directory and member headers, excluding the Hub listing. Pass `--max-gib` to change it. A larger `--uco3d` count with the same `--seed` extends the selection.
+
+### Sample the original releases
 
 [Objectron](https://github.com/google-research-datasets/Objectron) provides individual object sweeps, camera poses and 3D boxes. [ARKitScenes](https://github.com/apple-aiml-research/ARKitScenes) provides indoor scans with synchronized RGB-D and object annotations. [DROID](https://droid-dataset.github.io/droid/the-droid-dataset) adds robot commands and multiple camera views. Choose the data for the measurement you want to make.
 

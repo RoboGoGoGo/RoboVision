@@ -95,3 +95,76 @@ def test_tfrecord_validates_both_checksums(public):
             public.verify_record(corrupt)
     with pytest.raises(ValueError, match="Short"):
         public.verify_record(b"")
+
+
+@pytest.fixture
+def hub(public):
+    import huggingface_data
+
+    return huggingface_data
+
+
+def test_ranged_zip_access(hub, tmp_path, monkeypatch):
+    from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+
+    data = io.BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr("home_décor/rgb.mp4", b"selected" * 1000, ZIP_DEFLATED)
+        archive.writestr("unselected", b"extra" * 10000)
+    payload = bytearray(data.getvalue())
+    requests = []
+
+    def request(url, start, end):
+        requests.append((start, end))
+        return io.BytesIO(payload[start : end + 1])
+
+    monkeypatch.setattr(hub, "range_request", request)
+    reader = hub.RangedZip("archive", len(payload), payload[-300:])
+    cache = hub.Cache(tmp_path, 9000)
+    with ZipFile(reader) as archive:
+        entry = archive.getinfo(hub.safe_name("home_décor/rgb.mp4"))
+        with pytest.raises(ValueError, match="outside"):
+            archive.read(entry)
+        reader.prime(entry, cache)
+        assert archive.read(entry) == b"selected" * 1000
+        assert requests == [(0, entry.compress_size + 4095)]
+        entry.CRC ^= 1
+        with pytest.raises(BadZipFile, match="CRC"):
+            archive.read(entry)
+        with pytest.raises(ValueError, match="budget"):
+            hub.read_range("archive", 0, 5000, cache)
+    for invalid in ("../out", "a//b", "/file", "a/./file", r"a\..\x", "a:b"):
+        with pytest.raises(ValueError, match="Unsafe"):
+            hub.safe_name(invalid)
+
+
+def test_hub_cache_checks_publisher_and_local_digest(hub, tmp_path):
+    import hashlib
+
+    path = tmp_path / "item"
+    payload = b"test"
+    digest = hashlib.sha256(payload).hexdigest()
+    oid = hashlib.sha1(b"blob 4\0test", usedforsecurity=False).hexdigest()
+    opened = []
+
+    def stream():
+        opened.append(1)
+        return io.BytesIO(payload)
+
+    row = hub.receive(path, "url", 4, stream, git_oid=oid)
+    assert row == {"source": "url", "size": 4, "sha256": digest}
+    assert hub.receive(path, "url", 4, stream, digest=digest) == row
+    assert len(opened) == 1
+    path.write_bytes(b"oops")
+    assert hub.receive(path, "url", 4, stream, digest=digest) == row
+    assert len(opened) == 2
+    with pytest.raises(ValueError, match="digest"):
+        hub.receive(path, "url", 4, stream, digest="bad")
+    with pytest.raises(ValueError, match="digest"):
+        hub.receive(path, "new", 4, stream, git_oid="bad")
+    with pytest.raises(ConnectionError, match="Truncated"):
+        hub.receive(path, "new", 5, stream)
+    with pytest.raises(ValueError, match="exceeded"):
+        hub.receive(path, "new", 3, stream)
+    assert path.read_bytes() == payload
+    assert len(list(tmp_path.iterdir())) == 2
