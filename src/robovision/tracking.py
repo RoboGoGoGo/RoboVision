@@ -149,7 +149,39 @@ def associate(views, detections, *, max_gap=4):
     return list(tracks.values())
 
 
-def assign(samples, *, max_gap=4):
+@dataclass
+class _State:
+    name: str
+    mask: np.ndarray
+    color: np.ndarray
+    last: int
+    center: np.ndarray
+    velocity: np.ndarray
+    area: float
+    age: int
+
+
+def _dynamic_score(track, center, area, gap, iou, similarity, same, span):
+    # Predict in the background's reference frame. Limit extrapolation during
+    # long occlusions and do not resurrect a similar object across the image.
+    expected = track.center + track.velocity * min(4, gap)
+    distance = np.linalg.norm(center - expected)
+    size = np.sqrt(max(area, track.area))
+    radius = min(0.35 * span, max(1.35 * size, 0.08 * span) + 0.035 * span * (gap - 1))
+    ratio = min(area, track.area) / max(area, track.area)
+    near = max(0, 1 - distance / radius)
+    if gap > 1:
+        if not same or distance > radius or similarity < 0.68 or ratio < 0.32:
+            return 0.0
+        if iou < 0.08 and (track.age < 2 or similarity < 0.82 or near < 0.22):
+            return 0.0
+    elif not (iou > 0.2 and (same or iou > 0.53) and (similarity > 0.24 or iou > 0.65)):
+        if not (same and near > 0.3 and similarity > 0.78 and ratio > 0.4):
+            return 0.0
+    return 0.39 * iou + 0.31 * similarity + 0.2 * near + 0.06 * ratio + 0.04 * same
+
+
+def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
     """Stream assignments without retaining full-size masks from earlier frames."""
     if type(max_gap) is not int or max_gap < 0:
         raise ValueError("Use a nonnegative gap in selected views")
@@ -171,37 +203,70 @@ def assign(samples, *, max_gap=4):
             delta = flow.calc(gray, previous, None)
             x += delta[:, :, 0]
             y += delta[:, :, 1]
-            for name, (track, mask, color, last) in list(active.items()):
-                if i - last > max_gap + 1:
+            for name, track in list(active.items()):
+                if i - track.last > max_gap + 1:
                     del active[name]
                 else:
-                    active[name] = (track, cv.remap(mask, x, y, cv.INTER_NEAREST), color, last)
+                    track.mask = cv.remap(track.mask, x, y, cv.INTER_NEAREST)
         previous = gray
+        if stabilizer is not None:
+            stabilizer.update(gray, instances, (w, h))
+            if stabilizer.report["status"] == "reset":
+                active.clear()
         items = []
         for item in instances:
             if item.mask.shape != (h, w) or item.mask.sum() < 32:
                 raise ValueError("Expected full-size object masks of at least 32 pixels")
             mask = cv.resize(item.mask.astype(np.uint8), size, interpolation=cv.INTER_NEAREST)
-            items.append((item, mask, _appearance(rgb, item.mask)))
+            box = np.asarray(item.box)
+            center = (box[:2] + box[2:]) / 2
+            if stabilizer is not None:
+                center = stabilizer.center(center)
+            items.append((item, mask, _appearance(rgb, item.mask), center, float(item.mask.sum())))
         choices = list(active.values())
         scores = np.zeros((len(choices), len(items)))
-        for a, (track, pred, color, last) in enumerate(choices):
-            for b, (item, mask, hist) in enumerate(items):
+        for a, state in enumerate(choices):
+            track, pred, color, last = state.name, state.mask, state.color, state.last
+            for b, (item, mask, hist, center, area) in enumerate(items):
                 common = np.count_nonzero(pred & mask)
                 iou = common / max(1, np.count_nonzero(pred | mask))
                 similarity = color @ hist
                 same = item.label == labels[track].most_common(1)[0][0]
-                if (iou > 0.22 and (same or iou > 0.5) and (similarity > 0.24 or iou > 0.65)) or (
+                if dynamic:
+                    scores[a, b] = _dynamic_score(
+                        state, center, area, i - last, iou, similarity, same, min(w, h)
+                    )
+                elif (iou > 0.22 and (same or iou > 0.5) and (similarity > 0.24 or iou > 0.65)) or (
                     same and similarity > 0.84 and (iou > 0.04 or i - last > 1)
                 ):
                     scores[a, b] = 0.62 * iou + 0.32 * similarity + 0.06 * same
+        if dynamic:
+            # Abstain when the appearance and trajectory cannot resolve two
+            # competing re-identifications after a gap.
+            candidates = scores.copy()
+            for a, state in enumerate(choices):
+                if i - state.last <= 1:
+                    continue
+                for b in np.flatnonzero(scores[a] > 0):
+                    if (
+                        np.count_nonzero(candidates[a] >= candidates[a, b] - 0.045) > 1
+                        or np.count_nonzero(candidates[:, b] >= candidates[a, b] - 0.045) > 1
+                    ):
+                        scores[a, b] = 0
         rows, cols = linear_sum_assignment(scores, maximize=True)
         matched = {b: choices[a] for a, b in zip(rows, cols, strict=True) if scores[a, b] > 0}
         output = []
-        for b, (item, mask, hist) in enumerate(items):
+        for b, (item, mask, hist, center, area) in enumerate(items):
             recovered = False
+            velocity = np.zeros(2)
+            age = 1
             if b in matched:
-                track, _, color, last = matched[b]
+                state = matched[b]
+                track, color, last = state.name, state.color, state.last
+                velocity = (center - state.center) / (i - last)
+                if state.age > 1:
+                    velocity = 0.6 * velocity + 0.4 * state.velocity
+                age = state.age + 1
                 if i - last > 1:
                     recovered = True
                 hist = hist * 0.35 + color * 0.65
@@ -210,6 +275,6 @@ def assign(samples, *, max_gap=4):
                 track = f"object_{len(labels) + 1:03d}"
                 labels[track] = Counter()
             labels[track][item.label] += 1
-            active[track] = (track, mask, hist, i)
+            active[track] = _State(track, mask, hist, i, center, velocity, area, age)
             output.append((track, item, recovered))
         yield view, output

@@ -159,6 +159,8 @@ def _episode(states, pair, start, end, kind, size, fixed, anchored):
         return
     metric = fixed and kind == "near_3d"
     field = "surface_world_m" if metric else "center_px"
+    if not metric and "stabilized_px" in first["observations"][target]:
+        field = "stabilized_px"
     track = [s["observations"] for s in states[start : end + 1]]
     if not all(field in row[k] for row in track for k in pair):
         return

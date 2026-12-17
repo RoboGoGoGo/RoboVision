@@ -20,7 +20,7 @@ def _changes(before, after):
         if not y or y.get("recovered"):
             continue
         row = {}
-        for name in ("center_px", "surface_world_m", "control_px", "control_m"):
+        for name in ("center_px", "stabilized_px", "surface_world_m", "control_px", "control_m"):
             if name in x and name in y:
                 row["delta_" + name] = np.subtract(y[name], x[name]).tolist()
         if "q" in x and x.get("joint") == y.get("joint") and x.get("unit") == y.get("unit"):

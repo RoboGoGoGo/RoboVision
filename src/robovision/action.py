@@ -13,6 +13,7 @@ from .recording import Writer, entities_for, publish, world_from_first
 from .registration import Frame
 from .scene import Scene
 from .segment import Segmenter
+from .stabilization import Stabilizer
 from .tracking import assign, detections
 from .video import Keyframe, decode
 
@@ -59,8 +60,12 @@ def record_actions(
     snapshot=False,
     interactions=False,
     layout=None,
+    stabilize=False,
 ):
     """Keep timed observations, with an optional fixed-camera RGB-D starting layout."""
+    if stabilize and (layout is not None or snapshot):
+        raise ValueError("Do not combine stabilization with a fixed-camera layout")
+    stabilizer = Stabilizer() if stabilize else None
     if layout is not None:
         if snapshot or any(x is not None for x in (intrinsics, up, height)):
             raise ValueError(
@@ -109,7 +114,9 @@ def record_actions(
                 depth_scale=depth_scale,
                 threshold=threshold,
             )
-            for view, items in assign(samples, max_gap=max_gap):
+            for view, items in assign(
+                samples, max_gap=max_gap, dynamic=True, stabilizer=stabilizer
+            ):
                 frame = view.frame
                 if snapshot and not view.index:
                     scene = capture(
@@ -124,6 +131,8 @@ def record_actions(
                     scene._write(root)
                     pose = world_from_first(scene.camera)
                 row = writer.frame(view.index, frame.rgb, depth=frame.depth, pose=pose)
+                if stabilizer:
+                    row["stabilization"] = stabilizer.report
                 for key, item, recovered in items:
                     if layout is not None:
                         # Existing models and detected tracks have independent identities.
@@ -132,6 +141,8 @@ def record_actions(
                             raise ValueError(f"Rename the model {key} to avoid a track collision")
                     votes[key][item.label] += 1
                     obs = writer.observe(row, key, item, recovered=recovered)
+                    if stabilizer:
+                        obs["stabilized_px"] = stabilizer.center(obs["center_px"]).tolist()
                     if frame.depth is not None and intrinsics is not None:
                         z = frame.depth
                         v, u = np.nonzero(item.mask & (z > 0) & np.isfinite(z))
@@ -178,6 +189,11 @@ def register_cli(commands):
         "--interactions",
         action="store_true",
         help="Use grounded actor, object and part prompts plus any --label",
+    )
+    cmd.add_argument(
+        "--stabilize",
+        action="store_true",
+        help="Estimate image motion from tracked background features",
     )
     cmd.add_argument("--fps", type=float)
     cmd.add_argument("--stride", type=int, default=1)

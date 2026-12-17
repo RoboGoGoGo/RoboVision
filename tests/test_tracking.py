@@ -52,3 +52,60 @@ def test_selected_frames():
         (np.roll(image, 4 * i, axis=1) for i in range(12)), limit=4, min_motion=0.05
     )
     assert [v.index for v in views] == [0, 3, 6, 9]
+
+
+def moving_samples(positions):
+    for i, locations in enumerate(positions):
+        rgb = np.full((128, 192, 3), 230, np.uint8)
+        items = []
+        for x in locations:
+            mask = np.zeros(rgb.shape[:2], bool)
+            mask[48:66, x : x + 16] = True
+            rgb[mask] = [230, 0, 0]
+            items.append(rv.Instance("cup", 0.9, mask))
+        yield rv.Keyframe(i, rv.Frame.capture(rgb), 0, 1), items
+
+
+def test_predict_through_occlusion():
+    from robovision.tracking import assign
+
+    samples = moving_samples([[14], [22], [30], [], [], [165, 54]])
+    matches = list(assign(samples, dynamic=True))
+    start = matches[0][1][0][0]
+    far, near = matches[-1][1]
+    assert near[0] == start and near[2]
+    assert far[0] != start and not far[2]
+    assert not matches[3][1] and not matches[4][1]
+
+
+def test_reject_distant_reappearance():
+    from robovision.tracking import assign
+
+    samples = moving_samples([[14], [14], [], [151]])
+    matches = list(assign(samples, dynamic=True))
+    assert matches[-1][1][0][0] != matches[0][1][0][0]
+
+
+def test_stabilization_reset_and_pan():
+    from robovision.stabilization import Stabilizer
+    from robovision.tracking import assign
+
+    rng = np.random.default_rng(5)
+    bg = rng.integers(0, 150, (180, 320, 3), np.uint8)
+    samples = []
+    for i in range(6):
+        image = np.roll(bg, 6 * i, axis=1) if i != 5 else np.zeros_like(bg)
+        mask = np.zeros(image.shape[:2], bool)
+        mask[51:79, 70 + 6 * i : 90 + 6 * i] = True
+        image[mask] = 240
+        samples.append(
+            (rv.Keyframe(i, rv.Frame.capture(image), 0, 1), [rv.Instance("cup", 1.0, mask)])
+        )
+    stab = Stabilizer()
+    for i, (_, matches) in enumerate(assign(samples, dynamic=True, stabilizer=stab)):
+        if i < 5:
+            assert matches[0][0] == "object_001"
+            np.testing.assert_allclose(stab.center((80 + 6 * i, 65)), [80, 65], atol=0.35)
+        else:
+            assert stab.report["status"] == "reset"
+            assert matches[0][0] != "object_001"

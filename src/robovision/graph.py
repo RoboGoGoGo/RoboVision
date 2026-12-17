@@ -275,6 +275,7 @@ def build_graph(recording, *, links=None):
                 "frame": f["frame"],
                 "time_s": f["time_s"],
                 "observations": obs,
+                **({"stabilization": f["stabilization"]} if "stabilization" in f else {}),
                 "relations": list(relations(nodes, obs, masks, depth, k, containers)),
             }
         )

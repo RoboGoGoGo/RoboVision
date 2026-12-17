@@ -194,3 +194,47 @@ def test_known_layout_keeps_tracks_separate(clip, tmp_path):
     assert obs["object_001"]["q"] == pytest.approx(0, abs=0.003)
     with pytest.raises(ValueError, match="fixed camera"):
         rv.record_actions(clip, tmp_path / "bad", layout=tmp_path / "layout", snapshot=True)
+
+
+def test_panning_does_not_create_carry(tmp_path):
+    rng = np.random.default_rng(41)
+    bg = rng.integers(0, 180, (180, 320, 3), np.uint8)
+    video = tmp_path / "pan.avi"
+    stream = cv.VideoWriter(str(video), cv.VideoWriter_fourcc(*"MJPG"), 20, (320, 180))
+    if not stream.isOpened():
+        pytest.skip("Need MJPEG")
+    for i in range(7):
+        image = bg.copy()
+        image[48:80, 60:84] = 235
+        image[48:80, 84:108] = 210
+        stream.write(np.roll(image, i * 5, axis=1))
+    stream.release()
+
+    class Detector:
+        def __init__(self):
+            self.index = 0
+
+        def batch(self, images, **kwargs):
+            batch = []
+            for rgb in images:
+                items = []
+                for label, x in (("hand", 60), ("cup", 84)):
+                    mask = np.zeros(rgb.shape[:2], bool)
+                    left = x + self.index * 5
+                    mask[48:80, left : left + 24] = True
+                    items.append(rv.Instance(label, 0.95, mask))
+                batch.append(items)
+                self.index += 1
+            return batch
+
+    for enabled in (False, True):
+        root = tmp_path / str(enabled)
+        rv.record_actions(video, root, detector=Detector(), stabilize=enabled)
+        graph = rv.build_graph(root)
+        events = [e["event"] for e in graph.data["events"]]
+        assert "contact_candidate" in events
+        assert ("carry_candidate" in events) is not enabled
+        if enabled:
+            assert graph.at(6)["stabilization"]["status"] == "tracked"
+            obs = graph.at(6)["observations"]["object_001"]
+            assert obs["center_px"][0] - obs["stabilized_px"][0] == pytest.approx(30, abs=0.5)
