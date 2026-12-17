@@ -221,20 +221,42 @@ def _depth_landmarks(frame, uv, pose):
     return (xyz - pose[:3, 3]) @ pose[:3, :3]
 
 
-def register(frames, *, baseline=None, foreground=False):
+def _estimate_scale(uv, xyz, depth):
+    u, v = np.rint(uv).astype(int).T
+    h, w = depth.shape
+    samples = depth[v.clip(0, h - 1), u.clip(0, w - 1)] / xyz[:, 2]
+    samples = samples[np.isfinite(samples) & (samples > 0)]
+    if len(samples) < 8:
+        raise ValueError("Insufficient valid depth at matched features for scale")
+    scale = float(np.median(samples))
+    return scale, {
+        "estimated_baseline_m": scale,
+        "scale_samples": len(samples),
+        "median_relative_deviation": float(np.median(abs(samples / scale - 1))),
+    }
+
+
+def register(frames, *, baseline=None, foreground=False, scale_depth=None):
     """Register ordered views. RGB-only scale uses the first pair's camera spacing in metres."""
     cv = _cv()
     try:
-        return _register(frames, baseline, foreground)
+        return _register(frames, baseline, foreground, scale_depth)
     except cv.error as exc:
         raise ValueError("OpenCV could not register the supplied views") from exc
 
 
-def _register(frames, baseline, foreground):
+def _register(frames, baseline, foreground, scale_depth):
     frames = tuple(frames)
     if len(frames) < 2:
         raise ValueError("Supply at least two frames")
     metric = frames[0].depth is not None
+    if scale_depth is not None:
+        if baseline is not None or any(f.depth is not None for f in frames):
+            raise ValueError("Use estimated scale only with unscaled RGB frames")
+        scale_depth = np.asarray(scale_depth, float)
+        if scale_depth.shape != frames[0].rgb.shape[:2]:
+            raise ValueError("Scale depth must align to the first image")
+        baseline = 1.0
     if metric and baseline is not None:
         raise ValueError("Use depth or a baseline for scale")
     if not metric and (baseline is None or not 0 < baseline < np.inf):
@@ -257,6 +279,11 @@ def _register(frames, baseline, foreground):
             pose, xyz, ok, report = _bootstrap(
                 features[0][0][a], features[1][0][b], frames[0].k, target.k, baseline
             )
+            if scale_depth is not None:
+                baseline, detail = _estimate_scale(features[0][0][a[ok]], xyz[ok], scale_depth)
+                pose[:3, 3] *= baseline
+                xyz *= baseline
+                report.update(detail)
             landmarks[0][a[ok]] = landmarks[1][b[ok]] = xyz[ok]
         else:
             pairs = {}
@@ -290,4 +317,8 @@ def _register(frames, baseline, foreground):
     poses, detail = refine_cameras(poses, frames, features, edges, baseline)
     if detail:
         stats[0]["bundle_adjustment"] = detail
-    return Registration(tuple(poses), tuple(stats), "depth" if metric else "baseline")
+    return Registration(
+        tuple(poses),
+        tuple(stats),
+        "estimated" if scale_depth is not None else "depth" if metric else "baseline",
+    )

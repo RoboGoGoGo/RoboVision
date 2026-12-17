@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import scene_cli
+from . import scene_cli, video
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
@@ -27,6 +27,7 @@ def main(argv=None):
     )
     commands = parser.add_subparsers(dest="command", required=True)
     scene_cli.register(commands)
+    video.register_cli(commands)
     preview = commands.add_parser(
         "preview", help="Render a saved scene from its camera or an overview"
     )
@@ -64,6 +65,12 @@ def main(argv=None):
     fusion.add_argument("manifest", type=Path)
     fusion.add_argument("--output", "-o", type=Path, required=True)
     fusion.add_argument("--device", default="cpu")
+    fusion.add_argument(
+        "--estimate-scale",
+        action="store_true",
+        help="Estimate RGB scale from first-frame indoor depth",
+    )
+    fusion.add_argument("--depth-dir", type=Path, help="Local model for estimating RGB scale")
     fusion.add_argument("--no-texture", action="store_true")
     fusion.add_argument(
         "--complete",
@@ -146,6 +153,9 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "keyframes":
+            print(json.dumps(video.extract(output=output, **options), indent=2))
+            return
         if command == "preview":
             from .preview import render
 
@@ -203,7 +213,11 @@ def main(argv=None):
             if output.exists():
                 raise ValueError("Use a new output directory")
             scan = fuse_manifest(
-                options["manifest"], device=options["device"], completion=options["complete"]
+                options["manifest"],
+                device=options["device"],
+                completion=options["complete"],
+                estimate_scale=options["estimate_scale"],
+                depth_dir=options["depth_dir"],
             )
             print(json.dumps(scan.save(output, texture=not options["no_texture"]), indent=2))
             return

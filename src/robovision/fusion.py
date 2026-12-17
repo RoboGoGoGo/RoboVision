@@ -130,6 +130,7 @@ def fuse(
     *,
     alignment=None,
     baseline=None,
+    scale_depth=None,
     up=(0, -1, 0),
     foreground=False,
     completion=False,
@@ -156,8 +157,10 @@ def fuse(
     ):
         raise ValueError("Use positive mass and nonnegative friction")
     if alignment is None:
-        alignment = register(frames, baseline=baseline, foreground=foreground)
-    elif baseline is not None:
+        alignment = register(
+            frames, baseline=baseline, foreground=foreground, scale_depth=scale_depth
+        )
+    elif baseline is not None or scale_depth is not None:
         raise ValueError("An existing alignment already supplies scale")
     poses = alignment.poses
     if len(poses) != len(frames):
@@ -219,7 +222,7 @@ def fuse(
     return scan
 
 
-def fuse_manifest(path, *, device="cpu", completion=False):
+def fuse_manifest(path, *, device="cpu", completion=False, estimate_scale=False, depth_dir=None):
     """Read one masked object from a relative-path view list without camera extrinsics."""
     import json
     from pathlib import Path
@@ -242,8 +245,20 @@ def fuse_manifest(path, *, device="cpu", completion=False):
         frames.append(
             Frame.capture(path.parent / row["image"], intrinsics=k, mask=mask, depth=depth)
         )
+    scale_depth = None
+    if estimate_scale or depth_dir:
+        from .monocular import IndoorDepth
+
+        if (
+            len(frames) < 2
+            or doc.get("baseline_m") is not None
+            or any(f.depth is not None for f in frames)
+        ):
+            raise ValueError("Estimate scale from two or more RGB frames without depth or baseline")
+        scale_depth = IndoorDepth(device=device, model_dir=depth_dir)(frames[0].rgb)
     return fuse(
         frames,
+        scale_depth=scale_depth,
         device=device,
         baseline=doc.get("baseline_m"),
         completion=completion,

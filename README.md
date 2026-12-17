@@ -432,6 +432,21 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
+## Start with a video
+
+Use a slow camera move around **one stationary rigid object**. Supply a white-on-black mask aligned to the first frame. A mask from `robovision segment` works after you check its outline. Keep the object in view and include textured surroundings. Install `.[camera,mesh,vision]` for this example.
+
+```bash
+robovision keyframes clip.mp4 --mask first-mask.png -o selected --limit 8
+robovision fuse selected/views.json --estimate-scale --device cuda -o object-scan
+```
+
+Inspect the selected masks before fusion. `keyframes` propagates one mask with dense optical flow, checks forward and backward agreement, then samples views with enough foreground motion. `--min-motion 0.06` means a median shift of 6% of the image width since the last selection. The default processes every frame until ten views are selected or the video ends. `--stride` skips decoded frames and can miss fast motion. For a stream of RGB arrays use `rv.keyframes(images, first_mask)`. This tracker can drift and stops on large mask changes or unreliable motion. It cannot reacquire a hidden object or track independently moving parts.
+
+For calibrated cameras pass `--intrinsics FX FY CX CY` and `--up X Y Z` to `keyframes`. For reliable metric scale enter the measured spacing of the first two **selected** camera centers as `baseline_m` in `views.json` and omit `--estimate-scale`. If that spacing is unavailable, `--estimate-scale` estimates it from first-frame indoor depth at triangulated features. Check `scale_source` and the relative deviation of those estimates in `scan.json`. A low deviation cannot rule out a shared scale error. Estimated scale applies to both dimensions and inferred mass.
+
+The [tracking check](examples/evaluate_tracking.py) starts with the largest visible target in each of 12 ordered YCB-V sequences and requests six views with a 5.5% motion threshold. Nine sequences produced all six views. Three stopped on inconsistent motion. Median mask IoU across the 45 tracked views from completed sequences was 0.915, excluding the supplied first masks. This measures tracking on sampled image sequences, separately from camera registration and 3D reconstruction.
+
 ## Fuse photographs of one object
 
 Install `.[camera,mesh]`. Supply overlapping images and a mask of the same object for each image. Use the white foreground of a grayscale mask or an alpha channel. This example `views.json` uses millimetre depth PNGs, a camera tilted toward the table, and the same intrinsics for both images.

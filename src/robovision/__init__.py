@@ -17,8 +17,11 @@ from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 from .validation import refine, validate
+from .video import Keyframe, keyframes
 
 __all__ = [
+    "Keyframe",
+    "keyframes",
     "capture",
     "fuse",
     "Frame",

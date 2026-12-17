@@ -87,3 +87,18 @@ def test_refine_shared_landmarks():
     np.testing.assert_allclose(updated[:, 1, 3], 0.0, atol=0.0001)
     assert np.linalg.norm(updated[1, :3, 3]) == pytest.approx(0.1)
     np.testing.assert_allclose(updated[0], np.eye(4))
+
+
+def test_first_frame_scale_estimate():
+    from robovision.registration import _estimate_scale
+
+    uv = np.column_stack([np.arange(12), np.arange(12)])
+    depth = np.full((12, 12), 0.8)
+    depth[:3, :3] = 3.0
+    xyz = np.zeros((12, 3))
+    xyz[:, 2] = 4.0
+    scale, details = _estimate_scale(uv, xyz, depth)
+    assert scale == pytest.approx(0.2) and details["scale_samples"] == 12
+    frame = rv.Frame.capture(np.zeros((12, 12, 3), np.uint8), intrinsics=K)
+    with pytest.raises(ValueError, match="unscaled"):
+        rv.register([frame, frame], baseline=0.1, scale_depth=depth)
