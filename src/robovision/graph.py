@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .exports import _nodes
+from .interaction import interactions, relations
 from .proposals import describe_controls
 from .recording import Recording, encode, publish
 
@@ -218,6 +219,11 @@ def build_graph(recording):
         _hierarchy(node, nodes, edges)
     calibration = take.data.get("calibration") or {}
     k = calibration.get("intrinsics")
+    containers = {
+        n.name: (np.linalg.inv(places[n.name].root), *places[n.name].asset.bounds)
+        for n in models
+        if n.role == "container" and not places[n.name].asset.movable
+    }
     states = []
     for f in take.data["frames"]:
         depth, masks = _geometry(take, f)
@@ -238,9 +244,33 @@ def build_graph(recording):
                     item["surface_world_m"] = point
             obs[key] = item
         states.append(
-            {"frame": f["frame"], "time_s": f["time_s"], "observations": obs, "relations": []}
+            {
+                "frame": f["frame"],
+                "time_s": f["time_s"],
+                "observations": obs,
+                "relations": list(relations(nodes, obs, masks, depth, k, containers)),
+            }
         )
     events = [event for key in places for event in _strokes(states, key)]
+    if take.data["kind"] == "action":
+        previous = set()
+        persistent = set()
+        for row in states:
+            pairs = {
+                (r["subject"], r["object"])
+                for r in row["relations"]
+                if r["relation"] == "part_of_candidate"
+                and not any(
+                    row["observations"][k].get("recovered") for k in (r["subject"], r["object"])
+                )
+            }
+            persistent.update(previous & pairs)
+            previous = pairs
+        edges.extend(
+            {"subject": a, "object": b, "relation": "part_of_candidate"}
+            for a, b in sorted(persistent)
+        )
+        events.extend(interactions(states, take.data["size"], calibration.get("fixed_camera")))
     return SceneGraph(
         {
             "schema": SCHEMA,

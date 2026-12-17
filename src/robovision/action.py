@@ -56,12 +56,20 @@ def record_actions(
     sam_dir=None,
     detector=None,
     snapshot=False,
+    interactions=False,
 ):
     """Keep timed observations, with an optional fixed-camera RGB-D starting layout."""
     if (up is not None or height is not None) and not snapshot:
         raise ValueError("Use --snapshot to calibrate a fixed camera")
     if snapshot and any(x is None for x in (sensor_dir, intrinsics, up, height)):
         raise ValueError("A fixed-camera snapshot requires depth, intrinsics, up and camera height")
+    if interactions:
+        from .interaction import PROMPTS
+
+        if backend not in ("hybrid", "grounded"):
+            raise ValueError("Interaction prompts require the grounded detector")
+        backend = "grounded"
+        labels = list(dict.fromkeys([*PROMPTS, *(labels or [])]))
     votes = defaultdict(Counter)
     scene = None
     pose = None
@@ -145,6 +153,11 @@ def register_cli(commands):
     detector_options(cmd)
     cmd.set_defaults(backend="hybrid")
     cmd.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    cmd.add_argument(
+        "--interactions",
+        action="store_true",
+        help="Use grounded actor, object and part prompts plus any --label",
+    )
     cmd.add_argument("--fps", type=float)
     cmd.add_argument("--stride", type=int, default=1)
     cmd.add_argument("--max-gap", type=int, default=4)
