@@ -1,0 +1,129 @@
+"""Bind a design or fit a new axisymmetric rigid body in SI units."""
+
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import roboassets as ra
+
+from .image import isolate
+from .search import Match, Matcher
+
+
+def _positive(x, label):
+    if x is None or not math.isfinite(x) or x <= 0:
+        raise ValueError(f"Provide a positive finite {label}")
+    return float(x)
+
+
+def _paint(subject, color):
+    if color == "sample":
+        return subject.color
+    if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ValueError("Use #RRGGBB or sample for color")
+    return color
+
+
+@dataclass(frozen=True)
+class Conversion:
+    ggg: bytes
+    method: str
+    foreground: str
+    matches: tuple[Match, ...]
+    parameters: dict
+
+    @property
+    def asset(self):
+        return ra.ggg.loads(self.ggg)
+
+    def save(self, path):
+        path = Path(path)
+        if path.suffix.lower() != ".ggg":
+            raise ValueError("Choose a .ggg output path")
+        path.write_bytes(self.ggg)
+
+
+def fit(
+    image, *, mask=None, matcher=None, reference=None, height=None, color=None, limit=5, **filters
+):
+    """Fit the first match, or explicitly choose an allowed reference. Height is world Z."""
+    subject = isolate(image, mask)
+    matcher = matcher or Matcher()
+    if reference is not None:
+        allowed = matcher.candidates(**filters)
+        if reference not in allowed:
+            raise ValueError("Reference is unknown or excluded by the filters")
+        filters = {"candidates": allowed}
+    hits = matcher.rank_batch([subject], limit=limit, **filters)[0]
+    name = hits[0].name if reference is None else reference
+    parameters = {"reference": name}
+    if height is not None:
+        native = np.ptp(ra.reference(name).bounds, axis=0)[2]
+        parameters["scale"] = _positive(height, "height in metres") / float(native)
+    paint = _paint(subject, color)
+    if paint is not None:
+        parameters["color"] = paint
+    data = ra.ggg.recipe(**parameters)
+    return Conversion(
+        data,
+        "manual" if reference is not None else "retrieved",
+        subject.method,
+        tuple(hits),
+        parameters,
+    )
+
+
+def revolve(image, *, height, mass, wall=None, mask=None, color="sample", name="turned_object"):
+    """Fit an upright solid or an open vessel. Wall specifies both base and radial thickness."""
+    height = _positive(height, "height in metres")
+    mass = _positive(mass, "mass in kilograms")
+    subject = isolate(image, mask)
+    fg = subject.mask[::-1]
+    h, w = fg.shape
+    if min(h, w) < 12 or not fg.any(axis=1).all():
+        raise ValueError("Need a continuous upright side silhouette at least 12 pixels across")
+    left = fg.argmax(axis=1)
+    right = w - fg[:, ::-1].argmax(axis=1)
+    widths = right - left
+    if np.percentile(abs(left + right - w), 95) > 0.12 * w or fg.sum() < 0.95 * widths.sum():
+        raise ValueError("Need a symmetric, upright silhouette without holes or handles")
+    radii = widths * (height / (2 * h))
+    paint = _paint(subject, color) or subject.color
+    finish = ra.Finish(tuple(bytes.fromhex(paint[1:])))
+    radial = None
+    if wall is not None:
+        wall = _positive(wall, "wall thickness in metres")
+        if wall >= min(height, radii.min()):
+            raise ValueError("Wall must leave a positive cavity")
+        levels = np.r_[0, np.linspace(wall, height, 12)]
+    else:
+        levels = np.linspace(0, height, min(48, h))
+    # Pixels describe bands, so sample at their centres with constant end caps.
+    profile = np.interp(levels, (np.arange(h) + 0.5) * height / h, radii)
+    outer = [(float(r), float(z)) for r, z in zip(profile, levels, strict=True)]
+    if wall is None:
+        inside = [(0, height)]
+    else:
+        sections = tuple((z, r, r - wall) for r, z in outer[1:])
+        radial = ra.Radial(outer[0][0], sections, 16)
+        inside = [(inner, z) for z, _, inner in reversed(sections)] + [(0, wall)]
+    shell = ra.Part.revolved("shell", [(0, 0), *outer, *inside], finish, "body")
+    proxy = ra.Part(
+        "envelope",
+        (0, 0, height / 2),
+        (float(profile.max()), height),
+        finish,
+        "body",
+        mass,
+        visible=False,
+    )
+    model = ra.Asset(name, (proxy, shell), radial=radial)
+    return Conversion(
+        ra.ggg.dumps(model, inline=True),
+        "revolved",
+        subject.method,
+        (),
+        {"height": height, "mass": mass, "wall": wall, "color": paint},
+    )

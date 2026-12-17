@@ -1,0 +1,88 @@
+"""Command line entry point."""
+
+import argparse
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+from .convert import fit, revolve
+from .search import Matcher
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="robovision", description="Recognize or reconstruct one isolated object."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    rank = commands.add_parser("rank", help="Show candidate designs")
+    export = commands.add_parser("fit", help="Write a reference recipe")
+    lathe = commands.add_parser("revolve", help="Write a new body from a side view")
+    for cmd in (rank, export, lathe):
+        cmd.add_argument("image", type=Path)
+        cmd.add_argument("--mask", type=Path, help="White object on black")
+    for cmd in (rank, export):
+        cmd.add_argument("--encoder", choices=("shape", "mobilenet"), default="shape")
+        cmd.add_argument("--device", default="cpu")
+        cmd.add_argument("--query", default="")
+        cmd.add_argument("--interaction")
+        cmd.add_argument("--effect")
+        cmd.add_argument("--fidelity", choices=["L0", "L1", "L2", "L3"])
+        cmd.add_argument("--limit", type=int, default=5)
+    for cmd in (export, lathe):
+        cmd.add_argument("--output", "-o", type=Path, required=True)
+        cmd.add_argument(
+            "--height", type=float, required=cmd is lathe, help="World Z extent in metres"
+        )
+        cmd.add_argument(
+            "--color", default="sample" if cmd is lathe else None, help="#RRGGBB or sample"
+        )
+    select = export.add_mutually_exclusive_group(required=True)
+    select.add_argument("--reference")
+    select.add_argument(
+        "--accept-best", action="store_true", help="Use the highest similarity without review"
+    )
+    lathe.add_argument("--mass", required=True, type=float, help="Mass in kg")
+    lathe.add_argument(
+        "--wall", type=float, help="Make an open vessel with this wall and base thickness in metres"
+    )
+    options = vars(parser.parse_args(argv))
+    command = options.pop("command")
+    output = options.pop("output", None)
+    try:
+        if output is not None and output.resolve() in {
+            p.resolve() for p in [options["image"], options["mask"]] if p
+        }:
+            raise ValueError("Choose an output different from your inputs")
+        if command == "revolve":
+            result = revolve(**options)
+        else:
+            matcher = Matcher(options.pop("encoder"), device=options.pop("device"))
+            if command == "rank":
+                print(json.dumps([asdict(h) for h in matcher.rank(**options)], indent=2))
+                return
+            options.pop("accept_best")
+            result = fit(matcher=matcher, **options)
+        asset = result.asset
+        result.save(output)
+        print(
+            json.dumps(
+                {
+                    "method": result.method,
+                    "foreground": result.foreground,
+                    "parameters": result.parameters,
+                    "dimensions_m": np.ptp(asset.bounds, axis=0).tolist(),
+                    "fidelity": asset.fidelity,
+                    "bytes": len(result.ggg),
+                    "matches": [asdict(h) for h in result.matches],
+                },
+                indent=2,
+            )
+        )
+    except (ValueError, OSError, ImportError, RuntimeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

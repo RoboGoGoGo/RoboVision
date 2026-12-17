@@ -1,1 +1,136 @@
 # RoboVision
+
+**Turn one object image into a 3D object a robot can interact with.** Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
+
+![Four rendered inputs and one drawn silhouette above new camera views of the five exported GGG objects](docs/gallery.png)
+
+The first four inputs are synthetic views held out of the index. The rightmost input is a drawing. Each bottom view comes from **reloading the exported file** and moving the camera. The desk fan retains its switch, dial and airflow model. The vase has a new shape, an open neck and a collision surface inside.
+
+| What you have | Command | What you get |
+| --- | --- | --- |
+| One photo, cutout or render | `rank` | A shortlist of distinct designs with similarity scores and nearest reference angles |
+| A design you want to reuse | `fit` | A pinned GGG recipe with the design's parts, joints, materials and behavior |
+| Side view, height and mass | `revolve` | A self-contained GGG body with generated geometry and optional interior walls |
+
+The visual index covers **261 annotated designs, eight views each**. It covers a subset of the larger RoboAssets catalog. The default CPU matcher runs offline. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
+
+## Try it with the included images
+
+Use Python 3.10 or later and Git. The core install pulls a pinned public RoboAssets revision, NumPy, Pillow and SciPy. No GPU is required.
+
+```bash
+git clone https://github.com/RoboGoGoGo/RoboVision.git
+cd RoboVision
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+
+robovision rank examples/images/fan.png --limit 3
+robovision fit examples/images/fan.png --reference cooling_fan --height 0.40 -o fan.ggg
+robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.004 -o vase.ggg
+```
+
+For a script that already has its own images, install directly with `python -m pip install "git+https://github.com/RoboGoGoGo/RoboVision.git"`.
+
+`fit` requires an explicit choice on the command line. Use `--reference` after review or `--accept-best` to automate selection. It prints a JSON report with the dimensions, foreground method, parameters, fidelity, byte count and ranked matches. Output paths are overwritten. A recipe stores its reference and overrides with a content digest. Keep a compatible RoboAssets version to resolve it. Use `ra.ggg.dumps(asset, inline=True)` to store the full definition instead.
+
+## Use pretrained recognition
+
+```bash
+python -m pip install '.[ml]'
+robovision rank examples/images/shirt.png --encoder mobilenet
+robovision fit examples/images/fan.png --encoder mobilenet --query "cool air" \
+  --interaction turn --accept-best -o fan.ggg
+```
+
+The first MobileNet call downloads [TorchVision's pretrained weights](https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth) to the Torch Hub cache and verifies their SHA-256. Later runs reuse the file. Add `--device cuda` with a CUDA-enabled PyTorch installation. The classifier is replaced by a 576-dimensional feature vector. Retrieval compares those features with the bundled index, weighted 65% neural similarity and 35% shape and contrast similarity. There is no model training step.
+
+**For a new photo**, frame one complete object with margin on every side. Use a transparent PNG or an evenly colored background that contrasts with the object. For clutter, give `--mask mask.png` with a white object on black at the same resolution. A supplied mask overrides alpha, which overrides automatic border-color segmentation. Background shadows, reflections and partial views can change the result.
+
+| Option | Meaning |
+| --- | --- |
+| `--query "cool air"` | Require all terms in the design's indexed vocabulary |
+| `--interaction turn`, `--effect airflow`, `--fidelity L2` | Filter by exact capabilities. These constraints can be combined |
+| `--height 0.40` | Uniformly scale to a **world Z** extent of 40 cm. Without it, `fit` keeps the catalog size |
+| `--color '#315e83'` or `--color sample` | Override the design's tint or sample the median foreground RGB. Omit to preserve the catalog finish |
+
+A score measures similarity. It is **not a calibrated probability**. An unfamiliar item still has a nearest neighbor. The returned azimuth and elevation identify an indexed camera view and give only a coarse orientation cue. Review alternatives before accepting the top hit. A single photo cannot establish absolute size, hidden joints, mass, friction or internal electronics. A matched object inherits the design's simulation assumptions, including its physical parameters and any controls.
+
+## Python and simulation
+
+Reuse a matcher across images. The Python `fit` function chooses the top hit unless you give it a reference. Use a list of reference names as `candidates` to constrain it further.
+
+```python
+import robovision as rv
+
+matcher = rv.Matcher()  # or rv.Matcher("mobilenet", device="cuda")
+photo = "examples/images/fan.png"
+for hit in matcher.rank(photo, query="cool air", interaction="turn"):
+    print(hit.name, round(hit.score, 3), hit.azimuth, hit.elevation)
+
+result = rv.fit(photo, matcher=matcher, reference="cooling_fan", height=0.40)
+result.save("fan.ggg")
+print(result.asset.affordances(), len(result.ggg))
+```
+
+Inputs can be file paths, Pillow images or uint8 RGB/RGBA arrays. Use `matcher.rank_batch([rv.isolate(image) for image in images])` for batches. To drive the exported fan, install `python -m pip install '.[physics]'` and run the following in a separate process.
+
+```python
+import roboassets as ra
+
+fan = ra.Device(ra.import_asset("fan.ggg"))
+fan.press("power")
+fan.turn(3, steps=200)
+assert fan.step(steps=120)["air.flow"] > 0
+```
+
+[RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics) runs the device. [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) is needed only to render the example gallery or to generate new views. Different assets use different simulation interfaces. Use `ra.deformable` for the soft shirt and flan.
+
+## Build a new object from its outline
+
+```python
+from robovision import revolve
+
+vase = revolve("examples/images/vase.png", height=0.20, mass=0.42, wall=0.004)
+vase.save("vase.ggg")
+print(round(vase.asset.radial.capacity * 1000, 2), "litres")
+```
+
+Use an upright side view with little perspective distortion. The algorithm measures widths across the mask, scales pixels by the supplied height and rotates the resulting profile around Z. Dimensions are in metres and mass in kilograms.
+
+- With `wall`, the visual shell and segmented collision walls follow the same profile. The supplied thickness applies to both walls and base. In the physics test a bead of radius 14 mm falls through the opening and settles with its center 18 mm above ground on the 4 mm floor.
+- Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
+- Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
+
+## How well does retrieval work?
+
+We used [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) to render 2,088 orthographic index views. We evaluated each design from **two different perspective cameras with changed lighting**, giving 522 queries. No semantic filters were supplied. Top 5 means the correct design appeared among the first five distinct names.
+
+| Encoder | Input | Top 1 | Top 5 |
+| --- | --- | ---: | ---: |
+| Shape + contrast | Alpha | 187 / 522 (35.8%) | 270 / 522 (51.7%) |
+| Shape + contrast | White background | 188 / 522 (36.0%) | 270 / 522 (51.7%) |
+| MobileNet + shape | Alpha | 454 / 522 (87.0%) | 506 / 522 (96.9%) |
+| MobileNet + shape | White background | 454 / 522 (87.0%) | 506 / 522 (96.9%) |
+
+This measures **synthetic viewpoint transfer for known designs**. The two background runs reuse the same image content. Real camera accuracy, unseen object categories, general 3D reconstruction and unknown-object rejection remain unmeasured. For example, the shape matcher ranks a power bank first for the foreshortened shirt in the gallery. MobileNet retrieves the shirt.
+
+## Reproduce locally
+
+```bash
+python -m pip install -e '.[test,physics,ml,render]'
+python -m pytest -q
+ROBOVISION_DEVICE=cpu python -m pytest -q
+python examples/render_views.py build/views
+python examples/build_index.py build/views src/robovision/data/references.npz
+python examples/evaluate.py build/views
+python examples/evaluate.py build/views --encoder mobilenet
+python examples/evaluate.py build/views --encoder mobilenet --background white
+python examples/gallery.py build/gallery
+```
+
+Building RoboGraphics from source requires Rust and rendering requires a compatible graphics adapter and driver. The optional neural test runs only when `ROBOVISION_DEVICE` is set. Use `cuda` for accelerated inference, including `--device cuda` on the indexing, evaluation and gallery scripts. The index builder reads only the eight index angles. It also exports semantic metadata from a temporary RoboAssets catalog. The packaged numeric archive contains descriptors and metadata. Model weights and the full render set stay outside the package.
+
+## Licensing and provenance
+
+Software is licensed under [Apache 2.0](LICENSE). Original documentation and illustrations use [CC BY 4.0](LICENSE-CONTENT). The reference images and visual index derive from RoboAssets. See [NOTICE](NOTICE) for attribution and [LICENSING.md](LICENSING.md) for third-party terms. The vase silhouette is generated by the gallery script.

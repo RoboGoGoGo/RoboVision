@@ -1,0 +1,14 @@
+RoboVision
+
+The bundled search index (src/robovision/data/references.npz), fan, microwave,
+shirt and flan examples, and gallery incorporate rendered and transformed
+RoboAssets v0.15.0 models and semantic metadata. Attribution to RoboGoGoGo /
+RoboAssets contributors, https://github.com/RoboGoGoGo/RoboAssets/tree/8e37c582a31b61fc6fbaecc9a961c272dcc6d55c
+under Creative Commons Attribution 4.0 International (see LICENSE-CONTENT).
+Changes include rendering, cropping, descriptor extraction and image layout.
+Rendering uses RoboGraphics, https://github.com/RoboGoGoGo/RoboGraphics .
+
+The optional neural encoder uses TorchVision MobileNetV3 Small. Its weights
+are downloaded separately from https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth .
+No weights or source training images are packaged here. Third-party model
+and dataset terms remain applicable. See https://github.com/pytorch/vision .
