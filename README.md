@@ -1,8 +1,16 @@
 # RoboVision
 
-**Build editable 3D scenes and simulation assets from images.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
+**Build editable 3D scenes and simulation assets from photos and video.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
-**New in 0.7** · [Fuse overlapping photographs](#fuse-photographs-of-one-object) or [pick keyframes from a video](#start-with-a-video). RoboVision estimates camera poses and exports a textured GLB and a GGG collision model. [Try the included example](#rebuild-the-carton-on-cpu) or see [results on real objects](#real-multi-view-results).
+**New in 0.8** · [Reconstruct multiple objects from one video](#start-with-a-video). A moving camera, a stationary scene and overlapping views are enough to try it. RoboVision detects objects, estimates camera poses and saves separate textured GLBs and GGG collision models in a shared coordinate system.
+
+[![Real tabletop keyframes, reconstructed meshes and simulated collision blocks dropping onto the support plane](docs/video.webp)](docs/ycbv-52.mp4)
+
+[Watch the tabletop reconstruction](docs/ycbv-52.mp4) · [See a failed stacked arrangement](docs/ycbv-49.mp4) · [Run the evaluation](#real-video-results)
+
+The comparison uses real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) frames with aligned depth, camera intrinsics and a supplied up direction. RoboVision estimates the masks and camera motion. The right panel drops the **collision blocks** from 8 cm above their recovered positions in RoboPhysics. The recording itself contains stationary objects. The handle and fine surface details remain approximate.
+
+For still images, [fuse overlapping photographs](#fuse-photographs-of-one-object) or [rebuild the carton on CPU](#rebuild-the-carton-on-cpu) without downloading neural models.
 
 ![Three masked views of a milk carton and a new view of its reconstructed textured mesh](docs/multiview.png)
 
@@ -22,6 +30,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 | What you have | Command | What you get |
 | --- | --- | --- |
+| Moving camera, stationary objects | `video` | Tracked masks, camera trajectory, editable objects, preview and validation report |
 | Overlapping masked photos | `fuse` | Estimated camera poses, textured GLB and GGG contact geometry |
 | Video of a stationary object and a first-frame mask | `keyframes` | Selected views, tracked masks and a manifest for `fuse` |
 | Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
@@ -450,6 +459,64 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
 ## Start with a video
+
+Move the camera sideways or around a stationary group of objects. Keep adjacent views overlapping and the focal length fixed. Include textured surroundings. For a first run from a checkout, use
+
+```bash
+python -m pip install '.[camera,mesh,vision]'
+robovision video kitchen.mp4 -o kitchen
+```
+
+The default hybrid detector uses Grounding DINO, SlimSAM and Mask R-CNN. The models download on first use. CPU works. Use `--device cuda` for GPU inference and voxel integration. For batched detection choose `--backend maskrcnn --batch-size 2`. Hybrid detection processes one image at a time. `--cache masks` stores compressed detections keyed by frame content and model configuration. Rerunning with different fusion settings can reuse those masks. Keep this local cache outside the output directory.
+
+**Scale and placement.** RGB video uses first-frame indoor depth to estimate metric scale from triangulated features. Estimated camera intrinsics, scale and orientation can all be wrong. Inspect `cameras.json` before using the measurements. For better accuracy supply `--intrinsics FX FY CX CY` and `--up X Y Z` in first-camera axes. Use `--baseline METRES` if you know the spacing of the first two selected camera centers. With a measured baseline and no up direction the camera is assumed level.
+
+For aligned sensor depth use six-digit filenames matching the original zero-based video frame numbers, such as `000000.png` or `000004.npy`. The scale is metres per pixel value. For example, if your depth maps use millimetres and the camera matches the calibration below, run
+
+```bash
+python -m pip install '.[camera,mesh,vision,physics,render]'
+robovision video desk.mp4 -o desk-scan --sensor-dir depth --depth-scale 0.001 \
+  --intrinsics 600 600 319.5 239.5 --up 0 -0.8 -0.6 --tabletop \
+  --device cuda --steps 100 --preview physics
+robovision validate desk-scan --steps 100
+```
+
+The render extra needs Rust and a supported graphics driver. With `--tabletop` the detected table defines the ground plane and objects are seated on it. Use this only for objects resting directly on one surface. When available, measured table depth sets camera height. Otherwise the median recovered object base sets zero unless `--camera-height` is supplied. With measured height, objects further than 6 cm from the plane are excluded. Seating offsets are recorded separately from contact corrections. The latter are limited to 3 cm per object by default. Set `--refine 0` to disable contact corrections.
+
+### What gets saved
+
+| Path | Contents |
+| --- | --- |
+| `scene.json` and `assets/` | Object names, labels, poses in metres, relationships, rejected tracks and content-addressed GLB and GGG files |
+| `cameras.json` | Original frame numbers, camera transforms, scale source, inlier diagnostics and loop matches |
+| `tracks.json` and `masks/` | Detection scores, recovery events and full-resolution masks, including rejected tracks |
+| `validation.json` | Support and intersection checks plus displacement and rotation when `--steps` is positive |
+| `preview.mp4` | Selected views with tracked outlines, or a side-by-side rendering and simulated drop with `--preview physics` |
+
+The default preview shows accepted objects in color and rejected tracks in gray. Use `--preview none` if MP4 encoding is unavailable. A saved scene can have unresolved issues. Inspect `validation.json` or run `robovision validate` to get a failing exit status on review findings. The optional drop preview is a separate experiment from the stability check at the recovered poses.
+
+Keep at least three observations per object by default. `--min-views` increases or decreases this threshold. `--max-gap` controls re-identification after missed detections. `--min-motion 0.045` selects frames after the median feature motion reaches 4.5% of image width. `--stride` skips decoded images. Selection stops at 48 views by default, configurable up to 128 with `--limit`. Check `limit_reached` in `scene.json`. Long recordings may need a larger stride or separate overlapping clips. Repeated textures, cuts, fast motion and independently moving objects can break registration.
+
+### Real video results
+
+The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
+
+| Check | Result |
+| --- | ---: |
+| Scenes exported | 12 / 12 |
+| Selected views | 139 |
+| Annotated objects matched | 51 / 55 |
+| Exported objects | 69 |
+| Scenes passing contact checks and 100 gravity steps | 6 / 12 |
+
+A match requires median visible-mask IoU of at least 0.50 against the same target across the track's observed views. We count each target once per scene. Of 69 exports, 17 fell below threshold and one repeated a matched target. This check does not evaluate label accuracy, unseen geometry or RGB-only metric accuracy. The gravity check runs for 0.5 s. Stacked objects, fragmented tracks and false detections remain failure cases. In [sequence 49](docs/ycbv-49.mp4), tabletop placement puts a box through the object underneath it. Review the overlap before simulation.
+
+```bash
+python examples/evaluate_video.py build/real build/video-results --device cuda --steps 100
+python examples/replay_video.py build/video-results/000052/scene build/video-results/000052/source.avi
+```
+
+### Use the tracking API
 
 For multiple objects, sample a moving camera sequence and detect objects on each selected view. `associate` uses optical flow, overlap and color to assign each detection to at most one track. It can recover an identity after up to four missed views. Similar objects can still swap identities.
 

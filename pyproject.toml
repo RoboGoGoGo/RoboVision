@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robovision"
-version = "0.7.0"
-description = "Build editable 3D scenes and GGG simulation assets from RGB and RGB-D images"
+version = "0.8.0"
+description = "Build editable 3D scenes and GGG simulation assets from RGB and RGB-D images and videos"
 requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "Apache-2.0"}

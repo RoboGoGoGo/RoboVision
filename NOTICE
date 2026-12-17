@@ -32,3 +32,10 @@ https://huggingface.co/Zigeng/SlimSAM-uniform-77/tree/79c09c1ce6b4ae51f00634ed17
 The optional occupancy model (src/robovision/data/completion.npz) was trained
 by the RoboVision project on generated geometry with examples/train_completion.py.
 No third-party photos, checkpoints or benchmark meshes were used for training.
+
+The videos docs/ycbv-49.mp4 and docs/ycbv-52.mp4 and preview docs/video.webp
+include YCB-Video frames and textures derived from those frames. The clips
+combine selected frames, reconstructed surfaces and a simulated drop.
+Copyright (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
+https://huggingface.co/datasets/bop-benchmark/ycbv
+https://github.com/yuxng/YCB_Video_toolbox
