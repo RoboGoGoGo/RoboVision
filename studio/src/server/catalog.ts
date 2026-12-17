@@ -258,9 +258,11 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   const label = ["recording", "scene"].includes(basename(dir))
     ? parent
     : basename(dir);
-  const sub = label.startsWith("video-")
-    ? basename(dirname(dirname(dir)))
-    : label;
+  const family = ["recording", "scene"].includes(basename(dir))
+    ? dirname(dir)
+    : dir;
+  const recording = label.startsWith("video-") ? dirname(family) : family;
+  const sub = label.startsWith("video-") ? basename(recording) : label;
   const name = /^\d+$/.test(sub) ? "Scene " + Number(sub) : pretty(sub);
   const key = id("scene" + dir);
   const assets = rows(document.objects).map(doc);
@@ -315,6 +317,7 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
     : pretty(str(evidence.scale_source, "scene"));
   const scene: Scene = {
     id: key,
+    recording: id("recording" + recording),
     name,
     mode,
     ok: typeof validation.ok === "boolean" ? validation.ok : null,
@@ -803,6 +806,7 @@ function exampleScene(store: Store, root: string, key: string) {
     }));
   const scene: Scene = {
     id: id("sample-scene" + key),
+    recording: id("sample-recording" + key),
     name: "Scene " + key,
     mode: "Depth",
     ok: validation.ok === true,

@@ -72,6 +72,7 @@ export type ScanDetails = {
 };
 export type Scene = {
   id: string;
+  recording: string;
   name: string;
   mode: string;
   ok: boolean | null;
