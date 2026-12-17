@@ -1,6 +1,5 @@
 """Conservative hypotheses from visible masks. These are never motor commands."""
 
-from functools import lru_cache
 from itertools import product
 
 import numpy as np
@@ -48,10 +47,13 @@ def relations(nodes, obs, masks, depth, k, containers):
     actors = {key for key, w in words.items() if w in {"hand", "gripper"}}
     targets = sorted(words.keys() - actors)
 
-    @lru_cache(None)
+    outlines = {}
+
     def outline(key):
-        mask = masks[key]
-        return np.argwhere(mask & ~binary_erosion(mask))
+        if key not in outlines:
+            mask = masks[key]
+            outlines[key] = np.argwhere(mask & ~binary_erosion(mask))
+        return outlines[key]
 
     for a, b in product(sorted(actors), targets):
         radius = max(2, 0.015 * min(masks[a].shape))
@@ -163,7 +165,7 @@ def _episode(states, pair, start, end, kind, size, fixed):
             return
         if any(r["subject"] == actor and r["object"] == target for r in row["relations"]):
             return
-        if (
+        if row is rest[-1] and (
             np.linalg.norm(np.subtract(current[actor][field], current[target][field]))
             <= np.linalg.norm(a[-1] - b[-1]) + 0.02 * scale
         ):
