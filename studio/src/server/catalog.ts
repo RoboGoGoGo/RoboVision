@@ -11,6 +11,8 @@ import type {
   Catalog,
   Episode,
   EpisodeDetails,
+  LabelScore,
+  LabelSource,
   Matrix,
   Mode,
   Run,
@@ -413,6 +415,50 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   });
 }
 
+function readRecognition(fusion: Doc): ScanDetails["recognition"] {
+  const raw = doc(fusion.recognition);
+  if (
+    raw.source !== "supplied" &&
+    raw.source !== "predicted" &&
+    raw.source !== "unknown"
+  )
+    return;
+  const score = (v: unknown): LabelScore | undefined => {
+    const item = doc(v);
+    const label = str(item.label).trim().slice(0, 80);
+    const cosine = num(item.cosine);
+    if (label && cosine !== null && Math.abs(cosine) <= 1.001)
+      return { label, cosine };
+  };
+  const candidates = rows(raw.candidates)
+    .slice(0, 5)
+    .map(score)
+    .filter((p): p is LabelScore => !!p);
+  if (!candidates.length) return;
+  const votes = rows(raw.views)
+    .slice(0, 8)
+    .flatMap((item) => {
+      const vote = score(item);
+      const index = num(doc(item).input);
+      return vote && index !== null && Number.isSafeInteger(index) && index >= 0
+        ? [{ ...vote, index }]
+        : [];
+    });
+  const agreement = num(raw.agreement);
+  return {
+    source: raw.source,
+    model: str(raw.model),
+    decision: str(raw.decision),
+    count: num(raw.vocabulary_size),
+    margin: num(raw.margin),
+    agreement:
+      agreement !== null && agreement >= 0 && agreement <= 1 ? agreement : null,
+    votes,
+    candidates,
+    alternative: score(raw.alternative),
+  };
+}
+
 function scanDetails(
   report: Doc,
   shapes: Box[],
@@ -439,6 +485,7 @@ function scanDetails(
     samples: numbers(sweep.video_frames),
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
+    recognition: readRecognition(fusion),
     texture: texture.selection
       ? {
           selection: str(texture.selection),
@@ -914,12 +961,21 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         }));
       const video = entry.preview ? undefined : videos.get(sequence);
       const url = video ? store.files(video.root, video.path) : undefined;
+      const recognition = readRecognition(fusion);
+      const label = str(fusion.object_label).trim();
+      const labelSource: LabelSource | undefined =
+        recognition?.source ?? (label && !sequence ? "supplied" : undefined);
+      const name = sequence ? objectName(key, label) : pretty(label || key);
+      const labelCategory = category(label.toLowerCase().replaceAll(" ", "_"));
       const item: Scan = {
         id: id(batch.run + "/" + key),
         key,
         run: run.id,
-        name: objectName(key, str(fusion.object_label, key)),
-        category: category(key),
+        name,
+        category:
+          sequence || labelCategory === "Other" ? category(key) : labelCategory,
+        labelSource,
+        suggestions: recognition?.candidates.map((x) => x.label),
         sequence,
         views: num(report.views) ?? 0,
         faces: num(report.triangles) ?? 0,

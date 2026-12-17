@@ -322,6 +322,30 @@ try {
     );
     assert.equal(await page.locator(".compare-row").count(), 0);
   }
+  const review = catalog.scans.find(
+    (s) => s.labelSource === "unknown" && s.suggestions?.length,
+  );
+  if (review) {
+    await page.goto(origin + "/?run=" + review.run);
+    await act("Filters");
+    await page
+      .getByRole("combobox", { name: "Object name" })
+      .selectOption("unknown");
+    await one(".dialog-actions .primary").click();
+    assert.equal(
+      await page.locator(".scan-card").count(),
+      catalog.scans.filter(
+        (s) => s.run === review.run && s.labelSource === "unknown",
+      ).length,
+    );
+    await page
+      .getByTitle("Inspect " + review.name, { exact: true })
+      .first()
+      .click();
+    await one(".recognition summary").click();
+    assert.match(await one(".recognition").innerText(), /Review name/);
+    await check("label-review");
+  }
   await link("Scenes").click();
   await one(".scene-card").waitFor();
   await check("scenes");

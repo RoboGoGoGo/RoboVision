@@ -188,6 +188,30 @@
   font-size: 16px;
   margin-bottom: 14px;
 }
+.recognition p {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.recognition details {
+  margin-top: 12px;
+}
+.recognition summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 650;
+  font-size: 13.5px;
+}
+.recognition details .specs {
+  margin-top: 8px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.recognition .specs dt {
+  overflow-wrap: anywhere;
+}
 .specs {
   display: grid;
   gap: 10px;

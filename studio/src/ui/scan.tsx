@@ -16,6 +16,7 @@ import {
 import {
   bytes,
   changeLabel,
+  labelStatus,
   median,
   modeNames,
   percent,
@@ -467,6 +468,71 @@ function Compare({ scan: s, data, go }: Props) {
   );
 }
 
+const decisionNotes: Record<string, string> = {
+  accepted: "The leading name passed the similarity, margin and voting checks.",
+  ambiguous: "The two leading names scored too closely to choose.",
+  weak_similarity: "The best match fell below the similarity threshold.",
+  disagreement: "The leading name did not win a majority of views.",
+  outside_vocabulary:
+    "An object outside your list scored too close to or above the leading name.",
+};
+
+function Recognition({ d }: { d: ScanDetails }) {
+  const result = d.recognition;
+  if (!result) return null;
+  const top = result.candidates[0];
+  const count = result.votes.filter((v) => v.label === top.label).length;
+  return (
+    <section className="spec-block recognition">
+      <h2>Object recognition</h2>
+      <Specs
+        rows={[
+          ["Decision", labelStatus[result.source]],
+          ["Top match", pretty(top.label)],
+          [
+            "Winning views",
+            result.votes.length ? `${count} of ${result.votes.length}` : null,
+          ],
+          ["Cosine margin", result.margin?.toFixed(3)],
+        ]}
+      />
+      <p>
+        {result.source === "supplied"
+          ? "Your label takes priority over the visual prediction. "
+          : ""}
+        {decisionNotes[result.decision] ?? ""}
+      </p>
+      <details>
+        <summary>Ranked names and votes</summary>
+        <p>{result.count ?? "–"} names · Mean cosine similarity</p>
+        <Specs
+          rows={result.candidates.map(({ label, cosine }) => [
+            pretty(label),
+            cosine.toFixed(3),
+          ])}
+        />
+        {result.alternative && (
+          <p>
+            Best outside the list · {pretty(result.alternative.label)} (
+            {result.alternative.cosine.toFixed(3)})
+          </p>
+        )}
+        <p>{d.samples.length ? "Video frame" : "Input photo"} · Winning name</p>
+        <Specs
+          rows={result.votes.map((v) => [
+            String(d.samples[v.index] ?? v.index + 1),
+            pretty(v.label),
+          ])}
+        />
+        <p>
+          {result.model === "custom" ? "Custom model" : result.model}. Cosines
+          measure similarity. They do not give a probability.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
   const mass =
     d.mass != null
@@ -476,6 +542,7 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
       : null;
   return (
     <>
+      <Recognition d={d} />
       <section className="spec-block">
         <h2>Geometry</h2>
         <Specs

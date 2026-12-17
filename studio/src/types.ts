@@ -13,12 +13,21 @@ export type Target = {
   baseline?: { colors: string; error: number };
   tile?: number;
 };
+export type LabelSource = "predicted" | "supplied" | "unknown";
+export const labelStatus: Record<LabelSource, string> = {
+  predicted: "Predicted name",
+  supplied: "Supplied name",
+  unknown: "Review name",
+};
+export type LabelScore = { label: string; cosine: number };
 export type Scan = {
   id: string;
   run: string;
   key: string;
   name: string;
   category: string;
+  labelSource?: LabelSource;
+  suggestions?: string[];
   sequence?: string;
   views: number;
   faces: number;
@@ -76,6 +85,17 @@ export type ScanDetails = {
   samples: number[];
   agreement: number[];
   recovered: boolean;
+  recognition?: {
+    source: LabelSource;
+    model: string;
+    count: number | null;
+    decision: string;
+    margin: number | null;
+    agreement: number | null;
+    candidates: LabelScore[];
+    alternative?: LabelScore;
+    votes: (LabelScore & { index: number })[];
+  };
   texture?: {
     selection: string;
     before: number | null;

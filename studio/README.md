@@ -37,6 +37,12 @@ Only point Studio at trusted result directories. The server binds to the loopbac
 
 The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes and episodes. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
 
+### Review predicted names
+
+Add `--recognize` to `robovision object` or use `--labels names.txt` for a custom list. Open the run in **Library**, select **Filters → Object name → Review name** to find unresolved scans, or choose **Predicted name** or **Supplied name**. Search includes candidate names, so a search for *muffin* can also find a capture where the two leading choices were *cupcake* and *muffin*.
+
+In the inspector, expand **Ranked names and votes** to see similarities, input frame votes and the closest outside alternative for custom lists. A label you supplied takes priority. Studio reads the report without changing the scan. [Evaluation and decision rules](../README.md#name-an-object-from-several-views).
+
 ### Compare a scan with a photo from your recording
 
 Use `robovision object my-sweep.mp4 -o runs/tool --preview` or `scan.save("runs/tool", preview=True)`. In the **Library**, open the scan and select **Compare**. The masked source and the unlit GLB share a camera and crop. Their silhouette overlap is measured on an input view used for reconstruction. It does not contribute to held-out quality scores. Video frames are zero-based. Ordered photo numbers in the UI start at one.

@@ -22,6 +22,8 @@ import {
 import {
   featured,
   grades,
+  labelStatus,
+  type LabelSource,
   pretty,
   quality,
   type Run,
@@ -69,18 +71,33 @@ const sortFn: Record<string, (a: Scan, b: Scan) => number> = {
   recent: (a, b) => b.updated - a.updated,
   faces: (a, b) => b.faces - a.faces,
 };
-const filterKeys = ["category", "grade", "views", "local"];
-const reset = { category: "", grade: "", views: "", local: "", q: "" };
+const filterKeys = ["category", "grade", "label", "views", "local"];
+const reset = {
+  label: "",
+  category: "",
+  grade: "",
+  views: "",
+  local: "",
+  q: "",
+};
 function list(scans: Scan[], q: Params) {
   const parts = (q.q ?? "").toLowerCase().trim().split(/\s+/).filter(Boolean);
   return scans.filter(
     (s) =>
       (!q.category || s.category === q.category) &&
       (!q.grade || quality(s.median) === q.grade) &&
+      (!q.label || s.labelSource === q.label) &&
       (!q.views || s.views >= Number(q.views)) &&
       (!q.local || !s.preview) &&
       parts.every((p) =>
-        [s.name, s.key, s.sequence ?? "", s.category, s.source]
+        [
+          s.name,
+          s.key,
+          s.sequence ?? "",
+          s.category,
+          s.source,
+          ...(s.suggestions ?? []).map(pretty),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(p),
@@ -132,6 +149,24 @@ function Filters({
             <option value="Unscored">Unscored</option>
           </select>
         </label>
+        {scans.some((s) => s.labelSource) && (
+          <label>
+            Object name
+            <select
+              value={draft.label ?? ""}
+              onChange={(e) => change("label", e.target.value)}
+            >
+              <option value="">All names</option>
+              {Object.entries(labelStatus)
+                .filter(([k]) => scans.some((s) => s.labelSource === k))
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <label>
           Minimum input views
           <select
@@ -226,12 +261,14 @@ function Card({
           <div className="scan-label">
             <h2 title={s.name}>{s.name}</h2>
             <small>
-              {run
-                ? run.name
-                : plural(s.views, "view") +
-                  " · " +
-                  s.faces.toLocaleString("en-US") +
-                  " tris"}
+              {s.labelSource
+                ? labelStatus[s.labelSource] + " · " + plural(s.views, "view")
+                : run
+                  ? run.name
+                  : plural(s.views, "view") +
+                    " · " +
+                    s.faces.toLocaleString("en-US") +
+                    " tris"}
             </small>
           </div>
           {rows && (
@@ -472,11 +509,13 @@ export function Library(props: PageProps) {
                 .filter((k) => q[k])
                 .map((k) => (
                   <button key={k} onClick={() => go({ [k]: null })}>
-                    {k === "local"
-                      ? "Full exports"
-                      : k === "views"
-                        ? q[k] + "+ views"
-                        : q[k]}
+                    {k === "label"
+                      ? (labelStatus[q[k] as LabelSource] ?? q[k])
+                      : k === "local"
+                        ? "Full exports"
+                        : k === "views"
+                          ? q[k] + "+ views"
+                          : q[k]}
                     <X size={14} />
                   </button>
                 ))}

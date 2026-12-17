@@ -613,3 +613,38 @@ test("only an explicit pair can expose a masked scan input", (t) => {
     assert.equal(stream(request(), item).status, 409);
   }
 });
+
+test("scan names preserve manual labels and distinguish guesses from unknowns", (t) => {
+  const { root } = temp(t);
+  const manifest = join(root, "scan.json");
+  for (const name of ["model.glb", "model.ggg"])
+    writeFileSync(join(root, name), "fixture");
+  const scan = (source, label) => {
+    write(manifest, {
+      schema: "robovision/scan/1",
+      views: 5,
+      triangles: 100,
+      fusion: {
+        object_label: label,
+        recognition: {
+          source,
+          decision: "ambiguous",
+          candidates: [
+            { label: "cup", cosine: 0.32 },
+            { label: "jar", cosine: 0.31 },
+            { label: "invalid", cosine: 2 },
+          ],
+        },
+      },
+    });
+    return buildSnapshot({ ...config, roots: [root], examples: false }).catalog
+      .scans[0];
+  };
+  assert.equal(scan("predicted", "flashlight").category, "Tools & hardware");
+  assert.equal(scan("supplied", "light probe").name, "Light probe");
+  const unresolved = scan("unknown", "");
+  assert.equal(unresolved.labelSource, "unknown");
+  assert.equal(unresolved.name, "Run");
+  assert.deepEqual(unresolved.suggestions, ["cup", "jar"]);
+  assert.equal(scan("invalid", "").suggestions, undefined);
+});
