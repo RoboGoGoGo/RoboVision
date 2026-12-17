@@ -18,6 +18,12 @@ def test_category_proposals(tmp_path, monkeypatch):
     out = tmp_path / "objects"
     rows = rv.Segmenter("components").save(frame, out, propose=True)
     assert ra.import_asset(out / rows[0]["proposal"]).name == "microwave"
+    assert rows[0]["control_source"] == "template"
+    report = rows[0]["controls"]
+    assert report["behavior"] == "microwave"
+    assert report["joints"][0]["kind"] == "hinge"
+    assert any(site["site"] == "handle" for site in report["sites"])
+    assert any(site["actions"] == ["press"] for site in report["sites"])
     assert "proposal" not in rows[1] and "proposal" not in rows[2]
     assert rows[2]["decision"]["reason"] == "unsupported_class"
     assert len(list(out.glob("*.ggg"))) == 1

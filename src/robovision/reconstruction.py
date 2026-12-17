@@ -1,7 +1,7 @@
 """Voxel carving in a common Z-up frame. The simulator uses a bounded box decomposition."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +9,7 @@ import roboassets as ra
 from scipy import ndimage
 
 from .image import _read, isolate
+from .proposals import physical
 from .texture import FINISHES, bake
 
 
@@ -122,6 +123,8 @@ class Scan:
             "origin_m": self.origin.tolist(),
             "size_m": np.ptp(self.asset.bounds, axis=0).tolist(),
             "volume_m3": self.volume,
+            "mass_kg": asdict(self.asset.parts[0].mass_source),
+            "material": asdict(self.asset.parts[0].material),
             "triangles": len(self.mesh.faces),
             "proxy_boxes": len(self.asset.parts) - 1,
             "views": len(self.views),
@@ -137,9 +140,10 @@ def reconstruct(
     views,
     *,
     size,
-    mass,
+    mass=None,
+    density=None,
     resolution=64,
-    friction=0.55,
+    friction=None,
     max_misses=0,
     depth_tolerance=0.0,
     finish="matte",
@@ -154,7 +158,9 @@ def reconstruct(
         raise ValueError("Specify a positive finite XYZ volume in metres")
     if not views or type(resolution) is not int or not 16 <= resolution <= 160:
         raise ValueError("Supply at least one view and resolution 16 to 160")
-    if not 0 < mass < np.inf or not 0 <= friction < np.inf:
+    if (mass is not None and not 0 < mass < np.inf) or (
+        friction is not None and not 0 <= friction < np.inf
+    ):
         raise ValueError("Use positive mass and nonnegative friction")
     if type(max_misses) is not int or not 0 <= max_misses < len(views) / 2:
         raise ValueError("Miss allowance must be below half the number of views")
@@ -198,14 +204,19 @@ def reconstruct(
         raise ValueError("Unknown finish preset")
     preset = finish
     finish = ra.Finish(color, *FINISHES[preset])
+    weight, material = physical(
+        float(grid.sum() * step.prod()), preset, mass=mass, density=density, friction=friction
+    )
     proxy = ra.Part(
         "envelope",
         (0, 0, extent[2] / 2),
         tuple(extent),
         finish,
         "body",
-        mass,
-        friction,
+        weight.value,
+        material.friction.value,
+        material=material,
+        mass_source=weight,
         visible=False,
     )
     parts = [proxy]
@@ -240,10 +251,11 @@ def from_manifest(path):
     return reconstruct(
         views,
         size=doc["size_m"],
-        mass=doc["mass_kg"],
+        mass=doc.get("mass_kg"),
+        density=doc.get("density_kg_m3"),
         finish=doc.get("finish", "matte"),
         max_misses=doc.get("max_misses", 0),
         resolution=doc.get("resolution", 64),
         depth_tolerance=doc.get("depth_tolerance_m", 0.0),
-        friction=doc.get("friction", 0.55),
+        friction=doc.get("friction"),
     )

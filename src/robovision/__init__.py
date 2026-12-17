@@ -4,11 +4,13 @@ from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
 from .image import Subject, isolate
+from .proposals import describe_controls
 from .reconstruction import Scan, View, from_manifest, reconstruct
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
 
 __all__ = [
+    "describe_controls",
     "Scan",
     "View",
     "reconstruct",

@@ -102,3 +102,18 @@ def test_texture_orientation_and_background(tmp_path):
     assert textured.visual.material.roughnessFactor == scan.asset.parts[0].finish.roughness
     report = scan.save(tmp_path / "plain", texture=False)
     assert report["projected_area_fraction"] == 0
+
+
+def test_physical_estimation(tmp_path):
+    front, side = arch()
+    views = [rv.View.capture(front, "front"), rv.View.capture(side, "right")]
+    scan = rv.reconstruct(views, size=[0.16] * 3, resolution=32, density=350, finish="polymer")
+    report = scan.save(tmp_path / "estimate", texture=False)
+    proxy = ra.import_asset(tmp_path / "estimate" / "model.ggg").parts[0]
+    assert proxy.mass == pytest.approx(350 * scan.volume)
+    assert proxy.friction == 0.4
+    assert report["mass_kg"]["source"] == "estimated"
+    assert proxy.material.density.value == 350
+    assert proxy.mass_source.reference == report["mass_kg"]["reference"]
+    with pytest.raises(ValueError, match="mass_kg"):
+        rv.reconstruct(views, size=[0.16] * 3, resolution=16)

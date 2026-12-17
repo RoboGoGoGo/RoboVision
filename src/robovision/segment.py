@@ -11,6 +11,7 @@ from scipy import ndimage
 from .decision import classify
 from .image import _foreground, _read
 from .neural import checkpoint
+from .proposals import describe_controls
 
 URL = "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth"
 DIGEST = "bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0"
@@ -120,5 +121,7 @@ class Segmenter:
                 filename = f"{i:03d}.ggg"
                 (path / filename).write_bytes(ggg.recipe(reference=decision.reference))
                 rows[-1]["proposal"] = filename
+                rows[-1]["control_source"] = "template"
+                rows[-1]["controls"] = describe_controls(ggg.loads((path / filename).read_bytes()))
         (path / "instances.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         return rows

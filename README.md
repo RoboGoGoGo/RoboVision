@@ -220,6 +220,12 @@ placed = ra.Place("bridge", asset)
 scene = ra.Visuals([placed], skins={"bridge": replace(visual, asset=asset)}).scene
 ```
 
+### Simulation assumptions and proposed controls
+
+Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied volume by `density_kg_m3` or a material prior. The [simulation priors](src/robovision/proposals.py) cover polymer, ceramic, steel and rubber. Specify `friction` to override the generic contact estimate. A visual hull can fill cavities, and using solid density for a hollow appliance can greatly overestimate mass. The GGG collider and `scan.json` retain the input source for each assumption. Values are classified as estimates until independently verified.
+
+`segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
+
 ## Real-image checks
 
 The [benchmark script](examples/evaluate_real.py) reads public archives locally without extracting or distributing photos. Results use sampled targets, not official leaderboard metrics.
