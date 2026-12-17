@@ -30,6 +30,7 @@ export type Scan = {
   thumb?: string;
   original?: string;
   video?: string;
+  playback?: string;
   model: string;
   native?: string;
   json?: string;

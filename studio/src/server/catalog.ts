@@ -674,7 +674,8 @@ export function buildSnapshot(config: Config = {}): Snapshot {
               : undefined),
           tile: tiles ? i : undefined,
         }));
-      const video = videos.get(sequence);
+      const video = entry.preview ? undefined : videos.get(sequence);
+      const url = video ? store.files(video.root, video.path) : undefined;
       const item: Scan = {
         id: id(batch.run + "/" + key),
         key,
@@ -695,7 +696,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         bytes: entry.size,
         thumb,
         original,
-        video: video ? store.files(video.root, video.path) : undefined,
+        video: url,
+        playback:
+          url && process.env.ROBOVISION_FFMPEG
+            ? url.replace("/media/", "/play/")
+            : undefined,
         model: entry.model,
         native: entry.ggg,
         json: entry.json,

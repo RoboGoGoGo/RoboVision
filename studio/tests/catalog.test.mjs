@@ -278,3 +278,36 @@ test("quality boundaries and formatting", () => {
   assert.equal(quality(0), "Needs review");
   assert.equal(duration(65.5), "1:05");
 });
+
+test("preview streaming never accepts arbitrary file names, media or times", async (t) => {
+  const { playback } = await import("../src/server/playback.ts");
+  const { root } = temp(t);
+  const before = process.env.ROBOVISION_FFMPEG;
+  t.after(() => {
+    if (before === undefined) delete process.env.ROBOVISION_FFMPEG;
+    else process.env.ROBOVISION_FFMPEG = before;
+  });
+  const ref = {
+    root,
+    file: join(root, "rgb_video.mp4"),
+    type: "video/mp4",
+    compressed: false,
+  };
+  delete process.env.ROBOVISION_FFMPEG;
+  assert.equal(playback(request(), ref).status, 404);
+  process.env.ROBOVISION_FFMPEG = join(root, "unavailable");
+  assert.equal(
+    playback(request(), { ...ref, file: join(root, "file-000.mp4") }).status,
+    404,
+  );
+  assert.equal(
+    playback(request(), { ...ref, type: "model/gltf-binary" }).status,
+    404,
+  );
+  for (const time of ["Infinity", "-3", "123456", "1%20-frames"]) {
+    assert.equal(
+      playback(new Request(local + "/?start=" + time), ref).status,
+      400,
+    );
+  }
+});
