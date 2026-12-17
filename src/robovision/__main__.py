@@ -27,6 +27,11 @@ from .segment import Segmenter
 from .validation import validate
 
 
+def _raw_options(options, names):
+    values = {key: options.pop(key) for key in names}
+    return {k: v for k, v in values.items() if v is not None and v is not False}
+
+
 def _convert(command, output, options):
     """Direct inputs use the same recording path as the reusable two-step commands."""
     sources = options.pop("recordings") if command == "asset" else [options.pop("recording")]
@@ -35,41 +40,50 @@ def _convert(command, output, options):
         key: options.pop(key)
         for key in ("device", "backend", "labels", "threshold", "detector_dir", "sam_dir")
     }
-    if command != "demonstration":
-        detector["depth_dir"] = options.pop("depth_dir")
-    photo = {}
     extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
-    if command == "asset":
-        photo = {
-            key: options.pop(key)
-            for key in (
-                "mesh",
-                "scan_all",
+    if command != "demonstration":
+        shared = _raw_options(
+            options,
+            (
                 "materials",
                 "resolution",
-                "depth",
                 "depth_scale",
                 "depth_model",
+                "depth_dir",
                 "intrinsics",
                 "up",
                 "height",
-                "plane_mask",
                 "anchors",
                 "distances",
-                "instances",
-            )
-        }
-        if any(val is not None and val is not False for val in photo.values()):
-            if any(not p.is_file() or p.suffix.lower() not in extensions for p in sources):
+                "tabletop",
+            ),
+        )
+        photo = _raw_options(options, ("mesh", "scan_all", "depth", "plane_mask", "instances"))
+        video_options = _raw_options(
+            options, ("registration", "baseline", "sensor_dir", "min_views", "limit")
+        )
+        for path in sources:
+            if not path.is_file() or path.suffix.lower() == ".json":
+                if photo or video_options or shared:
+                    raise ValueError("Use raw image and video options only with raw inputs")
+            elif path.suffix.lower() in extensions:
+                if video_options:
+                    raise ValueError("Raw video options require video inputs")
+            elif photo:
                 raise ValueError("Raw photo options require image inputs")
-            if len(sources) > 1 and any(
-                photo[k] is not None
-                for k in ("depth", "anchors", "distances", "instances", "plane_mask")
-            ):
-                raise ValueError("Use one photo per depth image, mask or set of anchors")
+            elif "depth_scale" in shared and "sensor_dir" not in video_options:
+                raise ValueError("Use --depth-scale with --sensor-dir for video")
+        if len(sources) > 1 and (
+            {"depth", "instances", "plane_mask"} & photo.keys()
+            or {"anchors", "distances"} & shared.keys()
+            or {"sensor_dir", "baseline"} & video_options.keys()
+        ):
+            raise ValueError("Use one input per depth source, mask or scale reference")
         if detector["backend"] is None:
-            detector["backend"] = "maskrcnn" if photo["instances"] else "hybrid"
-        photo["allow_unanchored"] = True
+            detector["backend"] = "maskrcnn" if "instances" in photo else "hybrid"
+        detector.update(shared)
+        if command == "asset":
+            photo["allow_unanchored"] = True
     if output.exists():
         raise ValueError("Use a new output path")
     if keep and (
@@ -94,7 +108,9 @@ def _convert(command, output, options):
             elif command == "demonstration":
                 action.record_actions(path, dest, **detector)
             else:
-                movie.video_scene(path, dest, preview=None, record=True, **detector)
+                movie.video_scene(
+                    path, dest, preview=None, record=True, **detector, **video_options
+                )
             prepared.append(dest)
         if command == "asset":
             return export_assets(prepared, output, **options)
@@ -113,7 +129,6 @@ def main(argv=None):
     )
     asset.add_argument("recordings", nargs="+", type=Path)
     asset.add_argument("--select", help="One track name")
-    scene_cli.photo_options(asset.add_argument_group("Raw photo options"))
     asset.add_argument("-o", "--output", type=Path, required=True)
     scenario = commands.add_parser(
         "scenario", help="Export placements and task goals from a recording"
@@ -136,8 +151,13 @@ def main(argv=None):
         cmd.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="For raw input")
         scene_cli.detector_options(cmd)
         cmd.set_defaults(backend="hybrid")
-    asset.set_defaults(backend=None)
     for cmd in (asset, scenario):
+        cmd.set_defaults(backend=None)
+        scene_cli.photo_options(cmd.add_argument_group("Raw image and camera options"))
+        movie.registration_options(cmd.add_argument_group("Raw video options"), direct=True)
+        cmd.add_argument(
+            "--tabletop", action="store_true", help="Use a visible tabletop as the ground plane"
+        )
         cmd.add_argument("--depth-dir", type=Path, help="Local indoor model for raw inputs")
     graph = commands.add_parser("graph", help="Build a time-indexed scene graph from a recording")
     graph.add_argument("recording", type=Path)

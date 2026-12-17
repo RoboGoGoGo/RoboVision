@@ -67,7 +67,17 @@ def main():
     parser.add_argument(
         "--mode",
         nargs="+",
-        choices=["rgb", "rgb-k", "rgb-k-anchor", "depth", "video", "video-depth"],
+        choices=[
+            "rgb",
+            "rgb-k",
+            "rgb-k-anchor",
+            "depth",
+            "video",
+            "video-depth",
+            "video-colmap",
+            "video-anchor",
+            "video-k-anchor",
+        ],
     )
     parser.add_argument("--depth-model", choices=("indoor", "da3"))
     parser.add_argument("--threshold", type=float)
@@ -111,9 +121,12 @@ def main():
             "hybrid", device=args.device, detector_dir=args.detector_dir, sam_dir=args.sam_dir
         )
     use_cache_depth = args.perception and args.depth_model is None
-    if any(m.startswith("rgb") for m in modes) and not use_cache_depth:
+    if (any(m.startswith("rgb") for m in modes) and not use_cache_depth) or any(
+        m.startswith("video") and m != "video-depth" for m in modes
+    ):
         model = rv.MetricDepth if args.depth_model == "da3" else rv.IndoorDepth
         predictor = model(device=args.device, model_dir=args.depth_dir)
+    video_predictor = predictor
     results = {
         "archive": args.archive.name,
         "steps": args.steps,
@@ -169,6 +182,13 @@ def main():
                     }
                     start = perf_counter()
                     try:
+                        anchors = None
+                        if mode in ("rgb-k-anchor", "video-anchor", "video-k-anchor"):
+                            u, v = image.width // 2, image.height // 2
+                            # One axial range at a fixed location, without searching for a good pixel.
+                            if not measured[v, u] > 0:
+                                raise ValueError("Missing center depth")
+                            anchors = [(u, v, float(measured[v, u]))]
                         if mode.startswith("video"):
                             clip = clip or movie(z, root, inputs, Path(work))
                             options = (
@@ -179,7 +199,12 @@ def main():
                                     "depth_scale": c["depth_scale"] * 0.001,
                                 }
                                 if mode == "video-depth"
-                                else {"depth_dir": args.depth_dir}
+                                else {
+                                    "predictor": video_predictor,
+                                    "registration": "native" if mode == "video" else "colmap",
+                                    "anchors": anchors,
+                                    "intrinsics": k if mode == "video-k-anchor" else None,
+                                }
                             )
                             rv.video_scene(
                                 clip,
@@ -198,13 +223,6 @@ def main():
                         else:
                             if instances is None:
                                 instances = detector(image, threshold=args.threshold)
-                            anchors = None
-                            if mode == "rgb-k-anchor":
-                                u, v = image.width // 2, image.height // 2
-                                # One measured axial range at the image center, without searching for a good pixel.
-                                if not measured[v, u] > 0:
-                                    raise ValueError("Missing center depth")
-                                anchors = [(u, v, float(measured[v, u]))]
                             save_photo(
                                 scene_dir,
                                 image,

@@ -10,11 +10,13 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_erosion
 
-from .camera import Camera, calibrate
+from .camera import Camera, _reference_scale, calibrate
 from .capture import SUPPORTS
 from .depth import DepthFrame
 from .fusion import fuse
-from .monocular import IndoorDepth
+from .monocular import depth_model as load_depth
+from .monocular import estimate_depth
+from .photogrammetry import register_rgb
 from .recording import Writer, entities_for, world_from_first
 from .registration import Registration, register
 from .scene import Scene
@@ -328,6 +330,11 @@ def _save(path, scene, views, registration, tracks, check, preview, timing, fps)
                 calibration={
                     "intrinsics": scene.camera.intrinsics,
                     "scale_source": registration.scale_source,
+                    **{
+                        k: scene.evidence[k]
+                        for k in ("depth", "depth_model", "registration")
+                        if k in scene.evidence
+                    },
                 },
                 fps=fps,
             )
@@ -354,9 +361,14 @@ def video_scene(
     up=None,
     height=None,
     baseline=None,
+    anchors=None,
+    distances=None,
+    registration="native",
     sensor_dir=None,
     depth_scale=0.001,
     depth_dir=None,
+    depth_model=None,
+    predictor=None,
     device="cpu",
     backend="hybrid",
     labels=None,
@@ -392,8 +404,17 @@ def video_scene(
         raise ValueError("Keep the cache outside the scene directory")
     if output.exists():
         raise ValueError("Use a new scene directory")
-    if sum(x is not None for x in [baseline, sensor_dir, depth_dir]) > 1:
-        raise ValueError("Choose a measured baseline, sensor depth or a scale model")
+    if registration not in ("native", "colmap"):
+        raise ValueError("Choose native or colmap registration")
+    if sum(x is not None for x in (baseline, sensor_dir, anchors, distances)) > 1:
+        raise ValueError("Choose one baseline, sensor depth, depth anchors or measured distances")
+    if sensor_dir is not None and registration == "colmap":
+        raise ValueError("Use native registration with sensor depth")
+    predict = sensor_dir is None and (registration == "colmap" or baseline is None)
+    if not predict and any(x is not None for x in (depth_model, depth_dir, predictor)):
+        raise ValueError("A depth model cannot be used with sensor depth or a native baseline")
+    if predictor is not None and (depth_dir is not None or depth_model is not None):
+        raise ValueError("Choose an external predictor or a depth model")
     if tracking not in ("auto", "flow"):
         raise ValueError("Choose auto or flow for video tracking")
     if preview not in ("tracks", "physics", None):
@@ -405,22 +426,52 @@ def video_scene(
         views = sample_video(
             images, intrinsics=intrinsics, stride=stride, min_motion=min_motion, limit=limit
         )
-    if sensor_dir is not None:
-        views = _sensor(views, sensor_dir, depth_scale)
-    first = views[0].frame
-    predicted = None
-    if baseline is None and sensor_dir is None:
-        predicted = IndoorDepth(device=device, model_dir=depth_dir)(first.rgb)
     initial = views
-    views, registration = _aligned(views, baseline, predicted)
+    if predict and predictor is None:
+        predictor = load_depth(depth_model, device=device, model_dir=depth_dir)
     evidence = {
         "intrinsics": "estimated" if intrinsics is None else "supplied",
         "up": "supplied",
-        "limit_reached": len(initial) == limit,
-        "skipped_bootstrap_frames": [v.index for v in initial[1 : len(initial) - len(views) + 1]],
+        "limit_reached": len(views) == limit,
+        "registration": registration,
     }
+    if registration == "colmap":
+        frames, alignment, details = register_rgb(
+            (v.frame for v in views),
+            predictor=predictor,
+            refine_focal=intrinsics is None,
+            baseline=baseline,
+            anchors=anchors,
+            distances=distances,
+        )
+        evidence.update(details)
+        views = tuple(replace(v, frame=f) for v, f in zip(views, frames, strict=True))
+        depth = frames[0].depth
+    else:
+        predicted = None
+        if sensor_dir is not None:
+            views = _sensor(views, sensor_dir, depth_scale)
+        elif predict:
+            frame = views[0].frame
+            predicted = estimate_depth(predictor, frame.rgb, frame.intrinsics)
+            evidence["depth_model"] = getattr(predictor, "backend", "custom")
+            if anchors is not None or distances is not None:
+                factor, reference = _reference_scale(
+                    predicted, frame.intrinsics, anchors, distances
+                )
+                predicted = predicted * factor
+                evidence.update(depth_multiplier=factor, **reference)
+        views, alignment = _aligned(views, baseline, predicted)
+        if anchors is not None or distances is not None:
+            alignment = replace(alignment, scale_source=next(iter(reference)))
+        depth = predicted if predict else views[0].frame.depth
+    # Release any locally loaded depth weights before allocating the detector.
+    del predictor
+    first = views[0].frame
+    evidence["skipped_bootstrap_frames"] = [
+        v.index for v in initial[1 : len(initial) - len(views) + 1]
+    ]
     if up is None:
-        depth = first.depth if sensor_dir is not None else predicted
         if depth is not None:
             try:
                 estimated, _, detail = calibrate(first.rgb, depth, intrinsics=first.intrinsics)
@@ -467,9 +518,7 @@ def video_scene(
         namespace=namespace,
     )
     use_depth = tracking == "auto" and all(v.frame.depth is not None for v in views)
-    tracks = associate(
-        views, found, max_gap=max_gap, registration=registration if use_depth else None
-    )
+    tracks = associate(views, found, max_gap=max_gap, registration=alignment if use_depth else None)
     evidence["tracking"] = "registered_surfaces" if use_depth else "flow"
     from .materials import MaterialEstimator
 
@@ -479,7 +528,7 @@ def video_scene(
     scene = assemble(
         views,
         tracks,
-        registration,
+        alignment,
         up=up,
         height=height,
         min_views=min_views,
@@ -492,19 +541,36 @@ def video_scene(
     )
     scene.evidence.update(evidence)
     check = validate(scene, steps=steps)
-    summary = _save(output, scene, views, registration, tracks, check, preview, timing, fps)
+    summary = _save(output, scene, views, alignment, tracks, check, preview, timing, fps)
     return {
         **summary,
         "views": len(views),
         "tracks": len(tracks),
         "objects": len(scene.nodes),
-        "scale_source": registration.scale_source,
+        "scale_source": alignment.scale_source,
         "validation": check,
     }
 
 
+def registration_options(cmd, *, direct=False):
+    cmd.add_argument(
+        "--registration",
+        choices=("native", "colmap"),
+        default=None if direct else "native",
+        help="Use colmap for multi-view depth correction on a fixed-lens RGB clip",
+    )
+    cmd.add_argument(
+        "--baseline", type=float, help="Distance in metres between first two selected views"
+    )
+    cmd.add_argument("--sensor-dir", type=Path, help="Depth frames named 000000.png or 000000.npy")
+    cmd.add_argument(
+        "--limit", type=int, default=None if direct else 48, help="Maximum selected views"
+    )
+    cmd.add_argument("--min-views", type=int, default=None if direct else 3)
+
+
 def register_cli(commands):
-    from .scene_cli import detector_options
+    from .scene_cli import detector_options, scale_options
 
     cmd = commands.add_parser(
         "video", help="Reconstruct multiple stationary objects from a moving camera"
@@ -525,16 +591,13 @@ def register_cli(commands):
     cmd.add_argument("--intrinsics", type=float, nargs=4)
     cmd.add_argument("--up", type=float, nargs=3)
     cmd.add_argument("--camera-height", dest="height", type=float)
-    cmd.add_argument(
-        "--baseline", type=float, help="Distance in metres between first two selected views"
-    )
-    cmd.add_argument("--sensor-dir", type=Path, help="Depth frames named 000000.png or 000000.npy")
+    registration_options(cmd)
+    scale_options(cmd)
+    cmd.add_argument("--depth-model", choices=("indoor", "da3"))
     cmd.add_argument("--depth-scale", type=float, default=0.001)
     cmd.add_argument("--depth-dir", type=Path, help="Local indoor scale model")
-    cmd.add_argument("--limit", type=int, default=48)
     cmd.add_argument("--stride", type=int, default=1)
     cmd.add_argument("--min-motion", type=float, default=0.045)
-    cmd.add_argument("--min-views", type=int, default=3)
     cmd.add_argument("--max-gap", type=int, default=4)
     cmd.add_argument(
         "--tracking",

@@ -166,3 +166,91 @@ def test_tabletop_stack_and_contact_evidence():
     assert result[0].evidence["support_candidate"] == "base"
     assert rejected == {"outlier": "outside_support_height"}
     assert rv.validate(rv.Scene(camera, result))["ok"]
+
+
+def test_direct_video_calibrates_all_frames(tmp_path, monkeypatch):
+    import roboassets as ra
+
+    from robovision import movie, photogrammetry
+
+    source = recording(tmp_path)
+    out = tmp_path / "library"
+    take = tmp_path / "take"
+
+    def bundle(frames, refine):
+        assert refine
+        poses = np.tile(np.eye(4), (len(frames), 1, 1))
+        poses[:, 0, 3] = np.arange(len(frames)) * 10 / 350
+        points = [(x, y, 1) for x in range(5, 352, 10) for y in range(5, 240, 10)]
+        return poses, (350, 350, 175, 119), [points] * len(frames), {"landmarks": len(points)}
+
+    def predictor(name, **options):
+        assert name == "da3"
+        return lambda rgb: np.full(rgb.shape[:2], 2.0)
+
+    monkeypatch.setattr(photogrammetry, "_bundle", bundle)
+    monkeypatch.setattr(movie, "load_depth", predictor)
+    main(
+        [
+            "asset",
+            str(source),
+            "-o",
+            str(out),
+            "--keep-recording",
+            str(take),
+            "--registration",
+            "colmap",
+            "--backend",
+            "components",
+            "--depth-model",
+            "da3",
+            "--distance",
+            "30",
+            "90",
+            "100",
+            "90",
+            ".20",
+            "--up",
+            "0",
+            "-1",
+            "0",
+            "--camera-height",
+            ".2",
+            "--tabletop",
+            "--resolution",
+            "32",
+        ]
+    )
+    rec = rv.Recording.load(take)
+    assert rec.data["calibration"]["scale_source"] == "measured_distances"
+    assert rec.data["calibration"]["depth"] == "monocular"
+    assert rec.scene().evidence["depth_multiplier"] == pytest.approx(0.5)
+    assert all("depth_m" in row for row in rec.data["frames"])
+    with ra.ObservationLibrary(out) as lib:
+        items = list(lib)
+        assert len(items) == 2
+        for row in items:
+            evidence = row.data["evidence"]
+            assert evidence["scale_source"] == "measured_distances"
+            assert evidence["registration"] == "colmap"
+            assert evidence["intrinsics"] == "bundle_adjusted"
+            assert evidence["depth"] == "monocular"
+            assert "samples" not in str(evidence)
+            assert row.visual()
+
+
+def test_conflicting_video_scale_inputs(tmp_path):
+    for options in (
+        {"registration": "colmap", "sensor_dir": "depth"},
+        {"predictor": lambda _: 1, "depth_model": "da3"},
+        {"baseline": 0.3, "anchors": [(1, 2, 1)]},
+        {"registration": "bad"},
+        {"sensor_dir": "depth", "depth_model": "indoor"},
+    ):
+        with pytest.raises(ValueError):
+            rv.video_scene("missing", tmp_path / "output", **options)
+    for args in (["--scan-all"], ["--depth", "sensor.npy"], ["--instances", "masks.json"]):
+        path = tmp_path / "sample.avi"
+        path.touch()
+        with pytest.raises(SystemExit):
+            main(["asset", str(path), "-o", str(tmp_path / "invalid"), *args])

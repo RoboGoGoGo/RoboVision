@@ -799,7 +799,20 @@ robovision video kitchen.mp4 -o kitchen
 
 The default hybrid detector uses Grounding DINO, SlimSAM and Mask R-CNN. The models download on first use. CPU works. Use `--device cuda` for GPU inference and voxel integration. For batched detection choose `--backend maskrcnn --batch-size 2`. Hybrid detection processes one image at a time. `--cache masks` stores compressed detections keyed by frame content and model configuration. Rerunning with different fusion settings can reuse those masks. Keep this local cache outside the output directory.
 
-**Scale and placement.** RGB video uses first-frame indoor depth to estimate metric scale from triangulated features. Estimated camera intrinsics, scale and orientation can all be wrong. Inspect `cameras.json` before using the measurements. For better accuracy supply `--intrinsics FX FY CX CY` and `--up X Y Z` in first-camera axes. Use `--baseline METRES` if you know the spacing of the first two selected camera centers. With a measured baseline and no up direction the camera is assumed level.
+**Multi-view RGB video.** To generate observed objects and a scene from the same sweep, install the optional solver and use one RGB clip. No masks, camera poses or depth maps are required.
+
+```bash
+python -m pip install '.[photogrammetry,vision,metric,mesh,physics]'
+robovision asset bench.mp4 -o bench-assets --keep-recording bench-take \
+  --registration colmap --depth-model da3 --limit 12 --tabletop
+robovision scenario bench-take -o bench-scene --steps 100
+```
+
+This option uses the [shared camera solver](#register-an-overlapping-photo-set) to guide DA3 in every selected frame, then tracks objects in 3D and fuses their masks, depths and colors. `asset`, `scenario` and `video` accept `--registration colmap` directly. Use `--device cuda` for neural inference and fusion. Feature matching runs on CPU, compares all selected pairs and takes longer with many frames. Keep the tabletop in view or omit `--tabletop` for general scenes.
+
+For better metric scale supply `--distance U1 V1 U2 V2 METRES` or `--anchor U V Z` in the first frame. A measured first-pair `--baseline` is another option. In video `--camera-height` places the coordinate origin. It does not rescale the scan. Recordings mark inferred depth as `monocular` even with a measured scale. Inspect the source masks, scale evidence and validation issues before using a scene for manipulation.
+
+**Scale and placement.** The default `--registration native` path uses first-frame indoor depth to estimate RGB video scale from triangulated features. Estimated camera intrinsics, scale and orientation can all be wrong. Inspect `cameras.json` before using the measurements. For better accuracy supply `--intrinsics FX FY CX CY` and `--up X Y Z` in first-camera axes. Use `--baseline METRES` if you know the spacing of the first two selected camera centers. With native registration, a measured baseline and no up direction, the camera is assumed level.
 
 For aligned sensor depth use six-digit filenames matching the original zero-based video frame numbers, such as `000000.png` or `000004.npy`. The scale is metres per pixel value. For example, if your depth maps use millimetres and the camera matches the calibration below, run
 

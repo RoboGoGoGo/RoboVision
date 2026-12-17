@@ -21,7 +21,11 @@ def _observation_evidence(kind, scene, node):
     scale = scene.get("scale_source", "unknown")
     if scene.get("depth") == "provided":
         scale = "provided_depth"
-    elif scene.get("depth") == "monocular":
+    elif (
+        scene.get("depth") == "monocular"
+        or "depth_anchors" in scene
+        or "measured_distances" in scene
+    ):
         scale = scene.get("scale_source", "estimated")
         if "measured_distances" in scene:
             scale = "measured_distances"
@@ -40,7 +44,15 @@ def _observation_evidence(kind, scene, node):
         "geometry": obs.get("geometry", scene.get("geometry_source", "unknown")),
         "scale_source": scale,
     }
-    for key in ("depth", "depth_model", "intrinsics", "up", "dynamics_source", "rms_m"):
+    for key in (
+        "depth",
+        "depth_model",
+        "registration",
+        "intrinsics",
+        "up",
+        "dynamics_source",
+        "rms_m",
+    ):
         if key in scene:
             result[key] = scene[key]
     for key in ("score", "depth_points", "observed_joint", "surface_inlier_fraction"):
