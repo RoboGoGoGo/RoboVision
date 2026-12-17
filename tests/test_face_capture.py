@@ -73,3 +73,30 @@ def test_holes_and_bad_camera():
         FaceCapture.sample(
             housing(), [(None, d)] * 5, intrinsics=K, world_from_camera=np.zeros((4, 4))
         )
+
+
+def multi_frames():
+    v, u = np.indices((240, 320))
+    stroke = np.r_[np.linspace(0, 1, 8), np.linspace(1, 0, 8), np.zeros(8)]
+    for slide, press in zip(0.12 * stroke, -0.007 * np.roll(stroke, 8), strict=True):
+        d = np.ones(v.shape)
+        for offset, xc, zc, width, height in [
+            (slide, 0, 0.29, 0.39, 0.15),
+            (press, 0.03, 0.09, 0.06, 0.04),
+        ]:
+            x = 0.08 + (u - 160) * (1 - offset) / 400
+            z = 0.2 - (v - 120) * (1 - offset) / 400
+            mask = (abs(x - xc) < width / 2) & (abs(z - zc) < height / 2)
+            d[mask] = 1 - offset
+        yield None, d
+
+
+def test_multi_depth_camera():
+    from robovision.part_motion import depth_motions
+
+    capture = sample(multi_frames(), resolution=128)
+    motions, _ = depth_motions(capture)
+    assert [m.kind for m in motions] == ["slide", "push"]
+    for candidate, travel in zip(motions, [0.12, 0.007], strict=True):
+        assert candidate.travel == pytest.approx(travel, abs=1e-5)
+        assert len(list(candidate.events())) == 2
