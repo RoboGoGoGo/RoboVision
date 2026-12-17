@@ -18,6 +18,7 @@ from .registration import Frame, Registration, register
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
+from .stroke import Stroke, track_stroke
 from .tracking import Track, associate, detections, sample_video
 from .validation import refine, validate
 from .video import Keyframe, keyframes
@@ -48,6 +49,8 @@ __all__ = [
     "propose",
     "Prediction",
     "Recognizer",
+    "Stroke",
+    "track_stroke",
     "Motion",
     "articulate",
     "marker_path",
