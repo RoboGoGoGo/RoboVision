@@ -9,6 +9,7 @@ from .demonstration import Episode, export_demonstration
 from .depth import DepthFrame, Measurement
 from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
+from .graph import SceneGraph, build_graph, export_graph
 from .image import Subject, isolate
 from .materials import MaterialEstimator
 from .mechanism import calibrate_drive, exercise, export_mechanism, transfer
@@ -29,6 +30,9 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "SceneGraph",
+    "build_graph",
+    "export_graph",
     "Episode",
     "export_demonstration",
     "Scenario",

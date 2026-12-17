@@ -106,7 +106,11 @@ class Writer:
             times = [0.0]
             clock = "still"
         else:
-            times = np.array([self.timing[row["frame"]][0] for row in self.frames])
+            times = (
+                np.array([self.timing[row["frame"]][0] for row in self.frames])
+                if fps is None
+                else None
+            )
             clock = "decoder"
             if (
                 fps is not None

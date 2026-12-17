@@ -13,6 +13,7 @@ from .convert import fit, revolve
 from .demonstration import export_demonstration
 from .depth import DepthFrame
 from .exports import export_assets, export_scenario
+from .graph import export_graph
 from .image import isolate
 from .mechanism import export_mechanism
 from .monocular import IndoorDepth
@@ -101,6 +102,9 @@ def main(argv=None):
         cmd.set_defaults(backend="hybrid")
     for cmd in (asset, scenario):
         cmd.add_argument("--depth-dir", type=Path, help="Local indoor model for raw inputs")
+    graph = commands.add_parser("graph", help="Build a time-indexed scene graph from a recording")
+    graph.add_argument("recording", type=Path)
+    graph.add_argument("-o", "--output", type=Path, required=True)
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -256,6 +260,9 @@ def main(argv=None):
     try:
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
+            return
+        if command == "graph":
+            print(json.dumps(export_graph(output=output, **options), indent=2))
             return
         if command == "record":
             print(json.dumps(action.record_actions(output=output, **options), indent=2))
