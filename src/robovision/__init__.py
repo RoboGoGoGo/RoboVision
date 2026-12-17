@@ -18,6 +18,7 @@ from .metric import MetricDepth
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
+from .photogrammetry import register_rgb
 from .proposals import describe_controls
 from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
@@ -58,6 +59,7 @@ __all__ = [
     "Frame",
     "Registration",
     "register",
+    "register_rgb",
     "validate",
     "refine",
     "Scene",

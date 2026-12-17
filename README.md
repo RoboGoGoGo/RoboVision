@@ -813,6 +813,29 @@ robovision validate desk-scan --steps 100
 
 The render extra needs Rust and a supported graphics driver. With `--tabletop` the detected table defines the ground plane. A scan whose base lies within 25 mm of a lower object's top, with its center above that object, can also be seated on that object. Review `support_candidate` before using a stack. When available, measured table depth sets camera height. Otherwise the median recovered object base sets zero unless `--camera-height` is supplied. With measured height, scans over 6 cm from an eligible support or more than 25 mm below the table are rejected. Multi-view table outlines help reject background objects. Nested masks and spatially overlapping reappearances can indicate duplicate tracks. Inspect `rejected_tracks` for every exclusion. Seating offsets are recorded separately from contact corrections. The latter are limited to 3 cm per object by default. Set `--refine 0` to disable contact corrections.
 
+### Register an overlapping photo set
+
+The optional `photogrammetry` extra uses [PyCOLMAP](https://colmap.github.io/pycolmap/) on CPU to match features, triangulate landmarks and optimize one camera path. It scales a dense depth prediction for each frame to agree with the landmarks. A local correction follows image position and predicted depth, fading out where landmarks are scarce. An optional measurement scales all depths and camera translations together. The original RGB pixels and any object masks stay aligned.
+
+```bash
+python -m pip install '.[photogrammetry,metric,mesh]'
+```
+
+```python
+from pathlib import Path
+import robovision as rv
+
+frames = [rv.Frame.capture(file) for file in sorted(Path("walk").glob("*.jpg"))]
+aligned, poses, evidence = rv.register_rgb(
+    frames, predictor=rv.MetricDepth(), refine_focal=True,
+)
+print(aligned[0].intrinsics, poses.scale_source, poses.diagnostics)
+```
+
+Use three or more overlapping views from a single fixed lens. With camera calibration pass `intrinsics=(fx, fy, cx, cy)` to each `Frame.capture` and omit `refine_focal`. Otherwise the solver assumes square pixels and a centered principal point. For known scale pass `baseline=0.05` for 5 cm between the first two camera centers, `distances=[(u1, v1, u2, v2, metres)]` for a known length or `anchors=[(u, v, z)]` for an axial range. Pixel measurements use the first image.
+
+Each returned frame carries predicted depth in metres. If you supplied a mask per frame, `rv.fuse(aligned, alignment=poses, up=up)` can build one textured object. Supply the upward direction in first-camera coordinates. Review reprojection errors and scale evidence. Low reprojection error alone cannot establish metric scale. A stationary camera, pure rotation, motion blur, repeated patterns or a moving subject can prevent registration. The solver requires all selected views to be connected and uses temporary files for the images and feature database.
+
 ### What gets saved
 
 | Path | Contents |
