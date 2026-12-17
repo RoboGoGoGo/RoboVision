@@ -1,6 +1,6 @@
 """Find the central object in a short, static, multi-view sweep."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image
@@ -78,13 +78,14 @@ class _Candidates:
 class ObjectMasker:
     """Run SlimSAM once per image and disambiguate masks across registered views."""
 
-    def __init__(self, *, device="cpu", model_dir=None):
+    def __init__(self, *, device="cpu", model_dir=None, recover=False):
         try:
             from transformers import SamModel, SamProcessor
         except ImportError as exc:
             raise ImportError("Install robovision[vision] for object masks") from exc
         name, options = model_args(model_dir, MASKER, MASKER_REV)
         self.device = device
+        self.recover = recover
         self.processor = SamProcessor.from_pretrained(name, use_fast=False, **options)
         self.model = SamModel.from_pretrained(name, **options).eval().to(device)
 
@@ -140,7 +141,7 @@ class ObjectMasker:
         if not 3 <= len(views) <= 32 or len(views) != len(alignment.poses):
             raise ValueError("Expected 3 to 32 views and their matching camera poses")
         candidates = [self._candidates(view.rgb) for view in views]
-        return _choose(views, alignment, candidates)
+        return _select(views, alignment, candidates, recover=self.recover)
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,7 @@ class ObjectMasks:
     masks: tuple
     retained: tuple
     agreement: tuple
+    recovered: bool = False
 
 
 def _bounds(previews, poses, k, choices):
@@ -260,3 +262,47 @@ def _choose(views, alignment, candidates):
     if len(retained) < 3:
         raise ValueError("Fewer than three consistent foreground views")
     return ObjectMasks(masks, retained, tuple(best.tolist()))
+
+
+def _edge_bonus(view, candidate):
+    """Favor compact proposals with visible boundaries in the input image."""
+    masks, _ = candidate.preview()
+    h, w = masks.shape[1:]
+    image = Image.fromarray(view.rgb).resize((w, h), Image.Resampling.BILINEAR)
+    rgb = np.asarray(image, dtype=np.float32)
+    dx = np.diff(rgb, axis=1, prepend=rgb[:, :1])
+    dy = np.diff(rgb, axis=0, prepend=rgb[:1])
+    contrast = np.sqrt((dx**2 + dy**2).mean(2))
+    # Allow one preview pixel for registration and mask quantization.
+    support = ndimage.maximum_filter(contrast, 3).clip(max=90) / 90
+    outline = masks & ~ndimage.binary_erosion(masks, structure=np.ones((1, 3, 3)))
+    length = outline.sum((1, 2)).clip(1)
+    strength = (support * outline).sum((1, 2)) / length
+    compact = np.sqrt(4 * np.pi * masks.sum((1, 2))) / length
+    return 0.4 * strength + 0.1 * np.minimum(compact, 1)
+
+
+def _select(views, alignment, candidates, *, recover):
+    """Try a second hypothesis only when the initial masks disagree across views."""
+    if not recover:
+        return _choose(views, alignment, candidates)
+    try:
+        first = _choose(views, alignment, candidates)
+    except ValueError:
+        first = None
+    if first is not None and np.mean(first.agreement) >= 0.60:
+        return first
+    reranked = [
+        replace(c, scores=c.scores + _edge_bonus(v, c))
+        for v, c in zip(views, candidates, strict=True)
+    ]
+    try:
+        retry = _choose(views, alignment, reranked)
+    except ValueError:
+        if first is None:
+            raise
+        return first
+    # Include rejected views in the comparison so dropping views cannot improve the mean.
+    if first is not None and np.mean(retry.agreement) <= np.mean(first.agreement) + 0.03:
+        return first
+    return replace(retry, recovered=True)

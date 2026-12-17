@@ -8,7 +8,7 @@ import pytest
 
 import robovision as rv
 from robovision.__main__ import main
-from robovision.subject import _Candidates, _choose, _rank
+from robovision.subject import _Candidates, _choose, _rank, _select
 
 pytest.importorskip("skimage")
 pytest.importorskip("trimesh")
@@ -146,3 +146,42 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
     assert max(report["size_m"]) == pytest.approx(0.24)
     assert report["fusion"]["sweep"]["video_frames"] == np.linspace(0, 19, 8).round().tolist()
     assert rv.Node.from_scan(output).label == "orb"
+
+
+@pytest.mark.parametrize("shift", [20, 40])
+def test_recover_visible_subject_from_inconsistent_alternatives(orbit, shift):
+    frames, alignment = orbit
+    target = frames[0].mask
+    options = []
+    for i in range(len(frames)):
+        offset = (shift if i % 2 else -shift, shift if i % 3 else -shift)
+        wrong = np.roll(target, offset, axis=(0, 1))
+        masks = np.packbits([target, wrong], axis=2)
+        options.append(_Candidates(masks, target.shape[1], np.array([0.45, 0.65])))
+    if shift == 20:
+        first = _select(frames, alignment, options, recover=False)
+        assert np.mean(first.agreement) < 0.4
+    else:
+        with pytest.raises(ValueError):
+            _select(frames, alignment, options, recover=False)
+    result = _select(frames, alignment, options, recover=True)
+    assert result.recovered and result.retained == tuple(range(len(frames)))
+    assert all(np.array_equal(m, target) for m in result.masks)
+    assert all(np.allclose(c.scores, [0.45, 0.65]) for c in options)
+    scan = rv.ObjectScanner().scan(frames, alignment, foreground=result, extent=0.3)
+    assert scan.fusion["sweep"]["edge_recovery"] is True
+
+
+def test_mask_recovery_preserves_consistent_choices(orbit, monkeypatch):
+    frames, alignment = orbit
+    target = frames[0].mask
+    candidate = _Candidates(np.packbits([target], axis=2), target.shape[1], np.array([1.0]))
+    options = [candidate] * len(frames)
+
+    def unexpected(*args):
+        pytest.fail("Should not rescore consistent masks")
+
+    monkeypatch.setattr("robovision.subject._edge_bonus", unexpected)
+    result = _select(frames, alignment, options, recover=True)
+    assert not result.recovered
+    assert np.mean(result.agreement) > 0.7

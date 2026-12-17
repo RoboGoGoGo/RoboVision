@@ -195,6 +195,8 @@ class ObjectScanner:
             "up": "image_vertical" if up is None else "supplied",
             "up_in_retained_camera": (direction / np.linalg.norm(direction)).tolist(),
         }
+        if getattr(foreground, "recovered", False):
+            scan.fusion["sweep"]["edge_recovery"] = True
         return scan
 
 
