@@ -13,6 +13,10 @@ from .proposals import physical
 from .texture import FINISHES, bake
 
 
+class SurfaceError(ValueError):
+    """The supplied evidence could not yield a usable closed surface."""
+
+
 @dataclass(frozen=True)
 class View:
     rgb: np.ndarray
@@ -201,13 +205,13 @@ def reconstruct(
     grid = flat.reshape(shape)
     labels, count = ndimage.label(grid)
     if not count:
-        raise ValueError("Empty intersection. Check masks, calibration and volume")
+        raise SurfaceError("Empty intersection. Check masks, calibration and volume")
     grid = labels == 1 + np.argmax(np.bincount(labels.ravel())[1:])
     if grid.sum() < 16:
-        raise ValueError("Insufficient occupied volume")
+        raise SurfaceError("Insufficient occupied volume")
     field = ndimage.gaussian_filter(np.pad(grid, 2).astype(np.float32), 0.55)
     if field.max() <= 0.5:
-        raise ValueError("Surface is too thin at this resolution")
+        raise SurfaceError("Surface is too thin at this resolution")
     vertices, faces, _, _ = marching_cubes(field, 0.5, allow_degenerate=False)
     vertices = (vertices - 1.5) * step
     low = vertices.min(axis=0)
@@ -217,7 +221,7 @@ def reconstruct(
     if mesh.volume < 0:
         mesh.invert()
     if not mesh.is_watertight:
-        raise ValueError("Inconsistent surface at this resolution")
+        raise SurfaceError("Inconsistent surface at this resolution")
     color = tuple(np.median(views[0].rgb[views[0].mask], axis=0))
     if finish not in FINISHES:
         raise ValueError("Unknown finish preset")

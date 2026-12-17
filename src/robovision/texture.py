@@ -37,6 +37,10 @@ def bake(scan):
     count = len(scan.views)
     cols = math.ceil(math.sqrt(count + 1))
     edge = min(768, 4096 // cols)
+    if count == 1:
+        # A small crop should not allocate a 1536-square texture per scene object.
+        x, y, r, b = Image.fromarray(scan.views[0].mask).getbbox()
+        edge = min(edge, max(32, r - x + 4, b - y + 4))
     if edge < 16:
         raise ValueError("Too many texture views")
     width = edge * cols

@@ -64,6 +64,14 @@ def register(commands):
         action="store_true",
         help="Also try simultaneous horizontal repairs with --refine",
     )
+    cmd.add_argument(
+        "--mesh",
+        action="store_true",
+        help="Reconstruct unknown objects as textured meshes with GGG contact shapes",
+    )
+    cmd.add_argument(
+        "--resolution", type=int, help="Mesh voxels along the longest axis, 16–160 (default 48)"
+    )
     cmd.add_argument("--snap", type=float, default=0.03)
     cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
     cmd.add_argument("--clip-dir", type=Path)
@@ -112,6 +120,10 @@ def run(
     joint,
     **options,
 ):
+    if options.get("resolution") is None:
+        options.pop("resolution", None)
+    elif not options.get("mesh"):
+        raise ValueError("Use --resolution with --mesh")
     if joint and budget is None:
         raise ValueError("Specify --refine in metres when using --joint")
     if output.exists():
@@ -162,6 +174,7 @@ def run(
         json.dumps(
             {
                 "objects": len(scene.nodes),
+                "meshes": sum(node.visual is not None for node in scene.nodes),
                 "relations": manifest["relations"],
                 "evidence": scene.evidence,
                 "validation": report,

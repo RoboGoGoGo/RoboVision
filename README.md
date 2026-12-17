@@ -87,6 +87,23 @@ Review the mask list before fitting. Each entry supplies a `label`, a full-frame
 
 The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
 
+### Textured meshes for unknown objects
+
+Install `.[mesh,vision,camera,render]` to run the full workflow below. With aligned sensor depth and supplied masks, reconstruction itself only needs `.[mesh]`. Use a fresh output directory.
+
+```bash
+robovision scene workbench.jpg -o bench --backend hybrid --device cuda --clip --mesh
+robovision preview bench -o observed.png
+robovision preview bench --overview -o overhead.png
+robovision preview bench --overview --proxies -o contact-shapes.png
+```
+
+In Python use `rv.capture(image, mesh=True, resolution=48)`. `--mesh` replaces unknown rigid box estimates with closed surfaces and masked photo textures. Recognized catalog assets keep their controls and existing geometry. Walls and support tables stay analytic. Without `--mesh` the fast box path remains available.
+
+The fitter projects a local voxel grid into the source image, removes empty rays and space in front of the observed depth, then extracts a smoothed surface from the largest connected volume. `--resolution` sets the longest grid dimension (16–160, default 48). Higher settings can resolve thinner features but increase time and memory. A separate coarse grid supplies contact blocks. Estimated mass uses an assumed effective density of 300 kg/m³.
+
+Only visible pixels supply color. The hidden side uses a median color, and the hidden volume is an estimate bounded by the fitted shape. A photo cannot establish wall thickness, openings on the far side, mass, moving links or friction. Check `scene.json` for the fraction of depth samples near the mesh, projected texture coverage and `assumed_hidden_surface`. Objects with too little evidence or a failed surface fit keep their box with a `mesh_fallback` reason. For more reliable hidden geometry use [registered views](#reconstruct-a-shape-outside-the-catalog).
+
 ### Improve scale with sparse measurements
 
 If you have a few axial depth measurements, use `--anchor U V Z` once per pixel. Replace the examples with integer pixel coordinates measured from the upper left and camera-axis depth in metres. Avoid silhouettes and mixed-depth pixels. For a calibrated camera also pass `--intrinsics FX FY CX CY`.

@@ -259,10 +259,16 @@ def capture(
     plane_mask=None,
     anchors=None,
     tabletop=False,
+    mesh=False,
+    resolution=48,
     device="cpu",
     snap=0.03,
 ):
     """Build an editable object graph. Pass sensor depth in metres or infer indoor depth."""
+    if mesh:
+        from .meshfit import check_mesh, fit_surface
+
+        check_mesh(resolution)
     if not 0 <= snap < np.inf:
         raise ValueError("Invalid snap tolerance")
     frame = _read(image).convert("RGB")
@@ -319,6 +325,8 @@ def capture(
         anchors=anchors,
     )
     evidence["plane_mask"] = plane_source
+    if mesh:
+        evidence["mesh_resolution"] = resolution
     if tabletop:
         evidence["placement"] = "tabletop"
         if not np.any(plane_mask):
@@ -337,6 +345,8 @@ def capture(
             if tabletop and _is_support(item):
                 raise ValueError("reference_surface")
             node = _build_node(name, item, rgb, depth, camera, supports, recognizer, snap)
+            if mesh and node.evidence["geometry"] == "box_proxy":
+                node = fit_surface(node, item.mask, rgb, depth, camera, resolution)
             if tabletop:
                 node = _seat(node, footprint, snap)
         except ValueError as error:
