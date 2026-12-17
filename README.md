@@ -32,7 +32,7 @@ robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.0
 
 For a script that already has its own images, install directly with `python -m pip install "git+https://github.com/RoboGoGoGo/RoboVision.git"`.
 
-`fit` requires an explicit choice on the command line. Use `--reference` after review or `--accept-best` to automate selection. It prints a JSON report with the dimensions, foreground method, parameters, fidelity, byte count and ranked matches. Output paths are overwritten. A recipe stores its reference and overrides with a content digest. Keep a compatible RoboAssets version to resolve it. Use `ra.ggg.dumps(asset, inline=True)` to store the full definition instead.
+`fit` requires an explicit choice on the command line. Use `--reference` after review or `--auto` for guarded retrieval. `--accept-best` explicitly bypasses the guard. It prints a JSON report with the dimensions, foreground method, parameters, fidelity, byte count and ranked matches. Output paths are overwritten. A recipe stores its reference and overrides with a content digest. Keep a compatible RoboAssets version to resolve it. Use `ra.ggg.dumps(asset, inline=True)` to store the full definition instead.
 
 ## Extract objects from a cluttered image
 
@@ -45,6 +45,13 @@ robovision rank objects/000.png --encoder mobilenet
 The optional TorchVision Mask R-CNN backend downloads verified COCO weights on first use. Add `--device cuda` for a CUDA installation. It produces a new directory with transparent cutouts, full-frame masks, and `instances.json` containing detector labels, scores and pixel bounds (right and bottom excluded). The detector vocabulary is limited. An empty list means no mask passed the thresholds. Use the **original image and full-frame mask** for depth sizing.
 
 In Python call `instances = rv.Segmenter("maskrcnn")(image)`, then `matcher.rank(image, mask=instances[0].mask)` if a detection is present. For separate objects on a contrasting background, use `--backend components` offline. This groups touching foreground pixels, assigns the generic label `foreground` and gives every component score 1.
+
+### Unknown objects and review
+
+- **Cluttered photos**. Add `--propose` to `segment`. Each instance gets a decision with a reason. A detector score of at least 0.90 and a supported [category mapping](src/robovision/decision.py) produce a candidate `.ggg` with stock dimensions. Unsupported classes and uncertain detections keep their masks without a proposed file. This identifies a category, not the exact product, size or functions.
+- **Object cutouts**. `robovision fit image.png --auto -o candidate.ggg` requires similarity ≥ 0.82 and a lead of at least 0.02 over another distinct design. This conservative heuristic can still return incorrect matches or decline valid ones. `rv.assess(matcher.rank(image))` explains the decision. Manually selecting a reference is appropriate when filters leave only one candidate.
+
+The COCO check alternates distinct photographs within each category between calibration and test groups. The detector policy proposed the right template for 26/42 known calibration targets and 29/42 known test targets. No unsupported test target (0/42) received a proposal at mask IoU ≥ 0.50. Missed detections count as no proposal. This target-based check does not measure false positives elsewhere in the scene. Scores are uncalibrated and thresholds are policy choices.
 
 ## Use pretrained recognition
 
@@ -120,7 +127,7 @@ Thin garments can be below the camera resolution. The loading ramp hides its low
 
 ## Python and simulation
 
-Reuse a matcher across images. The Python `fit` function chooses the top hit unless you give it a reference. Use a list of reference names as `candidates` to constrain it further.
+Reuse a matcher across images. Python `fit` uses guarded retrieval unless you give a `reference` or specify `accept_best=True`. Use a list of reference names as `candidates` to constrain it further.
 
 ```python
 import robovision as rv

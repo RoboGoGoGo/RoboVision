@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import roboassets as ra
 
+from .decision import assess
 from .depth import DepthFrame, Measurement
 from .image import isolate
 from .search import Match, Matcher
@@ -58,9 +59,10 @@ def fit(
     color=None,
     views=(),
     limit=5,
+    accept_best=False,
     **filters,
 ):
-    """Fit the first match, or explicitly choose an allowed reference. Height is world Z."""
+    """Fit a guarded match or an explicitly chosen reference. Height is world Z."""
     subject = isolate(image, mask)
     if height is not None and depth is not None:
         raise ValueError("Choose a supplied height or calibrated depth")
@@ -77,7 +79,16 @@ def fit(
         if reference not in allowed:
             raise ValueError("Reference is unknown or excluded by the filters")
         filters = {"candidates": allowed}
-    hits = matcher.rank_views([subject, *views], limit=limit, **filters)
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    hits = matcher.rank_views([subject, *views], limit=max(limit, 2), **filters)
+    if reference is None and not accept_best:
+        decision = assess(hits)
+        if decision.reference is None:
+            raise ValueError(
+                f"Uncertain match ({decision.reason}). Review candidates or supply a reference"
+            )
+    hits = hits[:limit]
     name = hits[0].name if reference is None else reference
     parameters = {"reference": name}
     if height is not None:

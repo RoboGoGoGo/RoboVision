@@ -23,6 +23,9 @@ def main(argv=None):
     segment.add_argument("image", type=Path)
     segment.add_argument("-o", "--output", type=Path, required=True)
     segment.add_argument("--backend", choices=["maskrcnn", "components"], default="maskrcnn")
+    segment.add_argument(
+        "--propose", action="store_true", help="Export supported high-confidence category proposals"
+    )
     segment.add_argument("--device", default="cpu")
     segment.add_argument("--threshold", type=float, default=0.65)
     rank = commands.add_parser("rank", help="Show candidate designs")
@@ -74,6 +77,7 @@ def main(argv=None):
         "--camera-height", type=float, help="Camera height in metres above the supporting plane"
     )
     select = export.add_mutually_exclusive_group(required=True)
+    select.add_argument("--auto", action="store_true", help="Decline weak or ambiguous matches")
     select.add_argument("--reference")
     select.add_argument(
         "--accept-best", action="store_true", help="Use the highest similarity without review"
@@ -132,7 +136,7 @@ def main(argv=None):
             if command == "rank":
                 print(json.dumps([asdict(h) for h in matcher.rank(**options)], indent=2))
                 return
-            options.pop("accept_best")
+            options.pop("auto")
             result = fit(matcher=matcher, **options)
         asset = result.asset
         result.save(output)

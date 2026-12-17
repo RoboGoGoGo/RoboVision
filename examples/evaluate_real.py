@@ -128,6 +128,27 @@ def ycb(root):
                     yield row
 
 
+def evaluate_gate(rows):
+    for split in ("calibration", "test"):
+        subset = [r for r in rows if r["split"] == split]
+        accepted = [
+            (r, rv.classify(r["detector"], r["confidence"]).reference)
+            for r in subset
+            if r["iou"] >= 0.5
+        ]
+        print(
+            split,
+            "known",
+            sum(r["target"] is not None for r in subset),
+            "correct proposals",
+            sum(bool(name) and name == r["target"] for r, name in accepted),
+            "incorrect proposals",
+            sum(bool(name) and name != r["target"] for r, name in accepted),
+            "unknown accepted",
+            sum(bool(name) and r["target"] is None for r, name in accepted),
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -150,6 +171,7 @@ def main():
         (args.directory / "ycb.json").write_text(json.dumps(rows, indent=2))
     if args.dataset in ("coco", "both"):
         rows = list(coco(args.directory, args.device, args.per_class))
+        evaluate_gate(rows)
         known = [r for r in rows if r["target"]]
         print(
             "COCO",

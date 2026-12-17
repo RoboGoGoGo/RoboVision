@@ -55,7 +55,7 @@ def main():
         if name == "vase":
             result = rv.revolve(source, height=0.20, mass=0.42, wall=0.004)
         else:
-            result = rv.fit(source, matcher=matcher)
+            result = rv.fit(source, matcher=matcher, accept_best=True)
         result.save(output)
         asset = ra.import_asset(output)
         angle = (29, 50) if name == "shirt" else (44, 30)

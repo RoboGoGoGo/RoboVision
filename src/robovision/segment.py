@@ -1,13 +1,14 @@
 """Instance masks in source pixel coordinates. ML is optional."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from .decision import classify
 from .image import _foreground, _read
 from .neural import checkpoint
 
@@ -88,7 +89,7 @@ class Segmenter:
             if mask.sum() >= min_area
         ]
 
-    def save(self, image, output, **options):
+    def save(self, image, output, *, propose=False, **options):
         path = Path(output)
         source = _read(image).convert("RGB")
         instances = self(image, **options)
@@ -111,5 +112,13 @@ class Segmenter:
                     "cutout": f"{i:03d}.png",
                 }
             )
+            decision = classify(item.label, item.score)
+            rows[-1]["decision"] = asdict(decision)
+            if propose and decision.reference:
+                from roboassets import ggg
+
+                filename = f"{i:03d}.ggg"
+                (path / filename).write_bytes(ggg.recipe(reference=decision.reference))
+                rows[-1]["proposal"] = filename
         (path / "instances.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         return rows
