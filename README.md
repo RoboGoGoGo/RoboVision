@@ -1,12 +1,18 @@
 # RoboVision
 
-**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.11 lets you [process a recording once](#process-a-recording-once) and reuse the same observations across three workflows.
+**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.12 builds a [time-indexed scene graph](#follow-parts-and-interactions-through-time) from a [single recording](#process-a-recording-once). Reuse object identities, part geometry and timed observations across three workflows.
 
 | Goal | Command | Result |
 | --- | --- | --- |
 | [Grow an asset library](#enrich-an-asset-library) | `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` | Timed RGB, instructions, object tracks and optional synchronized robot commands |
+
+**Follow a cup into a cabinet.** The [example](examples/cabinet_graph.py) estimates the door angle from depth and detects when the gripper and cup move together. The labels with a question mark are hypotheses.
+
+![A gripper lifts a mug, the door swings open, the mug enters the cabinet and the door closes. The strip below shows the fitted angle and event milestones.](docs/cabinet.webp)
+
+This is a scripted RGB-D test with known models and renderer masks. The door moves independently. No angle or event labels enter the estimator. It fit all 92 frames with a maximum angle error of 0.94°. The starting layout passed 100 gravity steps. [Run the example and see where real footage breaks down](#follow-parts-and-interactions-through-time).
 
 **From a recorded drawer to a simulated pick.** [Recover motion from a fixed camera](#turn-a-control-video-into-a-working-asset), transfer it to an interactive template and [try the robot task](#pick-a-block-and-close-the-drawer).
 
@@ -44,6 +50,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 | What you have | Command | What you get |
 | --- | --- | --- |
+| Saved recording | [`graph`](#follow-parts-and-interactions-through-time) | Object and part hierarchy, timed observations, relations and events |
 | Moving camera, stationary objects | `video` | Tracked masks, camera trajectory, editable objects, preview and validation report |
 | Overlapping masked photos | `fuse` | Estimated camera poses, textured GLB and GGG contact geometry |
 | Video of a stationary object and a first-frame mask | `keyframes` | Selected views, tracked masks and a manifest for `fuse` |
@@ -110,6 +117,72 @@ robovision demonstration transfer.mp4 --instruction "Move the carton to the tray
 ```
 
 A walkaround requires overlapping views and a static scene. The layout covers observed objects. Complete architecture, unseen racks and clearance throughout a warehouse still require review. For camera calibration, aligned depth and explicit scale, use [the video options](#start-with-a-video).
+
+## Follow parts and interactions through time
+
+Run the [cabinet example](examples/cabinet_graph.py) with a working RoboGraphics renderer. It creates a recording, graph, animated preview, native asset catalog, scenario and observation-only episode. All three exports use the same recording ID.
+
+```bash
+python -m pip install '.[render,physics]'
+python examples/cabinet_graph.py build/cabinet
+```
+
+To repeat the analysis on CPU, use the saved observations. The link maps the model part `case.door_panel` to the visible mask track `panel`. The graph command works offline with the core install.
+
+```bash
+robovision graph build/cabinet/recording --link case.door_panel=panel -o build/events
+robovision asset build/cabinet/recording --graph build/events -o build/catalog
+robovision scenario build/cabinet/recording --graph build/events -o build/room
+robovision demonstration build/cabinet/recording --graph build/events \
+  --instruction "Put the cup in the cabinet and close the door" -o build/transfer
+```
+
+```python
+import robovision as rv
+
+g = rv.SceneGraph.load("build/events", "build/cabinet/recording")
+print(g.at(45)["observations"]["case"]["q"])  # radians
+print(g.position("case.part.door_pull", 45))  # world XYZ in metres
+for event in g.data["events"]:
+    print(event["start_s"], event["end_s"], event["event"], event["object"])
+```
+
+| Source frames at 12 fps | What the graph inferred | Evidence |
+| --- | --- | --- |
+| 5–13 | Possible pickup | The gripper and cup rose together by over 3 cm |
+| 22–31 | Door opened | Fitted hinge moved from the closed band to at least 80% travel |
+| 63–65 | Possible release and placement | The gripper withdrew. The cup surface stayed inside the cabinet bounds |
+| 75–84 | Door closed | Fitted hinge returned to the bottom 10% of travel |
+
+`graph.json` uses `robovision/graph/1`. `nodes` and `edges` describe objects, joints, parts, interaction sites and their owners. `initial_relations` describes the reconstructed layout. `states` keeps source frames and times, visible measurements, joint transforms and per-frame relations. `events` contains intervals in both frames and seconds. Missing measurements break continuous tracks. `position` rejects an unobserved moving link or an unknown later free-body pose.
+
+**Use your own video.** For RGB, install `.[camera,vision]`. The `--interactions` preset uses Grounding DINO and SlimSAM for hands, grippers, common objects, cabinets and controls. Add names with `--label`. Use `--backend grounded` with just your own labels for a narrower search.
+
+```bash
+robovision record workspace.mp4 --interactions --label spoon --stride 3 -o build/hands
+robovision graph build/hands -o build/relations
+robovision demonstration build/hands --graph build/relations \
+  --instruction "Move the spoon" -o build/observations
+```
+
+**For a known fixture**, supply a saved `Scene` directory with the fixed camera calibration and correctly placed model. Align depth to the input RGB frames. Inspect the track names in `recording.json` and substitute your actual identifiers below. Automatic tracks have the prefix `track_` to keep them separate from model names.
+
+```bash
+robovision record task.mp4 --layout calibrated-scene --sensor-dir depth \
+  --interactions -o build/known
+robovision graph build/known --link case.door_panel=track_object_001 -o build/fitted
+```
+
+The fitter compares sampled surface points against 161 positions of a rectangular panel along a known hinge or slide. It rejects ambiguous fits, fewer than 64 valid pixels and median residuals above 15 mm. Use one panel per fixture. A `mechanism --record` take already has joint observations and needs no `--link`. Button templates also support press and release events.
+
+**How to interpret the evidence**
+
+- `part_of` comes from model geometry. `part_of_candidate` uses labels and at least 75% mask inclusion. Two successive observations are needed for a candidate hierarchy edge.
+- `near_image` means outlines approach within 1.5% of the shorter image dimension, with a two-pixel minimum. With aligned metric depth and intrinsics, `near_3d` requires at least three distinct close surface matches within 25 mm. Neither proves force or grasp.
+- Contact candidates require two observations. Carry requires repeated shared displacement. Pickup and placement require fixed-camera world measurements. A visible surface median inside a model bounding box can still lie outside its usable cavity. A disappearing object alone cannot establish placement.
+- `--graph` checks recording identity, frame numbers and timestamps. A single-recording catalog stores parts and events per occurrence. A standalone GGG contains only its asset definition. `Scenario.graph` keeps observations separate from task goals. `Episode.info["graph"]` and per-step `relations` and `joint_states` keep inferred events separate from supervised [robot commands](#build-a-vision-language-action-episode).
+
+**Real footage checks.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On a [robot cabinet rollout](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4), the gripper and can appeared close but the can track fragmented during lifting. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
 
 ### Enrich an asset library
 
