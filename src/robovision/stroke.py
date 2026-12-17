@@ -21,9 +21,11 @@ class Stroke:
     distinct: int
 
 
-def _plane(pixels, xyz_m):
+def _plane(pixels, xyz_m, tolerance):
     """Map pixels to an affine (three landmarks) or projective metric plane."""
     uv, xyz = np.asarray(pixels, float), np.asarray(xyz_m, float)
+    if uv.ndim != 2:
+        raise ValueError("Supply pixel pairs for plane calibration")
     n = len(uv)
     if (
         n < 3
@@ -55,6 +57,11 @@ def _plane(pixels, xyz_m):
             raise ValueError("Point outside calibration")
         return center + np.array([x, y]) @ axes[:2] / w
 
+    if (
+        max(np.linalg.norm(project(pixel) - point) for pixel, point in zip(uv, xyz, strict=True))
+        > tolerance
+    ):
+        raise ValueError("Plane calibration residual exceeds tolerance")
     return project
 
 
@@ -86,7 +93,7 @@ def track_stroke(
     if (depths is None) == (plane is None):
         raise ValueError("Supply either an RGB plane calibration or aligned depth")
     if plane is not None:
-        project = _plane(**plane)
+        project = _plane(plane["pixels"], plane["xyz_m"], tolerance_m)
     else:
         depths = iter(depths)
         k = np.asarray(intrinsics, float)
@@ -97,6 +104,7 @@ def track_stroke(
             or not np.isfinite(k).all()
             or not np.isfinite(pose).all()
             or min(k[0, 0], k[1, 1]) <= 0
+            or not np.isclose(k[1, 0], 0)
             or not np.allclose(k[2], [0, 0, 1])
             or not np.allclose(pose[3], [0, 0, 0, 1])
             or not np.allclose(pose[:3, :3].T @ pose[:3, :3], np.eye(3), atol=1e-5)
@@ -107,10 +115,14 @@ def track_stroke(
     best = np.inf
     previous = None
     for i, rgb in enumerate(images):
+        if rgb.ndim != 3 or rgb.shape[2] != 3 or rgb.dtype != np.uint8 or min(rgb.shape[:2]) < 16:
+            raise ValueError("Use RGB uint8 frames at least 16 pixels on each side")
         g = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
         if not i:
             first, photo = g, rgb.copy()
-            x, y, w, h = roi_xywh
+            if np.shape(roi_xywh) != (4,) or np.asarray(roi_xywh).dtype.kind not in "iu":
+                raise ValueError("Control ROI requires four integers")
+            x, y, w, h = map(int, roi_xywh)
             if not (0 <= x < x + w <= g.shape[1] and 0 <= y < y + h <= g.shape[0]):
                 raise ValueError("Control ROI outside the image")
             seed = np.zeros_like(g, bool)
@@ -141,6 +153,8 @@ def track_stroke(
         previous = g
         offset = np.median((p - start)[:, 0], axis=0)
         pixel = center + offset
+        if not (0 <= pixel[0] < g.shape[1] and 0 <= pixel[1] < g.shape[0]):
+            raise ValueError(f"Control outside image at frame {i}")
         pixels.append(pixel)
         distance = np.linalg.norm(offset)
         if distance >= 3 and abs(distance - 14) < best:
@@ -159,6 +173,8 @@ def track_stroke(
                 raise ValueError(f"Missing control depth at frame {i}")
             point = pose[:3, :3] @ np.linalg.solve(k, np.r_[pixel, 1]) * np.median(z) + pose[:3, 3]
         points.append(point)
+    if depths is not None and next(depths, None) is not None:
+        raise ValueError("More depth maps than RGB frames")
     if len(points) < 5 or not np.isfinite(best):
         raise ValueError("Need at least five frames and visible control motion")
     smooth = median_filter(np.asarray(points), size=(3, 1), mode="nearest")

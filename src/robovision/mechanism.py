@@ -189,6 +189,16 @@ def exercise(asset, link):
     }
 
 
+def _crop(images, rect):
+    if np.shape(rect) != (4,) or np.asarray(rect).dtype.kind not in "iu":
+        raise ValueError("Video crop requires four integers")
+    x, y, w, h = map(int, rect)
+    for image in images:
+        if not (0 <= x < x + w <= image.shape[1] and 0 <= y < y + h <= image.shape[0]):
+            raise ValueError("Video crop falls outside the frame")
+        yield image[y : y + h, x : x + w]
+
+
 def export_mechanism(manifest, directory, *, validate=False):
     path, out = Path(manifest), Path(directory)
     if out.exists():
@@ -203,13 +213,12 @@ def export_mechanism(manifest, directory, *, validate=False):
         )
     images = decode(path.parent / doc["video"])
     if "crop_xywh" in doc:
-        x, y, w, h = doc["crop_xywh"]
-        if min(x, y) < 0 or min(w, h) <= 0:
-            raise ValueError("Invalid video crop")
-        images = (im[y : y + h, x : x + w] for im in images)
+        images = _crop(images, doc["crop_xywh"])
     stroke = track_stroke(images, doc["roi_xywh"], **options)
     motion = stroke.motion
     spec = doc["template"]
+    if ("reference" in spec) == ("storage" in spec):
+        raise ValueError("Select one reference or storage template")
     if "reference" in spec:
         template = ra.reference(spec["reference"])
     else:

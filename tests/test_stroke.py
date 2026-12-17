@@ -55,3 +55,17 @@ def test_reject_static_repeated_or_moving_camera():
         )
     with pytest.raises(ValueError, match="Collinear"):
         track_stroke([], ROI, plane={**PLANE, "pixels": [[0, 0], [1, 1], [2, 2]]})
+
+
+def test_bad_calibration_and_region():
+    with pytest.raises(ValueError, match="four integers"):
+        track_stroke(frames([(110, 70)]), [10.0, 20, 30, 40], plane=PLANE)
+    with pytest.raises(ValueError, match="residual"):
+        track_stroke(
+            [],
+            ROI,
+            plane={
+                "pixels": [[0, 0], [100, 0], [0, 100], [100, 100], [50, 50]],
+                "xyz_m": [[0, 0, 0], [0.1, 0, 0], [0, -0.1, 0], [0.1, -0.1, 0], [0.07, -0.04, 0]],
+            },
+        )
