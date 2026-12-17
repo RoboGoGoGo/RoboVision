@@ -164,6 +164,47 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
     assert not report["fusion"]["registration"][-1]["accepted"]
     assert rv.Node.from_scan(output).label == "orb"
 
+    class FakeClip:
+        def __init__(self, *, object_labels, model_dir, device):
+            assert object_labels[:3] == ("tennis ball", "mug", "key")
+            assert model_dir == tmp_path and device == "cpu"
+            self.labels = object_labels[:3]
+
+        def rank_batch(self, subjects, *, limit):
+            assert len(subjects) == 8 and limit == 3
+            return [
+                [
+                    rv.Prediction(name, None, score)
+                    for name, score in zip(self.labels, [0.32, 0.21, 0.18], strict=True)
+                ]
+                for _ in subjects
+            ]
+
+    monkeypatch.setattr("robovision.sweep.Recognizer", FakeClip)
+    names = tmp_path / "labels.txt"
+    names.write_text("tennis ball\n   mug\n\nkey\n")
+    second = tmp_path / "named"
+    main(
+        [
+            "object",
+            str(path),
+            "--extent",
+            ".24",
+            "--samples",
+            "8",
+            "--clip-dir",
+            str(tmp_path),
+            "--labels",
+            str(names),
+            "-o",
+            str(second),
+        ]
+    )
+    info = json.loads(capsys.readouterr().out)
+    assert info["object_label"] == "tennis ball" and info["label_source"] == "predicted"
+    assert rv.Node.from_scan(second).label == "tennis ball"
+    assert str(tmp_path) not in (second / "scan.json").read_text()
+
 
 @pytest.mark.parametrize("shift", [20, 40])
 def test_recover_visible_subject_from_inconsistent_alternatives(orbit, shift):
@@ -327,3 +368,57 @@ def test_camera_matched_preview(orbit, tmp_path):
     (out / "model.glb").write_bytes(b"tampered")
     with pytest.raises(ValueError, match="checksum"):
         render_scan(out)
+
+
+def test_naming_scanned_objects_never_changes_physics(orbit, tmp_path):
+    import roboassets as ra
+
+    class Rank:
+        labels = ("bottle", "book", "pillow")
+        lead = 0.37
+
+        def rank_batch(self, subjects, *, limit):
+            assert limit == 3 and len(subjects) == 7
+            assert all(s.method == "mask" and s.mask.shape == (61, 61) for s in subjects)
+            return [
+                [
+                    rv.Prediction(k, None, v)
+                    for k, v in zip(self.labels, [self.lead, 0.28, 0.2], strict=True)
+                ]
+                for _ in subjects
+            ]
+
+    frames, alignment = orbit
+    chosen = rv.ObjectMasks(tuple(f.mask for f in frames), tuple(range(1, 8)), (0.9,) * 8)
+    opts = {"extent": 0.24, "foreground": chosen, "resolution": 32}
+    base = rv.ObjectScanner().scan(frames, alignment, **opts)
+    assert "recognition" not in base.fusion
+    sorter = Rank()
+    scanner = rv.ObjectScanner(recognizer=sorter)
+    scan = scanner.scan(frames, alignment, **opts)
+    rec = scan.fusion["recognition"]
+    assert rec["source"] == "predicted" and rec["label"] == "bottle" and rec["model"] == "custom"
+    assert [v["input"] for v in rec["views"]] == list(range(1, 8))
+    assert scan.node("item", (0, 0, 0)).label == "bottle"
+    assert scan.node("item", (0, 0, 0), label="flask").label == "flask"
+    assert scan.save(tmp_path / "auto")["sha256"] == base.save(tmp_path / "base")["sha256"]
+    supplied = scanner.scan(frames, alignment, **opts, label="sphere", mass=0.81)
+    assert supplied.fusion["recognition"]["source"] == "supplied"
+    assert supplied.fusion["object_label"] == "sphere" and supplied.asset.parts[
+        0
+    ].mass == pytest.approx(0.81)
+    sorter.lead = 0.285
+    unsure = scanner.scan(frames, alignment, **opts)
+    assert unsure.fusion["object_label"] == ""
+    assert unsure.fusion["recognition"]["source"] == "unknown"
+    assert unsure.save(tmp_path / "unknown")["sha256"] == scan.save(tmp_path / "copy")["sha256"]
+    out = tmp_path / "catalog"
+    rv.export_assets([tmp_path / "auto", tmp_path / "unknown"], out)
+    with ra.ObservationLibrary(out) as library:
+        objects = {o.label: o for o in library}
+        assert set(objects) == {"bottle", "object"}
+        a, b = [objects[k].data["evidence"] for k in ("bottle", "object")]
+        assert a["recognition"] == rec and "predicted_label" in a["warnings"]
+        assert "unidentified_object" in b["warnings"]
+        assert b["recognition"]["decision"] == "ambiguous"
+        assert objects["object"].asset == objects["bottle"].asset == base.asset

@@ -25,6 +25,8 @@
 
 **What the scores mean.** A scan’s score is its median silhouette intersection over union on held-out frames. Orange marks extra pixels and blue marks missing ones. Strong starts at 75%, fair at 50%. For example, the RGB basketball exceeds 80% but has a tapered back when viewed from the side. Rotate the model before trusting the shape. The score cannot validate scale, mass, object names or functional behavior. In the scene screenshot below, the detector calls the yellow sugar box a book and the layout check flags an overhang.
 
+**[Name objects across views](#name-an-object-from-several-views).** Add `--recognize` to compare up to eight masked views. Names with weak or conflicting evidence stay unresolved. The recognition report follows the scan into RoboAssets.
+
 **Compare your own sweep.** With [the scanner installed](#scan-one-object-from-an-ordinary-video), run `robovision object my-sweep.mp4 -o runs/tool --preview`. Select the new scan in **Library** and open **Compare** to see a masked input photo beside the saved GLB from the same camera. This optional export contains source pixels. The comparison shows an input view and stays separate from the held-out scores.
 
 **Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the four [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
@@ -909,6 +911,52 @@ with ra.ObservationLibrary("build/bottles") as library:
 scanner = rv.ObjectScanner(device="cuda", refine=True)
 scan = scanner.video("my-sweep.mp4", samples=16, label="tool", mass=0.34)
 scan.save("build/tool")
+```
+
+### Name an object from several views
+
+You can leave the name blank during capture. Add `--recognize` to compare the object against RoboAssets reference names and common objects, or `--labels` to restrict the names you want to use.
+
+```bash
+robovision object my-sweep.mp4 -o runs/capture --recognize --refine --texture patches --preview --device cuda
+robovision asset runs/capture -o build/observations
+```
+
+The [CLIP ViT-B/32](#recognize-real-cutouts-with-clip) model compares up to eight evenly spaced masked views. It uses the same retained images as the mesh. It never reads the filename to predict the class. Recognition is optional. It needs `.[vision]` and loads its checkpoint on first use. Pass `--clip-dir` to use a local checkpoint. Either `--clip-dir` or `--labels` enables recognition.
+
+```python
+import robovision as rv
+
+scanner = rv.ObjectScanner(device="cuda", labels=["drill", "tape measure", "hammer", "wrench"])
+scan = scanner.video("tool.mp4", extent=0.22)
+info = scan.fusion["recognition"]
+print(info["decision"], info["candidates"])
+scan.save("runs/tool", preview=True)
+```
+
+For `--labels names.txt`, use one distinct name per line, from 2 to 4,096 names. The best mean cosine must reach 0.26, lead the next name by at least 0.02 and win more than half the individual views. With a custom list, the winner must also lead the best outside alternative by 0.005. Only a listed name can win. Similarities are not probabilities. The margins are heuristics chosen on development data.
+
+**What reaches RoboAssets.** The scanner applies predicted names after geometry and physics estimation. A prediction changes neither the GLB nor the GGG. A supplied `--label` takes priority and can inform density as before. An unresolved prediction leaves the scan unnamed and the catalog uses `object`. Read `fusion.recognition` in `scan.json` or `item.data["evidence"]["recognition"]` in a RoboAssets observation library to see the source, top five candidates, votes and reason. The library flags automatic names with `predicted_label` and unresolved names with `unidentified_object`. A category alone establishes no particular mechanism or material.
+
+In Studio, open **Filters → Object name → Review name**. Expand **Ranked names and votes** on a scan to see what the model saw in each view. Six views favored *cupcake* below, but the mean score was too close to *muffin* to assign a name.
+
+![RoboVision Studio showing an unresolved muffin scan with the five closest names and individual frame votes](docs/studio-recognition.png)
+
+#### How often is the name correct?
+
+| Inputs and eligible names | Correct from first view | Correct top name across views | Correct in top five | Correct / accepted | Accepted with answer removed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 52 uCO3D videos, 444 default names | 27 | 36 | 45 | 16 / 16 | 3 |
+| 52 uCO3D videos, 52 custom names | 39 | 44 | 51 | 26 / 26 | 2 |
+| 55 YCB-Video tracks, 20 custom names | 33 | 37 | 55 | 21 / 21 | 2 |
+
+These are small development checks. The uCO3D scanner estimates masks and camera paths from RGB with `--refine`. The YCB-Video check uses annotated visible masks, combining the two sizes of spring clamp into one class. It measures naming separately from detection. Exact class matches count. For example, *cupcake* instead of *muffin* is an error. The last column repeats each comparison with the expected prompt removed from both lists. Similar names may remain. This does not measure reliability on arbitrary unseen objects.
+
+The additional outside-name check reduced false matches from seven to two in each custom-list experiment. It also reduced accepted correct predictions from 31 to 26 for the sweeps and 26 to 21 for the tabletop tracks. Use an existing local dataset to reproduce the [evaluation](examples/evaluate_labels.py).
+
+```bash
+python examples/evaluate_labels.py uco3d build/hub/uco3d -o build/sweep-names.json --device cuda
+python examples/evaluate_labels.py ycb build/real/ycbv_test_bop19.zip -o build/tabletop-names.json --device cuda
 ```
 
 ### Preview a scan without running the models again

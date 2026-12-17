@@ -79,10 +79,36 @@ class Prediction:
     similarity: float
 
 
+def object_prompt(label):
+    return DESCRIPTIONS.get(label, label.replace("_", " "))
+
+
+def object_vocabulary(labels, *, limit=4096):
+    """Validate user-supplied object prompts before loading a model."""
+    if isinstance(labels, str):
+        raise ValueError("Provide a sequence of object names")
+    entries = tuple(labels)
+    if not 2 <= len(entries) <= limit or any(
+        not isinstance(s, str) or not s.isprintable() or not 1 <= len(s.strip()) <= 80
+        for s in entries
+    ):
+        raise ValueError(f"Provide 2 to {limit} object names of 1 to 80 printable characters each")
+    names = tuple(" ".join(s.split()) for s in entries)
+    if len({object_prompt(s).casefold() for s in names}) != len(names):
+        raise ValueError("Choose distinct object names")
+    return names
+
+
 class Recognizer:
     """Rank reference names and competing free-text labels by CLIP cosine similarity."""
 
-    def __init__(self, *, device="cpu", model_dir=None, extra_labels=(), vocabulary=None):
+    def __init__(
+        self, *, device="cpu", model_dir=None, extra_labels=(), vocabulary=None, object_labels=None
+    ):
+        if object_labels is not None:
+            if extra_labels or vocabulary is not None:
+                raise ValueError("Choose object labels, extra candidates or a material vocabulary")
+            object_labels = object_vocabulary(object_labels, limit=8192)
         try:
             import torch
             from transformers import CLIPModel, CLIPProcessor
@@ -94,10 +120,12 @@ class Recognizer:
         self.model = CLIPModel.from_pretrained(name, **args).eval().to(device)
         self.labels = tuple(dict.fromkeys([*sorted(ra.REFERENCES), *OTHER, *extra_labels]))
         prompts = ("a photo of a {}.", "a close-up photo of the {} on a table.")
-        if vocabulary is not None:
+        if object_labels is not None:
+            self.labels = object_labels
+        elif vocabulary is not None:
             self.labels = tuple(vocabulary)
             prompts = ("a photo of an object made of {}.", "a close-up of a {} surface.")
-        names = [DESCRIPTIONS.get(label, label.replace("_", " ")) for label in self.labels]
+        names = [object_prompt(label) for label in self.labels]
         with torch.inference_mode():
             features = []
             for prompt in prompts:

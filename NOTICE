@@ -74,7 +74,9 @@ camera paths, held-out photo/texture pairs and silhouette comparisons in
 studio/samples/models,
 studio/samples/refined, studio/samples/scans.json.gz and
 studio/samples/refined.json.gz are derived from the same uCO3D preview
-cited above. The source crops use the reference masks. CC BY 4.0,
+cited above. The sample source crops use the reference masks.
+The muffin in docs/studio-recognition.png uses predicted masks and
+geometry from the same preview. CC BY 4.0,
 reproduced in LICENSE-CONTENT. The two tabletop examples in
 studio/samples/scenes include resized or re-encoded YCB-Video frames,
 simplified reconstructed surfaces and measurements from those frames.

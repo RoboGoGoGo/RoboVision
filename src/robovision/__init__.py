@@ -12,6 +12,7 @@ from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
 from .graph import SceneGraph, build_graph, export_graph
 from .image import Subject, isolate
+from .labels import recognize_views, sweep_labels
 from .lerobot import LeRobotEpisode, LeRobotSource
 from .materials import MaterialEstimator
 from .mechanism import calibrate_drive, exercise, export_mechanism, transfer
@@ -84,6 +85,8 @@ __all__ = [
     "propose",
     "Prediction",
     "Recognizer",
+    "recognize_views",
+    "sweep_labels",
     "Stroke",
     "track_stroke",
     "transfer",

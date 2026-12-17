@@ -155,7 +155,7 @@ class Scan:
         data, glb, report = self._encode(texture, compact)
         return Node.aligned(
             name,
-            label or name,
+            label or (self.fusion or {}).get("object_label") or name,
             data,
             bottom,
             yaw,

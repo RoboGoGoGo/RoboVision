@@ -66,6 +66,13 @@ def _observation_evidence(kind, scene, node):
         warnings.append("assumed_hidden_surface")
     if scan:
         result["mass_source"] = scan.get("physics", {}).get("assumption", "estimated")
+    recognition = scan.get("fusion", {}).get("recognition")
+    if recognition:
+        result["recognition"] = recognition
+        if recognition.get("source") == "predicted":
+            warnings.append("predicted_label")
+        elif recognition.get("source") == "unknown":
+            warnings.append("unidentified_object")
     result["warnings"] = sorted(set(warnings))
     return result
 

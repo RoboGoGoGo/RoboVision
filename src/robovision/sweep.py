@@ -6,8 +6,10 @@ from pathlib import Path
 import numpy as np
 
 from .fusion import fuse
+from .labels import recognize_views, sweep_labels
 from .metric import MetricDepth
 from .pose import CameraMotion
+from .recognition import Recognizer, object_vocabulary
 from .registration import _cv
 from .subject import ObjectMasker, ObjectMasks
 from .texture import FINISHES, texture_options
@@ -88,6 +90,10 @@ class ObjectScanner:
         motion=None,
         masker=None,
         scale_predictor=None,
+        recognize=False,
+        labels=None,
+        clip_dir=None,
+        recognizer=None,
     ):
         self.device = device
         self.pose_model = pose_model
@@ -96,6 +102,12 @@ class ObjectScanner:
         self.motion = motion
         self.masker = masker
         self.scale_predictor = scale_predictor
+        if recognizer is not None and (clip_dir is not None or labels is not None):
+            raise ValueError("Configure labels and weights on the supplied recognizer")
+        self.recognizer = recognizer
+        self.clip_dir = clip_dir
+        self.labels = object_vocabulary(labels) if labels is not None else None
+        self.recognize = recognize or any(x is not None for x in (labels, recognizer, clip_dir))
 
     def __call__(self, images, *, baseline=None, **options):
         """Estimate camera intrinsics and poses directly from 3 to 32 ordered RGB views."""
@@ -208,6 +220,25 @@ class ObjectScanner:
         }
         if getattr(foreground, "recovered", False):
             scan.fusion["sweep"]["edge_recovery"] = True
+        if self.recognize:
+            if self.recognizer is None:
+                self.recognizer = Recognizer(
+                    device=self.device,
+                    model_dir=self.clip_dir,
+                    object_labels=sweep_labels(self.labels),
+                )
+            result = recognize_views(
+                scan.views, self.recognizer, input_indices=foreground.retained, labels=self.labels
+            )
+            # Only a supplied label can inform density and other physical priors.
+            if label:
+                result["source"] = "supplied"
+            elif result["label"]:
+                result["source"] = "predicted"
+                scan.fusion["object_label"] = result["label"].replace("_", " ")
+            else:
+                result["source"] = "unknown"
+            scan.fusion["recognition"] = result
         return scan
 
 
@@ -222,6 +253,17 @@ def register_cli(commands):
     parser.add_argument(
         "--label", default="", help="Object label for the catalog and physical priors"
     )
+    parser.add_argument(
+        "--recognize",
+        action="store_true",
+        help="Compare retained masks to catalog and everyday object names with CLIP",
+    )
+    parser.add_argument(
+        "--labels",
+        type=Path,
+        help="Recognize objects using a custom text file with one name per line",
+    )
+    parser.add_argument("--clip-dir", type=Path, help="Enable recognition with local CLIP weights")
     parser.add_argument("--pose-model", choices=("base", "small"), default="base")
     parser.add_argument(
         "--refine",
@@ -273,13 +315,25 @@ def run(
     texture=True,
     compact=True,
     preview=False,
+    recognize=False,
+    labels=None,
+    clip_dir=None,
     **options,
 ):
     if Path(output).exists():
         raise FileExistsError("Use a new output directory")
     if preview and not texture:
         raise ValueError("Input previews require a texture")
+    if labels is not None:
+        if labels.stat().st_size > 1024 * 1024:
+            raise ValueError("Object names file exceeds one MiB")
+        labels = [
+            s.strip() for s in labels.read_text(encoding="utf-8-sig").splitlines() if s.strip()
+        ]
     scanner = ObjectScanner(
+        recognize=recognize,
+        labels=labels,
+        clip_dir=clip_dir,
         device=device,
         pose_model=pose_model,
         refine=refine,
@@ -296,7 +350,7 @@ def run(
     else:
         raise ValueError("Pass a video file or 3 to 32 photos without video sampling options")
     report = scan.save(output, texture=texture, compact=compact, preview=preview)
-    return {
+    summary = {
         "size_m": report["size_m"],
         "scale_source": report["fusion"]["scale_source"],
         "triangles": report["triangles"],
@@ -305,3 +359,12 @@ def run(
         "projected_area_fraction": report["projected_area_fraction"],
         "texture": report["texture"].get("selection", "off"),
     }
+    if "recognition" in scan.fusion:
+        result = scan.fusion["recognition"]
+        summary.update(
+            object_label=scan.fusion["object_label"] or None,
+            label_source=result["source"],
+            recognition=result["decision"],
+            candidates=result["candidates"],
+        )
+    return summary
