@@ -8,7 +8,7 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**Make an existing scan interactive.** [Cut a working drawer or door from a rigid scan](#make-a-rigid-scan-interactive), or attach a reviewed appliance with switches, keys and a controller. See the [loaded drawer simulation](docs/parts-contact.webp).
+**Make an existing scan interactive.** [Discover a moving panel from video](#discover-a-moving-panel-from-video), turn a rigid scan into a working drawer or door, or attach a reviewed appliance with switches, keys and a controller. Watch the [contact test](docs/discovered-tray.webp).
 
 ## Explore the results in RoboVision Studio
 
@@ -1401,6 +1401,46 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 
 A scan tells you where surfaces are. Film the control moving to measure its path. Use a reviewed model for effects that cannot be read from a surface, such as a microwave stopping when its door opens.
 
+### Discover a moving panel from video
+
+![A red probe hooks the recovered pull, opens the teal drawer with a loose block inside, then pushes the front closed](docs/discovered-tray.webp)
+
+The red sphere is a simulated contact probe. In this run, only the Cartesian carriage receives commands. Its 5 mm radius tip enters the gap behind the pull and opens the tray, then withdraws and pushes the tray closed. The [test](examples/parts_contact.py) checks that the drawer receives **zero commanded force** during the maneuver. The inset looks up at the pull.
+
+The [example](examples/functional_parts.py) starts from a local copy of [ArtModeling cabinet 17](https://artmodeling-iclr.github.io/artmodeling-iclr/). Run it with the `camera`, `mesh` and `physics` extras. Add `render` for the optional replay.
+
+```bash
+python examples/functional_parts.py build/drawer/cabinet17.mp4 build/discovered --infer-panel
+python examples/parts_contact.py build/discovered/library --probe
+python examples/parts_contact.py build/discovered/library --probe --preview build/discovered/test.webp
+```
+
+| Stage | What happened in this example |
+| --- | --- |
+| Supplied | A fixed camera, approximate motion-plane calibration, manually identified cabinet faces, a box envelope, a 6 kg whole-object mass and the assumption that the sliding front belongs to a tray |
+| Tracked | Nine features moving together against 856 stationary tracks. No handle rectangle was supplied. |
+| Estimated | An upper sliding panel, 25.6 cm of travel and 4.1 mm RMS path residual. Only three positions were distinct at the chosen 18 mm tolerance. |
+| Constructed | Ten moving collision boxes, including a hollow tray and a pull at the tracked patch. The lower part of the cabinet stays fixed. |
+| Simulated | 1,510 steps, 25.6 cm peak opening, return to the closed stop and 2.7 mm maximum displacement of the loose 40 g block relative to the tray |
+
+The observed travel may be shorter than the mechanical limit. Panel thickness, rail clearance, tray depth, horizontal pull shape and mass distribution are simulation assumptions. The assumed pull can differ from the real handle. A scripted sphere reaching behind it demonstrates contact in the generated asset. It gives no guarantee that a particular robot hand will fit.
+
+**Run on your own scan.** Start closed and record one opening with a textured control and a stationary background. Use an existing `scan.json` directory or select a rigid track in a recording with `--select`. Supply a video manifest in scan-local coordinates. Omit `roi_xywh` for automatic control discovery.
+
+* With calibrated RGB-D, supply `video`, a `depth` array of paths to aligned axial depth maps in metres, a 3×3 `intrinsics` matrix and a 4×4 `world_from_camera` pose in the scan frame. The pipeline projects the opening face and filters motion with the first depth frame.
+* With RGB, use a [motion-plane calibration](examples/drawer.json) for the tracked point and add `face_pixels` for the **whole visible housing face** in the closed frame. For a front facing −Y, list the top left, top right, bottom right and bottom left pixel pairs. For other orientations, take the two remaining axes in XYZ order as horizontal and vertical. Start at minimum horizontal and maximum vertical, then move toward increasing horizontal. Use pixels after cropping. The movement plane and the housing face can be different planes.
+
+```bash
+robovision parts build/scan --stroke opening.json --infer-panel --tray -o build/panel.json
+robovision asset build/scan --parts build/panel.json -o build/interactive
+```
+
+Omit `--tray` for a simple sliding or hinged panel. Use `--mass-kg` for a known moving mass. Otherwise a free scan contributes its average density multiplied by the inferred moving volume. Inspect `mass_source` and `motion` in the command output before exporting. The `inference.mask_iou` field compares the motion mask with its fitted rectangle on the rectified face. It does not measure accuracy against ground truth.
+
+This mode fits one approximately axis-aligned rectangular front per opening clip. It can reject a cropped face, an inconsistent pivot or control, a sparse motion mask or a blocked sweep. Moving hands, shadows and weak texture can still bias a fit. Check the proposed `bounds_m` and `voids_m` in the saved plan. For irregular parts or a different mechanism, use a reviewed cut or a reference below.
+
+### Compare with manually specified cuts
+
 ![Simulated teal drawer carrying a free orange block as the slide opens and closes](docs/parts-contact.webp)
 
 The [drawer example](examples/functional_parts.py) uses the first frame of [ArtModeling cabinet 17](https://artmodeling-iclr.github.io/artmodeling-iclr/) and two manually marked faces to construct a rectangular proxy. It follows seven handle features in the video and fits **25.6 cm of slide travel** with **4.2 mm RMS** residual. Only three poses are distinct at the 18 mm tolerance. Scale, the part boundary, pull shape, cavity, gaps and 650 g moving mass are assumptions. The lower drawer stays fixed. The preview colors the moving boxes teal for visibility.
@@ -1434,7 +1474,7 @@ robovision scenario build/take --parts build/parts.json --steps 100 -o build/roo
 
 For a standalone scan, replace `build/take` with the scan folder and omit `--select`. The default name is `object`. A scenario needs a spatially anchored recording. You can also use `rv.functionalize(scene, plan)` from Python.
 
-The `robovision/parts/1` plan maps `objects` by name. Each entry pins the source GGG with `asset_sha256`. Add more independent moving regions under `joints` using unique names. Each requires `bounds_m`, `mass_kg` and `trace_m`, an ordered list of at least five XYZ samples from rest. A measured trace can be supplied directly without video. The default `tolerance_m` for a handwritten trace is 0.001. The video tracker defaults to 0.003. Each region becomes one link with its own handle, joint and colliders. Mass is distributed by box volume. The remaining base is anchored. The fitter samples 64 positions per stroke against other links at rest and rejects intersections. Scenario export samples the path to each new joint goal (80% of travel) against the ground and neighboring objects at rest. A `blocked_joint` issue names the obstacle and first blocked sample. The joint stays in the asset and its goal is omitted. Box approximations can overestimate collisions around curved parts. Thin obstacles between samples, controller interlocks and simultaneous motions still require separate checks.
+The `robovision/parts/1` plan maps `objects` by name. Each entry pins the source GGG with `asset_sha256`. Add more independent moving regions under `joints` using unique names. Each manually specified link requires `bounds_m`, `mass_kg` and `trace_m`, an ordered list of at least five XYZ samples from rest. A measured trace can be supplied directly without video. The default `tolerance_m` for a handwritten trace is 0.001. The video tracker defaults to 0.003. Each region becomes one link with its own handle, joint and colliders. Mass is distributed by box volume. The remaining base is anchored. The fitter samples 64 positions per stroke against other links at rest and rejects intersections. Scenario export samples the path to each new joint goal (80% of travel) against the ground and neighboring objects at rest. A `blocked_joint` issue names the obstacle and first blocked sample. The joint stays in the asset and its goal is omitted. Box approximations can overestimate collisions around curved parts. Thin obstacles between samples, controller interlocks and simultaneous motions still require separate checks.
 
 ### Attach a reviewed appliance
 
