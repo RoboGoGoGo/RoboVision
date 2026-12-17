@@ -308,6 +308,20 @@ try {
     assert.match(await one(".review-error").innerText(), /→/);
     await act("Close dialog");
   }
+  const crop = catalog.scans.find((s) => s.input && !s.sequence);
+  if (crop) {
+    await page.goto(
+      origin + "/?scan=" + crop.id + "&run=" + crop.run + "&tab=compare",
+    );
+    await one(".compared img").waitFor();
+    await check("input-crop");
+    assert.equal(await page.locator(".compared img").count(), 2);
+    assert.match(
+      await one(".compare-results").innerText(),
+      /Input silhouette overlap/,
+    );
+    assert.equal(await page.locator(".compare-row").count(), 0);
+  }
   await link("Scenes").click();
   await one(".scene-card").waitFor();
   await check("scenes");

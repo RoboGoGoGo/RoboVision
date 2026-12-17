@@ -37,6 +37,12 @@ Only point Studio at trusted result directories. The server binds to the loopbac
 
 The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes and episodes. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
 
+### Compare a scan with a photo from your recording
+
+Use `robovision object my-sweep.mp4 -o runs/tool --preview` or `scan.save("runs/tool", preview=True)`. In the **Library**, open the scan and select **Compare**. The masked source and the unlit GLB share a camera and crop. Their silhouette overlap is measured on an input view used for reconstruction. It does not contribute to held-out quality scores. Video frames are zero-based. Ordered photo numbers in the UI start at one.
+
+The optional `source.webp` can contain private pixels, including anything the mask selected by mistake. Studio only registers it when the report identifies the paired thumbnails by SHA-256 and input index. For an existing textured camera scan without these images, `robovision preview runs/tool -o runs/tool/preview.webp` adds a grid thumbnail without rerunning inference. [Rendering options](../README.md#preview-a-scan-without-running-the-models-again).
+
 ### Compare reconstruction quality
 
 Both **RGB video** and **Refined RGB** include previews of the same 52 sweeps. Open **Runs**, select **Refined RGB** and sort by **Largest drop** or **Largest gain**. Changes are percentage points of median silhouette IoU. The monitor pairs scans only if they have one matching original RGB run, object key, sequence and held-out frame numbers. Local runs can be generated using the [evaluation commands](../README.md#how-well-does-an-object-sweep-reconstruct-the-shape).

@@ -36,6 +36,7 @@ export type Scan = {
   bytes: number;
   thumb?: string;
   original?: string;
+  input?: { index: number; frame?: number; iou: number | null };
   video?: string;
   playback?: string;
   model: string;

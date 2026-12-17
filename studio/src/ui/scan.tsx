@@ -330,7 +330,9 @@ function CheckDialog({
 type Props = PageProps & { scan: Scan; neighbors: Scan[] };
 function Compare({ scan: s, data, go }: Props) {
   const options = data.scans.filter(
-    (a) => a.key === s.key && a.sequence === s.sequence,
+    (a) =>
+      a.id === s.id ||
+      (s.sequence && a.key === s.key && a.sequence === s.sequence),
   );
   const pair = options.filter((a) => a.rgbId === s.id || a.id === s.rgbId);
   const related = pair.length === 1 ? pair[0] : undefined;
@@ -345,7 +347,11 @@ function Compare({ scan: s, data, go }: Props) {
     thumb: a.thumb,
   }));
   for (const b of data.benchmarks) {
-    if (b.scores[s.key] && !data.runs.some((r) => r.mode === b.mode))
+    if (
+      s.sequence &&
+      b.scores[s.key] &&
+      !data.runs.some((r) => r.mode === b.mode)
+    )
       alternatives.push({
         id: "",
         run: "",
@@ -363,7 +369,13 @@ function Compare({ scan: s, data, go }: Props) {
             <div>
               <Thumb scan={s} source />
             </div>
-            <figcaption>Source crop</figcaption>
+            <figcaption>
+              {s.input
+                ? s.input.frame !== undefined
+                  ? `Input frame ${s.input.frame}`
+                  : `Input photo ${s.input.index + 1}`
+                : "Source crop"}
+            </figcaption>
           </figure>
         )}
         {rgb && refined ? (
@@ -383,51 +395,74 @@ function Compare({ scan: s, data, go }: Props) {
               <Thumb scan={s} />
             </div>
             <figcaption>
-              {s.preview ? "Reconstruction render" : "Reconstruction"}
+              {s.input
+                ? "Textured GLB"
+                : s.preview
+                  ? "Reconstruction render"
+                  : "Reconstruction"}
             </figcaption>
           </figure>
         )}
       </div>
-      <div className="compare-results">
-        <h2>
-          Median held-out IoU
-          {rgb && refined?.change !== undefined && (
-            <small
-              className="iou-delta"
-              data-trend={
-                refined.change > 0 ? "up" : refined.change < 0 ? "down" : "same"
+      {s.input && (
+        <div className="compare-results">
+          <h2>
+            Input silhouette overlap
+            {s.input.iou !== null && ` · ${percent(s.input.iou, 1)}`}
+          </h2>
+          <p>
+            This masked photo helped build the model. The GLB uses the same
+            camera and crop. The overlap compares their silhouettes on this
+            input view.
+          </p>
+        </div>
+      )}
+      {s.median !== null && (
+        <div className="compare-results">
+          <h2>
+            Median held-out IoU
+            {rgb && refined?.change !== undefined && (
+              <small
+                className="iou-delta"
+                data-trend={
+                  refined.change > 0
+                    ? "up"
+                    : refined.change < 0
+                      ? "down"
+                      : "same"
+                }
+                title="Refined RGB minus RGB video in percentage points"
+              >
+                {changeLabel(refined.change)}
+              </small>
+            )}
+          </h2>
+          {alternatives.map((a, i) => (
+            <button
+              key={i}
+              className="compare-row"
+              disabled={!a.id || a.id === s.id}
+              data-selected={a.id === s.id}
+              onClick={() =>
+                go(
+                  { run: a.run, scan: a.id, tab: "compare", grade: null },
+                  { replace: true },
+                )
               }
-              title="Refined RGB minus RGB video in percentage points"
             >
-              {changeLabel(refined.change)}
-            </small>
-          )}
-        </h2>
-        {alternatives.map((a, i) => (
-          <button
-            key={i}
-            className="compare-row"
-            disabled={!a.id || a.id === s.id}
-            data-selected={a.id === s.id}
-            onClick={() =>
-              go(
-                { run: a.run, scan: a.id, tab: "compare", grade: null },
-                { replace: true },
-              )
-            }
-          >
-            <span>
-              {a.name}
-              {!a.id && <small> · Report only</small>}
-            </span>
-            <span className="bar-meter">
-              <i style={{ width: percent(a.median) }} />
-            </span>
-            <Score value={a.median} digits={1} />
-            {a.id && a.id !== s.id ? <ChevronRight size={15} /> : <span />}
-          </button>
-        ))}
-      </div>
+              <span>
+                {a.name}
+                {!a.id && <small> · Report only</small>}
+              </span>
+              <span className="bar-meter">
+                <i style={{ width: percent(a.median) }} />
+              </span>
+              <Score value={a.median} digits={1} />
+              {a.id && a.id !== s.id ? <ChevronRight size={15} /> : <span />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

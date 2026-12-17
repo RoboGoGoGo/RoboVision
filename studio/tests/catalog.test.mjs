@@ -570,3 +570,46 @@ test("texture comparisons require matching cameras, proxy and test frames", (t) 
   create("ambiguous", false);
   assert.equal(selected().baseline, undefined);
 });
+
+test("only an explicit pair can expose a masked scan input", (t) => {
+  const { root } = temp(t);
+  const dir = join(root, "light");
+  mkdirSync(dir);
+  const file = join(dir, "scan.json");
+  const doc = { schema: "robovision/scan/1", views: 5, triangles: 100 };
+  write(file, doc);
+  for (const name of ["model.glb", "model.ggg", "preview.webp", "source.webp"])
+    writeFileSync(join(dir, name), name);
+  const load = () =>
+    buildSnapshot({ ...config, roots: [root], examples: false });
+  const unpaired = load();
+  assert.equal(unpaired.catalog.scans[0].original, undefined);
+  assert.ok(
+    ![...unpaired.media.values()].some((ref) =>
+      ref.file.endsWith("source.webp"),
+    ),
+  );
+  const pair = {
+    input: 2,
+    frame: 0,
+    input_iou: 0.57,
+    source_sha256: hash("source.webp"),
+    preview_sha256: hash("preview.webp"),
+  };
+  write(file, { ...doc, preview: { ...pair, preview_sha256: "" } });
+  assert.equal(load().catalog.scans[0].original, undefined);
+  write(file, { ...doc, preview: pair });
+  const { media, catalog } = load();
+  const [s] = catalog.scans;
+  assert.deepEqual(s.input, { index: 2, frame: 0, iou: 0.57 });
+  assert.equal(s.median, null);
+  for (const [name, url] of [
+    ["source", s.original],
+    ["preview", s.thumb],
+  ]) {
+    const item = media.get(url.split("/").pop());
+    assert.equal(stream(request({}, "HEAD"), item).status, 200);
+    writeFileSync(join(dir, name + ".webp"), "changed content");
+    assert.equal(stream(request(), item).status, 409);
+  }
+});

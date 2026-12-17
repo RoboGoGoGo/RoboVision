@@ -25,6 +25,8 @@
 
 **What the scores mean.** A scan’s score is its median silhouette intersection over union on held-out frames. Orange marks extra pixels and blue marks missing ones. Strong starts at 75%, fair at 50%. For example, the RGB basketball exceeds 80% but has a tapered back when viewed from the side. Rotate the model before trusting the shape. The score cannot validate scale, mass, object names or functional behavior. In the scene screenshot below, the detector calls the yellow sugar box a book and the layout check flags an overhang.
 
+**Compare your own sweep.** With [the scanner installed](#scan-one-object-from-an-ordinary-video), run `robovision object my-sweep.mp4 -o runs/tool --preview`. Select the new scan in **Library** and open **Compare** to see a masked input photo beside the saved GLB from the same camera. This optional export contains source pixels. The comparison shows an input view and stays separate from the held-out scores.
+
 **Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the four [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
 
 ```dotenv
@@ -908,6 +910,20 @@ scanner = rv.ObjectScanner(device="cuda", refine=True)
 scan = scanner.video("my-sweep.mp4", samples=16, label="tool", mass=0.34)
 scan.save("build/tool")
 ```
+
+### Preview a scan without running the models again
+
+```bash
+robovision preview build/bottle -o build/bottle/preview.webp
+robovision preview build/bottle --overview -o bottle.png
+robovision preview build/bottle --proxies -o collision.png
+```
+
+The first command renders a textured object scan on the CPU with the `mesh` and `camera` extras. It reloads the GLB and projects its base color using the saved camera. By default this is the first retained view. The last two commands use RoboGraphics and need the `render` extra. They show a shaded overview and its collision approximation. Scans without registered cameras or texture use an overview. Use a new output filename each time.
+
+For a matching input photo, use `robovision object my-sweep.mp4 -o runs/tool --preview` or `scan.save("runs/tool", preview=True)` at capture time. This keeps a masked `source.webp` and an unlit `preview.webp` at 384 × 384. The scanner favors large, unclipped masks with good multi-view agreement. The `preview` record includes both digests, zero-based input and retained view indices, the video frame number when available, crop calibration and silhouette IoU in the crop. The crop includes the model projection and input mask in the same coordinate system. **Inspect the crop before sharing it.** Mask errors can include background pixels. A standalone scan cannot recover the original source photo later.
+
+### Object scan options
 
 - `--extent` measures the longest edge of the aligned bounding box in metres. `--baseline` measures the distance between the first two **sampled** camera centers. With neither option, the scanner estimates size from DA3 Metric Large. Use a measurement when fit, mass or placement matters.
 - `--start 30 --stop 210 --samples 16` takes 16 evenly spaced frames in the range 30 through 209. `--long-edge` defaults to 640 pixels. For photographs, pass file names in view order. CPU is the default. Models download on first use. `--pose-dir`, `--sam-dir` and `--depth-dir` accept local checkpoints.

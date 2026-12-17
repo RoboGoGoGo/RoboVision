@@ -233,6 +233,11 @@ def register_cli(commands):
         action="store_true",
         help="Trim hidden geometry under an object known to rest on a flat horizontal base",
     )
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Save a masked input crop and a matching GLB preview for Studio",
+    )
     texture_options(parser)
     parser.add_argument("--pose-dir", type=Path)
     parser.add_argument("--sam-dir", type=Path)
@@ -267,10 +272,13 @@ def run(
     refine=False,
     texture=True,
     compact=True,
+    preview=False,
     **options,
 ):
     if Path(output).exists():
         raise FileExistsError("Use a new output directory")
+    if preview and not texture:
+        raise ValueError("Input previews require a texture")
     scanner = ObjectScanner(
         device=device,
         pose_model=pose_model,
@@ -287,7 +295,7 @@ def run(
         scan = scanner(inputs, **options)
     else:
         raise ValueError("Pass a video file or 3 to 32 photos without video sampling options")
-    report = scan.save(output, texture=texture, compact=compact)
+    report = scan.save(output, texture=texture, compact=compact, preview=preview)
     return {
         "size_m": report["size_m"],
         "scale_source": report["fusion"]["scale_source"],

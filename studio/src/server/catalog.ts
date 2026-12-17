@@ -832,15 +832,52 @@ export function buildSnapshot(config: Config = {}): Snapshot {
           ? file(join(previewRoot, key + ".webp"))
           : undefined;
       const allowOldPreview = known && !run.patches && !run.flatBase;
-      const thumb = isFile(join(dir, "preview.webp"))
-        ? store.files(root, join(dir, "preview.webp"))
-        : entry.preview
-          ? poster
-          : ((allowOldPreview
-              ? file(join(previewDir, key + ".webp"))
-              : undefined) ?? poster);
-      const original = known
-        ? file(join(samples, "models", key + "-source.webp"))
+      const info = doc(report.preview);
+      const previewHash = str(info.preview_sha256);
+      const sourceHash = str(info.source_sha256);
+      const signed = (hash: string) => /^[a-f0-9]{64}$/.test(hash);
+      const thumb =
+        !entry.preview && isFile(join(dir, "preview.webp"))
+          ? store.files(
+              root,
+              join(dir, "preview.webp"),
+              previewHash || undefined,
+            )
+          : entry.preview
+            ? poster
+            : ((allowOldPreview
+                ? file(join(previewDir, key + ".webp"))
+                : undefined) ?? poster);
+      // Never discover an input photo by its filename alone.
+      const inputIndex = num(info.input);
+      const sourcePath = join(dir, "source.webp");
+      const paired =
+        !entry.preview &&
+        thumb &&
+        signed(previewHash) &&
+        signed(sourceHash) &&
+        inputIndex !== null &&
+        inputIndex >= 0 &&
+        Number.isSafeInteger(inputIndex) &&
+        isFile(join(dir, "preview.webp")) &&
+        isFile(sourcePath);
+      const original = paired
+        ? store.files(root, sourcePath, sourceHash)
+        : known
+          ? file(join(samples, "models", key + "-source.webp"))
+          : undefined;
+      const frame = num(info.frame);
+      const overlap = num(info.input_iou);
+      const input = paired
+        ? {
+            index: inputIndex,
+            frame:
+              frame !== null && frame >= 0 && Number.isSafeInteger(frame)
+                ? frame
+                : undefined,
+            iou:
+              overlap !== null && overlap >= 0 && overlap <= 1 ? overlap : null,
+          }
         : undefined;
       const hash = entry.preview
         ? str(demo.model_sha256)
@@ -898,6 +935,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         bytes: entry.size,
         thumb,
         original,
+        input,
         video: url,
         playback:
           url && process.env.ROBOVISION_FFMPEG

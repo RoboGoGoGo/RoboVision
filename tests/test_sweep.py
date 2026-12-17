@@ -67,7 +67,8 @@ def test_scan_without_model_or_download(orbit, tmp_path):
     assert scan.fusion["sweep"]["masks"] == "supplied"
     assert np.allclose(scan.fusion["sweep"]["up_in_retained_camera"], [0, -1, 0])
     assert scan.mesh.is_watertight
-    scan.save(tmp_path / "scan")
+    report = scan.save(tmp_path / "scan")
+    assert "preview" not in report and not list((tmp_path / "scan").glob("*.webp"))
     assert rv.Node.from_scan(tmp_path / "scan").label == "orb"
     assert scan.asset.parts[0].mass == pytest.approx(0.25)
     with pytest.raises(ValueError, match="every view"):
@@ -134,6 +135,7 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
             "--extent",
             ".24",
             "--refine",
+            "--preview",
             "--texture",
             "patches",
             "--samples",
@@ -148,6 +150,15 @@ def test_sweep_video_intervals_and_cli(orbit, tmp_path, monkeypatch, capsys):
     report = json.loads((output / "scan.json").read_text())
     assert max(report["size_m"]) == pytest.approx(0.24)
     assert report["texture"]["selection"] == "patches"
+    index = report["preview"]["input"]
+    assert report["preview"]["frame"] == report["fusion"]["sweep"]["video_frames"][index]
+    copy = tmp_path / "repeat.webp"
+    main(["preview", str(output), "-o", str(copy)])
+    assert copy.read_bytes() == (output / "preview.webp").read_bytes()
+    with pytest.raises(SystemExit):
+        main(["preview", str(output), "-o", str(copy)])
+    main(["preview", str(output), "-o", str(tmp_path / "still.png")])
+    assert (tmp_path / "still.png").read_bytes().startswith(b"\x89PNG")
     assert report["fusion"]["sweep"]["video_frames"] == np.linspace(0, 19, 8).round().tolist()
     assert report["fusion"]["registration"][-1]["method"] == "feature_refinement"
     assert not report["fusion"]["registration"][-1]["accepted"]
@@ -264,3 +275,55 @@ def test_compact_glb_roundtrip(orbit, tmp_path, texture):
         assert mask.sum() > 100
         np.testing.assert_array_equal(mask, other)
         np.testing.assert_array_equal(src, dst)
+
+
+def test_camera_matched_preview(orbit, tmp_path):
+    from hashlib import sha256
+
+    from PIL import Image
+
+    from robovision.preview import render_scan, save_pair
+
+    pytest.importorskip("cv2")
+    frames, registration = orbit
+    fg = frames[0].mask
+    frames = [
+        replace(f, rgb=np.where(fg[..., None], f.rgb, np.array([0, 255, 0], np.uint8)))
+        for f in frames
+    ]
+    chosen = rv.ObjectMasks(tuple(f.mask for f in frames), tuple(range(1, 8)), (0.9,) * 8)
+    scan = rv.ObjectScanner().scan(
+        frames, registration, extent=0.24, foreground=chosen, max_misses=0
+    )
+    out = tmp_path / "scan"
+    report = scan.save(out, preview=True)
+    assert report["sha256"] == scan.save(tmp_path / "same")["sha256"]
+    info = report["preview"]
+    assert info["input"] == 1 and info["view"] == 0 and "frame" not in info
+    images = []
+    for name in ("preview", "source"):
+        path = out / (name + ".webp")
+        assert info[name + "_sha256"] == sha256(path.read_bytes()).hexdigest()
+        with Image.open(path) as img:
+            assert img.size == (384, 384)
+            images.append(np.asarray(img.convert("RGBA")))
+    a, b = [im[..., 3] >= 128 for im in images]
+    assert (a & b).sum() / (a | b).sum() == pytest.approx(info["input_iou"])
+    assert info["input_iou"] > 0.93
+    # Changing every background pixel must not affect the masked input bytes.
+    clean = [replace(v, rgb=np.where(v.mask[..., None], v.rgb, 0)) for v in scan.views]
+    other = save_pair(tmp_path, replace(scan, views=clean), (out / "model.glb").read_bytes())
+    assert other["source_sha256"] == info["source_sha256"]
+    assert np.array_equal(a, np.asarray(render_scan(out))[..., 3] >= 128)
+    with pytest.raises(ValueError, match="texture"):
+        scan.save(tmp_path / "missing", texture=False, preview=True)
+    with pytest.raises(ValueError, match="pinhole"):
+        replace(scan, fusion=None).save(tmp_path / "missing", preview=True)
+    assert not (tmp_path / "missing").exists()
+    info["view"] = -1
+    (out / "scan.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="camera"):
+        render_scan(out)
+    (out / "model.glb").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="checksum"):
+        render_scan(out)

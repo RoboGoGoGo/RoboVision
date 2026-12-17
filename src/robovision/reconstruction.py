@@ -163,13 +163,19 @@ class Scan:
             evidence={"geometry": "scan", "scan": report},
         )
 
-    def save(self, directory, *, texture=True, compact=True):
-        """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
+    def save(self, directory, *, texture=True, compact=True, preview=False):
+        """Write a portable GGG proxy and a co-registered Y-up GLB visual skin.
+
+        Set preview=True to also save a masked input photo and its matching
+        textured projection. Both images can contain sensitive source pixels.
+        """
         from .recording import publish
 
         path = Path(directory)
         if path.exists():
             raise FileExistsError(path)
+        if preview and not texture:
+            raise ValueError("Input previews require a texture")
         data, glb, report = self._encode(texture, compact)
 
         payloads = {"model.glb": glb, "model.ggg": data}
@@ -177,6 +183,10 @@ class Scan:
         with publish(path) as root:
             for name, raw in payloads.items():
                 (root / name).write_bytes(raw)
+            if preview:
+                from .preview import save_pair
+
+                report["preview"] = save_pair(root, self, glb)
             (root / "scan.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
         return report
 

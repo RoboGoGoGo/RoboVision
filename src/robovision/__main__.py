@@ -193,7 +193,7 @@ def main(argv=None):
     retry.add_argument("--stabilize", action="store_true")
     retry.add_argument("--max-gap", type=int, default=4)
     preview = commands.add_parser(
-        "preview", help="Render a saved scene from its camera or an overview"
+        "preview", help="Render a saved scan or scene from its camera or an overview"
     )
     preview.add_argument("directory", type=Path)
     preview.add_argument("-o", "--output", required=True, type=Path)
@@ -381,15 +381,16 @@ def main(argv=None):
             print(json.dumps(video.extract(output=output, **options), indent=2))
             return
         if command == "preview":
-            from .preview import render
+            from .preview import render, render_scan
 
-            if output.exists() or output.suffix.lower() != ".png":
-                raise ValueError("Use a new .png path")
-            render(
-                Scene.load(options["directory"]),
-                overview=options["overview"],
-                proxies=options["proxies"],
-            ).save(output)
+            if output.exists() or output.suffix.lower() not in {".png", ".webp"}:
+                raise ValueError("Use a new .png or .webp path")
+            directory = options.pop("directory")
+            if (directory / "scan.json").is_file():
+                image = render_scan(directory, **options)
+            else:
+                image = render(Scene.load(directory), **options)
+            image.save(output, quality=92)
             return
         if command == "scene":
             print(json.dumps(scene_cli.run(output=output, **options), indent=2))
