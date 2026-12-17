@@ -71,30 +71,89 @@ def _pieces(group, link, mass, material):
         )
 
 
+def _blocked(moving, frame, centers, half):
+    # Separating axes of moving boxes against obstacles in their local frame.
+    rotation = frame[:3, :3]
+    basis = np.eye(3)
+    cross = np.cross(rotation.T[:, None], basis).reshape(-1, 3)
+    axes = np.vstack([basis, rotation.T, cross])
+    lengths = np.linalg.norm(axes, axis=1)
+    axes = axes[lengths > 1e-9] / lengths[lengths > 1e-9, None]
+    extents = half @ abs(axes.T)
+    for part in moving:
+        center = rotation @ part.center + frame[:3, 3]
+        radius = abs(axes @ rotation) @ part.half
+        depths = extents + radius - abs((centers - center) @ axes.T)
+        if np.any((depths > 1e-6).all(axis=1)):
+            return True
+    return False
+
+
 def _check_sweep(asset):
     """Test every moving box against all other links at rest, including the base."""
     for joint in asset.joints:
         obstacles = [p for p in asset.parts if p.link != joint.name]
+        moving = [p for p in asset.parts if p.link == joint.name]
         centers = np.array([p.center for p in obstacles])
         half = np.array([p.half for p in obstacles])
         for q in np.linspace(0, joint.travel, 65)[1:]:
-            frame = joint.transform(q)
-            rotation = frame[:3, :3]
-            # Separating axes of an oriented box against axis-aligned boxes.
-            basis = np.eye(3)
-            cross = np.cross(rotation.T[:, None], basis).reshape(-1, 3)
-            axes = np.vstack([basis, rotation.T, cross])
-            lengths = np.linalg.norm(axes, axis=1)
-            axes = axes[lengths > 1e-9] / lengths[lengths > 1e-9, None]
-            extents = half @ abs(axes.T)
-            for part in asset.parts:
-                if part.link != joint.name:
-                    continue
-                center = rotation @ part.center + frame[:3, 3]
-                radius = abs(axes @ rotation) @ part.half
-                depths = extents + radius - abs((centers - center) @ axes.T)
-                if np.any((depths > 1e-6).all(axis=1)):
-                    raise ValueError(f"Blocked stroke for {joint.name} near {q:.6g}")
+            if _blocked(moving, joint.transform(q), centers, half):
+                raise ValueError(f"Blocked stroke for {joint.name} near {q:.6g}")
+
+
+def blocked_goals(scene, fraction):
+    """Sample paths to the proposed goals with neighboring objects held at rest."""
+    places = scene.places
+    for node, place in zip(scene.nodes, places, strict=True):
+        if "functional" not in node.evidence:
+            continue
+        low, high = place.swept_bounds
+        nearby = []
+        for other in places:
+            if other.name == place.name:
+                continue
+            a, b = other.bounds
+            if np.any(np.minimum(high, b) - np.maximum(low, a) <= 1e-6):
+                continue
+            colliders = [
+                p for p in other.asset.parts if (p.visible if other.asset.compound else p.collision)
+            ]
+            nearby.append(
+                (
+                    other.name,
+                    np.linalg.inv(other.root),
+                    np.array([p.center for p in colliders]),
+                    np.array([p.half for p in colliders]),
+                )
+            )
+        if not nearby and low[2] >= -1e-6:
+            continue
+        for joint in place.asset.joints:
+            moving = [p for p in place.asset.parts if p.link == joint.name and p.collision]
+            for q in np.linspace(0, fraction * joint.travel, 65):
+                frame = place.root @ joint.transform(q)
+                hit = next(
+                    (
+                        name
+                        for name, local, centers, half in nearby
+                        if _blocked(moving, local @ frame, centers, half)
+                    ),
+                    None,
+                )
+                if any(
+                    frame[2, :3] @ p.center + frame[2, 3] - abs(frame[2, :3]) @ p.half < -1e-6
+                    for p in moving
+                ):
+                    hit = "ground"
+                if hit:
+                    yield {
+                        "kind": "blocked_joint",
+                        "object": node.name,
+                        "other": hit,
+                        "joint": joint.name,
+                        "q": float(q),
+                    }
+                    break
 
 
 def _split(source, spec):

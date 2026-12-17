@@ -9,7 +9,7 @@ import roboassets as ra
 from roboassets.solids import body_frame
 
 from .graph import SceneGraph
-from .parts import bind_parts, functionalize
+from .parts import bind_parts, blocked_goals, functionalize
 from .proposals import describe_controls
 from .recording import Recording, _digest, encode, publish
 from .scene import Node, Scene
@@ -231,7 +231,10 @@ def export_assets(recordings, output, *, select=None, graph=None, reviews=(), pa
     return {"unique_assets": len(unique), "occurrences": len(occurrences), "recordings": len(seen)}
 
 
-def _goals(nodes):
+_GOAL_FRACTION = 0.8
+
+
+def _goals(nodes, blocked):
     for node in nodes:
         p = node.place
         if p.asset.movable:
@@ -244,13 +247,15 @@ def _goals(nodes):
                 "description": f"Lift {node.label} by 10 cm",
             }
         for j in p.asset.joints:
-            if node.evidence.get("observed_joint", j.name) != j.name:
+            if (node.name, j.name) in blocked or node.evidence.get(
+                "observed_joint", j.name
+            ) != j.name:
                 continue
             yield {
                 "name": f"move_{p.name}_{j.name}",
                 "component": f"{p.name}.{j.name}",
                 "field": "q",
-                "goal": 0.8 * j.travel,
+                "goal": _GOAL_FRACTION * j.travel,
                 "description": f"Move {node.label} {j.name} through 80% of travel",
             }
 
@@ -305,6 +310,7 @@ def export_scenario(recording, output, *, steps=0, graph=None, parts=None):
     doc = {"schema": "robovision/scenario/1", "recording": take.id, "units": "m", "up": "Z"}
     if graph is not None:
         doc["graph"] = SceneGraph.load(graph, take).summary()
+    blocked = set()
     with publish(output) as root:
         if take.data["kind"] == "mechanism":
             nodes = take.nodes()
@@ -333,7 +339,11 @@ def export_scenario(recording, output, *, steps=0, graph=None, parts=None):
             scene._write(root)
             nodes = scene.nodes
             doc["validation"] = validate(scene, steps=steps)
-        doc["goals"] = list(_goals(nodes))
+            for issue in blocked_goals(scene, _GOAL_FRACTION):
+                doc["validation"]["issues"].append(issue)
+                doc["validation"]["ok"] = False
+                blocked.add((issue["object"], issue["joint"]))
+        doc["goals"] = list(_goals(nodes, blocked))
         (root / "scenario.json").write_text(json.dumps(doc, indent=2, allow_nan=False) + "\n")
         Scenario.load(root)
     return {"objects": len(nodes), "goals": len(doc["goals"]), "validation": doc.get("validation")}

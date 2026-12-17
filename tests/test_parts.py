@@ -247,3 +247,26 @@ def test_video_to_plan(case, tmp_path):
     (joint,) = ra.ggg.loads(out.read_bytes()).joints
     assert joint.travel == pytest.approx(0.12, abs=0.002)
     assert joint.name == "upper"
+
+
+def test_obstructed_goal_across_rotated_frames(case, tmp_path):
+    scene, plan = case
+    # A small post intersects the middle of the arc. Both endpoints clear it.
+    center = (scene.places[0].root @ np.array([0.08, -0.24, 0.1, 1]))[:3]
+    post = ra.Asset(
+        "post", (ra.Part("post", (0, 0, 0), (0.025, 0.025, 0.08), ra.Finish((32, 43, 12))),)
+    )
+    obstacle = rv.Node("post", "post", ra.ggg.dumps(post, inline=True), tuple(center), yaw=-0.76)
+    room = rv.Scene(scene.camera, (*scene.nodes, obstacle))
+    take = tmp_path / "take"
+    room.save(take)
+    w = Writer(take, "photo")
+    w.frame(0, np.zeros((400, 400, 3), np.uint8))
+    w.finish(entities=entities_for(room, []))
+    result = rv.export_scenario(take, tmp_path / "room", parts=plan)
+    (issue,) = [i for i in result["validation"]["issues"] if i["kind"] == "blocked_joint"]
+    assert (issue["object"], issue["joint"], issue["other"]) == ("case", "door", "post")
+    assert 0.2 < issue["q"] < 0.8
+    exported = rv.Scenario.load(tmp_path / "room")
+    assert [g["component"] for g in exported.goals] == ["case.tray"]
+    assert len(exported.places[0].asset.joints) == 2
