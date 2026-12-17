@@ -1,6 +1,6 @@
 export type Triple = [number, number, number];
 export type Matrix = number[][];
-export type Mode = "rgb" | "calibrated" | "masks" | "local";
+export type Mode = "rgb" | "refined" | "calibrated" | "masks" | "local";
 export type RunState =
   "complete" | "running" | "failed" | "interrupted" | "partial" | "available";
 export type Target = {
@@ -24,6 +24,9 @@ export type Scan = {
   median: number | null;
   targets: Target[];
   cloud: number | null;
+  surface: number | null;
+  rgbId?: string;
+  change?: number;
   rotation: number | null;
   updated: number;
   bytes: number;
@@ -65,6 +68,18 @@ export type ScanDetails = {
   retained: number[];
   samples: number[];
   agreement: number[];
+  recovered: boolean;
+  refinement?: {
+    accepted: boolean;
+    windows: boolean;
+    reason: string;
+    tracks: number | null;
+    before: number | null;
+    after: number | null;
+    inliers: number | null;
+    views: number | null;
+    focal: number | null;
+  };
   boxes: Box[];
   resolution: number | null;
   method: string;
@@ -149,6 +164,7 @@ export type Catalog = {
 export type Selection = "library" | "runs" | "scenes" | "episodes";
 export const modeNames: Record<Mode, string> = {
   rgb: "RGB video",
+  refined: "Refined RGB",
   calibrated: "Calibrated video",
   masks: "Reference masks",
   local: "Local scans",
@@ -164,6 +180,11 @@ export function quality(score: number | null) {
   return score >= 0.75 ? "Strong" : score >= 0.5 ? "Fair" : "Needs review";
 }
 export const grades = ["Strong", "Fair", "Needs review", "Unscored"] as const;
+export function changeLabel(points: number) {
+  return points === 0
+    ? "Unchanged"
+    : (points > 0 ? "+" : "−") + Math.abs(points).toFixed(1) + " pp";
+}
 export function percent(score: number | null, digits = 0) {
   return score === null ? "—" : (score * 100).toFixed(digits) + "%";
 }

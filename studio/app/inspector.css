@@ -840,3 +840,53 @@
     font-size: 11.5px;
   }
 }
+
+.inputs button {
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+}
+.inputs button:has(.agreement) {
+  height: 44px;
+  padding-bottom: 2px;
+}
+.agreement {
+  height: 3px;
+  border-radius: 2px;
+  width: 70%;
+  overflow: hidden;
+  background: #0001;
+}
+.agreement i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  border-radius: inherit;
+}
+.compared figure {
+  min-width: 0;
+}
+.compared[data-pair="true"] figcaption {
+  font-size: 13px;
+  font-weight: 550;
+}
+@media (max-width: 620px) {
+  .compared[data-pair="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .compared[data-pair="true"] figure:first-child {
+    grid-column: 1/-1;
+    border-bottom: 1px solid var(--line);
+  }
+  .compared[data-pair="true"] figure > div {
+    min-height: 135px;
+  }
+  .compared[data-pair="true"] figure:nth-child(2) {
+    border-left: 0;
+  }
+  .compared[data-pair="true"] figcaption {
+    padding: 2px 4px 12px;
+    font-size: 12px;
+  }
+}

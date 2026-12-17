@@ -12,7 +12,7 @@
 
 **Run `make run` from the repository root and open [localhost:3020](http://127.0.0.1:3020).** The first launch installs the locked JavaScript dependencies with npm. Use Node.js 22.13 or newer, Git and Make. The examples run locally without a Python environment, a GPU for inference, model weights or a dataset download.
 
-![RoboVision Studio showing reconstructed objects, per-scan silhouette quality and the three camera and mask settings](docs/studio-library.png)
+![RoboVision Studio showing reconstructed objects, per-scan silhouette quality and camera and mask settings](docs/studio-library.png)
 
 | View | What to check |
 | --- | --- |
@@ -25,10 +25,10 @@
 
 **What the scores mean.** A scan’s score is its median silhouette intersection over union on held-out frames. Orange marks extra pixels and blue marks missing ones. Strong starts at 75%, fair at 50%. For example, the RGB basketball exceeds 80% but has a tapered back when viewed from the side. Rotate the model before trusting the shape. The score cannot validate scale, mass, object names or functional behavior. In the scene screenshot below, the detector calls the yellow sugar box a book and the layout check flags an overhang.
 
-**Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the three [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
+**Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the four [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
 
 ```dotenv
-ROBOVISION_RUNS=../build/rgb:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
+ROBOVISION_RUNS=../build/rgb:../build/refined:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
 ROBOVISION_VIDEOS=../build/hub/uco3d
 ```
 
@@ -38,8 +38,12 @@ Restart Studio after changing folders. It checks for new exports every eight sec
 | --- | --- | --- |
 | ![Comparing RGB and calibrated evaluation results](docs/studio-runs.png) | ![Selecting an object in a tabletop recording](docs/studio-scene.png) | ![Drawer transfer with recorded robot controls](docs/studio-episode.png) |
 
-The checkout includes **52 simplified object previews**, two tabletop scenes and one simulated drawer episode. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
+The checkout includes **52 object sweeps in both RGB modes**, two tabletop scenes and one simulated drawer episode. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
 
+
+**Compare both RGB pipelines.** In **Runs**, select **Refined RGB** and sort by **Largest gain** or **Largest drop**. Open a result and select **Compare**. The muffin below shows why the foreground matters. The original scan followed the towel. Rechecking image edges and camera geometry raised median silhouette overlap from 7.9% to 91.1%. The bottom still extends below the visible wrapper. Dimensions and mass are estimates.
+
+![Studio comparing the source muffin, a mesh of the towel beneath it and the refined reconstruction](docs/studio-comparison.png)
 
 ### How well does it work on real images and videos?
 
@@ -917,10 +921,20 @@ We ran **all 52 videos** in the [uCO3D preview](https://huggingface.co/datasets/
 | Input for reconstruction | Views with IoU ≥ 0.50 | Views with IoU ≥ 0.75 | Median IoU | Objects with median IoU ≥ 0.50 | Nearby cloud points | Nearby surface |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Original RGB video | 193/208 | 145/208 | 0.818 | 48/52 | 75.4% | 70.4% |
+| Original RGB video + `--refine` | 205/208 | 168/208 | 0.844 | 52/52 | 75.6% | 73.4% |
 | RGB + dataset cameras, distortion correction and up direction | 198/208 | 191/208 | 0.906 | 50/52 | 85.8% | 79.0% |
 | Same cameras + dataset masks | 208/208 | 205/208 | 0.928 | 52/52 | 87.4% | 82.6% |
 
-The RGB run produced 52 loadable assets. Median time was 2.87 seconds per clip on an RTX A6000, including sampling and export. The flashlight reached 0.917 median IoU. A muffin, handbag, fishing lure and dog collar fell below 0.50. In the muffin video the scanner picked the support. Thin parts and print can look rough even when the projected outline is close.
+**Cost and tradeoffs.** Both RGB runs produced 52 loadable assets. Median time on an RTX A6000 including frame sampling and export was 2.87 seconds per clip by default and 3.74 seconds with `--refine`. The fit changed 23 camera paths. Median camera rotation error across clips fell from 1.72° to 1.28°. Median projected texture coverage fell from 77.5% to 75.3%.
+
+| Object | Original median IoU | Refined median IoU |
+| --- | ---: | ---: |
+| Muffin | 7.9% | 91.1% |
+| Fishing lure | 35.4% | 81.2% |
+| Handbag | 35.1% | 70.7% |
+| Dog collar | 46.3% | 56.8% |
+
+Median silhouette IoU improved on 21 clips, stayed unchanged on 29, and declined on the binoculars and battery by 2.6 and 0.1 percentage points respectively. The collar still has a filled center. A strong silhouette can hide errors in holes, unseen geometry and texture.
 
 **What this measures.** The reference cameras are in arbitrary units. For scoring, one similarity transform aligns the retained training cameras to the corresponding reference cameras. The evaluator never fits to test masks or object points. It interpolates reference poses at input timestamps and keeps the first annotation at duplicate timestamps. Test views are annotated frames near the midpoints of four separate gaps. They check interpolation within the filmed sweep. The test does not measure absolute scale, unseen backs, texture accuracy, physical behavior or performance on unrelated videos. The preview was used during development.
 

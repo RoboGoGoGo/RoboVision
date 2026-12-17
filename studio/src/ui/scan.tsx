@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   bytes,
+  changeLabel,
   median,
   modeNames,
   percent,
@@ -237,6 +238,10 @@ function Compare({ scan: s, data, go }: Props) {
   const options = data.scans.filter(
     (a) => a.key === s.key && a.sequence === s.sequence,
   );
+  const pair = options.filter((a) => a.rgbId === s.id || a.id === s.rgbId);
+  const related = pair.length === 1 ? pair[0] : undefined;
+  const refined = s.rgbId ? s : related;
+  const rgb = related && (s.rgbId ? related : s);
   const alternatives = options.map((a) => ({
     id: a.id,
     run: a.run,
@@ -258,7 +263,7 @@ function Compare({ scan: s, data, go }: Props) {
   }
   return (
     <div className="compare-scans">
-      <div className="compared">
+      <div className="compared" data-pair={!!rgb}>
         {s.original && (
           <figure>
             <div>
@@ -267,17 +272,43 @@ function Compare({ scan: s, data, go }: Props) {
             <figcaption>Source crop</figcaption>
           </figure>
         )}
-        <figure>
-          <div>
-            <Thumb scan={s} />
-          </div>
-          <figcaption>
-            {s.preview ? "Reconstruction render" : "Reconstruction"}
-          </figcaption>
-        </figure>
+        {rgb && refined ? (
+          [rgb, refined].map((item, i) => (
+            <figure key={item.id}>
+              <div>
+                <Thumb scan={item} />
+              </div>
+              <figcaption>
+                {i ? "Refined RGB" : "RGB video"} · {percent(item.median, 1)}
+              </figcaption>
+            </figure>
+          ))
+        ) : (
+          <figure>
+            <div>
+              <Thumb scan={s} />
+            </div>
+            <figcaption>
+              {s.preview ? "Reconstruction render" : "Reconstruction"}
+            </figcaption>
+          </figure>
+        )}
       </div>
       <div className="compare-results">
-        <h2>Median held-out IoU</h2>
+        <h2>
+          Median held-out IoU
+          {rgb && refined?.change !== undefined && (
+            <small
+              className="iou-delta"
+              data-trend={
+                refined.change > 0 ? "up" : refined.change < 0 ? "down" : "same"
+              }
+              title="Refined RGB minus RGB video in percentage points"
+            >
+              {changeLabel(refined.change)}
+            </small>
+          )}
+        </h2>
         {alternatives.map((a, i) => (
           <button
             key={i}
@@ -357,11 +388,57 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
               s.rotation != null ? s.rotation.toFixed(2) + "°" : null,
             ],
             ["Cloud within 5%", s.cloud === null ? null : percent(s.cloud, 1)],
+            [
+              "Surface within 5%",
+              s.surface === null ? null : percent(s.surface, 1),
+            ],
+            ["Mask recovery", d.recovered ? "Used image edges" : null],
             ["Voxel resolution", d.resolution],
             [s.preview ? "Preview file" : "Export size", bytes(s.bytes)],
           ]}
         />
       </section>
+      {d.refinement && (
+        <section className="spec-block refinement">
+          <h2>Camera refinement</h2>
+          <Specs
+            rows={[
+              ["Decision", d.refinement.accepted ? "Refined" : "Kept original"],
+              [
+                "Reason",
+                d.refinement.accepted ? null : pretty(d.refinement.reason),
+              ],
+              ["Overlapping windows", d.refinement.windows ? "Used" : null],
+              ["Feature tracks", d.refinement.tracks?.toLocaleString("en-US")],
+              [
+                "Initial error",
+                d.refinement.before === null
+                  ? null
+                  : d.refinement.before.toFixed(2) + " px",
+              ],
+              [
+                "Fit error",
+                d.refinement.after === null
+                  ? null
+                  : d.refinement.after.toFixed(2) + " px",
+              ],
+              [
+                "Inliers",
+                d.refinement.inliers === null
+                  ? null
+                  : percent(d.refinement.inliers, 1),
+              ],
+              ["Supported views", d.refinement.views],
+              [
+                "Focal length",
+                d.refinement.focal === null
+                  ? null
+                  : d.refinement.focal.toFixed(1) + " px",
+              ],
+            ]}
+          />
+        </section>
+      )}
     </>
   );
 }
@@ -411,7 +488,13 @@ export function ScanInspector(props: Props) {
   const onBack = () =>
     fromRuns
       ? go(
-          { view: "runs", run: s.run, q: query.rq, filter: query.rf },
+          {
+            view: "runs",
+            run: s.run,
+            q: query.rq,
+            filter: query.rf,
+            order: query.ro,
+          },
           { reset: true, top: true },
         )
       : go({ scan: null, tab: null }, { top: true });
@@ -509,14 +592,28 @@ export function ScanInspector(props: Props) {
                     title={
                       "Frame " +
                       n +
-                      (d.retained.includes(i) ? " · retained" : " · rejected")
+                      (d.retained.includes(i) ? " · retained" : " · rejected") +
+                      (d.agreement[i] === undefined
+                        ? ""
+                        : " · mask agreement " + percent(d.agreement[i], 1))
                     }
                     onClick={() => input(n)}
                   >
                     {n}
+                    {d.agreement[i] !== undefined && (
+                      <span className="agreement" aria-hidden="true">
+                        <i style={{ width: percent(d.agreement[i]) }} />
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
+              {d.agreement.length > 0 && (
+                <p>
+                  Bars show mask agreement across views. Orange marks rejected
+                  frames.
+                </p>
+              )}
             </section>
           )}
         </div>

@@ -21,7 +21,7 @@ The examples include reduced, vertex-colored GLBs, renderings of the original me
 The default data folder is `runs/` at the root of RoboVision. To keep results where they already live, create the ignored file `studio/.env.local`. Use absolute paths or paths relative to `studio/`, separate folders with the platform path delimiter and restart the app after editing the configuration. This example uses Unix paths.
 
 ```dotenv
-ROBOVISION_RUNS=../runs:../build/rgb:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode:../build/hub/droid_100
+ROBOVISION_RUNS=../runs:../build/rgb:../build/refined:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode:../build/hub/droid_100
 ROBOVISION_VIDEOS=../build/hub/uco3d
 ```
 
@@ -36,6 +36,14 @@ Only point Studio at trusted result directories. The server binds to the loopbac
 | LeRobot v3 folder with `.robovision/index.json` | Seek directly into local camera shards. Switch cameras at the same observation and inspect the recorded vectors. |
 
 The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes and episodes. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
+
+### Compare reconstruction quality
+
+Both **RGB video** and **Refined RGB** include previews of the same 52 sweeps. Open **Runs**, select **Refined RGB** and sort by **Largest drop** or **Largest gain**. Changes are percentage points of median silhouette IoU. The monitor pairs scans only if they have one matching original RGB run, object key, sequence and held-out frame numbers. Local runs can be generated using the [evaluation commands](../README.md#how-well-does-an-object-sweep-reconstruct-the-shape).
+
+Select a scan and choose **Compare** for the source crop and both renders. In the report, **Camera refinement** shows whether the fit was used and the pixel error of tracked features. **Cloud within 5%** measures coverage of the reference points. **Surface within 5%** measures support for the mesh in that cloud. Input bars show agreement between masks and a coarse silhouette estimate. Rejected views appear in orange. These diagnostics measure different kinds of error.
+
+![Two object reconstruction methods compared against one source crop](../docs/studio-comparison.png)
 
 ### Source video
 

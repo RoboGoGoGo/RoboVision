@@ -239,6 +239,24 @@ try {
   await one(".result-row").click();
   await waitFor3D();
   await act("Run monitor");
+  if (catalog.runs.some((r) => r.mode === "refined")) {
+    await one('.run-tile[title="Monitor Refined RGB"]').click();
+    await one(".change-legend").waitFor();
+    await page.getByLabel("Sort results").selectOption("drops");
+    await one('.result-row [data-trend="down"]').waitFor();
+    assert.match(await one(".result-row").innerText(), /Binoculars/);
+    await page.getByLabel("Sort results").selectOption("gains");
+    await one(".result-row").click();
+    await one(".refinement").waitFor();
+    await act("Compare");
+    await one('.compared[data-pair="true"]').waitFor();
+    assert.equal(await page.locator(".compared figure").count(), 3);
+    assert.match(await one(".iou-delta").innerText(), /83.3/);
+    await check("refinement");
+    await one(".compare-row:not(:disabled)").click();
+    await page.waitForSelector(".compare-row[data-selected=true]");
+    await act("Run monitor");
+  }
   await link("Scenes").click();
   await one(".scene-card").waitFor();
   await check("scenes");

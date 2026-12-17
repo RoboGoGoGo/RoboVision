@@ -9,10 +9,12 @@ import {
   Layers3,
   ListFilter,
   RefreshCw,
+  ScanLine,
   Video,
 } from "lucide-react";
 import {
   bytes,
+  changeLabel,
   grades,
   median,
   modeNames,
@@ -39,9 +41,17 @@ const states: Record<Run["state"], string> = {
   interrupted: "No update",
   available: "Available",
 };
-const icons = { rgb: Video, calibrated: Focus, masks: Layers3, local: Box };
+const icons = {
+  rgb: Video,
+  refined: ScanLine,
+  calibrated: Focus,
+  masks: Layers3,
+  local: Box,
+};
 const notes = {
   rgb: "Camera poses and foreground masks estimated from RGB video.",
+  refined:
+    "RGB with feature tracking, camera refinement and a second check for weak masks.",
   calibrated: "Reference camera poses with estimated foreground masks.",
   masks: "Reference camera poses and reference foreground masks.",
   local: "Local scan exports without a benchmark protocol.",
@@ -169,7 +179,7 @@ function Comparison({
       </div>
       <p>
         {data.benchmarks.length
-          ? "The example includes scores for all methods and 3D previews for the RGB run."
+          ? "The example includes scores for all methods and 3D previews for both RGB runs."
           : notes[run.mode]}
       </p>
     </section>
@@ -226,7 +236,14 @@ function Distribution({
   );
 }
 
+const byChange = (direction: number) => (a: Scan, b: Scan) => {
+  if (a.change === undefined || b.change === undefined)
+    return Number(a.change === undefined) - Number(b.change === undefined);
+  return direction * (a.change - b.change);
+};
 const sorter: Record<string, (a: Scan, b: Scan) => number> = {
+  gains: byChange(-1),
+  drops: byChange(1),
   weakest: (a, b) => (a.median ?? 2) - (b.median ?? 2),
   best: (a, b) => (b.median ?? -1) - (a.median ?? -1),
   alpha: (a, b) => a.name.localeCompare(b.name),
@@ -240,7 +257,13 @@ function Results({
 }: { scans: Scan[]; run: Run } & Pick<PageProps, "go" | "query">) {
   const filter = q.filter ?? "",
     term = (q.q ?? "").toLowerCase().trim();
-  const sort = Object.hasOwn(sorter, q.order) ? q.order : "weakest";
+  const paired = scans.filter((s) => s.change !== undefined);
+  const canCompare = paired.length > 0;
+  const sort =
+    Object.hasOwn(sorter, q.order) &&
+    (canCompare || !["gains", "drops"].includes(q.order))
+      ? q.order
+      : "weakest";
   const items = scans
     .filter(
       (s) =>
@@ -278,6 +301,12 @@ function Results({
             options={[
               ["weakest", "Lowest IoU"],
               ["best", "Highest IoU"],
+              ...(canCompare
+                ? ([
+                    ["drops", "Largest drop"],
+                    ["gains", "Largest gain"],
+                  ] as [string, string][])
+                : []),
               ["newest", "Most recent"],
               ["alpha", "Name A–Z"],
             ]}
@@ -286,6 +315,19 @@ function Results({
           />
         </div>
       </div>
+      {canCompare && (
+        <div className="change-legend">
+          <span>Compared with RGB video</span>
+          <b data-trend="up">
+            {paired.filter((s) => s.change! > 0).length} improved
+          </b>
+          <b>{paired.filter((s) => s.change === 0).length} unchanged</b>
+          <b data-trend="down">
+            {paired.filter((s) => s.change! < 0).length} declined
+          </b>
+          <span>pp = percentage points</span>
+        </div>
+      )}
       {run.failed.length > 0 && (
         <div className="failures">
           <b>{plural(run.failed.length, "failed scan")}</b>
@@ -316,6 +358,7 @@ function Results({
                     grade: filter,
                     rq: q.q,
                     rf: filter,
+                    ro: sort,
                     q: q.q,
                     sort:
                       sort === "weakest"
@@ -361,7 +404,14 @@ function Results({
               <span>
                 {s.rotation !== null ? s.rotation.toFixed(2) + "°" : "—"}
               </span>
-              <Score value={s.median} digits={1} />
+              <span className="result-value">
+                <Score value={s.median} digits={1} />
+                {s.change !== undefined && s.change !== 0 && (
+                  <small data-trend={s.change > 0 ? "up" : "down"}>
+                    {changeLabel(s.change)}
+                  </small>
+                )}
+              </span>
               <ChevronRight size={16} />
             </button>
           ))}
@@ -411,7 +461,7 @@ export function Runs(props: PageProps) {
       </div>
       {run ? (
         <div className="run-layout">
-          <div className="run-tiles">
+          <div className="run-tiles" data-count={data.runs.length}>
             {data.runs.map((r) => (
               <RunTile
                 key={r.id}

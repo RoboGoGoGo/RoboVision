@@ -46,7 +46,9 @@ const matrix = (x: unknown) => rows(x).map(numbers);
 const realMatrix = (m: Matrix) =>
   m.length === 4 && m.every((r) => r.length === 4);
 const asMode = (x: unknown): Mode =>
-  x === "rgb" || x === "calibrated" || x === "masks" ? x : "local";
+  x === "rgb" || x === "refined" || x === "calibrated" || x === "masks"
+    ? x
+    : "local";
 const localRoots = (name: string, defaultValue = "") =>
   (process.env[name] ?? defaultValue)
     .split(delimiter)
@@ -75,7 +77,7 @@ const filesToSkip = new Set([
   "catalog",
   "indexes",
 ]);
-const liveModeOrder = { rgb: 0, calibrated: 1, masks: 2, local: 3 };
+const liveModeOrder = { rgb: 0, refined: 1, calibrated: 2, masks: 3, local: 4 };
 type Details = ScanDetails | EpisodeDetails | SceneDetails;
 export type Snapshot = {
   catalog: Catalog;
@@ -411,12 +413,19 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   });
 }
 
-function scanDetails(report: Doc, shapes: Box[]): ScanDetails {
+function scanDetails(
+  report: Doc,
+  shapes: Box[],
+  measured?: unknown,
+): ScanDetails {
   const fusion = doc(report.fusion),
     sweep = doc(fusion.sweep),
     mass = doc(report.mass_kg);
   const first = matrix(fusion.first_camera_from_asset);
-  const reg = doc(rows(fusion.registration)[0]);
+  const records = rows(fusion.registration).map(doc);
+  const reg = records[0] ?? {};
+  const fit =
+    records.find((r) => r.method === "feature_refinement") ?? doc(measured);
   return {
     mass: num(mass.value),
     massSource: str(mass.source, "unknown"),
@@ -427,6 +436,21 @@ function scanDetails(report: Doc, shapes: Box[]): ScanDetails {
     retained: numbers(sweep.retained),
     samples: numbers(sweep.video_frames),
     agreement: numbers(sweep.agreement),
+    recovered: sweep.edge_recovery === true,
+    refinement:
+      fit.method === "feature_refinement"
+        ? {
+            accepted: fit.accepted === true,
+            windows: fit.windows === true,
+            reason: str(fit.reason),
+            tracks: num(fit.tracks),
+            before: num(fit.median_before_px),
+            after: num(fit.median_after_px),
+            inliers: num(fit.inlier_fraction),
+            views: num(fit.supported_views),
+            focal: num(fit.focal_px),
+          }
+        : undefined,
     boxes: shapes,
     resolution: num(fusion.resolution),
     method: [str(reg.method), str(reg.model)].filter(Boolean).join(" "),
@@ -485,11 +509,7 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
   if (progress.status === "failed") state = "failed";
   return {
     id: id(run),
-    name: example
-      ? "RGB video"
-      : mode === "local"
-        ? pretty(basename(run))
-        : modeNames[mode],
+    name: mode === "local" ? pretty(basename(run)) : modeNames[mode],
     mode,
     state,
     example,
@@ -504,6 +524,28 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
     active: str(progress.current),
     scores: batch.report,
   };
+}
+
+function linkRefinements(catalog: Catalog) {
+  // Compare the same sequence and frame numbers only. Multiple baselines are ambiguous.
+  const modes = new Map(catalog.runs.map((r) => [r.id, r.mode]));
+  const signature = (s: Scan) =>
+    JSON.stringify([s.key, s.sequence, s.targets.map((t) => t.frame)]);
+  const originals = new Map<string, Scan | null>();
+  for (const s of catalog.scans) {
+    if (modes.get(s.run) !== "rgb" || !s.sequence || s.median === null)
+      continue;
+    const key = signature(s);
+    originals.set(key, originals.has(key) ? null : s);
+  }
+  for (const s of catalog.scans) {
+    if (modes.get(s.run) !== "refined" || !s.sequence || s.median === null)
+      continue;
+    const base = originals.get(signature(s));
+    if (!base || base.median === null) continue;
+    s.rgbId = base.id;
+    s.change = Math.round((s.median - base.median) * 1000) / 10;
+  }
 }
 
 export function buildSnapshot(config: Config = {}): Snapshot {
@@ -530,6 +572,9 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   const samples = join(cwd, "samples");
   const demos = isFile(join(samples, "scans.json.gz"))
     ? manifest(samples, join(samples, "scans.json.gz"))
+    : {};
+  const revised = isFile(join(samples, "refined.json.gz"))
+    ? manifest(samples, join(samples, "refined.json.gz"))
     : {};
   const videos = collectVideo(config.videos ?? localRoots("ROBOVISION_VIDEOS"));
   const batches = new Map<string, Batch>();
@@ -637,37 +682,46 @@ export function buildSnapshot(config: Config = {}): Snapshot {
           ]),
       ),
     }));
-    const scores = benchmarks.find((s) => s.mode === "rgb") ?? {};
-    const demo: Batch = {
-      mode: "rgb",
-      run: "published-rgb",
-      updated: 0,
-      progress: {},
-      score: scores,
-      report: store.files(docs, path),
-      scans: [],
-    };
-    for (const [key, data] of Object.entries(demos)) {
-      if (!/^[\w-]+$/.test(key)) continue;
-      const model = join(samples, "models", key + ".glb.gz");
-      if (isFile(model))
-        demo.scans.push({
-          key,
-          root: samples,
-          dir: samples,
-          model: store.files(samples, model),
-          time: 0,
-          preview: true,
-          size: statSync(model).size,
-          report: doc(doc(data).report),
-        });
+    for (const mode of ["rgb", "refined"] as const) {
+      const scores = benchmarks.find((s) => s.mode === mode);
+      if (!scores || (mode === "refined" && !Object.keys(revised).length))
+        continue;
+      const demo: Batch = {
+        mode,
+        run: "published-" + mode,
+        updated: 0,
+        progress: {},
+        score: scores,
+        report: store.files(docs, path),
+        scans: [],
+      };
+      for (const [key, initial] of Object.entries(demos)) {
+        if (!/^[\w-]+$/.test(key)) continue;
+        const changed = mode === "refined" && Object.hasOwn(revised, key);
+        const model = join(
+          samples,
+          changed ? "refined" : "models",
+          key + ".glb.gz",
+        );
+        if (isFile(model))
+          demo.scans.push({
+            key,
+            root: samples,
+            dir: samples,
+            model: store.files(samples, model),
+            time: 0,
+            preview: true,
+            size: statSync(model).size,
+            report: doc(doc(changed ? revised[key] : initial).report),
+          });
+      }
+      batches.set(demo.run, demo);
     }
-    batches.set(demo.run, demo);
   }
   for (const batch of batches.values()) {
     if (!batch.scans.length && !batch.progress.schema && !batch.score.mode)
       continue;
-    const run = sourceSummary(batch, now, batch.run === "published-rgb");
+    const run = sourceSummary(batch, now, batch.run.startsWith("published-"));
     catalog.runs.push(run);
     const results = new Map(
       rows(batch.score.rows)
@@ -679,7 +733,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       const ref = results.get(key) ?? {};
       const fusion = doc(report.fusion);
       const sequence = str(ref.sequence);
-      const demo = doc(demos[key]);
+      const changed = run.mode === "refined" && Object.hasOwn(revised, key);
+      const demo = changed
+        ? { ...doc(demos[key]), ...doc(revised[key]) }
+        : doc(demos[key]);
+      const previewRoot = join(samples, changed ? "refined" : "models");
       const known = !!sequence && sequence === demo.sequence;
       const matches =
         known &&
@@ -694,8 +752,8 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       const file = (name: string) =>
         isFile(name) ? store.files(cwd, name) : undefined;
       const poster =
-        matches && run.mode === "rgb"
-          ? file(join(samples, "models", key + ".webp"))
+        matches && (run.mode === "rgb" || run.mode === "refined")
+          ? file(join(previewRoot, key + ".webp"))
           : undefined;
       const thumb = isFile(join(dir, "preview.webp"))
         ? store.files(root, join(dir, "preview.webp"))
@@ -707,7 +765,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         ? file(join(samples, "models", key + "-source.webp"))
         : undefined;
       const tiles = matches
-        ? file(join(samples, "models", key + "-checks.webp"))
+        ? file(join(previewRoot, key + "-checks.webp"))
         : undefined;
       const targets = rows(ref.targets)
         .map(doc)
@@ -739,6 +797,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         median: median(targets.map((t) => t.iou)),
         targets,
         cloud: num(ref.cloud_within_5pct),
+        surface: num(ref.surface_within_5pct),
         rotation: num(ref.median_rotation_error_deg),
         updated: entry.time,
         bytes: entry.size,
@@ -766,6 +825,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
                 str(doc(report.sha256)["model.ggg"]),
               )
             : shapes(demo.boxes),
+          entry.preview ? ref.refinement : undefined,
         ),
       );
     }
@@ -794,6 +854,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   catalog.scenes.sort(
     (a, b) => ordered(a.name, b.name) || ordered(a.mode, b.mode),
   );
+  linkRefinements(catalog);
   catalog.revision = id(JSON.stringify(catalog));
   return { catalog, media, details };
 }

@@ -43,14 +43,29 @@ test("published examples are local, small and internally consistent", () => {
   const { catalog, media, details } = buildSnapshot(config);
   const { runs, scans, scenes, episodes, warnings } = catalog;
   assert.deepEqual(warnings, []);
-  assert.equal(runs.length, 1);
+  assert.deepEqual(
+    runs.map((r) => r.mode),
+    ["rgb", "refined"],
+  );
   assert.equal(runs[0].example, true);
   assert.equal(runs[0].testScores.length, 208);
   assert.equal(runs[0].testScores.filter((n) => n >= 0.5).length, 193);
-  assert.equal(catalog.benchmarks.length, 3);
-  assert.equal(scans.length, 52);
+  assert.equal(catalog.benchmarks.length, 4);
+  assert.equal(scans.length, 104);
+  const improved = scans.filter((s) => s.run === runs[1].id);
+  assert.equal(runs[1].testScores.filter((n) => n >= 0.75).length, 168);
+  assert.equal(
+    improved.filter((s) => details.get(s.id)().refinement.accepted).length,
+    23,
+  );
+  assert.equal(improved.filter((s) => details.get(s.id)().recovered).length, 1);
+  assert.equal(
+    improved.filter((s) => details.get(s.id)().refinement.windows).length,
+    1,
+  );
+  assert.ok(improved.every((s) => s.surface !== null && s.median >= 0.5));
   assert.equal(scans.filter((item) => item.median < 0.5).length, 4);
-  assert.equal(new Set(scans.map((s) => s.id)).size, 52);
+  assert.equal(new Set(scans.map((s) => s.id)).size, 104);
   for (const scan of scans) {
     assert.ok(scan.preview && scan.original && scan.thumb);
     assert.equal(scan.targets.length, 4);
@@ -389,4 +404,44 @@ test("a shifted video offset cannot silently select the wrong observation", (t) 
   });
   assert.equal(catalog.episodes.length, 0);
   assert.equal(catalog.warnings.length, 1);
+});
+
+test("compares a unique RGB baseline with the same source frames only", (t) => {
+  const { root } = temp(t);
+  const create = (name, mode, sequence, frame, iou) => {
+    const run = join(root, name),
+      dir = join(run, "item");
+    mkdirSync(dir, { recursive: true });
+    write(join(run, "scores.json"), {
+      mode,
+      rows: [{ sequence, category: "item", targets: [{ frame, iou }] }],
+    });
+    write(join(dir, "scan.json"), {
+      schema: "robovision/scan/1",
+      views: 4,
+      triangles: 100,
+    });
+    writeFileSync(join(dir, "model.glb"), "example");
+    writeFileSync(join(dir, "model.ggg"), "example");
+  };
+  const scan = () => {
+    const { catalog } = buildSnapshot({
+      ...config,
+      examples: false,
+      roots: [root],
+    });
+    return catalog.scans.find(
+      (s) => s.run === catalog.runs.find((r) => r.mode === "refined").id,
+    );
+  };
+  create("rgb", "rgb", "a", 1, 0.9);
+  create("checked", "refined", "b", 1, 0.6);
+  assert.equal(scan().change, undefined);
+  create("checked", "refined", "a", 2, 0.6);
+  assert.equal(scan().change, undefined);
+  create("checked", "refined", "a", 1, 0.6);
+  assert.equal(scan().change, -30);
+  assert.ok(scan().rgbId);
+  create("copy", "rgb", "a", 1, 0.8);
+  assert.equal(scan().change, undefined);
 });
