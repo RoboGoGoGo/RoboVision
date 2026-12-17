@@ -9,6 +9,7 @@ import numpy as np
 
 from . import action, movie, scene_cli, video
 from .convert import fit, revolve
+from .demonstration import export_demonstration
 from .depth import DepthFrame
 from .exports import export_assets, export_scenario
 from .image import isolate
@@ -38,6 +39,13 @@ def main(argv=None):
     scenario.add_argument("recording", type=Path)
     scenario.add_argument("--steps", type=int, default=0)
     scenario.add_argument("-o", "--output", type=Path, required=True)
+    demo = commands.add_parser(
+        "demonstration", help="Export a timed visual episode, optionally paired with robot commands"
+    )
+    demo.add_argument("recording", type=Path)
+    demo.add_argument("-o", "--output", required=True, type=Path)
+    demo.add_argument("--instruction", required=True)
+    demo.add_argument("--controls", type=Path, help="Frame-aligned robot or simulation command log")
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -191,6 +199,9 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "demonstration":
+            print(json.dumps(export_demonstration(output=output, **options), indent=2))
+            return
         if command in ("asset", "scenario"):
             exporter = export_assets if command == "asset" else export_scenario
             print(json.dumps(exporter(output=output, **options), indent=2))

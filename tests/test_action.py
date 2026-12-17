@@ -78,3 +78,52 @@ def test_action_with_no_depth(clip, tmp_path):
     with pytest.raises(ValueError, match="stride"):
         rv.record_actions(clip, tmp_path / "bad", backend="components", stride=0)
     assert not (tmp_path / "bad").exists()
+
+
+def test_observations_and_control_alignment(clip, tmp_path):
+    import json
+
+    take = tmp_path / "take"
+    rv.record_actions(clip, take, backend="components", stride=2)
+    plain = tmp_path / "observed"
+    main(["demonstration", str(take), "-o", str(plain), "--instruction", "Move the block right"])
+    episode = rv.Episode(plain)
+    assert all(not row["action_valid"] and row["actions"] is None for row in episode.steps)
+    assert episode.steps[-1]["dt_s"] is None
+    with pytest.raises(ValueError, match="no robot action"):
+        next(episode.training_windows())
+    rows = [{"frame": i, "state": [i / 100]} for i in range(0, 10, 2)]
+    for row in rows[:-1]:
+        row.update(next_frame=row["frame"] + 2, actions=[[row["frame"]], [row["frame"] + 1]])
+    controls = {
+        "recording": rv.Recording.load(take).id,
+        "controller": "test",
+        "source": "simulation",
+        "state_names": ["x_m"],
+        "action_names": ["fx_N"],
+        "commands_per_step": 2,
+        "samples": rows,
+    }
+    path = tmp_path / "commands.json"
+    path.write_text(json.dumps(controls))
+    target = tmp_path / "actions"
+    rv.export_demonstration(take, target, instruction="move", controls=path)
+    episode = rv.Episode(target)
+    assert not episode.steps[-1]["action_valid"]
+    batch = list(episode.training_windows(2))
+    assert len(batch) == 3 and batch[0]["rgb"].shape == (144, 200, 3)
+    assert batch[-1]["frame"] == 4 and batch[-1]["state"][0] == 0.04
+    np.testing.assert_array_equal(batch[-1]["actions"][:, 0], [4, 5, 6, 7])
+    rows[0]["next_frame"] = 3
+    with pytest.raises(ValueError, match="next retained"):
+        rv.export_demonstration(take, tmp_path / "bad", instruction="move", controls=controls)
+    rows[0]["next_frame"] = 2
+    rows[1]["state"] = [float("nan")]
+    with pytest.raises(ValueError, match="finite"):
+        rv.export_demonstration(take, tmp_path / "bad", instruction="move", controls=controls)
+    controls["recording"] = "incorrect"
+    with pytest.raises(ValueError, match="another recording"):
+        rv.export_demonstration(take, tmp_path / "bad", instruction="move", controls=controls)
+    (target / episode.steps[0]["rgb"]).write_bytes(b"broken")
+    with pytest.raises(ValueError, match="checksum"):
+        next(episode.training_windows())

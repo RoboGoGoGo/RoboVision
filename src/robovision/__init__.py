@@ -5,6 +5,7 @@ from .camera import Camera, calibrate, estimate_intrinsics
 from .capture import capture
 from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
+from .demonstration import Episode, export_demonstration
 from .depth import DepthFrame, Measurement
 from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
@@ -28,6 +29,8 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "Episode",
+    "export_demonstration",
     "Scenario",
     "export_assets",
     "export_scenario",
