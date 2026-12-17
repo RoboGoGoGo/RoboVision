@@ -68,3 +68,32 @@ def test_sparse_anchor_scale():
     for options in ({"height": 1.0, "monocular": True}, {"monocular": False}):
         with pytest.raises(ValueError, match="anchors"):
             rv.calibrate(frame, d, anchors=anchors, **options)
+
+
+def test_known_distances_include_perspective_and_depth():
+    rgb = np.zeros((80, 120, 3), np.uint8)
+    depth = np.full((80, 120), 2.0)
+    depth[:, 80:] = 4
+    depth[40, 20] = 0
+    options = {"monocular": True, "intrinsics": (100, 150, 20, 40), "up": (0, 0, -1)}
+    length = np.hypot(1.6, 1.0)
+    spans = [(20, 40, 100, 40, length), (20, 20, 70, 20, 0.50), (20, 30, 70, 30, 5.0)]
+    camera, aligned, detail = rv.calibrate(rgb, depth, distances=spans, **options)
+    assert camera.height_m == pytest.approx(1)
+    assert detail["depth_multiplier"] == pytest.approx(0.5)
+    assert detail["measured_distances"]["disagreement"]
+    np.testing.assert_allclose(aligned, depth / 2)
+    for invalid in [
+        [],
+        [(5, 6, 5, 6, 1)],
+        [(20, 30, 80, 40, -1)],
+        [(20, 30, 120, 10, 1)],
+        [spans[0], (100, 40, 20, 40, length)],
+        [(0, 0, 1, 1, np.inf)],
+        [(0, 0, 1)],
+    ]:
+        with pytest.raises(ValueError):
+            rv.calibrate(rgb, depth, distances=invalid, **options)
+    for conflict in [{"anchors": [(20, 20, 1)]}, {"height": 2}, {"monocular": False}]:
+        with pytest.raises(ValueError):
+            rv.calibrate(rgb, depth, distances=spans, **{**options, **conflict})

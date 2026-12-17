@@ -267,6 +267,7 @@ def capture(
     height=None,
     plane_mask=None,
     anchors=None,
+    distances=None,
     allow_unanchored=False,
     tabletop=False,
     mesh=False,
@@ -348,6 +349,7 @@ def capture(
         plane_mask=plane_mask,
         monocular=predicted,
         anchors=anchors,
+        distances=distances,
         allow_unanchored=allow_unanchored and not tabletop and plane_source != "supplied",
     )
     if intrinsic_source:

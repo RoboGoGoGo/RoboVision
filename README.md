@@ -467,6 +467,15 @@ python examples/evaluate_surfaces.py build/real build/anchored --monocular --anc
 
 ### Improve scale with sparse measurements
 
+**Scale from a ruler.** Place two visible marks a known distance apart on the same object. For example, if marks at pixels (120, 170) and (310, 245) are 20 cm apart, run
+
+```bash
+robovision asset bench.jpg -o bench-catalog --scan-all --depth-model da3 \
+  --distance 120 170 310 245 0.20 --keep-recording bench-recording
+```
+
+Use pixel coordinates starting at the top left. Choose widely separated points away from depth edges. The estimator back-projects both endpoints, including their depth difference, and uses the median ratio across repeated lengths. `scene.json` stores the measurements. RoboAssets receives the scale source and any disagreement warning without the calibration pixels. This fixes one overall scale factor. Focal length errors, local depth errors and unseen surfaces remain. Supply `--intrinsics FX FY CX CY` when you have a camera calibration. Use one type of scale reference per image.
+
 If you have a few axial depth measurements, use `--anchor U V Z` once per pixel. Replace the examples with integer pixel coordinates measured from the upper left and camera-axis depth in metres. Avoid silhouettes and mixed-depth pixels. For a calibrated camera also pass `--intrinsics FX FY CX CY`.
 
 ```bash

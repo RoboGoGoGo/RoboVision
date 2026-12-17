@@ -34,6 +34,27 @@ def detector_options(cmd):
     cmd.add_argument("--sam-dir", type=Path)
 
 
+def scale_options(cmd):
+    cmd.add_argument(
+        "--anchor",
+        dest="anchors",
+        action="append",
+        type=float,
+        nargs=3,
+        metavar=("U", "V", "Z"),
+        help="Measured axial depth in metres at a pixel, repeatable",
+    )
+    cmd.add_argument(
+        "--distance",
+        dest="distances",
+        action="append",
+        type=float,
+        nargs=5,
+        metavar=("U1", "V1", "U2", "V2", "METRES"),
+        help="Known 3D distance between two visible pixels in the first image, repeatable",
+    )
+
+
 def photo_options(cmd):
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
     cmd.add_argument("--materials", action="store_true")
@@ -50,15 +71,7 @@ def photo_options(cmd):
         "--camera-height", dest="height", type=float, help="Above the support plane, metres"
     )
     cmd.add_argument("--plane-mask", type=Path)
-    cmd.add_argument(
-        "--anchor",
-        dest="anchors",
-        action="append",
-        type=float,
-        nargs=3,
-        metavar=("U", "V", "Z"),
-        help="Measured axial depth in metres at a pixel, repeatable",
-    )
+    scale_options(cmd)
     cmd.add_argument(
         "--mesh",
         action="store_true",
@@ -166,8 +179,17 @@ def run(
         raise ValueError("Specify --refine in metres when using --joint")
     if output.exists():
         raise ValueError("Use a new scene directory")
-    if options.get("anchors") and (depth is not None or options.get("height") is not None):
-        raise ValueError("Choose --anchor, --depth or --camera-height for metric scale")
+    if (
+        sum(
+            (
+                options.get("anchors") is not None,
+                options.get("distances") is not None,
+                depth is not None or options.get("height") is not None,
+            )
+        )
+        > 1
+    ):
+        raise ValueError("Choose --anchor, --distance, --depth or --camera-height for metric scale")
     if depth is not None and (depth_dir is not None or depth_model is not None):
         raise ValueError("Choose sensor depth or a monocular model")
     if depth_scale is not None and (depth is None or not 0 < depth_scale < np.inf):

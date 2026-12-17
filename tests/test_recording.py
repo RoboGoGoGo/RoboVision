@@ -113,4 +113,8 @@ def test_asset_evidence_is_explicit():
     row = _observation_evidence("photo", scene, node)
     assert row["scale_source"] == "depth_anchors" and "samples" not in str(row)
     assert "anchor_disagreement" in row["warnings"]
+    scene["measured_distances"] = scene.pop("depth_anchors")
+    row = _observation_evidence("photo", scene, node)
+    assert row["scale_source"] == "measured_distances" and "samples" not in str(row)
+    assert "distance_disagreement" in row["warnings"]
     assert _observation_evidence("scan", {"scale_source": "depth"}, node)["scale_source"] == "depth"

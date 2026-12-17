@@ -22,8 +22,12 @@ def _observation_evidence(kind, scene, node):
     if scene.get("depth") == "provided":
         scale = "provided_depth"
     elif scene.get("depth") == "monocular":
-        scale = "estimated"
-        if "depth_anchors" in scene:
+        scale = scene.get("scale_source", "estimated")
+        if "measured_distances" in scene:
+            scale = "measured_distances"
+            if scene["measured_distances"].get("disagreement"):
+                warnings.append("distance_disagreement")
+        elif "depth_anchors" in scene:
             scale = "depth_anchors"
             if scene["depth_anchors"].get("disagreement"):
                 warnings.append("anchor_disagreement")

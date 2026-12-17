@@ -178,34 +178,51 @@ class Camera:
         )
 
 
-def _anchor_scale(depth, anchors):
-    """Robust scale from sparse axial ranges sampled away from depth edges."""
+def _sample_depth(depth, u, v):
+    h, w = depth.shape
+    if not (0 <= u < w and 0 <= v < h and u.is_integer() and v.is_integer()):
+        raise ValueError("Depth anchor must be an integer pixel in this image")
+    x, y = int(u), int(v)
+    patch = depth[max(0, y - 2) : y + 3, max(0, x - 2) : x + 3]
+    valid = patch[np.isfinite(patch) & (patch > 0)]
+    if not len(valid):
+        raise ValueError("Missing depth around anchor")
+    return np.median(valid)
+
+
+def _anchor_scale(depth, anchors, *, intrinsics=None):
+    """Estimate a common scale from axial ranges or known lengths between visible points."""
     samples = np.asarray(anchors, dtype=float)
+    span = intrinsics is not None
     if (
         samples.ndim != 2
-        or samples.shape[1] != 3
+        or samples.shape[1] != (5 if span else 3)
         or not len(samples)
         or not np.isfinite(samples).all()
-        or (samples[:, 2] <= 0).any()
+        or (samples[:, -1] <= 0).any()
     ):
+        if span:
+            raise ValueError("Expected (u1, v1, u2, v2, positive length in metres) samples")
         raise ValueError("Expected (u, v, positive axial depth in metres) samples")
-    h, w = depth.shape
     ratios = []
     seen = set()
-    for u, v, z in samples:
-        if not (0 <= u < w and 0 <= v < h and u.is_integer() and v.is_integer()):
-            raise ValueError("Depth anchor must be an integer pixel in this image")
-        x, y = int(u), int(v)
-        if (x, y) in seen:
-            raise ValueError("Use different pixels for depth anchors")
-        seen.add((x, y))
-        patch = depth[max(0, y - 2) : y + 3, max(0, x - 2) : x + 3]
-        valid = patch[np.isfinite(patch) & (patch > 0)]
-        if not len(valid):
-            raise ValueError("Missing depth around anchor")
-        ratios.append(z / np.median(valid))
+    for sample in samples:
+        u, v = sample[:2]
+        z = _sample_depth(depth, u, v)
+        key = (u, v)
+        if span:
+            x, y = sample[2:4]
+            end = _sample_depth(depth, x, y)
+            if (u, v) == (x, y):
+                raise ValueError("Choose two distinct pixels for a length")
+            key = tuple(sorted(((u, v), (x, y))))
+            z = np.linalg.norm(_points(x, y, end, intrinsics) - _points(u, v, z, intrinsics))
+        if key in seen:
+            raise ValueError("Use different pixels for depth anchors or lengths")
+        seen.add(key)
+        ratios.append(sample[-1] / z)
     scale = float(np.median(ratios))
-    if not 0 < scale < np.inf:
+    if not 0 < scale < np.inf or not np.isfinite(ratios).all():
         raise ValueError("Invalid anchor scale")
     errors = np.abs(np.asarray(ratios) / scale - 1)
     return scale, {
@@ -213,6 +230,16 @@ def _anchor_scale(depth, anchors):
         "relative_scale_deviation": errors.tolist(),
         "disagreement": bool(errors.max() > 0.15),
     }
+
+
+def _reference_scale(depth, intrinsics, anchors, distances):
+    if anchors is not None and distances is not None:
+        raise ValueError("Choose depth anchors or measured distances")
+    if distances is not None:
+        multiplier, detail = _anchor_scale(depth, distances, intrinsics=intrinsics)
+        return multiplier, {"measured_distances": detail}
+    multiplier, detail = _anchor_scale(depth, anchors)
+    return multiplier, {"depth_anchors": detail}
 
 
 def calibrate(
@@ -225,6 +252,7 @@ def calibrate(
     plane_mask=None,
     monocular=False,
     anchors=None,
+    distances=None,
     allow_unanchored=False,
 ):
     """Return camera, aligned depth in metres and evidence. Scale only predicted depth."""
@@ -249,13 +277,13 @@ def calibrate(
         "depth": "monocular" if monocular else "provided",
         "depth_multiplier": 1.0,
     }
-    if anchors is not None:
+    if anchors is not None or distances is not None:
         if not monocular or height is not None:
             raise ValueError(
-                "Depth anchors require monocular depth without a supplied camera height"
+                "Depth anchors and lengths require monocular depth without a supplied camera height"
             )
-        multiplier, detail = _anchor_scale(d, anchors)
-        evidence.update(depth_multiplier=multiplier, depth_anchors=detail)
+        multiplier, detail = _reference_scale(d, k, anchors, distances)
+        evidence.update(depth_multiplier=multiplier, **detail)
         d = d * multiplier
     if height is not None and not 0 < height < np.inf:
         raise ValueError("Camera height must be positive")

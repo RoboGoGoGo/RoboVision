@@ -55,6 +55,7 @@ def _convert(command, output, options):
                 "height",
                 "plane_mask",
                 "anchors",
+                "distances",
                 "instances",
             )
         }
@@ -62,7 +63,8 @@ def _convert(command, output, options):
             if any(not p.is_file() or p.suffix.lower() not in extensions for p in sources):
                 raise ValueError("Raw photo options require image inputs")
             if len(sources) > 1 and any(
-                photo[k] is not None for k in ("depth", "anchors", "instances", "plane_mask")
+                photo[k] is not None
+                for k in ("depth", "anchors", "distances", "instances", "plane_mask")
             ):
                 raise ValueError("Use one photo per depth image, mask or set of anchors")
         if detector["backend"] is None:
