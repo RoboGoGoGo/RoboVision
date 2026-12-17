@@ -238,3 +238,23 @@ def test_panning_does_not_create_carry(tmp_path):
             assert graph.at(6)["stabilization"]["status"] == "tracked"
             obs = graph.at(6)["observations"]["object_001"]
             assert obs["center_px"][0] - obs["stabilized_px"][0] == pytest.approx(30, abs=0.5)
+
+
+def test_retrack_keeps_source_clock_and_masks(tmp_path, clip):
+    src = tmp_path / "take"
+    dst = tmp_path / "new"
+    rv.record_actions(clip, src, backend="components", stride=2, sensor_dir=tmp_path)
+    main(["retrack", str(src), "-o", str(dst), "--max-gap", "8"])
+    old, new = map(rv.Recording.load, (src, dst))
+    assert new.data["source_recording"] == old.id
+    assert new.id != old.id and old.data["clock"] == new.data["clock"]
+    for before, after in zip(old.data["frames"], new.data["frames"], strict=True):
+        assert (before["frame"], before["time_s"]) == (after["frame"], after["time_s"])
+        for field in ("rgb", "depth_m"):
+            assert old.read(before[field]) == new.read(after[field])
+        for obj in after["objects"].values():
+            assert old.read(before["objects"][obj["source_track"]]["mask"]) == new.read(obj["mask"])
+    (src / old.data["frames"][0]["rgb"]).write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        rv.retrack(src, tmp_path / "bad")
+    assert not (tmp_path / "bad").exists()

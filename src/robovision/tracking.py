@@ -209,10 +209,10 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                 else:
                     track.mask = cv.remap(track.mask, x, y, cv.INTER_NEAREST)
         previous = gray
+        reset = False
         if stabilizer is not None:
             stabilizer.update(gray, instances, (w, h))
-            if stabilizer.report["status"] == "reset":
-                active.clear()
+            reset = stabilizer.report["status"] == "reset"
         items = []
         for item in instances:
             if item.mask.shape != (h, w) or item.mask.sum() < 32:
@@ -232,7 +232,10 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                 iou = common / max(1, np.count_nonzero(pred | mask))
                 similarity = color @ hist
                 same = item.label == labels[track].most_common(1)[0][0]
-                if dynamic:
+                if reset:
+                    if last == i - 1 and iou > 0.35 and similarity > 0.55 and (same or iou > 0.65):
+                        scores[a, b] = 0.65 * iou + 0.35 * similarity
+                elif dynamic:
                     scores[a, b] = _dynamic_score(
                         state, center, area, i - last, iou, similarity, same, min(w, h)
                     )
@@ -255,6 +258,8 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                         scores[a, b] = 0
         rows, cols = linear_sum_assignment(scores, maximize=True)
         matched = {b: choices[a] for a, b in zip(rows, cols, strict=True) if scores[a, b] > 0}
+        if reset:
+            active.clear()
         output = []
         for b, (item, mask, hist, center, area) in enumerate(items):
             recovered = False
@@ -263,10 +268,11 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
             if b in matched:
                 state = matched[b]
                 track, color, last = state.name, state.color, state.last
-                velocity = (center - state.center) / (i - last)
-                if state.age > 1:
-                    velocity = 0.6 * velocity + 0.4 * state.velocity
-                age = state.age + 1
+                if not reset:
+                    velocity = (center - state.center) / (i - last)
+                    if state.age > 1:
+                        velocity = 0.6 * velocity + 0.4 * state.velocity
+                    age = state.age + 1
                 if i - last > 1:
                     recovered = True
                 hist = hist * 0.35 + color * 0.65

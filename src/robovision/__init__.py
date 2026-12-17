@@ -21,6 +21,7 @@ from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
 from .recording import Recording
 from .registration import Frame, Registration, register
+from .retrack import retrack
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
 from .segment import Instance, Segmenter
@@ -39,6 +40,7 @@ __all__ = [
     "export_assets",
     "export_scenario",
     "record_actions",
+    "retrack",
     "Recording",
     "assemble",
     "video_scene",

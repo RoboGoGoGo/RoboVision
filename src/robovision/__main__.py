@@ -20,6 +20,7 @@ from .monocular import IndoorDepth
 from .motion import export_motion
 from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
+from .retrack import retrack
 from .scene import Scene
 from .search import Matcher
 from .segment import Segmenter
@@ -117,6 +118,13 @@ def main(argv=None):
     video.register_cli(commands)
     movie.register_cli(commands)
     action.register_cli(commands)
+    retry = commands.add_parser(
+        "retrack", help="Reassociate an action recording without running the detector"
+    )
+    retry.add_argument("recording", type=Path)
+    retry.add_argument("-o", "--output", type=Path, required=True)
+    retry.add_argument("--stabilize", action="store_true")
+    retry.add_argument("--max-gap", type=int, default=4)
     preview = commands.add_parser(
         "preview", help="Render a saved scene from its camera or an overview"
     )
@@ -271,6 +279,9 @@ def main(argv=None):
             return
         if command == "graph":
             print(json.dumps(export_graph(output=output, **options), indent=2))
+            return
+        if command == "retrack":
+            print(json.dumps(retrack(output=output, **options), indent=2))
             return
         if command == "record":
             print(json.dumps(action.record_actions(output=output, **options), indent=2))

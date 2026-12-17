@@ -180,6 +180,8 @@ def _episode(states, pair, start, end, kind, size, fixed, anchored):
     if len(rest) < 2:
         return
     for row in rest:
+        if row.get("stabilization", {}).get("status") == "reset":
+            return
         current = row["observations"]
         if any(
             k not in current or current[k].get("recovered") or field not in current[k] for k in pair
@@ -228,8 +230,10 @@ def interactions(states, size, fixed, nodes=None):
             }
         )
         for pair, (start, kind) in list(active.items()):
-            if current.get(pair) != kind or any(
-                row["observations"][k].get("recovered") for k in pair
+            if (
+                current.get(pair) != kind
+                or row.get("stabilization", {}).get("status") == "reset"
+                or any(row["observations"][k].get("recovered") for k in pair)
             ):
                 del active[pair]
                 if i - start >= 2:

@@ -8,7 +8,7 @@ from .registration import _cv
 def background_motion(before, after, allowed=None, visible=None):
     """Fit a previous-to-current similarity using distributed round-trip inliers."""
     cv = _cv()
-    corners = cv.goodFeaturesToTrack(before, 450, 0.008, 6, mask=allowed)
+    corners = cv.goodFeaturesToTrack(before, 600, 0.002, 5, mask=allowed)
     if corners is None or len(corners) < 14:
         return None
     pts, ok, error = cv.calcOpticalFlowPyrLK(before, after, corners, None)
@@ -27,7 +27,7 @@ def background_motion(before, after, allowed=None, visible=None):
         a, b = a[inside], b[inside]
     if len(a) < 14:
         return None
-    fit, mask = cv.estimateAffinePartial2D(a, b, method=cv.RANSAC, ransacReprojThreshold=2.0)
+    fit, mask = cv.estimateAffinePartial2D(a, b, method=cv.RANSAC, ransacReprojThreshold=2.5)
     if fit is None or not 0.8 < np.linalg.norm(fit[:, 0]) < 1.25:
         return None
     good = mask.ravel().astype(bool)
@@ -51,6 +51,17 @@ class Stabilizer:
         cv = _cv()
         visible = np.ones_like(gray)
         for item in instances:
+            if item.label in {
+                "cabinet",
+                "dishwasher",
+                "wall",
+                "floor",
+                "countertop",
+                "table",
+                "desk",
+                "shelf",
+            }:
+                continue
             mask = cv.resize(
                 item.mask.astype(np.uint8), gray.shape[::-1], interpolation=cv.INTER_NEAREST
             )

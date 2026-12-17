@@ -108,4 +108,19 @@ def test_stabilization_reset_and_pan():
             np.testing.assert_allclose(stab.center((80 + 6 * i, 65)), [80, 65], atol=0.35)
         else:
             assert stab.report["status"] == "reset"
-            assert matches[0][0] != "object_001"
+            assert stab.segment == 1
+
+
+def test_no_motion_across_unregistered_frames():
+    from robovision.demonstration import _changes
+    from robovision.stabilization import Stabilizer
+    from robovision.tracking import assign
+
+    stab = Stabilizer()
+    samples = moving_samples([[14], [14], [14]])
+    names = [items[0][0] for _, items in assign(samples, dynamic=True, stabilizer=stab)]
+    assert len(set(names)) == 1 and stab.segment == 2
+    row = {"objects": {"cup": {"center_px": [1, 2], "stabilized_px": [3, 4]}}}
+    assert _changes(row, {**row, "stabilization": stab.report}) == {
+        "cup": {"delta_center_px": [0, 0]}
+    }
