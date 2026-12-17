@@ -95,3 +95,19 @@ def test_bounded_refinement():
     assert all(np.linalg.norm(n.evidence["adjustment_m"]) <= 0.02 for n in fixed.nodes)
     assert not rv.validate(scene)["ok"]
     assert rv.refine(fixed) == fixed
+
+
+def test_joint_push_separates_a_tight_row():
+    row = rv.Scene(
+        CAM, tuple(block(f"part{i}", (x, 0, 0)) for i, x in enumerate((0, 0.1, 0.18, 0.28)))
+    )
+    assert not rv.validate(rv.refine(row))["ok"]
+    result = rv.refine(row, joint=True, limit=0.015)
+    assert rv.validate(result)["ok"]
+    for a, b in zip(row.nodes, result.nodes, strict=True):
+        assert a.record == b.record and a.yaw == b.yaw
+        assert np.linalg.norm(np.array(b.translation) - a.translation) <= 0.015
+    assert rv.refine(row, joint=True, limit=0.002) == row
+    constrained = rv.Scene(CAM, (block("fixed", (0, 0, 0), mass=0), *row.nodes[1:]))
+    changed = rv.refine(constrained, joint=True)
+    assert changed.nodes[0] == constrained.nodes[0]

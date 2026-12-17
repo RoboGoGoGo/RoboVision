@@ -178,7 +178,60 @@ def _corrections(scene, issues):
                 yield {key: -delta}
 
 
-def refine(scene, *, limit=0.03):
+def _joint_offsets(scene, issues, start, limit):
+    """Project nearby boxes together, keeping previously clear pairs separated."""
+    nodes = {n.name: n for n in scene.nodes}
+    places = {p.name: p for p in scene.places}
+    bounds = {name: box(place) for name, place in places.items()}
+    active = {
+        key
+        for key, place in places.items()
+        if nodes[key].role not in {"support", "wall"} and place.asset.movable
+    }
+    contacts = {(i["object"], i["other"]) for i in issues if i["kind"] == "intersection"}
+    if not contacts or not active:
+        return
+    constraints = []
+    for a, b in combinations(bounds, 2):
+        movable = int(a in active) + int(b in active)
+        if not movable:
+            continue
+        left, right = bounds[a], bounds[b]
+        if min(left.top, right.top) - max(left.bottom, right.bottom) <= 0.003:
+            continue
+        distance, axis = left.separation(right)
+        if (a, b) in contacts:
+            # Leave unresolvable penetrations alone. Final acceptance checks every collider.
+            if distance > 2 * limit * movable:
+                continue
+        elif distance > 0 or distance < -2 * limit * movable:
+            continue
+        constraints.append((a, b, distance + 0.0001, axis, movable))
+    offsets = {key: np.zeros(3) for key in nodes}
+    prior = {key: np.asarray(nodes[key].translation) - start[key] for key in active}
+    for _ in range(48):
+        movement = 0.0
+        for a, b, gap, axis, count in constraints:
+            missing = gap - axis @ (offsets[a][:2] - offsets[b][:2])
+            if missing <= 1e-7:
+                continue
+            for key, sign in ((a, 1), (b, -1)):
+                if key not in active:
+                    continue
+                old = offsets[key][:2].copy()
+                xy = prior[key][:2] + old + axis * (sign * missing / count)
+                radius = np.sqrt(max(0, limit**2 - prior[key][2] ** 2))
+                xy *= min(1.0, radius * (1 - 1e-9) / max(np.linalg.norm(xy), 1e-12))
+                offsets[key][:2] = xy - prior[key][:2]
+                movement = max(movement, np.linalg.norm(offsets[key][:2] - old))
+        if movement < 1e-7:
+            break
+    changes = {k: v for k, v in offsets.items() if np.linalg.norm(v) > 1e-7}
+    if changes:
+        yield changes
+
+
+def refine(scene, *, limit=0.03, joint=False):
     """Try small rigid translations. Keep only strict subsets of the original findings."""
     if not 0 < limit < np.inf:
         raise ValueError("Use a positive displacement budget in metres")
@@ -187,11 +240,18 @@ def refine(scene, *, limit=0.03):
     findings = validate(current)["issues"]
 
     def signatures(issues):
-        return {(i["kind"], i["object"], i.get("other")) for i in issues}
+        return {(i["kind"], i["object"], i.get("other")): i.get("penetration_m", 0) for i in issues}
+
+    def proposals():
+        for offsets in _corrections(current, findings):
+            yield offsets, False
+        if joint:
+            for offsets in _joint_offsets(current, findings, start, limit):
+                yield offsets, True
 
     while findings:
         before = signatures(findings)
-        for offsets in _corrections(current, findings):
+        for offsets, simultaneous in proposals():
             nodes = []
             for n in current.nodes:
                 if n.name not in offsets:
@@ -211,7 +271,10 @@ def refine(scene, *, limit=0.03):
                 continue
             candidate = replace(current, nodes=tuple(nodes))
             issues = validate(candidate)["issues"]
-            if signatures(issues) < before:
+            after = signatures(issues)
+            if after.keys() < before.keys() and (
+                not simultaneous or all(value <= before[key] + 1e-8 for key, value in after.items())
+            ):
                 current, findings = candidate, issues
                 break
         else:

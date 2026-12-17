@@ -2,6 +2,8 @@
 
 **Build editable 3D scenes and simulation assets from images.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
 
+**New in 0.5** · [Find objects by name](#find-objects-by-name), [compare detector accuracy and GPU cost](#which-detector-should-i-use), or [set metric scale with sparse depth readings](#improve-scale-with-sparse-measurements).
+
 ![A rendered desk, its recovered scene after reloading the files, and the same layout from above](docs/scene.png)
 
 The [desk example](examples/desk_scene.py) uses rendered RGB-D, supplied masks, category labels and camera calibration. RoboVision estimates the object poses and sizes. The middle and right views show the saved assets reloaded in RoboGraphics. The desk surface and legs are approximations. The scene passed a 100-step simulation check. [Real photos are more challenging](#what-works-on-complete-photographs).
@@ -141,7 +143,11 @@ For sensor images with a supplied up vector and no height or plane mask, the fit
 
 **Optional placement repair.** Add `--refine 0.03` to `scene` or call `adjusted = rv.refine(scene, limit=0.03)`. The solver tries translations of at most 3 cm per movable object to seat unsupported objects or separate overlapping boxes. It keeps a change only when the set of geometric findings strictly shrinks without introducing a new finding. The original positions and adjustments are recorded. No objects are dropped. On these 12 frames it increased geometrically clean scenes to 4/12 RGB and 8/12 with sensor inputs. Median position error rose to 150 mm and 16 mm respectively. Keep the original scene for measurement tasks.
 
-These are development measurements. The supplied masks remove detection from the second check. Errors cover matched targets only. Fewer detections can hide placement problems. A scene without findings can still be incomplete. Reproduce with `python examples/evaluate_scene.py build/real build/scene-check --device cuda` after installing the vision and camera extras and downloading the [BOP test archive](#real-image-checks). The output includes both sets of editable scenes and per-frame errors.
+These are development measurements. The supplied masks remove detection from the second check. Errors cover matched targets only. Fewer detections can hide placement problems. A scene without findings can still be incomplete.
+
+**Crowded surfaces.** With `--refine 0.03 --joint` or `rv.refine(scene, limit=0.03, joint=True)`, the solver also tries moving neighboring boxes together along horizontal separation axes when individual moves stall. It keeps fixed objects in place, applies the original total displacement budget and rechecks all colliders. A simultaneous proposal must remove a finding without creating new ones or increasing remaining penetration. On the middle-frame tabletop runs this reduced the remaining findings from 19 to 17 and raised clean scenes from 2 to 3 of 12. Large overlaps and missing supports still need review.
+
+Reproduce with `python examples/evaluate_scene.py build/real build/scene-check --device cuda` after installing the vision and camera extras and downloading the [BOP test archive](#real-image-checks). The output includes both sets of editable scenes and per-frame errors.
 
 ## Extract objects from a cluttered image
 

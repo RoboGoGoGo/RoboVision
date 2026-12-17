@@ -59,6 +59,11 @@ def register(commands):
     cmd.add_argument(
         "--refine", dest="budget", type=float, help="Maximum scene repair translation in metres"
     )
+    cmd.add_argument(
+        "--joint",
+        action="store_true",
+        help="Also try simultaneous horizontal repairs with --refine",
+    )
     cmd.add_argument("--snap", type=float, default=0.03)
     cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
     cmd.add_argument("--clip-dir", type=Path)
@@ -104,8 +109,11 @@ def run(
     device,
     steps,
     budget,
+    joint,
     **options,
 ):
+    if joint and budget is None:
+        raise ValueError("Specify --refine in metres when using --joint")
     if output.exists():
         raise ValueError("Use a new scene directory")
     if options.get("anchors") and (depth is not None or options.get("height") is not None):
@@ -146,7 +154,7 @@ def run(
         **options,
     )
     if budget is not None:
-        scene = refine(scene, limit=budget)
+        scene = refine(scene, limit=budget, joint=joint)
     report = validate(scene, steps=steps)
     manifest = scene.save(output)
     (output / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
