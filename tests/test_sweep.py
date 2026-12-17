@@ -422,3 +422,53 @@ def test_naming_scanned_objects_never_changes_physics(orbit, tmp_path):
         assert "unidentified_object" in b["warnings"]
         assert b["recognition"]["decision"] == "ambiguous"
         assert objects["object"].asset == objects["bottle"].asset == base.asset
+
+
+def test_studio_review_binds_to_exact_scan_without_rebuilding(orbit, tmp_path):
+    from hashlib import sha256
+
+    import roboassets as ra
+
+    scan = rv.ObjectScanner().scan(*orbit, extent=0.25, resolution=32)
+    scan.fusion["recognition"] = {"source": "unknown", "decision": "ambiguous"}
+    root = tmp_path / "capture"
+    scan.save(root)
+    raw = (root / "scan.json").read_bytes()
+    review = tmp_path / "review.json"
+    doc = {
+        "schema": "robovision/label-review/1",
+        "scan_sha256": sha256(raw).hexdigest(),
+        "label": "ball",
+    }
+    review.write_text(json.dumps(doc))
+    out = tmp_path / "library"
+    main(["asset", str(root), "-o", str(out), "--review", str(review)])
+    with ra.ObservationLibrary(out) as library:
+        (item,) = list(library)
+        assert item.label == "ball" and item.asset == scan.asset
+        assert item.visual() == (root / "model.glb").read_bytes()
+        assert item.record() == (root / "model.ggg").read_bytes()
+        evidence = item.data["evidence"]
+        assert evidence["recognition"]["decision"] == "ambiguous"
+        assert evidence["label_review"]["original_label"] == "object"
+        assert "unidentified_object" not in evidence["warnings"]
+    assert (root / "scan.json").read_bytes() == raw
+    bad = tmp_path / "bad"
+    with pytest.raises(ValueError, match="catalog"):
+        rv.export_assets(root, tmp_path / "bad.ggg", reviews=review)
+    with pytest.raises(ValueError, match="Duplicate"):
+        rv.export_assets(root, bad, reviews=[review, review])
+    (root / "scan.json").write_bytes(raw + b" ")
+    with pytest.raises(ValueError, match="does not match"):
+        rv.export_assets(root, bad, reviews=review)
+    for key, val in [
+        ("label", " "),
+        ("label", "bad\nname"),
+        ("label", "n" * 81),
+        ("scan_sha256", "1234"),
+        ("schema", "unknown"),
+    ]:
+        review.write_text(json.dumps({**doc, key: val}))
+        with pytest.raises(ValueError):
+            rv.export_assets(root, bad, reviews=review)
+    assert not bad.exists()

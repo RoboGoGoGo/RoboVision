@@ -345,6 +345,31 @@ try {
     await one(".recognition summary").click();
     assert.match(await one(".recognition").innerText(), /Review name/);
     await check("label-review");
+    if (await button("Review catalog name").count()) {
+      await act("Review catalog name");
+      await check("catalog-review");
+      assert.equal(await button("Download review").isEnabled(), false);
+      await one(".review-choices button").click();
+      const name = page.getByLabel("Catalog name", { exact: true });
+      assert.equal(
+        await name.inputValue(),
+        review.suggestions[0].replaceAll("_", " "),
+      );
+      await name.fill("  confirmed object  ");
+      const [decision] = await Promise.all([
+        page.waitForEvent("download"),
+        act("Download review"),
+      ]);
+      const report = Buffer.from(
+        await (await fetch(origin + review.json)).arrayBuffer(),
+      );
+      assert.deepEqual(JSON.parse(readFileSync(await decision.path())), {
+        schema: "robovision/label-review/1",
+        scan_sha256: digest(report),
+        label: "confirmed object",
+      });
+      await act("Close dialog");
+    }
   }
   await link("Scenes").click();
   await one(".scene-card").waitFor();

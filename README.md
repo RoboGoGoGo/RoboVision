@@ -942,6 +942,18 @@ In Studio, open **Filters → Object name → Review name**. Expand **Ranked nam
 
 ![RoboVision Studio showing an unresolved muffin scan with the five closest names and individual frame votes](docs/studio-recognition.png)
 
+#### Correct a name before importing into RoboAssets
+
+Open a full local scan with a recognition report in Studio. Select **Review catalog name**, choose a suggestion or enter your own name, then **Download review**. Use the resulting file in the following command, replacing `review.json` with its actual path.
+
+```bash
+robovision asset runs/capture --review review.json -o build/reviewed
+```
+
+In Python use `rv.export_assets("runs/capture", "build/reviewed", reviews=["review.json"])`. For several scans, pass all the scan folders and repeat `--review` for each correction. Scans without a correction follow the usual naming rules. A review contains only the format identifier `robovision/label-review/1`, the SHA-256 digest of the exact `scan.json` bytes and the chosen `label`. The importer checks the report and its two models. It rejects a duplicate or unmatched review before publishing the catalog.
+
+The imported observation stores the chosen name, original label in `evidence.label_review` and original prediction in `evidence.recognition`. The files from the scanner stay untouched. Reviews apply to catalogs. A standalone GGG contains no observation label.
+
 #### How often is the name correct?
 
 | Inputs and eligible names | Correct from first view | Correct top name across views | Correct in top five | Correct / accepted | Accepted with answer removed |

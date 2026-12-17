@@ -195,6 +195,41 @@
   color: var(--sub);
   overflow-wrap: anywhere;
 }
+.recognition code {
+  white-space: nowrap;
+}
+.review-name,
+.review-field {
+  margin-top: 16px;
+}
+.review-choices {
+  margin: 18px 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.review-choices .btn {
+  height: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.review-field {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.review-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 .recognition details {
   margin-top: 12px;
 }

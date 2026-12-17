@@ -477,6 +477,90 @@ const decisionNotes: Record<string, string> = {
     "An object outside your list scored too close to or above the leading name.",
 };
 
+function ReviewName({
+  result,
+  digest,
+}: {
+  result: NonNullable<ScanDetails["recognition"]>;
+  digest: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const label = name.trim();
+  const valid = !!label && !/[\p{C}\p{Z}]/u.test(label.replaceAll(" ", ""));
+  const download = () => {
+    if (!valid) return;
+    const file = document.createElement("a");
+    file.href =
+      "data:application/json;charset=utf-8," +
+      encodeURIComponent(
+        JSON.stringify(
+          {
+            schema: "robovision/label-review/1",
+            scan_sha256: digest,
+            label,
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+    file.download = "review-" + digest.slice(0, 12) + ".json";
+    file.click();
+  };
+  return (
+    <>
+      <button className="btn review-name" onClick={() => setOpen(true)}>
+        Review catalog name
+      </button>
+      {open && (
+        <Dialog title="Review catalog name" close={() => setOpen(false)}>
+          <p>
+            Choose a suggestion or enter a name. Pass the downloaded JSON to{" "}
+            <code>--review</code> when exporting to RoboAssets. The original
+            scan and its physics stay unchanged.
+          </p>
+          <div className="review-choices">
+            {result.candidates.map(({ label }) => (
+              <button
+                className="btn"
+                key={label}
+                onClick={() => setName(label.replaceAll("_", " "))}
+              >
+                {pretty(label)}
+              </button>
+            ))}
+          </div>
+          <label className="review-field">
+            Catalog name
+            <input
+              value={name}
+              maxLength={80}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter a name"
+            />
+          </label>
+          {label && !valid && (
+            <p role="alert">Use printable characters and ordinary spaces.</p>
+          )}
+          <div className="dialog-actions">
+            <button className="quiet" onClick={() => setOpen(false)}>
+              Close
+            </button>
+            <button
+              className="btn primary"
+              disabled={!valid}
+              onClick={download}
+            >
+              <Download size={16} />
+              Download review
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function Recognition({ d }: { d: ScanDetails }) {
   const result = d.recognition;
   if (!result) return null;
@@ -529,6 +613,13 @@ function Recognition({ d }: { d: ScanDetails }) {
           measure similarity. They do not give a probability.
         </p>
       </details>
+      {d.reportDigest && (
+        <ReviewName
+          key={d.reportDigest}
+          result={result}
+          digest={d.reportDigest}
+        />
+      )}
     </section>
   );
 }

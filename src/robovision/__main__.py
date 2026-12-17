@@ -131,6 +131,14 @@ def main(argv=None):
     )
     asset.add_argument("recordings", nargs="+", type=Path)
     asset.add_argument("--select", help="One track name")
+    asset.add_argument(
+        "--review",
+        dest="reviews",
+        type=Path,
+        action="append",
+        default=[],
+        help="Use a Studio name review in a catalog. Repeat for additional scans",
+    )
     asset.add_argument("-o", "--output", type=Path, required=True)
     scenario = commands.add_parser(
         "scenario", help="Export placements and task goals from a recording"

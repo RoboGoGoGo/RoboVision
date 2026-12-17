@@ -122,13 +122,23 @@ type Store = {
   files: (root: string, path: string, digest?: string) => string;
 };
 const cache = new Map<string, { stamp: string; data: Doc }>();
+const scanDigests = new WeakMap<Doc, string>();
 function manifest(root: string, path: string): Doc {
   const info = statSync(checked(root, path));
   const stamp = info.size + "-" + info.mtimeMs + "-" + info.ino;
   const old = cache.get(path);
   if (old?.stamp === stamp) return old.data;
   if (cache.size > 4000) cache.clear();
-  const data = json(root, path);
+  // Hash the exact bytes that supplied the review, even if a scan is replaced later.
+  const raw = basename(path) === "scan.json" ? read(root, path) : undefined;
+  const data = raw ? doc(JSON.parse(raw.toString())) : json(root, path);
+  if (
+    raw &&
+    ["model.glb", "model.ggg"].every((k) =>
+      /^[0-9a-f]{64}$/.test(str(doc(data.sha256)[k])),
+    )
+  )
+    scanDigests.set(data, hash(raw));
   cache.set(path, { stamp, data });
   return data;
 }
@@ -486,6 +496,7 @@ function scanDetails(
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
     recognition: readRecognition(fusion),
+    reportDigest: scanDigests.get(report),
     texture: texture.selection
       ? {
           selection: str(texture.selection),

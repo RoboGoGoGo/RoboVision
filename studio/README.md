@@ -43,6 +43,8 @@ Add `--recognize` to `robovision object` or use `--labels names.txt` for a custo
 
 In the inspector, expand **Ranked names and votes** to see similarities, input frame votes and the closest outside alternative for custom lists. A label you supplied takes priority. Studio reads the report without changing the scan. [Evaluation and decision rules](../README.md#name-an-object-from-several-views).
 
+To confirm or correct a name, choose **Review catalog name** on a checksummed local scan with recognition. **Download review** saves a small JSON file through the browser. It contains the name and scan digest, with no image or local path. Apply it when [exporting to RoboAssets](../README.md#correct-a-name-before-importing-into-roboassets). Studio keeps showing the original result.
+
 ### Compare a scan with a photo from your recording
 
 Use `robovision object my-sweep.mp4 -o runs/tool --preview` or `scan.save("runs/tool", preview=True)`. In the **Library**, open the scan and select **Compare**. The masked source and the unlit GLB share a camera and crop. Their silhouette overlap is measured on an input view used for reconstruction. It does not contribute to held-out quality scores. Video frames are zero-based. Ordered photo numbers in the UI start at one.

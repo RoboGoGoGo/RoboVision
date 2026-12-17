@@ -72,7 +72,8 @@ class Node:
                 raise ValueError("Scan file outside the scan directory")
             return path.read_bytes()
 
-        report = json.loads(read("scan.json"))
+        manifest = read("scan.json")
+        report = json.loads(manifest)
         if report.get("schema") != "robovision/scan/1":
             raise ValueError("Unsupported scan schema")
         files = {key: read(key) for key in ("model.ggg", "model.glb")}
@@ -97,7 +98,12 @@ class Node:
             bottom,
             yaw,
             visual=files["model.glb"],
-            evidence={"geometry": "scan", "scan": report, "warnings": warnings},
+            evidence={
+                "geometry": "scan",
+                "scan": report,
+                "scan_sha256": sha256(manifest).hexdigest(),
+                "warnings": warnings,
+            },
         )
 
     @classmethod

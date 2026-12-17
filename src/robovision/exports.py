@@ -1,6 +1,7 @@
 """Offline asset-library and scenario exports from a shared observation record."""
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -77,11 +78,43 @@ def _observation_evidence(kind, scene, node):
     return result
 
 
-def export_assets(recordings, output, *, select=None, graph=None):
+def _label_reviews(reviews):
+    """Accept a decision only for the exact scan report it was made against."""
+    if isinstance(reviews, (str, Path)):
+        reviews = [reviews]
+    names = {}
+    for path in reviews:
+        with Path(path).open("rb") as stream:
+            data = stream.read(4097)
+        if len(data) > 4096:
+            raise ValueError("Oversized label review")
+        doc = json.loads(data)
+        if not isinstance(doc, dict) or doc.get("schema") != "robovision/label-review/1":
+            raise ValueError("Unsupported label review")
+        digest = doc.get("scan_sha256")
+        label = doc.get("label")
+        if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
+            raise ValueError("Invalid label review digest")
+        if (
+            not isinstance(label, str)
+            or not label.isprintable()
+            or not 1 <= len(label.strip()) <= 80
+        ):
+            raise ValueError("A reviewed name must contain 1 to 80 printable characters")
+        if digest in names:
+            raise ValueError("Duplicate label review for one scan")
+        names[digest] = label.strip()
+    return names
+
+
+def export_assets(recordings, output, *, select=None, graph=None, reviews=()):
     """Export one asset or a native GGG catalog with per-observation visual references."""
     if isinstance(recordings, (str, Path)):
         recordings = [recordings]
     output = Path(output)
+    pending = _label_reviews(reviews)
+    if pending and output.suffix == ".ggg":
+        raise ValueError("Label reviews require a catalog directory")
     if graph is not None:
         recordings = list(recordings)
         if len(recordings) != 1 or output.suffix == ".ggg":
@@ -125,7 +158,19 @@ def export_assets(recordings, output, *, select=None, graph=None):
                 name = "observed/" + digest
                 unique.setdefault(name, node.record)
                 row = {"recording": key, "track": node.name, "label": node.label, "key": name}
-                row["evidence"] = _observation_evidence(kind, context, node)
+                evidence = _observation_evidence(kind, context, node)
+                row["evidence"] = evidence
+                if kind == "scan" and node.evidence.get("scan_sha256") in pending:
+                    if "sha256" not in node.evidence["scan"]:
+                        raise ValueError("Label reviews require a checksummed scan")
+                    sha = node.evidence["scan_sha256"]
+                    row["label"] = pending.pop(sha)
+                    evidence["label_review"] = {"scan_sha256": sha, "original_label": node.label}
+                    evidence["warnings"] = [
+                        w
+                        for w in evidence["warnings"]
+                        if w not in ("predicted_label", "unidentified_object")
+                    ]
                 if annotation is not None:
                     row["parts"] = {
                         k: v for k, v in annotation["nodes"].items() if v.get("owner") == node.name
@@ -146,6 +191,8 @@ def export_assets(recordings, output, *, select=None, graph=None):
                         (root / skin).write_bytes(node.visual)
                     row["visual"] = skin
                 occurrences.append(row)
+        if pending:
+            raise ValueError("Label review does not match a selected scan. Check for changed files")
         if not unique:
             raise ValueError("No reconstructed asset matched the selection")
 

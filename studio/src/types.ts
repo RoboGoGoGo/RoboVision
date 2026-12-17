@@ -85,6 +85,7 @@ export type ScanDetails = {
   samples: number[];
   agreement: number[];
   recovered: boolean;
+  reportDigest?: string;
   recognition?: {
     source: LabelSource;
     model: string;
