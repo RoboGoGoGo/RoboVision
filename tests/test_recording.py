@@ -71,6 +71,20 @@ def test_catalog_and_scenario(desk, tmp_path):
     with ra.ggg.Catalog(root / "catalog") as catalog:
         for row, node in zip(rows, desk.scene().nodes, strict=True):
             assert catalog[row["key"]] == node.place.asset
+    with ra.ObservationLibrary(root) as library:
+        node = desk.scene().nodes[0]
+        observed = library.get(desk.id, node.name)
+        assert observed.asset == node.place.asset
+        evidence = observed.data["evidence"]
+        assert evidence["scale_source"] == "provided_depth"
+        assert evidence["geometry"] == node.evidence["geometry"]
+        assert "estimated_scale" not in evidence["warnings"]
+        reviewed = tmp_path / "reviewed"
+        ra.build_collection(reviewed, [("desk/sample", observed)])
+    with ra.ObservationLibrary(reviewed) as library:
+        item = library.get(desk.id, node.name)
+        assert item.record() == node.record
+        assert item.data["evidence"] == evidence
     selected = tmp_path / "selected.ggg"
     with pytest.raises(ValueError, match="single"):
         rv.export_assets(desk.root, selected)
@@ -82,3 +96,21 @@ def test_catalog_and_scenario(desk, tmp_path):
     assert room.places == desk.scene().places
     assert room.goals and not (scenario / "frames").exists()
     assert not any(f.suffix == ".png" for f in scenario.rglob("*"))
+
+
+def test_asset_evidence_is_explicit():
+    from types import SimpleNamespace
+
+    from robovision.exports import _observation_evidence
+
+    node = SimpleNamespace(evidence={"scan": {"views": 1, "projected_area_fraction": 0.3}})
+    scene = {"depth": "monocular", "source": "excluded", "height": "support_plane"}
+    row = _observation_evidence("photo", scene, node)
+    assert row["warnings"] == ["assumed_hidden_surface", "estimated_scale"]
+    assert row["projected_area_fraction"] == 0.3
+    assert "source" not in row
+    scene["depth_anchors"] = {"samples": [[1, 2, 3]], "disagreement": True}
+    row = _observation_evidence("photo", scene, node)
+    assert row["scale_source"] == "depth_anchors" and "samples" not in str(row)
+    assert "anchor_disagreement" in row["warnings"]
+    assert _observation_evidence("scan", {"scale_source": "depth"}, node)["scale_source"] == "depth"

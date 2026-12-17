@@ -14,6 +14,46 @@ from .scene import Scene
 from .validation import validate
 
 
+def _observation_evidence(kind, scene, node):
+    """Retain acquisition and fit diagnostics, excluding paths, imagery and calibration pixels."""
+    obs = node.evidence
+    warnings = list(obs.get("warnings", []))
+    scale = scene.get("scale_source", "unknown")
+    if scene.get("depth") == "provided":
+        scale = "provided_depth"
+    elif scene.get("depth") == "monocular":
+        scale = "estimated"
+        if "depth_anchors" in scene:
+            scale = "depth_anchors"
+            if scene["depth_anchors"].get("disagreement"):
+                warnings.append("anchor_disagreement")
+        elif scene.get("height") == "supplied":
+            scale = "camera_height"
+    if scale in ("estimated", "unknown"):
+        warnings.append(f"{scale}_scale")
+    result = {
+        "kind": kind,
+        "geometry": obs.get("geometry", scene.get("geometry_source", "unknown")),
+        "scale_source": scale,
+    }
+    for key in ("depth", "intrinsics", "up", "dynamics_source", "rms_m"):
+        if key in scene:
+            result[key] = scene[key]
+    for key in ("score", "depth_points", "observed_joint", "surface_inlier_fraction"):
+        if key in obs:
+            result[key] = obs[key]
+    scan = obs.get("scan", {})
+    for key in ("views", "size_m", "projected_area_fraction", "triangles", "proxy_boxes"):
+        if key in scan:
+            result[key] = scan[key]
+    if scan.get("views") == 1:
+        warnings.append("assumed_hidden_surface")
+    if scan:
+        result["mass_source"] = scan.get("physics", {}).get("assumption", "estimated")
+    result["warnings"] = sorted(set(warnings))
+    return result
+
+
 def export_assets(recordings, output, *, select=None, graph=None):
     """Export one asset or a native GGG catalog with per-observation visual references."""
     if isinstance(recordings, (str, Path)):
@@ -35,7 +75,13 @@ def export_assets(recordings, output, *, select=None, graph=None):
             if key in seen:
                 continue
             seen.add(key)
-            for node in take.nodes():
+            kind = take.data["kind"]
+            if kind == "mechanism":
+                context, nodes = json.loads(take.read("motion.json")), take.nodes()
+            else:
+                scene = take.scene()
+                context, nodes = scene.evidence, scene.nodes
+            for node in nodes:
                 if select is not None and node.name != select:
                     continue
                 digest = _digest(node.record)
@@ -43,6 +89,7 @@ def export_assets(recordings, output, *, select=None, graph=None):
                 name = "observed/" + digest
                 unique.setdefault(name, node.record)
                 row = {"recording": key, "track": node.name, "label": node.label, "key": name}
+                row["evidence"] = _observation_evidence(kind, context, node)
                 if annotation is not None:
                     row["parts"] = {
                         k: v for k, v in annotation["nodes"].items() if v.get("owner") == node.name
@@ -80,6 +127,10 @@ def export_assets(recordings, output, *, select=None, graph=None):
             ra.ggg.build_catalog(root / "catalog", unique.items())
             doc = {"schema": "robovision/library/1", "occurrences": occurrences}
             (root / "library.json").write_bytes(encode(doc) + b"\n")
+            with ra.ObservationLibrary(root) as library:
+                for item in library:
+                    item.record()
+                    item.visual()
     return {"unique_assets": len(unique), "occurrences": len(occurrences), "recordings": len(seen)}
 
 

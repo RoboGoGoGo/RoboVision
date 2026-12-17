@@ -77,6 +77,10 @@ def test_three_exports_share_graph(tmp_path):
     with pytest.raises(ValueError, match="supervision"):
         list(episode.training_windows())
     row = json.loads((tmp_path / "asset" / "library.json").read_bytes())["occurrences"][0]
+    with ra.ObservationLibrary(tmp_path / "asset") as library:
+        (observed,) = library.search(event="open", mechanism="slide")
+        assert observed.data["evidence"]["observed_joint"] == "drawer_0"
+        assert observed.record() == (source / "mechanism.ggg").read_bytes()
     assert row["events"] == scenario.graph["events"]
     assert "fixture.part.drawer_0_pull" in row["parts"]
     with pytest.raises(ValueError, match="catalog"):

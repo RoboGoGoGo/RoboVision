@@ -229,17 +229,21 @@ robovision asset build/desk-take build/scan -o build/combined
 A `.ggg` destination requires one distinct definition. A directory produces a native clustered [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) catalog, a `library.json` occurrence list and available GLB skins. Identical binary definitions share one key. Different scans of the same physical item can produce different definitions. The library keeps labels and source track IDs for review. Nothing is published automatically.
 
 ```python
-import json
-from pathlib import Path
-from roboassets import ggg
+import roboassets as ra
 
-root = Path("build/library")
-rows = json.loads((root / "library.json").read_text())["occurrences"]
-with ggg.Catalog(root / "catalog") as library:
-    for row in rows:
-        asset = library[row["key"]]
-        print(row["track"], row["label"], len(asset.parts))
+with ra.ObservationLibrary("build/library") as library:
+    for item in library:
+        print(item.track, item.label, len(item.asset.parts), item.data.get("evidence"))
+    first = next(iter(library))
+    ra.build_collection("build/review", [
+        ("capture/sample", first),
+        ("reference/fan", ra.reference("cooling_fan")),
+    ])
 ```
+
+The reader runs with RoboAssets alone. `item.record()` checks the GGG checksum. `item.visual()` returns a verified GLB or `None`. For rendering, load `item.skin()` with the optional graphics dependencies. `library.search(event="open", mechanism="slide")` finds sliding objects with an opening event when exported with `--graph`. Use `library.get(recording_id, track)` to retrieve one observation.
+
+Each new occurrence includes the scale source, geometry method, warnings and available fit diagnostics. A mask score describes a 2D prediction. Projected area describes texture coverage. Neither measures 3D accuracy. Check scale, unseen surfaces and physical parameters before curating an object. `build_collection` writes a new catalog with selected observations, skins and their evidence alongside native definitions. The example copies the first item for inspection. It does not certify it for simulation.
 
 ### Create a scenario
 
