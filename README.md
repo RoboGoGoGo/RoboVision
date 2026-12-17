@@ -8,6 +8,39 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
+## Explore the results in RoboVision Studio
+
+**Run `make run` from the repository root and open [localhost:3020](http://127.0.0.1:3020).** The first launch installs the locked JavaScript dependencies with npm. Use Node.js 22.13 or newer, Git and Make. The examples run locally without a Python environment, a GPU for inference, model weights or a dataset download.
+
+![RoboVision Studio showing reconstructed objects, per-scan silhouette quality and the three camera and mask settings](docs/studio-library.png)
+
+| View | What to check |
+| --- | --- |
+| [Library](http://127.0.0.1:3020) | Search by name or sequence, filter for weak scans, switch to source crops and save bookmarks. Open a scan to orbit the mesh, inspect the collision boxes and camera trajectory, or compare the held-out frames. |
+| [Runs](http://127.0.0.1:3020/?view=runs) | Check evaluator progress, failed objects, median overlap across frames and per-scan scores. Select **Needs review** to see the lowest-scoring objects first. |
+| [Scenes](http://127.0.0.1:3020/?view=scenes) | Choose a recording and method. Select a placed object in 3D, inspect its pose and dimensions, then check its support relationships and the corresponding regions of the source frames. |
+| [Episodes](http://127.0.0.1:3020/?view=episodes) | Scrub observations and recorded commands together, switch cameras, inspect individual action or state channels, and count training windows for a chosen horizon. Episodes with missing instructions remain viewable and contribute zero language-conditioned windows. |
+
+![Full local reconstruction of a flashlight with estimated scale and mass, geometric statistics and four held-out test projections](docs/studio-detail.png)
+
+**What the scores mean.** A scan’s score is its median silhouette intersection over union on held-out frames. Orange marks extra pixels and blue marks missing ones. Strong starts at 75%, fair at 50%. For example, the RGB basketball exceeds 80% but has a tapered back when viewed from the side. Rotate the model before trusting the shape. The score cannot validate scale, mass, object names or functional behavior. In the scene screenshot below, the detector calls the yellow sugar box a book and the layout check flags an overhang.
+
+**Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the three [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
+
+```dotenv
+ROBOVISION_RUNS=../build/rgb:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
+ROBOVISION_VIDEOS=../build/hub/uco3d
+```
+
+Restart Studio after changing folders. It checks for new exports every eight seconds in a visible tab. The evaluator publishes `progress.json` and a final `scores.json`. The UI reads the files without starting a scan or training job. Open a full scan’s **Download** menu to save its GLB, GGG or JSON report.
+
+| [Run monitor](docs/studio-runs.png) | [Scene inspection](docs/studio-scene.png) | [Robot playback](docs/studio-episode.png) |
+| --- | --- | --- |
+| ![Comparing RGB and calibrated evaluation results](docs/studio-runs.png) | ![Selecting an object in a tabletop recording](docs/studio-scene.png) | ![Drawer transfer with recorded robot controls](docs/studio-episode.png) |
+
+The checkout includes **52 simplified object previews**, two tabletop scenes and one simulated drawer episode. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
+
+
 ### How well does it work on real images and videos?
 
 [**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [52 real object sweeps](#how-well-does-an-object-sweep-reconstruct-the-shape) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)

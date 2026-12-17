@@ -1,0 +1,73 @@
+# RoboVision Studio
+
+Browse local scan exports, monitor reconstruction runs, check scene placements and replay robot observations in a Next.js application. The local server never starts a reconstruction, downloads a dataset or changes a result. The separate LeRobot indexer writes preview metadata only when you explicitly run it.
+
+![RoboVision Studio library](../docs/studio-library.png)
+
+## Run locally
+
+Use Node.js 22.13 or later and npm. From the repository root run
+
+```bash
+make run
+```
+
+Open [127.0.0.1:3020](http://127.0.0.1:3020). Use `make run PORT=3040` to choose another port. The first launch installs the locked npm dependencies. Without Make, change into `studio`, run `npm ci --no-audit --no-fund` and then `npm run dev`. For a production build use `make preview`. The app needs a local Node server for indexing files and seeking inside video shards.
+
+The examples include reduced, vertex-colored GLBs, renderings of the original meshes, isolated source crops, reference-mask comparisons, two YCB-Video scene previews and a simulated drawer episode. The scene previews keep object poses, proxy boxes, frame regions and validation results. The drawer preview keeps all 313 observations and 3,120 simulated commands. The small WebM replaces the original observation images in this example. See [NOTICE](../NOTICE) for data attribution.
+
+## Connect local data
+
+The default data folder is `runs/` at the root of RoboVision. To keep results where they already live, create the ignored file `studio/.env.local`. Use absolute paths or paths relative to `studio/`, separate folders with the platform path delimiter and restart the app after editing the configuration. This example uses Unix paths.
+
+```dotenv
+ROBOVISION_RUNS=../runs:../build/rgb:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode:../build/hub/droid_100
+ROBOVISION_VIDEOS=../build/hub/uco3d
+```
+
+Only point Studio at trusted result directories. The server binds to the loopback interface. It checks the request host and origin and serves only registered media keys. Local paths, recordings and exports can contain private data. Keep them out of version control. Bookmark IDs are stored in the browser. Links identify items in this local catalog and require access to the same files.
+
+| Local output | How Studio uses it |
+| --- | --- |
+| `scan.json`, `model.glb`, `model.ggg` | Group siblings as a run. Open the GLB and inspect its physical proxy and report. An optional adjacent `preview.webp` supplies the grid image. Scans with no benchmark stay unscored. |
+| `progress.json`, `scores.json` | [evaluate_uco3d.py](../examples/evaluate_uco3d.py) publishes progress before each clip and final scores after the run. The monitor checks visible tabs every eight seconds. **No update** means more than two minutes have elapsed since the last progress report. A large clip may still be in progress. |
+| `scene.json`, `assets/` | Load each placed object in its Z-up coordinate system. `recording.json` adds timed RGB frames, boxes and masks. `validation.json` adds the reported placement checks. An absent report is shown as unchecked. |
+| `episode.json`, `steps.jsonl`, `observations/` | Play the recorded timestamps. State and action vectors remain optional. Studio checks the step checksum, shape, ordering and terminal observation before displaying actions. |
+| LeRobot v3 folder with `.robovision/index.json` | Seek directly into local camera shards. Switch cameras at the same observation and inspect the recorded vectors. |
+
+The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes and episodes. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
+
+### Source video
+
+`ROBOVISION_VIDEOS` points at the root that contains the uCO3D `family/category/sequence/rgb_video.mp4` hierarchy. Studio joins clips by the sequence in the score report. The browser reads compatible MP4s with byte-range requests. For older MP4V files, set `ROBOVISION_FFMPEG` to the absolute path of an existing FFmpeg executable that supports VP9 and MJPEG. For example, find the executable using `command -v ffmpeg` and paste the resulting path into the configuration.
+
+The optional decoder pipes a selected still or a 15 fps WebM preview to the browser, with at most three simultaneous processes and two minutes per stream. It does not write a transcoded video to disk. This compatibility path is specific to the object clips. LeRobot camera shards use the browser’s native decoder.
+
+### Index an existing LeRobot dataset
+
+Use the Python environment with [RoboVision’s LeRobot extra](../README.md#stream-robot-commands-from-hugging-face) and run the following from the repository root. The dataset must already be on disk.
+
+```bash
+python studio/scripts/prepare_episodes.py build/hub/droid_100
+```
+
+Include that dataset directory in `ROBOVISION_RUNS`. The indexer writes `.robovision/` with a small thumbnail per episode, compressed state and action arrays, camera offsets and a manifest. Original videos and Parquet files stay in place. Rerun the indexer when the dataset changes.
+
+The player preserves missing instructions. A labelled episode with `N` observations, action supervision and a horizon of `H` intervals contributes `max(0, N − H)` unpadded windows. A window in the simulated drawer episode has ten commands per interval. The last observation has no next command. Displayed channel names come from the recording. Their units and controller semantics depend on the source.
+
+## Review controls
+
+- Press `/` to focus search. Escape clears search, closes a dialog or returns to the collection. Left and right arrows move between items outside an active control.
+- Drag a model to orbit, scroll or pinch to zoom, and right-drag to pan. With the canvas focused, use the arrow keys, `+`, `-` and `0` to rotate, zoom and reset.
+- Switch **Color**, **Clay**, **Wireframe** and **Collision** to inspect geometry and proxies. **Camera path** shows retained camera poses. Click a test frame to review missing and excess pixels. A high overlap can coexist with wrong depth or unseen surfaces.
+- In a scene, choose an object in the list or the 3D view, then use **Isolate selected object**. Check the source regions and support relations. Detector labels can be wrong even when the region is correct.
+- In the episode player, click a signal channel and drag across its graph. Space toggles playback. Comma and period step through observations when focus is outside an input or button.
+
+## Local validation
+
+```bash
+make check
+make browser-test
+```
+
+The browser suite uses an existing Playwright Chromium installation or a Chromium executable selected with `CHROMIUM_PATH`. It launches an isolated local production server and tests the included examples, including GLB downloads, rendering, navigation, accessibility and terminal playback. Screenshots go to the ignored `studio/test-results/` directory. The optional `STUDIO_LOCAL_TEST=1` variant expects the full uCO3D preview evaluation and local scene and episode results. Keep screenshots containing private recordings local.
