@@ -54,3 +54,31 @@ def test_mug_and_wall():
     assert ("clock", "mounted_candidate", "wall") in edges
     with pytest.raises(ValueError):
         rv.Scene(CAM, (clock, clock))
+
+
+def test_overlap_and_support():
+    desk = block("table", (0, 0, 0), (0.8, 0.5, 0.4), mass=0, role="support")
+    stable = block("stable", (0, 0, 0.4), yaw=0.7)
+    assert rv.validate(rv.Scene(CAM, (desk, stable)))["ok"]
+    edge = block("edge", (0.41, 0, 0.4))
+    below = block("below", (1, 0, -0.05))
+    conflict = block("other", (0, 0.01, 0.4))
+    report = rv.validate(rv.Scene(CAM, (desk, edge, stable, below, conflict)))
+    assert {e["kind"] for e in report["issues"]} == {"overhang", "below_ground", "intersection"}
+    parallel = [
+        block(f"part{i}", (i * 0.1, -i * 0.1, 0), (0.6, 0.05, 0.05), yaw=0.785) for i in range(2)
+    ]
+    assert rv.validate(rv.Scene(CAM, parallel))["ok"]
+
+
+def test_physics_probe():
+    pytest.importorskip("robophysics")
+    cube = block("cube", (0, 1, 0))
+    tower = rv.Scene(CAM, (cube, block("upper", (0, 1, 0.1))))
+    report = rv.validate(tower, steps=80)
+    assert report["ok"] and report["simulation"]["status"] == "simulated"
+    falling = rv.Scene(CAM, (replace(cube, translation=(0, 1, 0.08)),))
+    report = rv.validate(falling, steps=80)
+    assert {e["kind"] for e in report["issues"]} == {"unsupported", "unstable"}
+    assert report["simulation"]["peak_displacement_m"]["cube"] > 0.07
+    assert falling.nodes[0].translation[2] == 0.08

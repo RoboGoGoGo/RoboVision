@@ -31,7 +31,9 @@ class Box:
             return b.half[:2] @ np.abs(b.rotation.T @ axes)
 
         xy = radius(self) + radius(other) - abs((self.center[:2] - other.center[:2]) @ axes)
-        return float(xy.min()), float(min(self.top, other.top) - max(self.bottom, other.bottom))
+        return float(xy.min()), float(
+            self.half[2] + other.half[2] - abs(self.center[2] - other.center[2])
+        )
 
 
 def box(place, part=None):

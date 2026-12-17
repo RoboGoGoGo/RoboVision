@@ -14,8 +14,10 @@ from .monocular import IndoorDepth
 from .motion import export_motion
 from .recognition import Recognizer, propose
 from .reconstruction import from_manifest
+from .scene import Scene
 from .search import Matcher
 from .segment import Segmenter
+from .validation import validate
 
 
 def main(argv=None):
@@ -23,6 +25,10 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("validate", help="Check placement and optionally simulate a scene")
+    check.add_argument("directory", type=Path)
+    check.add_argument("--steps", type=int, default=0)
+    check.add_argument("--tolerance", type=float, default=0.003)
     mono = commands.add_parser(
         "depth", help="Predict estimated indoor depth in metres from one RGB frame"
     )
@@ -120,6 +126,12 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "validate":
+            report = validate(Scene.load(options.pop("directory")), **options)
+            print(json.dumps(report, indent=2))
+            if not report["ok"]:
+                raise SystemExit(1)
+            return
         if command == "depth":
             if output.suffix != ".npy" or output.exists():
                 raise ValueError("Provide a new .npy path")

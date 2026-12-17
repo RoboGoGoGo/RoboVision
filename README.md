@@ -122,6 +122,18 @@ The `robovision/scene/1` directory contains `scene.json` plus one `assets/<sha25
 
 Relations describe the initial pose. `on` uses horizontal footprint overlap and vertical proximity. `inside` uses the cavity radius of an open radial vessel or the oriented envelope of a node marked `container`. A wall contact can be `against` or a `mounted_candidate` for a fixed object. Wall contact alone cannot establish how an object is fastened. These are geometric candidates and need physical checks.
 
+### Check placement and stability
+
+```bash
+robovision validate desk
+python -m pip install '.[physics]'
+robovision validate desk --steps 100
+```
+
+`rv.validate(scene, steps=100)` checks oriented collider boxes for intersections, penetration below ground, unsupported objects and potential overhangs. It handles items inside open radial vessels separately. Box approximations can over-report contacts on curved and hollow geometry. A geometric check alone does not establish stability.
+
+The optional rollout builds a fresh RoboPhysics world and samples every ten steps, reporting peak free-body movement and rotation, and joint travel. Displacement above the tolerance (default 3 mm) or rotation above 0.09 rad raises an instability finding. Motion between samples can be missed. Fixed-only scenes skip rollout. Scenes with L3 coupled materials report an incomplete simulation. The CLI returns exit status 1 for review findings and leaves the original scene unchanged.
+
 ## Predict indoor depth from RGB
 
 ```bash
