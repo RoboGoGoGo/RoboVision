@@ -1065,6 +1065,30 @@ This works on a single joint with known part masks and a supplied track. It does
 
 ## Real-image checks
 
+### Measure detection separately from reconstruction
+
+The following development checks count **all** first-frame objects with at least 50% visibility. They use one-to-one mask matches at intersection over union (IoU) ≥ 0.50, regardless of the predicted label. The hybrid detector uses its standard vocabulary. The [HOPE](https://huggingface.co/datasets/bop-benchmark/hope) images show toy groceries. [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) includes household objects and tools on tables.
+
+| Dataset | Photos | Eligible objects | Default matched / masks proposed | With `--threshold 0.20` matched / masks proposed |
+| --- | ---: | ---: | ---: | ---: |
+| HOPE validation, resized to 960 × 540 | 10 | 174 | 109 / 137 | 156 / 210 |
+| YCB-V BOP19 test, 640 × 480 | 12 | 52 | 51 / 108 | 51 / 163 |
+
+Extra masks can include partially visible objects and unannotated background items. Lower thresholds can also introduce duplicates. The default is 0.30 for Grounding DINO with a 0.65 floor for Mask R-CNN. The lower threshold was tried after inspecting these images.
+
+To reproduce, put the original BOP zip files (`hope_val_realsense.zip` and `hope_models.zip` or the YCB-V pair below) in `build/real`. Use the `vision,camera,mesh,physics,render` extras for the complete check. Use separate output folders for each run.
+
+```bash
+python examples/real_perception.py build/real/ycbv_test_bop19.zip build/masks --device cuda
+python examples/real_detection.py build/real/ycbv_test_bop19.zip build/masks
+python examples/real_capture.py build/real/ycbv_test_bop19.zip build/takes --perception build/masks --device cuda
+python examples/real_score.py build/real build/takes build/results
+```
+
+The [capture script](examples/real_capture.py) receives images and optional calibration. It exports each model and retains failures. The [scorer](examples/real_score.py) reloads the GGG and any attached GLB through RoboAssets. It checks their bytes, matches the first-frame masks and scores sampled surfaces against the reference models. Video uses ordered MJPEG frames, reserving indices 2, 7, 12 and so on for evaluation. For each eligible object the scorer picks the reserved view closest to 30° away, requiring at least 15° of change and half visibility. It renders the exported asset alone from that camera and compares it to the full reference silhouette. HOPE uses one input photo per scene. `scores.json` contains per-object results and aggregate counts including failures.
+
+### Earlier sampled checks
+
 The [benchmark script](examples/evaluate_real.py) reads public archives locally without extracting or distributing photos. Results use sampled targets, not official leaderboard metrics.
 
 | Task | Inputs | Observation |
