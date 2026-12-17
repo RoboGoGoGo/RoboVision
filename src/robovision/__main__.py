@@ -66,12 +66,11 @@ def main(argv=None):
     segment = commands.add_parser("segment", help="Extract instance masks and transparent cutouts")
     segment.add_argument("image", type=Path)
     segment.add_argument("-o", "--output", type=Path, required=True)
-    segment.add_argument("--backend", choices=["maskrcnn", "components"], default="maskrcnn")
+    scene_cli.detector_options(segment)
     segment.add_argument(
         "--propose", action="store_true", help="Export supported high-confidence category proposals"
     )
     segment.add_argument("--device", default="cpu")
-    segment.add_argument("--threshold", type=float, default=0.65)
     rank = commands.add_parser("rank", help="Show candidate designs")
     export = commands.add_parser("fit", help="Write a reference recipe")
     lathe = commands.add_parser("revolve", help="Write a new body from a side view")
@@ -192,7 +191,10 @@ def main(argv=None):
             )
             return
         if command == "segment":
-            model = Segmenter(options.pop("backend"), device=options.pop("device"))
+            model = Segmenter(
+                options.pop("backend"),
+                **{k: options.pop(k) for k in ("device", "labels", "detector_dir", "sam_dir")},
+            )
             print(json.dumps(model.save(output=output, **options), indent=2))
             return
         if output is not None and output.resolve() in {

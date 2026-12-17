@@ -1,0 +1,47 @@
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from robovision import Instance, Segmenter
+from robovision.grounded import suppress, vocabulary
+
+
+def test_vocabulary():
+    assert vocabulary([" Tea   POT ", "tea pot", "Cup"]) == ("tea pot", "cup")
+    for labels in ([], ["  "], ["two. labels"], "box", ["[SEP]"]):
+        with pytest.raises(ValueError):
+            vocabulary(labels)
+    with pytest.raises(ValueError, match="grounded"):
+        Segmenter("components", labels=["mug"])
+
+
+def test_mask_suppression():
+    left = np.zeros((40, 40), bool)
+    left[:, :20] = True
+    duplicate = np.roll(left, 2, axis=1)
+    items = [
+        Instance("cup", 0.45, duplicate),
+        Instance("box", 0.31, ~left),
+        Instance("mug", 0.71, left),
+    ]
+    assert [i.label for i in suppress(items)] == ["mug", "box"]
+    assert suppress([]) == []
+
+
+@pytest.mark.skipif(not os.getenv("RV_GROUNDED_DIR"), reason="optional local weights")
+def test_grounded_on_render():
+    root = Path(os.environ["RV_GROUNDED_DIR"])
+    model = Segmenter(
+        "grounded",
+        device=os.getenv("ROBOVISION_DEVICE", "cpu"),
+        labels=["computer keyboard", "coffee mug", "electric fan"],
+        detector_dir=root / "grounding-dino-tiny",
+        sam_dir=root / "SlimSAM-uniform-77",
+    )
+    image = Path(__file__).resolve().parents[1] / "examples/images/desk/rgb.png"
+    found = model(image)
+    assert any(i.label == "computer keyboard" for i in found)
+    assert all(i.mask.shape == (640, 960) and i.mask.dtype == bool for i in found)
+    assert model(image, threshold=1.0) == []

@@ -112,6 +112,20 @@ The optional TorchVision Mask R-CNN backend downloads verified COCO weights on f
 
 In Python call `instances = rv.Segmenter("maskrcnn")(image)`, then `matcher.rank(image, mask=instances[0].mask)` if a detection is present. For separate objects on a contrasting background, use `--backend components` offline. This groups touching foreground pixels, assigns the generic label `foreground` and gives every component score 1.
 
+### Find objects by name
+
+Install `.[vision]`. Both `segment` and `scene` accept `--backend grounded`. Repeat `--label` to replace the [default household vocabulary](src/robovision/grounded.py). Test prompts on representative photos before using their labels as evidence for physical properties.
+
+```bash
+robovision segment bench.jpg --backend grounded --device cuda -o tools \
+  --label "power drill" --label "clamp" --label "screwdriver"
+robovision scene kitchen.jpg --backend grounded --device cuda --clip -o kitchen
+```
+
+[Grounding DINO Tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) scores text tokens against candidate boxes. [SlimSAM](https://huggingface.co/Zigeng/SlimSAM-uniform-77) shares one image encoding across the retained boxes. We take the strongest token in each phrase, keep at most 64 boxes after suppression, and remove duplicate masks at IoU above 0.65. The default score threshold is 0.30 for this backend. Scores depend on the vocabulary and are uncalibrated. A lower threshold can produce many extra objects, including parts of another object.
+
+The two checkpoints download on first use. Supply local snapshots with `--detector-dir` and `--sam-dir` for offline use. In Python, reuse `rv.Segmenter("grounded", labels=["power drill", "clamp"], device="cuda")` across images. The default Mask R-CNN and offline components backends are unchanged.
+
 ### Unknown objects and review
 
 - **Cluttered photos**. Add `--propose` to `segment`. Each instance gets a decision with a reason. A detector score of at least 0.90 and a supported [category mapping](src/robovision/decision.py) produce a candidate `.ggg` with stock dimensions. Unsupported classes and uncertain detections keep their masks without a proposed file. This identifies a category, not the exact product, size or functions.

@@ -14,13 +14,24 @@ from .segment import Instance, Segmenter
 from .validation import refine, validate
 
 
+def detector_options(cmd):
+    cmd.add_argument(
+        "--backend", choices=["maskrcnn", "components", "grounded"], default="maskrcnn"
+    )
+    cmd.add_argument("--threshold", type=float, help="Default 0.30 for grounded, 0.65 otherwise")
+    cmd.add_argument(
+        "--label", dest="labels", action="append", help="Repeat to replace the grounded vocabulary"
+    )
+    cmd.add_argument("--detector-dir", type=Path)
+    cmd.add_argument("--sam-dir", type=Path)
+
+
 def register(commands):
     cmd = commands.add_parser("scene", help="Build a Z-up scene with reusable GGG objects")
     cmd.add_argument("image", type=Path)
     cmd.add_argument("--output", "-o", type=Path, required=True)
     cmd.add_argument("--instances", type=Path, help="Reviewed instances.json file")
-    cmd.add_argument("--backend", choices=["maskrcnn", "components"], default="maskrcnn")
-    cmd.add_argument("--threshold", type=float, default=0.65)
+    detector_options(cmd)
     cmd.add_argument("--depth", type=Path, help="Aligned sensor depth .npy or 16-bit PNG")
     cmd.add_argument("--depth-scale", type=float, help="Metres per sensor unit")
     cmd.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
@@ -65,6 +76,9 @@ def run(
     instances,
     backend,
     threshold,
+    labels,
+    detector_dir,
+    sam_dir,
     depth,
     depth_scale,
     plane_mask,
@@ -88,9 +102,19 @@ def run(
     if plane_mask is not None:
         plane_mask = np.asarray(_read(plane_mask).convert("L")) >= 128
     if instances is not None:
+        if backend != "maskrcnn" or any(
+            x is not None for x in (threshold, labels, detector_dir, sam_dir)
+        ):
+            raise ValueError("Use either supplied instances or detector options")
         objects = read_instances(instances)
     else:
-        detector = Segmenter(backend, device="cpu" if backend == "components" else device)
+        detector = Segmenter(
+            backend,
+            labels=labels,
+            detector_dir=detector_dir,
+            sam_dir=sam_dir,
+            device="cpu" if backend == "components" else device,
+        )
         objects = detector(image, threshold=threshold)
         del detector
     scene = capture(

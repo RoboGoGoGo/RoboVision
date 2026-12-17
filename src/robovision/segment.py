@@ -31,11 +31,20 @@ class Instance:
 
 
 class Segmenter:
-    """Use Mask R-CNN for clutter or connected components for separated foregrounds."""
+    """Detect COCO classes, text-prompted objects or isolated components."""
 
-    def __init__(self, backend="maskrcnn", *, device="cpu"):
+    def __init__(
+        self, backend="maskrcnn", *, device="cpu", labels=None, detector_dir=None, sam_dir=None
+    ):
         self.device = device
         self.backend = backend
+        if backend == "grounded":
+            from .grounded import Grounded
+
+            self.model = Grounded(labels, device, detector_dir, sam_dir)
+            return
+        if any(x is not None for x in (labels, detector_dir, sam_dir)):
+            raise ValueError("Labels and detector/SAM directories require --backend grounded")
         if backend == "components":
             if device != "cpu":
                 raise ValueError("Components run on CPU")
@@ -56,12 +65,16 @@ class Segmenter:
         model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
         self.model = model.eval().to(device)
 
-    def __call__(self, image, *, threshold=0.65, min_area=64):
+    def __call__(self, image, *, threshold=None, min_area=64):
+        if threshold is None:
+            threshold = 0.30 if self.backend == "grounded" else 0.65
         if not 0 <= threshold <= 1 or min_area < 1:
             raise ValueError("Use a threshold in [0,1] and positive pixel area")
         rgba = np.asarray(_read(image).convert("RGBA"))
         rgb = rgba[:, :, :3]
         alpha = rgba[:, :, 3] >= 128
+        if self.backend == "grounded":
+            return self.model(np.where(alpha[:, :, None], rgb, 255), alpha, threshold, min_area)
         if self.backend == "components":
             fg = _foreground(rgb) if alpha.all() else alpha
             labels, n = ndimage.label(fg, np.ones((3, 3)))
