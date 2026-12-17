@@ -7,8 +7,10 @@ Reference poses are used only to compare camera coordinate systems in evaluation
 import argparse
 import json
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import cv2 as cv
 import numpy as np
@@ -321,34 +323,78 @@ def main():
         device=args.device, pose_dir=args.pose_dir, sam_dir=args.sam_dir, depth_dir=args.depth_dir
     )
     args.output.mkdir(exist_ok=True, parents=True)
-    rows = []
-    for sequence in sequences(args.root):
-        dest = args.output / sequence.category
-        if not args.score_only and not (args.resume and dest.exists()):
-            if dest.exists():
-                parser.error(
-                    "Use a new output directory for each run, or --score-only to evaluate an existing run"
-                )
-            try:
-                sequence.capture(scanner, args.mode).save(dest)
-            except (SurfaceError, ValueError) as exc:
-                print(sequence.category, "reconstruction failed", exc, flush=True)
-        if dest.exists():
-            row = score(sequence, dest, args.mode)
-            print(sequence.category, [round(t["iou"], 2) for t in row["targets"]], flush=True)
-        else:
-            row = {
-                "category": sequence.category,
-                "sequence": sequence.name,
-                "error": "missing_scan",
-                "targets": [
-                    {"frame": int(sequence.indices[j]), "iou": 0.0} for j in sequence.targets
-                ],
-            }
-        rows.append(row)
-    report = {"mode": args.mode, "summary": summarize(rows), "rows": rows}
-    (args.output / "scores.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    if not args.score_only and not args.resume and any(args.output.glob("*/scan.json")):
+        parser.error("Choose a new output directory or use --resume or --score-only")
+    report = evaluate(args, scanner)
     print(json.dumps(report["summary"]))
+
+
+def _publish(path, data):
+    """Expose a complete snapshot even when another process reads during a write."""
+    payload = json.dumps(data, indent=2, allow_nan=False) + "\n"
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as out:
+        out.write(payload)
+    Path(out.name).replace(path)
+
+
+def evaluate(args, scanner):
+    total = sum(1 for _ in args.root.glob("*/*/*/rgb_video.mp4"))
+    rows = []
+    current = None
+    started = time.time_ns() // 1_000_000
+
+    def publish(status):
+        _publish(
+            args.output / "progress.json",
+            {
+                "schema": "robovision/run/1",
+                "mode": args.mode,
+                "started_ms": started,
+                "updated_ms": time.time_ns() // 1_000_000,
+                "total": total,
+                "status": status,
+                "current": current,
+                "failed": [r["category"] for r in rows if "error" in r],
+                "rows": rows,
+            },
+        )
+
+    try:
+        publish("running")
+        for sequence in sequences(args.root):
+            dest = args.output / sequence.category
+            current = sequence.category
+            publish("running")
+            if not args.score_only and not (args.resume and dest.exists()):
+                if dest.exists():
+                    raise ValueError(
+                        "Use a new output directory for each run, or --score-only to evaluate an existing run"
+                    )
+                try:
+                    sequence.capture(scanner, args.mode).save(dest)
+                except (SurfaceError, ValueError) as exc:
+                    print(sequence.category, "reconstruction failed", exc, flush=True)
+            if dest.exists():
+                row = score(sequence, dest, args.mode)
+                print(sequence.category, [round(t["iou"], 2) for t in row["targets"]], flush=True)
+            else:
+                row = {
+                    "category": sequence.category,
+                    "sequence": sequence.name,
+                    "error": "missing_scan",
+                    "targets": [
+                        {"frame": int(sequence.indices[j]), "iou": 0.0} for j in sequence.targets
+                    ],
+                }
+            rows.append(row)
+            current = None
+        report = {"mode": args.mode, "summary": summarize(rows), "rows": rows}
+        _publish(args.output / "scores.json", report)
+    except BaseException:
+        publish("failed")
+        raise
+    publish("complete")
+    return report
 
 
 if __name__ == "__main__":

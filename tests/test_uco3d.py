@@ -75,3 +75,54 @@ def test_rendered_box_and_denominators(benchmark):
     assert metrics["views_at_50"] == 3 and metrics["test_views"] == 8
     assert metrics["objects_at_50"] == 1 and metrics["views_at_75"] == 1
     assert metrics["median_iou"] == 0.1
+
+
+def test_progress_and_atomic_final_scores(benchmark, tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    output = tmp_path / "results"
+    output.mkdir()
+    args = SimpleNamespace(root=tmp_path, output=output, mode="rgb", score_only=True, resume=False)
+    sequences = []
+    for key in ("cup", "spoon"):
+        video = tmp_path / "dining" / key / "clip" / "rgb_video.mp4"
+        video.parent.mkdir(parents=True)
+        video.touch()
+        sequences.append(
+            SimpleNamespace(category=key, name=key, indices=range(10), targets=range(4))
+        )
+    monkeypatch.setattr(benchmark, "sequences", lambda source: iter(sequences))
+    (output / "spoon").mkdir()
+    progress = output / "progress.json"
+
+    def check(*args):
+        status = json.loads(progress.read_text())
+        assert status["status"] == "running" and status["current"] == "spoon"
+        assert status["failed"] == ["cup"] and len(status["rows"]) == 1
+        return {
+            "category": "spoon",
+            "targets": [{"iou": 1.0}] * 4,
+            "cloud_median_distance": 0.0,
+            "cloud_within_5pct": 1.0,
+            "median_rotation_error_deg": 0.0,
+            "texture_coverage": 1.0,
+        }
+
+    monkeypatch.setattr(benchmark, "score", check)
+    report = benchmark.evaluate(args, None)
+    status = json.loads(progress.read_text())
+    assert status["total"] == 2 and status["current"] is None
+    assert status["status"] == "complete" and status["started_ms"] <= status["updated_ms"]
+    assert status["rows"] == report["rows"] and report["summary"]["views_at_50"] == 4
+    assert json.loads((output / "scores.json").read_text()) == report
+
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(benchmark, "score", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        benchmark.evaluate(args, None)
+    status = json.loads(progress.read_text())
+    assert status["status"] == "failed" and status["current"] == "spoon"
+    assert json.loads((output / "scores.json").read_text()) == report
