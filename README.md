@@ -1,6 +1,10 @@
 # RoboVision
 
-**Turn photographs and calibrated views into simulation assets.** [Detect objects](#extract-objects-from-a-cluttered-image), [reconstruct a textured mesh](#reconstruct-a-shape-outside-the-catalog), or [fit a working joint](#recover-a-slide-or-hinge-from-observed-motion). Find a functional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) design, adjust it to a measured size, and save a compact `.ggg` recipe. For a new rotationally symmetric object, trace its side silhouette to build a solid or a hollow vessel.
+**Build editable 3D scenes and simulation assets from images.** RoboVision [places objects from a photograph](#from-a-photograph-to-a-3d-scene), [reconstructs textured meshes](#reconstruct-a-shape-outside-the-catalog), and [fits working joints](#recover-a-slide-or-hinge-from-observed-motion). Saved scenes use Z-up poses in metres and native [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) `.ggg` files.
+
+![A rendered desk, its recovered scene after reloading the files, and the same layout from above](docs/scene.png)
+
+The [desk example](examples/desk_scene.py) uses rendered RGB-D, supplied masks, category labels and camera calibration. RoboVision estimates the object poses and sizes. The middle and right views show the saved assets reloaded in RoboGraphics. The desk surface and legs are approximations. The scene passed a 100-step simulation check. [Real photos are more challenging](#what-works-on-complete-photographs).
 
 ![Four rendered inputs and one drawn silhouette above new camera views of the five exported GGG objects](docs/gallery.png)
 
@@ -32,6 +36,24 @@ python -m pip install .
 robovision rank examples/images/fan.png --limit 3
 robovision fit examples/images/fan.png --reference cooling_fan --height 0.40 -o fan.ggg
 robovision revolve examples/images/vase.png --height 0.20 --mass 0.42 --wall 0.004 -o vase.ggg
+```
+
+### Rebuild the pictured desk without model downloads
+
+```bash
+robovision scene examples/images/desk/rgb.png --instances examples/images/desk/instances.json \
+  --depth examples/images/desk/depth.png --depth-scale 0.001 \
+  --intrinsics 697 697 479.5 319.5 --up 0 -0.8 -0.6 --camera-height 1.54 -o recovered
+robovision validate recovered
+```
+
+For physics and rendering, install the optional extras below. The render extra requires a compatible graphics driver and Rust to build RoboGraphics. The scene files themselves contain no trained model weights.
+
+```bash
+python -m pip install '.[physics,render]'
+robovision validate recovered --steps 100
+robovision preview recovered -o camera.png
+robovision preview recovered --overview -o overview.png
 ```
 
 For a script that already has its own images, install directly with `python -m pip install "git+https://github.com/RoboGoGoGo/RoboVision.git"`.
@@ -388,7 +410,7 @@ This measures **synthetic viewpoint transfer for known designs**. The two backgr
 ## Reproduce locally
 
 ```bash
-python -m pip install -e '.[test,physics,ml,render,mesh]'
+python -m pip install -e '.[test,physics,vision,camera,render,mesh]'
 python -m pytest -q
 ROBOVISION_DEVICE=cpu python -m pytest -q
 python examples/render_views.py build/views

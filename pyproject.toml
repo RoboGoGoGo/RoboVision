@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robovision"
-version = "0.3.0"
-description = "Turn object images into editable, simulation-ready GGG assets"
+version = "0.4.0"
+description = "Build editable 3D scenes and GGG simulation assets from RGB and RGB-D images"
 requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -33,8 +33,7 @@ robovision = "robovision.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-robocamera = ["opencv-python-headless>=4.10"]
-vision = ["data/*.npz"]
+robovision = ["data/*.npz"]
 
 [tool.ruff]
 line-length = 100

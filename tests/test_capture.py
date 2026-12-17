@@ -132,3 +132,42 @@ def test_distant_floor_does_not_dominate_table():
     assert scene.evidence["plane_mask"] == "adjacent_background"
     assert scene.camera.height_m == pytest.approx(1)
     assert scene.nodes[0].place.bounds[1, 2] == pytest.approx(0.1)
+
+
+def test_packaged_desk_command(tmp_path):
+    from pathlib import Path
+
+    root = Path(__file__).parents[1] / "examples/images/desk"
+    out = tmp_path / "scene"
+    main(
+        [
+            "scene",
+            str(root / "rgb.png"),
+            "--instances",
+            str(root / "instances.json"),
+            "--depth",
+            str(root / "depth.png"),
+            "--depth-scale",
+            ".001",
+            "--intrinsics",
+            "697",
+            "697",
+            "479.5",
+            "319.5",
+            "--up",
+            "0",
+            "-.8",
+            "-.6",
+            "--camera-height",
+            "1.54",
+            "-o",
+            str(out),
+        ]
+    )
+    scene = rv.Scene.load(out)
+    assert len(scene.nodes) == 7
+    assert sum(r["object"] == "object_000" for r in scene.relations()) == 6
+    assert rv.validate(scene)["ok"]
+    assert scene.nodes[4].place.asset.behavior == "powered"
+    assert scene.nodes[1].place.asset.behavior == "keyboard"
+    assert scene.nodes[6].place.asset.radial.capacity > 0

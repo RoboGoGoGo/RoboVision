@@ -1,0 +1,32 @@
+[
+  {
+    "label": "dining table",
+    "mask": "mask-0.png"
+  },
+  {
+    "label": "keyboard",
+    "mask": "mask-1.png"
+  },
+  {
+    "label": "mouse",
+    "mask": "mask-2.png"
+  },
+  {
+    "label": "cell phone",
+    "mask": "mask-3.png"
+  },
+  {
+    "label": "cooling_fan",
+    "mask": "mask-4.png",
+    "reference": "cooling_fan"
+  },
+  {
+    "label": "book",
+    "mask": "mask-5.png"
+  },
+  {
+    "label": "mug",
+    "mask": "mask-6.png",
+    "reference": "mug"
+  }
+]

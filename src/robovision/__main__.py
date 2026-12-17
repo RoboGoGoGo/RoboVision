@@ -23,10 +23,16 @@ from .validation import validate
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="robovision", description="Recognize or reconstruct one isolated object."
+        prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     scene_cli.register(commands)
+    preview = commands.add_parser(
+        "preview", help="Render a saved scene from its camera or an overview"
+    )
+    preview.add_argument("directory", type=Path)
+    preview.add_argument("-o", "--output", required=True, type=Path)
+    preview.add_argument("--overview", action="store_true")
     check = commands.add_parser("validate", help="Check placement and optionally simulate a scene")
     check.add_argument("directory", type=Path)
     check.add_argument("--steps", type=int, default=0)
@@ -128,6 +134,13 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "preview":
+            from .preview import render
+
+            if output.exists() or output.suffix.lower() != ".png":
+                raise ValueError("Use a new .png path")
+            render(Scene.load(options["directory"]), overview=options["overview"]).save(output)
+            return
         if command == "scene":
             scene_cli.run(output=output, **options)
             return
