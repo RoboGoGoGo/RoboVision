@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial import ConvexHull
 
 from .capture import SUPPORTS
@@ -84,16 +85,87 @@ def _duplicate(left, right, tracks):
     return overlap > 0.65 * max(np.prod(hi - lo), np.prod(other_hi - other_lo))
 
 
-def distinct(nodes, tracks, rejected):
+def _flat(z, mask, host):
+    """Compare a small region with the plane fitted to its surrounding surface."""
+    if z is None:
+        return False
+    h, w = mask.shape
+    v, u = np.nonzero(mask)
+    margin = max(5, round(0.025 * min(h, w)))
+    region = np.s_[
+        max(0, v.min() - margin) : v.max() + margin + 1,
+        max(0, u.min() - margin) : u.max() + margin + 1,
+    ]
+    d = z[region]
+    ok = np.isfinite(d) & (d > 0)
+    inside = mask[region] & ok
+    distance = distance_transform_edt(~mask[region])
+    outside = host[region] & ok & (distance >= 2) & (distance <= margin)
+    if inside.sum() < max(24, 0.6 * len(v)) or outside.sum() < 40:
+        return False
+    y, x = np.indices(d.shape)
+    # Inverse depth is affine in image coordinates on a pinhole plane.
+    features = np.stack((x, y, np.ones_like(x)), axis=-1)
+    outer = features[outside]
+    ref = d[outside]
+    keep = ref > 0
+    tol = max(0.0015, 0.003 * np.median(ref))
+    for _ in range(3):
+        fit, _, rank, _ = np.linalg.lstsq(outer[keep], 1 / ref[keep], rcond=None)
+        if rank < 3:
+            return False
+        predicted = 1 / np.maximum(outer @ fit, 1e-8)
+        residual = np.abs(predicted - ref)
+        keep = residual < max(2 * tol, 2.5 * np.median(residual))
+        if keep.sum() < 0.6 * len(keep):
+            return False
+    depth = 1 / np.maximum(features[inside] @ fit, 1e-8)
+    if np.median(residual) > tol:
+        return False
+    error = np.abs(d[inside] - depth)
+    return np.median(error) < tol and np.percentile(error, 80) < 2 * tol
+
+
+def _unresolved(views, item, host):
+    """Require repeated containment and no resolvable relief in sensor depth."""
+    a, b = item.observations, host.observations
+    common = a.keys() & b.keys()
+    if len(common) < max(3, 0.7 * len(a)):
+        return False
+    eligible = []
+    for i in common:
+        small, large = a[i].mask, b[i].mask
+        area = small.sum()
+        if area < 0.10 * large.sum() and np.count_nonzero(small & large) > 0.45 * area:
+            eligible.append(i)
+    if len(eligible) < max(3, 0.55 * len(a)):
+        return False
+    matches = sum(_flat(views[i].frame.depth, a[i].mask, b[i].mask) for i in eligible)
+    return matches >= max(3, 0.8 * len(eligible))
+
+
+def distinct(nodes, tracks, rejected, *, measured_views=None):
     observations = {t.name: t for t in tracks}
     order = sorted(nodes, key=lambda n: -len(observations[n.name].observations))
     kept = []
     for n in order:
         match = next((p for p in kept if _duplicate(p, n, observations)), None)
-        if match is None:
-            kept.append(n)
-        else:
+        if match is not None:
             rejected[n.name] = "duplicate_of_" + match.name
+            continue
+        if measured_views is not None:
+            host = next(
+                (
+                    p
+                    for p in kept
+                    if _unresolved(measured_views, observations[n.name], observations[p.name])
+                ),
+                None,
+            )
+            if host is not None:
+                rejected[n.name] = "unresolved_relief_on_" + host.name
+                continue
+        kept.append(n)
     return [n for n in nodes if n.name not in rejected]
 
 

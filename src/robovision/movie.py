@@ -149,7 +149,12 @@ def assemble(
             nodes.append(_scan(track, views, registration, camera, options))
         except ValueError as error:
             rejected[track.name] = str(error)
-    nodes = distinct(nodes, tracks, rejected)
+    nodes = distinct(
+        nodes,
+        tracks,
+        rejected,
+        measured_views=views if registration.scale_source == "depth" else None,
+    )
     if not nodes:
         raise ValueError(f"No usable tracks. Check detections and camera motion. {rejected}")
     if height is None:

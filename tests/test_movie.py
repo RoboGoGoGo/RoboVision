@@ -296,3 +296,28 @@ def test_part_detected_intermittently_inside_whole_object():
     assert distinct([body, beside], [a, b], {}) == [body, beside]
     b = observations("battery", [(45, 55)] * 5)
     assert distinct([body, small], [a, b], {}) == [body, small]
+
+
+def test_marking_vs_raised_object_on_tilted_plane():
+    from robovision.support import _unresolved
+
+    v, u = np.indices((160, 200))
+    depth = 1 / (1 + 0.001 * u + 0.002 * v)
+    patch = (u >= 60) & (u <= 78) & (v >= 80) & (v <= 94)
+    host = (u >= 10) & (u <= 180) & (v >= 10) & (v <= 145)
+    rgb = np.zeros((*host.shape, 3), np.uint8)
+
+    def track(name, mask):
+        return rv.Track(name, {i: rv.Instance(name, 0.8, mask) for i in range(4)})
+
+    def views(z):
+        return [rv.Keyframe(i, rv.Frame(rgb, (200, 200, 100, 80), depth=z), 0, 1) for i in range(4)]
+
+    a = track("marking", patch)
+    b = track("panel", host)
+    assert _unresolved(views(depth), a, b)
+    assert not _unresolved(views(depth - 0.012 * patch), a, b)
+    assert not _unresolved(views(np.where(patch, 0, depth)), a, b)
+    assert not _unresolved(views(None), a, b)
+    assert not _unresolved(views(depth), a, track("panel", host & ~patch))
+    assert not _unresolved(views(depth), b, a)
