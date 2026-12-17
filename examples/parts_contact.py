@@ -16,7 +16,10 @@ def draw(places):
     # Color the moving proxy for inspection without changing its physics.
     model = places[0].asset
     parts = tuple(
-        replace(p, finish=ra.Finish((36, 145, 155) if p.link == "upper" else (206, 214, 221)))
+        replace(
+            p,
+            finish=ra.Finish((36, 145, 155) if p.link == model.joints[0].name else (206, 214, 221)),
+        )
         for p in model.parts
     )
     case = replace(places[0], asset=replace(model, parts=parts))
@@ -63,13 +66,25 @@ def run(library, preview=None):
             ),
         ),
     )
-    places = [ra.Place("case", asset), ra.Place("cargo", block, (0, -0.037, 0.2702))]
+    # Find the floor under the center of the moving assembly. Reject a solid panel.
+    moving = [p for p in asset.parts if p.link == joint.name and p.collision]
+    low = np.min([p.center - p.half for p in moving], axis=0)
+    high = np.max([p.center + p.half for p in moving], axis=0)
+    xy = (low + high)[:2] / 2
+    floor = max(
+        p.center[2] + p.half[2]
+        for p in moving
+        if np.all(abs(xy - p.center[:2]) < p.half[:2] + 0.02)
+    )
+    if floor + 0.0402 > high[2]:
+        raise ValueError("No room for a 40 mm block in the moving tray")
+    places = [ra.Place("case", asset), ra.Place("cargo", block, (*xy, floor + 0.0202))]
     world = ra.make_world(places)
     render = draw(places) if preview else None
     frames = []
-    force = world.key("case.upper", "effort")
-    slide = world.key("case.upper", "q")
-    speed = world.key("case.upper", "v")
+    force = world.key(f"case.{joint.name}", "effort")
+    slide = world.key(f"case.{joint.name}", "q")
+    speed = world.key(f"case.{joint.name}", "v")
     position = world.key("cargo.body", "position")
     state = world.step(steps=40)
     start = state[position].copy()
