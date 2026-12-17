@@ -1,5 +1,6 @@
 """Image-guided RoboAssets construction."""
 
+from .action import record_actions
 from .camera import Camera, calibrate, estimate_intrinsics
 from .capture import capture
 from .convert import Conversion, fit, revolve
@@ -30,6 +31,7 @@ __all__ = [
     "Scenario",
     "export_assets",
     "export_scenario",
+    "record_actions",
     "Recording",
     "assemble",
     "video_scene",

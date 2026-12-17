@@ -250,6 +250,7 @@ def capture(
     *,
     depth=None,
     instances=None,
+    instance_names=None,
     segmenter=None,
     predictor=None,
     recognizer=None,
@@ -281,6 +282,10 @@ def capture(
     instances = list(instances)
     if not instances:
         raise ValueError("No instances detected. Supply foreground masks")
+    if instance_names is None:
+        instance_names = [f"object_{i:03d}" for i in range(len(instances))]
+    if len(instance_names) != len(instances) or len(set(instance_names)) != len(instances):
+        raise ValueError("Supply a unique name per instance")
     for item in instances:
         if item.mask.shape != rgb.shape[:2] or not item.mask.any():
             raise ValueError("Use nonempty instance masks aligned to the full RGB image")
@@ -343,7 +348,7 @@ def capture(
         key=lambda pair: not _is_support(pair[1]),
     )
     for i, item in ordered:
-        name = f"object_{i:03d}"
+        name = instance_names[i]
         try:
             if tabletop and _is_support(item):
                 raise ValueError("reference_surface")

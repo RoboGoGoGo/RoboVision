@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import movie, scene_cli, video
+from . import action, movie, scene_cli, video
 from .convert import fit, revolve
 from .depth import DepthFrame
 from .exports import export_assets, export_scenario
@@ -41,6 +41,7 @@ def main(argv=None):
     scene_cli.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
+    action.register_cli(commands)
     preview = commands.add_parser(
         "preview", help="Render a saved scene from its camera or an overview"
     )
@@ -193,6 +194,9 @@ def main(argv=None):
         if command in ("asset", "scenario"):
             exporter = export_assets if command == "asset" else export_scenario
             print(json.dumps(exporter(output=output, **options), indent=2))
+            return
+        if command == "record":
+            print(json.dumps(action.record_actions(output=output, **options), indent=2))
             return
         if command == "video":
             if options["preview"] == "none":

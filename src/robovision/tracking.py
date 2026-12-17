@@ -138,14 +138,27 @@ def _appearance(rgb, mask):
 
 def associate(views, detections, *, max_gap=4):
     """One assignment per view, with motion-warped masks and color-based re-identification."""
+    tracks = {}
+    for i, (_, matches) in enumerate(assign(zip(views, detections, strict=True), max_gap=max_gap)):
+        for name, item, recovered in matches:
+            if name not in tracks:
+                tracks[name] = Track(name)
+            tracks[name].observations[i] = item
+            if recovered:
+                tracks[name].recovered.append(i)
+    return list(tracks.values())
+
+
+def assign(samples, *, max_gap=4):
+    """Stream assignments without retaining full-size masks from earlier frames."""
     if type(max_gap) is not int or max_gap < 0:
         raise ValueError("Use a nonnegative gap in selected views")
     cv = _cv()
     flow = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    tracks = []
+    labels = {}
     active = {}
     previous = None
-    for i, (view, instances) in enumerate(zip(views, detections, strict=True)):
+    for i, (view, instances) in enumerate(samples):
         rgb = view.frame.rgb
         h, w = rgb.shape[:2]
         scale = min(1.0, 480 / w)
@@ -177,23 +190,26 @@ def associate(views, detections, *, max_gap=4):
                 common = np.count_nonzero(pred & mask)
                 iou = common / max(1, np.count_nonzero(pred | mask))
                 similarity = color @ hist
-                same = item.label == track.label
+                same = item.label == labels[track].most_common(1)[0][0]
                 if (iou > 0.22 and (same or iou > 0.5) and (similarity > 0.24 or iou > 0.65)) or (
                     same and similarity > 0.84 and (iou > 0.04 or i - last > 1)
                 ):
                     scores[a, b] = 0.62 * iou + 0.32 * similarity + 0.06 * same
         rows, cols = linear_sum_assignment(scores, maximize=True)
         matched = {b: choices[a] for a, b in zip(rows, cols, strict=True) if scores[a, b] > 0}
+        output = []
         for b, (item, mask, hist) in enumerate(items):
+            recovered = False
             if b in matched:
                 track, _, color, last = matched[b]
                 if i - last > 1:
-                    track.recovered.append(i)
+                    recovered = True
                 hist = hist * 0.35 + color * 0.65
                 hist /= np.linalg.norm(hist)
             else:
-                track = Track(f"object_{len(tracks) + 1:03d}")
-                tracks.append(track)
-            track.observations[i] = item
-            active[track.name] = (track, mask, hist, i)
-    return tracks
+                track = f"object_{len(labels) + 1:03d}"
+                labels[track] = Counter()
+            labels[track][item.label] += 1
+            active[track] = (track, mask, hist, i)
+            output.append((track, item, recovered))
+        yield view, output
