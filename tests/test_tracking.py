@@ -192,3 +192,40 @@ def test_registered_views_without_valid_depth_keep_flow():
     reg = rv.Registration(tuple(np.eye(4) for _ in views), (), "depth")
     with_depth = associate(views, items, registration=reg)
     assert [list(t.observations) for t in with_depth] == [[0, 2, 3], [0, 1, 2, 3]]
+
+
+def test_stationary_return_matches_geometry_across_camera_displacement():
+    views = []
+    detections = []
+    poses = []
+    for i in range(10):
+        shift = 0 if i < 5 else 24
+        rgb = np.zeros((112, 240, 3), np.uint8)
+        p = np.eye(4)
+        p[0, 3] = shift / 200
+        poses.append(p)
+        row = []
+        if i < 3 or i >= 7:
+            for x in [20, 115] if i < 3 else [115, 20]:
+                mask = np.zeros(rgb.shape[:2], bool)
+                mask[30:64, x + shift : x + shift + 36] = True
+                rgb[mask] = [251, 184, 19]
+                row.append(rv.Instance("box", 1.0, mask))
+        frame = rv.Frame(rgb, (200, 200, 119.5, 55.5), depth=np.ones(rgb.shape[:2]))
+        views.append(rv.Keyframe(i, frame, 0, 1))
+        detections.append(row)
+    path = rv.Registration(tuple(poses), (), "depth")
+    assert len(associate(views, detections, registration=path, max_gap=1)) == 4
+
+    def run(rows):
+        return associate(views, rows, registration=path, max_gap=1, revisit=True)
+
+    a, b = run(detections)
+    assert a.observations[7].box[0] == 44 and b.observations[7].box[0] == 139
+    assert a.recovered == b.recovered == [7]
+    assert a.revisits[0]["fragment"] == "object_004"
+    assert sorted(a.observations) == [0, 1, 2, 7, 8, 9]
+    assert len(run([*detections[:7], [], [], detections[-1]])) == 4
+    assert len(run([[r[0], r[0]] if i < 3 else r for i, r in enumerate(detections)])) == 4
+    with pytest.raises(ValueError, match="registered depth"):
+        associate(views, detections, revisit=True)

@@ -82,7 +82,15 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("capture", type=Path)
     parser.add_argument("--mode", default="video-depth")
+    parser.add_argument(
+        "--gap-test",
+        type=int,
+        default=0,
+        help="Hide detections in this many middle views, set the local gap limit one view shorter and test re-identification",
+    )
     args = parser.parse_args()
+    if args.gap_test < 0:
+        parser.error("Choose a nonnegative gap")
     meta = json.loads((args.capture / "capture.json").read_bytes())
     with ZipFile(args.archive) as z:
         results = []
@@ -94,9 +102,19 @@ def main():
             sid = Path(row["scene"]).name
             take = rv.Recording.load(args.capture / sid / args.mode / "recording")
             views, found, registration = inputs(take)
+            gap = 4
+            if args.gap_test:
+                if len(views) < args.gap_test + 4:
+                    raise ValueError("Keep at least two views on both sides of the gap")
+                start = (len(views) - args.gap_test) // 2
+                found[start : start + args.gap_test] = [[] for _ in range(args.gap_test)]
+                gap = args.gap_test - 1
             runs = {
-                "flow": rv.associate(views, found),
-                "surface": rv.associate(views, found, registration=registration),
+                "flow": rv.associate(views, found, max_gap=gap),
+                "surface": rv.associate(views, found, registration=registration, max_gap=gap),
+                "revisit": rv.associate(
+                    views, found, registration=registration, max_gap=gap, revisit=True
+                ),
             }
             eligible, hits = correspondences(z, row, views, found)
             result = {
@@ -113,7 +131,8 @@ def main():
         raise ValueError("No matching sequences")
     summary = {k: sum(row[k] for row in results) for k in results[0] if k != "scene"}
     print(summary)
-    (args.capture / f"{args.mode}-tracking.json").write_text(
+    suffix = f"-gap{args.gap_test}" if args.gap_test else ""
+    (args.capture / f"{args.mode}-tracking{suffix}.json").write_text(
         json.dumps({"summary": summary, "rows": results}, indent=2) + "\n"
     )
 

@@ -87,6 +87,8 @@ def _scan(track, views, registration, camera, options):
     right = camera.basis @ transform[:3, 0]
     node = scan.node(track.name, bottom, yaw=np.arctan2(right[1], right[0]), label=track.label)
     node.evidence.update(view_indices=indices, track=track.name)
+    if track.revisits:
+        node.evidence["revisits"] = track.revisits
     return node
 
 
@@ -296,6 +298,7 @@ def _save(path, scene, views, registration, tracks, check, preview, timing, fps)
                 "name": track.name,
                 "label": track.label,
                 "recovered_views": track.recovered,
+                "revisits": track.revisits,
                 "observations": [],
             }
             for i, item in track.observations.items():
@@ -420,8 +423,8 @@ def video_scene(
         raise ValueError("A depth model cannot be used with sensor depth or a native baseline")
     if predictor is not None and (depth_dir is not None or depth_model is not None):
         raise ValueError("Choose an external predictor or a depth model")
-    if tracking not in ("auto", "flow"):
-        raise ValueError("Choose auto or flow for video tracking")
+    if tracking not in ("auto", "flow", "revisit"):
+        raise ValueError("Choose auto, revisit or flow for video tracking")
     if preview not in ("tracks", "physics", None):
         raise ValueError("Choose tracks or physics preview")
     timing = [] if record else None
@@ -522,9 +525,18 @@ def video_scene(
         cache=cache,
         namespace=namespace,
     )
-    use_depth = tracking == "auto" and all(v.frame.depth is not None for v in views)
-    tracks = associate(views, found, max_gap=max_gap, registration=alignment if use_depth else None)
+    use_depth = tracking != "flow" and all(v.frame.depth is not None for v in views)
+    tracks = associate(
+        views,
+        found,
+        max_gap=max_gap,
+        registration=alignment if use_depth else None,
+        revisit=tracking == "revisit",
+    )
     evidence["tracking"] = "registered_surfaces" if use_depth else "flow"
+    if tracking == "revisit":
+        evidence["tracking"] = "revisit"
+        evidence["rejoined_fragments"] = sum(len(t.revisits) for t in tracks)
     from .materials import MaterialEstimator
 
     estimator = (
@@ -606,9 +618,9 @@ def register_cli(commands):
     cmd.add_argument("--max-gap", type=int, default=4)
     cmd.add_argument(
         "--tracking",
-        choices=("auto", "flow"),
+        choices=("auto", "flow", "revisit"),
         default="auto",
-        help="Use registered depth when present or restrict association to 2D flow and color",
+        help="Use registered surfaces, also check long revisits, or restrict tracking to flow",
     )
     cmd.add_argument("--resolution", type=int, default=64)
     cmd.add_argument("--batch-size", type=int, default=2)

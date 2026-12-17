@@ -125,6 +125,7 @@ class Track:
     name: str
     observations: dict[int, Instance] = field(default_factory=dict)
     recovered: list[int] = field(default_factory=list)
+    revisits: list[dict] = field(default_factory=list)
 
     @property
     def label(self):
@@ -137,7 +138,7 @@ def _appearance(rgb, mask):
     return np.sqrt(np.bincount(bins, minlength=512) / len(bins))
 
 
-def associate(views, detections, *, max_gap=4, registration=None):
+def associate(views, detections, *, max_gap=4, registration=None, revisit=False):
     """Match static objects by appearance, flow and optional registered depth evidence."""
     if registration is not None:
         views = tuple(views)
@@ -163,6 +164,10 @@ def associate(views, detections, *, max_gap=4, registration=None):
             tracks[name].observations[i] = item
             if recovered:
                 tracks[name].recovered.append(i)
+    if revisit:
+        from .revisit import reconnect
+
+        return reconnect(tracks.values(), views, registration, max_gap)
     return list(tracks.values())
 
 
