@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robovision"
-version = "0.12.0"
+version = "0.13.0"
 description = "Convert images and video into simulation assets, editable scenarios and robot learning episodes"
 requires-python = ">=3.10"
 readme = "README.md"

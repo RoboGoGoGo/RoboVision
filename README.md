@@ -1,12 +1,18 @@
 # RoboVision
 
-**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.12 builds a [time-indexed scene graph](#follow-parts-and-interactions-through-time) from a [single recording](#process-a-recording-once). Reuse object identities, part geometry and timed observations across three workflows.
+**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.13 builds a [time-indexed scene graph](#follow-parts-and-interactions-through-time) from a [single recording](#process-a-recording-once). Reuse object identities, part geometry and timed observations across three workflows.
 
 | Goal | Command | Result |
 | --- | --- | --- |
 | [Grow an asset library](#enrich-an-asset-library) | `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` | Timed RGB, instructions, object tracks and optional synchronized robot commands |
+
+**New in 0.13** · [Recover a moving object after occlusion](#track-through-occlusion-and-camera-motion), [retry saved tracks without a neural model](#track-through-occlusion-and-camera-motion) or [fit an opening drawer or door from video and one distance](#fit-storage-from-a-video-and-one-distance).
+
+![The camera pans across two cups. ID 2 disappears behind two cartons, then returns with the same ID. The display compares raw and stabilized motion of the stationary blue cup.](docs/occlusion.webp)
+
+In this [controlled test](examples/occlusion.py), the red cup disappears from the detections for nine frames and recovers its ID on frame 34. Background compensation reduces the blue cup's apparent displacement from 147 px to 0.32 px. The test uses renderer masks and a scripted camera pan. [Real footage still has gaps](#track-through-occlusion-and-camera-motion).
 
 **Follow a cup into a cabinet.** The [example](examples/cabinet_graph.py) estimates the door angle from depth and detects when the gripper and cup move together. The labels with a question mark are hypotheses.
 
@@ -118,6 +124,35 @@ robovision demonstration transfer.mp4 --instruction "Move the carton to the tray
 
 A walkaround requires overlapping views and a static scene. The layout covers observed objects. Complete architecture, unseen racks and clearance throughout a warehouse still require review. For camera calibration, aligned depth and explicit scale, use [the video options](#start-with-a-video).
 
+## Track through occlusion and camera motion
+
+Use `record` for a task video. When the camera moves, add `--stabilize` to estimate background translation, rotation and scale. This preserves the source images and their pixel coordinates. The tracker uses corrected motion to compare detections and the graph uses it to assess shared movement.
+
+```bash
+python -m pip install '.[camera,vision]'
+robovision record task.mp4 --interactions --stabilize --stride 2 --max-gap 8 -o build/pan
+robovision graph build/pan -o build/pan-graph
+robovision demonstration build/pan --graph build/pan-graph \
+  --instruction "Move the cup past the cartons" -o build/pan-episode
+```
+
+**Retry an earlier recording.** The `camera` extra is sufficient for `retrack`. It reuses the saved masks without downloading weights or running a detector.
+
+```bash
+robovision retrack build/pan --stabilize --max-gap 12 -o build/retry
+robovision graph build/retry -o build/retry-graph
+```
+
+The original recording stays intact. The new one preserves RGB, depth and timestamps, has a new recording ID and identifies each source mask by `source_track`. Rebuild the graph and check any associated control log against the new ID. Retracking accepts unbound action recordings. Fixed-camera layouts and mechanisms retain their original model associations.
+
+- `--max-gap` counts missing **sampled observations** and defaults to four. A longer gap allows additional recovery attempts. Optical flow, predicted position, apparent size and color help distinguish similar instances. Competing matches can still split identities. Recovery never fills in a missing mask.
+- `center_px` is the measured image position. `stabilized_px` refers to the first frame of the current segment. `stabilization.anchor_from_image` is a 3 × 3 image transform. `delta_stabilized_px` in an episode is available only for adjacent, continuous observations. These units are pixels.
+- Sparse background features are checked in both directions. A failed fit starts a new segment. A strong local mask match can keep its ID across a reset, while carry inference stops. Parallax, sparse texture and rapid turns can cause drift or resets. Use a smaller stride to reduce inter-frame motion. Use `--snapshot` or `--layout` separately for a fixed metric camera.
+
+To reproduce the animation with a working RoboGraphics renderer, run `python -m pip install '.[camera,render]'` and `python examples/occlusion.py build/occlusion`. The example uses an orthographic camera and 60 frames, drops heavily occluded detections, changes detection order and checks the IDs and drift. It uses a 16-sample gap budget.
+
+**Real video replay.** On the [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) plate clip below, a 640 × 480 run with stride 2, threshold 0.24 and labels hand, plate, fork, spoon and dishwasher retained 165 observations. Stabilized replay reset 17 times and found plate carry candidates including frames 22–48 and 72–150. At stride 6 the same prompts produced 55 observations, 11 resets and no sustained plate carry. On the [robot clip](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4) the stricter tracker split the 85 samples into 86 IDs, up from 73 in 0.12. It still missed the can transfer. A separate run on the first 55 video frames, with stride 1, threshold 0.18 and prompts `green can`, `robot gripper` and `gripper fingers`, kept the can ID through frame 32. The graph proposed carries over frames 21–26 and 25–29 from two gripper tracks. The later placement still lacked a continuous track. These checks show sensitivity to sampling and detection quality. An ID recovery count alone cannot establish tracking accuracy.
+
 ## Follow parts and interactions through time
 
 Run the [cabinet example](examples/cabinet_graph.py) with a working RoboGraphics renderer. It creates a recording, graph, animated preview, native asset catalog, scenario and observation-only episode. All three exports use the same recording ID.
@@ -182,7 +217,7 @@ The fitter compares sampled surface points against 161 positions of a rectangula
 - Contact candidates require two observations. Carry requires repeated shared displacement. Pickup and placement require fixed-camera world measurements. A visible surface median inside a model bounding box can still lie outside its usable cavity. A disappearing object alone cannot establish placement.
 - `--graph` checks recording identity, frame numbers and timestamps. A single-recording catalog stores parts and events per occurrence. A standalone GGG contains only its asset definition. `Scenario.graph` keeps observations separate from task goals. `Episode.info["graph"]` and per-step `relations` and `joint_states` keep inferred events separate from supervised [robot commands](#build-a-vision-language-action-episode).
 
-**Real footage checks.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On a [robot cabinet rollout](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4), the gripper and can appeared close but the can track fragmented during lifting. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
+**Earlier 0.12 checks without stabilization.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On a [robot cabinet rollout](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4), the gripper and can appeared close but the can track fragmented during lifting. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
 
 ### Enrich an asset library
 
@@ -930,7 +965,25 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 
 ## Turn a control video into a working asset
 
-Film **one opening stroke** from a fixed camera. Start closed, keep a textured handle in view and stop before closing. Give RoboVision a rectangle around the handle in frame zero, a scale calibration and a compatible template. Install the `camera` extra for tracking and `physics` for the optional stop test.
+Film **one opening stroke** from a fixed camera. Start closed, keep a textured handle in view and stop before closing. Use a measured distance for a quick storage fit or supply a calibration and compatible template for more control. Install the `camera` extra for tracking and `physics` for the optional stop test.
+
+### Fit storage from a video and one distance
+
+Measure the straight-line distance in metres between the control's first and last positions. For a hinge this is the chord between the endpoints. Choose a view roughly perpendicular to the plane of motion. A single video cannot establish absolute scale.
+
+```bash
+python -m pip install '.[camera,physics]'
+robovision mechanism opening.mp4 --chord-m 0.25 --record --validate -o build/opening
+robovision graph build/opening -o build/opening-graph
+robovision asset build/opening -o build/fixture.ggg
+robovision scenario build/opening --graph build/opening-graph -o build/fixture-scene
+```
+
+The first pass finds a cluster of features that move together against a stationary background. The second follows that patch and fits a line or circular arc. RoboVision selects a single drawer or hinged storage template, fits the drawer depth from the preset's travel ratio or door width from the fitted radius, samples colors and exports an interactive GGG. `motion.json` records the detected rectangle, evidence counts, projection and assumed dimensions. The resulting pose uses the template's coordinates. The camera's world pose, cabinet layout, hidden geometry, mass and friction remain assumptions. This mode is intended for storage fixtures with one dominant opening. A moving hand, strong perspective or short arc can mislead it.
+
+For a side-by-side stereo file, `--crop-xywh 0 0 1280 720` selects the top-left 1280 × 720 view. With the drawer clip below and **0.25 m supplied as an assumption**, this path produced a working single drawer and found opening frames 59–70. The real cabinet has two drawers. Use the calibrated path to preserve the drawer count and select the upper joint.
+
+### Fit a calibrated fixture
 
 Try [ArtModeling's cabinet 17](https://artmodeling-iclr.github.io/artmodeling-iclr/) with the [example calibration](examples/drawer.json). The source video stays local. Only the left camera view enters tracking.
 
@@ -975,7 +1028,7 @@ ffmpeg -framerate 100/3 -i build/drawer/frames/%04d.png -c:v libx264 -pix_fmt yu
 
 ### Configure another recording
 
-Coordinates are relative to the optional `crop_xywh`. Supply `roi_xywh` in pixels. Paths resolve relative to the manifest. Use one calibration method.
+Coordinates are relative to the optional `crop_xywh`. Omit `roi_xywh` for automatic discovery or supply a control rectangle in pixels. In the example above the automatic pass found nine coherent features, estimated 256.05 mm of travel and drove both simulated stops. The hand-selected rectangle gave 256.43 mm with the same approximate calibration. The difference measures agreement between fits. Paths resolve relative to the manifest. Use one calibration method.
 
 - **RGB**. Pair `plane.pixels` with `plane.xyz_m` on the control's plane of motion. Three noncollinear pairs give an affine approximation. Four or more give a homography. Use the asset's axis directions in the calibration frame.
 - **RGB-D**. Replace `plane` with `depth`, a list of aligned 2D NumPy `.npy` depth files in metres, one per frame. Supply a 3 × 3 `intrinsics` matrix and a rigid 4 × 4 `world_from_camera` pose. Depth is along camera Z. The tracker samples a 5 × 5 patch at the tracked control.
