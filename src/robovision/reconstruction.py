@@ -111,6 +111,7 @@ class Scan:
     volume: float
     views: tuple[View, ...]
     finish: str
+    fusion: dict | None = None
 
     def _encode(self, texture):
         mesh, coverage = bake(self) if texture else (self.mesh.copy(), 0.0)
@@ -131,6 +132,8 @@ class Scan:
             "proxy_boxes": len(self.asset.parts) - 1,
             "views": len(self.views),
         }
+        if self.fusion is not None:
+            report["fusion"] = self.fusion
         return data, glb, report
 
     def node(self, name, bottom, *, yaw=0.0, label=None, texture=True):
@@ -172,9 +175,6 @@ def reconstruct(
     finish="matte",
 ):
     """Carve the intersection of silhouettes in [0,size] and discard observed free space."""
-    import trimesh
-    from skimage.measure import marching_cubes
-
     views = tuple(views)
     size = np.asarray(size, dtype=float)
     if size.shape != (3,) or not np.isfinite(size).all() or np.any(size <= 0):
@@ -202,7 +202,15 @@ def reconstruct(
         for view, matrix in zip(views, matrices, strict=True):
             misses += ~_carve(points, view, matrix, depth_tolerance + 0.5 * np.linalg.norm(step))
         batch[:] = misses <= max_misses
-    grid = flat.reshape(shape)
+    return _surface(flat.reshape(shape), views, size, resolution, mass, density, friction, finish)
+
+
+def _surface(grid, views, size, resolution, mass, density, friction, finish):
+    import trimesh
+    from skimage.measure import marching_cubes
+
+    shape = np.asarray(grid.shape)
+    step = size / shape
     labels, count = ndimage.label(grid)
     if not count:
         raise SurfaceError("Empty intersection. Check masks, calibration and volume")

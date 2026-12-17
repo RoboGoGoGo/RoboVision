@@ -1,0 +1,233 @@
+"""Object-centric multi-view fusion in a common metric frame."""
+
+import numpy as np
+
+from .camera import Camera
+from .reconstruction import View, _surface
+from .registration import register
+
+
+def _volume(frames, poses, basis):
+    """Estimate a bounded region from measured points or intersecting mask-center rays."""
+    clouds = []
+    lines = []
+    for f, p in zip(frames, poses, strict=True):
+        v, u = np.nonzero(f.mask)
+        fx, fy, cx, cy = f.intrinsics
+        center = -p[:3, :3].T @ p[:3, 3]
+        ray = np.array(
+            [((u.min() + u.max()) / 2 - cx) / fx, ((v.min() + v.max()) / 2 - cy) / fy, 1]
+        )
+        ray = p[:3, :3].T @ ray
+        ray /= np.linalg.norm(ray)
+        lines.append((center, ray, max(np.ptp(u) / fx, np.ptp(v) / fy)))
+        if f.depth is not None:
+            z = f.depth[v, u]
+            valid = (z > 0) & np.isfinite(z)
+            if valid.sum() < 32:
+                continue
+            z, u, v = z[valid], u[valid], v[valid]
+            xyz = np.column_stack(((u - cx) * z / fx, (v - cy) * z / fy, z))
+            cloud = ((xyz - p[:3, 3]) @ p[:3, :3]) @ basis.T
+            clouds.append(cloud[:: max(1, len(cloud) // 10000)])
+    if clouds:
+        points = np.concatenate(clouds)
+        lo, hi = np.percentile(points, [1, 99], axis=0)
+        span = hi - lo
+        if span.max() < 1e-5:
+            raise ValueError("Insufficient spatial extent for fusion")
+        pad = span.max() * 0.12
+        # Leave room behind the closest observed face for unobserved material.
+        return lo - pad, span + 2 * pad
+    a = np.array([np.eye(3) - np.outer(d, d) for _, d, _ in lines])
+    if np.linalg.cond(a.sum(0)) > 1e4:
+        raise ValueError("Insufficient parallax to locate the object")
+    point = np.linalg.solve(a.sum(0), sum(m @ c for m, (c, _, _) in zip(a, lines, strict=True)))
+    depths = np.array([(point - c) @ d for c, d, _ in lines])
+    if np.any(depths <= 0):
+        raise ValueError("Inconsistent foreground rays")
+    length = 1.5 * np.median(depths * np.array([extent for _, _, extent in lines]))
+    return basis @ point - length / 2, np.full(3, length)
+
+
+def _integrate(views, size, resolution, device, misses):
+    """Intersect silhouette votes with a truncated signed depth estimate near the surface."""
+    shape = np.maximum(4, np.rint(size / size.max() * resolution).astype(int))
+    step = size / shape
+    trunc = float(3 * step.max())
+    gpu = device != "cpu"
+    if gpu:
+        if not str(device).startswith("cuda"):
+            raise ValueError("Use cpu or cuda for fusion")
+        try:
+            import torch
+        except ImportError as exc:
+            raise ImportError("CUDA fusion requires PyTorch") from exc
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA fusion requested but CUDA is unavailable")
+
+        def array(x):
+            return torch.as_tensor(np.array(x, copy=True), device=device)
+
+        xp = torch
+    else:
+        array = np.asarray
+        xp = np
+    prepared = []
+    for view in views:
+        p = array(view.matrix(size).astype(np.float32))
+        depth = None if view.depth is None else array(view.depth.astype(np.float32))
+        prepared.append((p, array(view.mask), depth))
+    count = int(np.prod(shape))
+    flat = np.empty(count, bool)
+    stride = 262144 if gpu else 65536
+    scale = array(step.astype(np.float32))
+    nx, ny, nz = map(int, shape)
+    for start in range(0, count, stride):
+        stop = min(count, start + stride)
+        idx = xp.arange(start, stop, device=device) if gpu else np.arange(start, stop)
+        coords = xp.stack((idx // (ny * nz), idx // nz % ny, idx % nz), 1)
+        coords = coords.float() if gpu else coords.astype(np.float32)
+        points = (coords + 0.5) * scale
+        votes = idx * 0
+        hidden = idx * 0
+        free = idx * 0
+        total = points[:, 0] * 0
+        weight = idx * 0
+        for p, mask, depth in prepared:
+            q = points @ p[:, :3].T + p[:, 3]
+            h, w = mask.shape
+            z = q[:, 2]
+            uv = xp.floor(q[:, :2] / z[:, None].clip(1e-6, None) + 0.5)
+            uv = uv.long() if gpu else uv.astype(np.int64)
+            u, v = uv[:, 0], uv[:, 1]
+            valid = (z > 0) & (u >= 0) & (u < w) & (v >= 0) & (v < h)
+            u, v = u.clip(0, w - 1), v.clip(0, h - 1)
+            hit = mask[v, u] & valid
+            votes += hit
+            if depth is not None:
+                d = depth[v, u]
+                good = (d > 0) & xp.isfinite(d) & valid
+                delta = (z - d) / trunc
+                hidden += good & ~hit & (delta > 1)
+                free += good & hit & (delta < -1)
+                near = good & hit & (abs(delta) <= 1)
+                weight += near
+                total += xp.where(near, delta, 0.0)
+        # Unseen backs are filled only inside the silhouette consensus.
+        needed = len(views) - misses
+        inside = (votes + hidden >= needed) & (votes >= min(2, needed)) & (free <= misses)
+        inside &= (weight == 0) | (total >= -0.18 * weight)
+        flat[start:stop] = inside.cpu().numpy() if gpu else inside
+    return flat.reshape(shape)
+
+
+def fuse(
+    frames,
+    *,
+    alignment=None,
+    baseline=None,
+    up=(0, -1, 0),
+    foreground=False,
+    resolution=64,
+    device="cpu",
+    max_misses=None,
+    mass=None,
+    density=None,
+    friction=None,
+    finish="matte",
+):
+    """Fuse one static object from aligned masks. Poses can be shared across objects."""
+    frames = tuple(frames)
+    if len(frames) < 2 or any(f.mask is None for f in frames):
+        raise ValueError("Fusion requires at least two frames with object masks")
+    if type(resolution) is not int or not 16 <= resolution <= 160:
+        raise ValueError("Use resolution 16 to 160")
+    if max_misses is None:
+        max_misses = len(frames) // 6
+    if type(max_misses) is not int or not 0 <= max_misses < len(frames) / 2:
+        raise ValueError("Miss allowance must be below half the number of frames")
+    if (mass is not None and not 0 < mass < np.inf) or (
+        friction is not None and not 0 <= friction < np.inf
+    ):
+        raise ValueError("Use positive mass and nonnegative friction")
+    if alignment is None:
+        alignment = register(frames, baseline=baseline, foreground=foreground)
+    elif baseline is not None:
+        raise ValueError("An existing alignment already supplies scale")
+    poses = alignment.poses
+    if len(poses) != len(frames):
+        raise ValueError("One camera pose is required for each frame")
+    for p in poses:
+        if (
+            np.shape(p) != (4, 4)
+            or not np.isfinite(p).all()
+            or not np.allclose(p[3], [0, 0, 0, 1])
+            or not np.isclose(np.linalg.det(p[:3, :3]), 1)
+            or not np.allclose(p[:3, :3].T @ p[:3, :3], np.eye(3), atol=1e-5)
+        ):
+            raise ValueError("Expected rigid camera transforms")
+    if not np.allclose(poses[0], np.eye(4)) or all(np.linalg.norm(p[:3, 3]) < 1e-6 for p in poses):
+        raise ValueError("Use distinct camera centers relative to the first camera")
+    basis = Camera(frames[0].intrinsics, up, 1).basis
+    low, size = _volume(frames, poses, basis)
+    views = []
+    for frame, p in zip(frames, poses, strict=True):
+        rotation = p[:3, :3] @ basis.T
+        projection = frame.k @ np.column_stack((rotation, rotation @ low + p[:3, 3]))
+        views.append(View(frame.rgb, frame.mask, projection, frame.depth))
+    grid = _integrate(views, size, resolution, device, max_misses)
+    if mass is None and density is None and finish == "matte":
+        density = 300.0
+    scan = _surface(grid, tuple(views), size, resolution, mass, density, friction, finish)
+    first = np.eye(4)
+    first[:3, :3] = basis.T
+    first[:3, 3] = basis.T @ (low + scan.origin)
+    scan.fusion = {
+        **alignment.report(),
+        "first_camera_from_asset": first.tolist(),
+        "device": device,
+        "resolution": resolution,
+        "max_misses": max_misses,
+        "intrinsics": [list(f.intrinsics) for f in frames],
+        "depth_views": sum(f.depth is not None for f in frames),
+    }
+    return scan
+
+
+def fuse_manifest(path, *, device="cpu"):
+    """Read one masked object from a relative-path view list without camera extrinsics."""
+    import json
+    from pathlib import Path
+
+    from .depth import DepthFrame
+    from .registration import Frame
+
+    path = Path(path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    frames = []
+    for row in doc["views"]:
+        k = row.get("intrinsics", doc.get("intrinsics"))
+        depth = None
+        if "depth" in row:
+            scale = row.get("depth_scale", doc.get("depth_scale", 1.0))
+            if not 0 < scale < np.inf:
+                raise ValueError("Use a positive depth scale in metres per unit")
+            depth = DepthFrame.read(path.parent / row["depth"], k).depth.astype(float) * scale
+        mask = path.parent / row["mask"] if "mask" in row else None
+        frames.append(
+            Frame.capture(path.parent / row["image"], intrinsics=k, mask=mask, depth=depth)
+        )
+    return fuse(
+        frames,
+        device=device,
+        baseline=doc.get("baseline_m"),
+        foreground=doc.get("foreground", False),
+        up=doc.get("up", (0, -1, 0)),
+        resolution=doc.get("resolution", 64),
+        max_misses=doc.get("max_misses"),
+        mass=doc.get("mass_kg"),
+        density=doc.get("density_kg_m3"),
+        friction=doc.get("friction"),
+        finish=doc.get("finish", "matte"),
+    )

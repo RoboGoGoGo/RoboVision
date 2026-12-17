@@ -5,6 +5,7 @@ from .capture import capture
 from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .depth import DepthFrame, Measurement
+from .fusion import fuse
 from .image import Subject, isolate
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
@@ -19,6 +20,7 @@ from .validation import refine, validate
 
 __all__ = [
     "capture",
+    "fuse",
     "Frame",
     "Registration",
     "register",

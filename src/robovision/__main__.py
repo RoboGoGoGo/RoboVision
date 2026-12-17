@@ -60,6 +60,11 @@ def main(argv=None):
     )
     motion.add_argument("manifest", type=Path)
     motion.add_argument("-o", "--output", required=True, type=Path)
+    fusion = commands.add_parser("fuse", help="Register and fuse masked RGB or RGB-D views")
+    fusion.add_argument("manifest", type=Path)
+    fusion.add_argument("--output", "-o", type=Path, required=True)
+    fusion.add_argument("--device", default="cpu")
+    fusion.add_argument("--no-texture", action="store_true")
     scan = commands.add_parser(
         "reconstruct", help="Carve a surface and GGG proxy from calibrated masks"
     )
@@ -186,6 +191,14 @@ def main(argv=None):
             return
         if command == "articulate":
             print(json.dumps(export_motion(options["manifest"], output), indent=2))
+            return
+        if command == "fuse":
+            from .fusion import fuse_manifest
+
+            if output.exists():
+                raise ValueError("Use a new output directory")
+            scan = fuse_manifest(options["manifest"], device=options["device"])
+            print(json.dumps(scan.save(output, texture=not options["no_texture"]), indent=2))
             return
         if command == "reconstruct":
             print(

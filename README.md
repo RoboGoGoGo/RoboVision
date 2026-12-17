@@ -432,6 +432,33 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
+## Fuse photographs of one object
+
+Install `.[camera,mesh]`. Supply overlapping images and a mask of the same object for each image. Use the white foreground of a grayscale mask or an alpha channel. This example `views.json` uses millimetre depth PNGs, a camera tilted toward the table, and the same intrinsics for both images.
+
+```json
+{
+  "intrinsics": [600, 600, 319.5, 239.5],
+  "up": [0, -0.8, -0.6],
+  "depth_scale": 0.001,
+  "resolution": 64,
+  "views": [
+    {"image":"left.jpg", "mask":"left.png", "depth":"left-depth.png"},
+    {"image":"right.jpg", "mask":"right.png", "depth":"right-depth.png"}
+  ]
+}
+```
+
+```bash
+robovision fuse views.json -o object-scan
+```
+
+For RGB alone, omit the depth paths and supply `"baseline_m": 0.12` at the top level, replacing 0.12 with the first camera displacement. Paths are relative to the manifest. Each view can override `intrinsics` or `depth_scale`. Supply the up direction in first-camera axes. `"foreground": true` restricts feature matching to masked pixels. Set `mass_kg` or `density_kg_m3` if known. The default matte model assumes 300 kg/m³.
+
+The output contains `model.glb` with an embedded texture atlas, `model.ggg` with contact blocks, and `scan.json` with poses, scale source, surface coverage and the asset-to-first-camera transform. The shape combines silhouette votes and truncated signed depth near observed surfaces. Measured occluders can hide parts of an object. Areas behind visible surfaces can remain filled. Check the back and base before using the model for manipulation.
+
+Add `--device cuda` with a CUDA build of PyTorch for GPU voxel integration. Registration, surface extraction and texture baking use the CPU. In Python use `scan = rv.fuse(frames, alignment=alignment, up=up)` to reuse registered poses across masks, or `rv.fuse(frames, baseline=0.12)` to estimate poses during fusion. Use `scan.node("part", (0, 0, 0))` to create a scene node with both geometry representations.
+
 ## Register photographs automatically
 
 Install `.[camera]`. Take overlapping pictures of a stationary scene with some translation between exposures. Use rectified images. Supply each camera’s `(fx, fy, cx, cy)` in pixels when known. Without these, `Frame.capture` estimates intrinsics. Each pose maps a point in the **first camera** into the current camera, with X right, Y down and Z forward.

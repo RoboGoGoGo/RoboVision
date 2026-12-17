@@ -1,0 +1,67 @@
+import json
+import os
+
+import numpy as np
+import pytest
+
+import robovision as rv
+
+pytest.importorskip("trimesh")
+pytest.importorskip("skimage")
+
+
+def sphere(metric=True):
+    v, u = np.indices((144, 192))
+    rays = np.stack(((u - 96) / 300, (v - 72) / 300, np.ones_like(u)), axis=-1)
+    frames = []
+    poses = []
+    for offset in (0.0, -0.24, 0.24, -0.38, 0.38):
+        r = np.hypot(offset, 1)
+        right = np.array([1, 0, -offset]) / r
+        forward = np.array([offset, 0, 1]) / r
+        p = np.eye(4)
+        p[:3, :3] = np.stack((right, [0, 1, 0], forward))
+        p[:3, 3] = [0, 0, r] - p[:3, 2]
+        b = -(rays @ np.array([0, 0, r]))
+        a = (rays**2).sum(axis=2)
+        disc = b * b - a * (r * r - 0.145**2)
+        mask = disc > 0
+        depth = np.where(mask, (-b - np.sqrt(disc.clip(0, None))) / a, 0)
+        rgb = np.full(mask.shape + (3,), [60, 120, 190], np.uint8)
+        frames.append(rv.Frame(rgb, (300, 300, 96, 72), mask, depth if metric else None))
+        poses.append(p)
+    return frames, rv.Registration(tuple(poses), (), "test")
+
+
+@pytest.mark.parametrize("metric", [True, False])
+def test_metric_fusion(tmp_path, metric):
+    frames, alignment = sphere(metric)
+    scan = rv.fuse(frames, alignment=alignment, resolution=48, mass=0.4)
+    assert scan.mesh.is_watertight and scan.mesh.volume > 0
+    transform = np.array(scan.fusion["first_camera_from_asset"])
+    np.testing.assert_allclose(transform[:3, 3][[0, 1]], [0, 0.145], atol=0.02)
+    np.testing.assert_allclose(scan.mesh.extents[[0, 2]], [0.29, 0.29], atol=0.025)
+    report = scan.save(tmp_path / "scan")
+    saved = json.loads((tmp_path / "scan" / "scan.json").read_text())
+    assert report["projected_area_fraction"] > 0.1
+    assert saved["fusion"]["depth_views"] == 5 * int(metric)
+    assert saved["views"] == 5
+
+
+def test_alignment_guardrails():
+    frames, registration = sphere()
+    with pytest.raises(ValueError, match="pose"):
+        rv.fuse(frames[:-1], alignment=registration)
+    with pytest.raises(ValueError, match="distinct"):
+        rv.fuse(frames, alignment=rv.Registration((np.eye(4),) * 5, (), "test"))
+    with pytest.raises(ValueError, match="Miss"):
+        rv.fuse(frames, alignment=registration, max_misses=3)
+
+
+@pytest.mark.skipif(os.getenv("ROBOVISION_DEVICE") != "cuda", reason="optional CUDA")
+def test_gpu_fusion():
+    frames, alignment = sphere()
+    cpu = rv.fuse(frames, alignment=alignment, resolution=48)
+    gpu = rv.fuse(frames, alignment=alignment, resolution=48, device="cuda")
+    assert cpu.volume == pytest.approx(gpu.volume, rel=0.001)
+    np.testing.assert_allclose(cpu.mesh.extents, gpu.mesh.extents, atol=0.001)
