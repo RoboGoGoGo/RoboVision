@@ -35,7 +35,47 @@ def _tile(view, edge):
     )
 
 
+def _compact(atlas, triangles):
+    """Simplify only unused blocks, retaining full-resolution UVs and a filtering border."""
+    block = 8
+    h, w = atlas.shape[:2]
+    rows, cols = h // block, w // block
+    if not rows or not cols:
+        return 0
+    # Mark conservative rectangles around every UV triangle, including gap
+    # donors and the flat-color tile. The two prefix sums recover their union.
+    delta = np.zeros((rows + 1, cols + 1), np.int32)
+    limit = [cols, rows]
+    scale = np.array([w, h]) / block
+    for start in range(0, len(triangles), 65536):
+        region = triangles[start : start + 65536]
+        x0, y0 = (np.floor(region.min(1) * scale) - 1).clip(0, limit).astype(int).T
+        x1, y1 = (np.ceil(region.max(1) * scale) + 1).clip(0, limit).astype(int).T
+        np.add.at(delta, (y0, x0), 1)
+        np.add.at(delta, (y1, x1), 1)
+        np.add.at(delta, (y0, x1), -1)
+        np.add.at(delta, (y1, x0), -1)
+    unused = delta[:-1, :-1].cumsum(0).cumsum(1) == 0
+    if not unused.any():
+        return 0
+    # Preserve low frequencies for mip filters. Partial blocks at the right
+    # and bottom stay intact, even when the atlas is not a multiple of eight.
+    means = np.asarray(Image.fromarray(atlas).reduce(block))[:rows, :cols]
+    tiles = (
+        atlas[: rows * block, : cols * block].reshape(rows, block, cols, block, 3).swapaxes(1, 2)
+    )
+    tiles[unused] = means[unused, None, None, :]
+    return int(unused.sum()) * block**2
+
+
 def texture_options(parser):
+    parser.add_argument(
+        "--keep-tiles",
+        dest="compact",
+        action="store_false",
+        help="Retain full detail in unused parts of the masked source tiles",
+    )
+
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--texture",
@@ -52,7 +92,7 @@ def texture_options(parser):
     )
 
 
-def bake(scan, *, stats=None, patches=False):
+def bake(scan, *, stats=None, patches=False, compact=True):
     import trimesh
 
     mesh = scan.mesh
@@ -107,8 +147,12 @@ def bake(scan, *, stats=None, patches=False):
     filled = (~measured) & (donor >= 0)
     owner[filled] = count + 1 + donor[filled]
     uv[filled] = uv[donor[filled]].mean(axis=1, keepdims=True)
+    simplified = _compact(atlas, uv) if compact else 0
     if stats is not None:
         stats.update(
+            compact=compact,
+            atlas_pixels=width**2,
+            simplified_pixels=simplified,
             visibility_device=backend,
             exposure_gains=gains.tolist(),
             color_gains=balance.tolist(),

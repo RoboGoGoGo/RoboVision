@@ -227,3 +227,40 @@ def test_patch_export_preserves_observations_geometry_and_physics(orbit, tmp_pat
     assert guarded["sha256"] == original["sha256"]
     with pytest.raises(ValueError, match="texture"):
         scan.save(tmp_path / "invalid", texture="patch")
+
+
+@pytest.mark.parametrize("texture", ["local", "patches"])
+def test_compact_glb_roundtrip(orbit, tmp_path, texture):
+    import trimesh
+
+    from robovision.appearance import project_base_color
+
+    pytest.importorskip("cv2")
+    frames, path = orbit
+    rng = np.random.default_rng(42)
+    frames = [replace(f, rgb=rng.integers(0, 256, f.rgb.shape, np.uint8)) for f in frames]
+    scan = rv.ObjectScanner().scan(frames, path, extent=0.27, resolution=48)
+    old = scan.save(tmp_path / "full", texture=texture, compact=False)
+    small = scan.save(tmp_path / "small", texture=texture)
+    assert old["sha256"]["model.ggg"] == small["sha256"]["model.ggg"]
+    assert old["texture"]["simplified_pixels"] == 0
+    assert small["texture"]["compact"] and small["texture"]["simplified_pixels"] > 0
+    models = []
+    for key in ("full", "small"):
+        mesh = trimesh.load(tmp_path / key / "model.glb", force="mesh", process=False)
+        mesh.apply_transform([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])
+        models.append(mesh)
+    assert (tmp_path / "small" / "model.glb").stat().st_size < (
+        tmp_path / "full" / "model.glb"
+    ).stat().st_size
+    np.testing.assert_array_equal(models[0].triangles, models[1].triangles)
+    np.testing.assert_array_equal(models[0].visual.uv, models[1].visual.uv)
+    first = scan.fusion["first_camera_from_asset"]
+    for cam in scan.fusion["camera_from_first"][::3]:
+        pose = np.asarray(cam) @ first
+        (src, mask), (dst, other) = [
+            project_base_color(m, pose, frames[0].intrinsics, frames[0].mask.shape) for m in models
+        ]
+        assert mask.sum() > 100
+        np.testing.assert_array_equal(mask, other)
+        np.testing.assert_array_equal(src, dst)

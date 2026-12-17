@@ -15,6 +15,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
     parser.add_argument("--texture", default="local", choices=["local", "patches"])
+    parser.add_argument(
+        "--keep-tiles", action="store_true", help="Time full source tiles including unused texels"
+    )
     args = parser.parse_args()
     patches = args.texture == "patches"
     scan = fuse_manifest(Path(__file__).parent / "images/carton/views.json")
@@ -27,7 +30,7 @@ def main():
             owner, gain, backend = select(scan, device, patches=patches)
             half = perf_counter()
             stats = {}
-            mesh, coverage = bake(scan, patches=patches, stats=stats)
+            mesh, coverage = bake(scan, patches=patches, stats=stats, compact=not args.keep_tiles)
             times.append([half - start, perf_counter() - half])
         owners.append(owner)
         if "seams" in stats:
@@ -52,6 +55,11 @@ def main():
             "gains",
             gain,
         )
+    full = scan.node("carton", (0, 0, 0), texture=args.texture, compact=False)
+    small = scan.node("carton", (0, 0, 0), texture=args.texture)
+    print("GLB bytes, full and compact", len(full.visual), len(small.visual))
+    if full.record != small.record:
+        raise ValueError("Compaction changed the physics record")
     if len(owners) > 1:
         print("assignment agreement", np.mean(owners[0] == owners[1]))
 

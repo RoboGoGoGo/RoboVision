@@ -52,3 +52,34 @@ def test_source_labels_respect_visibility_and_observation_support():
     assert report["changed_faces"] == int((result != choices).sum())
     assert report["observed_edges"] < len(mesh.face_adjacency)
     assert np.array_equal(choices[3:], np.arange(3, n) % 2)
+
+
+def test_compaction_preserves_uv_rectangles_filter_border_and_partial_blocks():
+    from robovision.texture import _compact
+
+    rng = np.random.default_rng(42)
+    atlas = rng.integers(0, 256, (137, 241, 3), dtype=np.uint8)
+    original = atlas.copy()
+    points = np.array(
+        [
+            [[35, 21], [86, 41], [49, 94]],
+            [[135, 100], [148, 106], [153, 119]],
+            [[218, 45], [218, 45], [218, 45]],
+        ]
+    )
+    n = _compact(atlas, points / [241, 137])
+    assert 0 < n < 137 * 241
+    for face in points:
+        x0, y0 = face.min(0) - 8
+        x1, y1 = face.max(0) + 8
+        np.testing.assert_array_equal(atlas[y0:y1, x0:x1], original[y0:y1, x0:x1])
+    np.testing.assert_array_equal(atlas[136:], original[136:])
+    np.testing.assert_array_equal(atlas[:, 240:], original[:, 240:])
+    block = atlas[112:120, 8:16]
+    assert (block == block[0, 0]).all()
+    np.testing.assert_allclose(block[0, 0], original[112:120, 8:16].mean((0, 1)), atol=0.5)
+    once = atlas.copy()
+    _compact(atlas, points / [241, 137])
+    np.testing.assert_array_equal(once, atlas)
+    assert _compact(atlas[:4], points) == 0
+    assert _compact(atlas, np.array([[[0.0, 0], [1, 0], [1, 1]]])) == 0

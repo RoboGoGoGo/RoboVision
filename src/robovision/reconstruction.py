@@ -114,14 +114,14 @@ class Scan:
     finish: str
     fusion: dict | None = None
 
-    def _encode(self, texture):
+    def _encode(self, texture, compact=True):
         from .materials import properties
 
         if texture not in (True, False, "local", "patches"):
             raise ValueError("Choose True, False, 'local' or 'patches' for texture")
         texture_info = {}
         mesh, coverage = (
-            bake(self, stats=texture_info, patches=texture == "patches")
+            bake(self, stats=texture_info, patches=texture == "patches", compact=compact)
             if texture
             else (self.mesh.copy(), 0.0)
         )
@@ -148,11 +148,11 @@ class Scan:
             report["fusion"] = self.fusion
         return data, glb, report
 
-    def node(self, name, bottom, *, yaw=0.0, label=None, texture=True):
+    def node(self, name, bottom, *, yaw=0.0, label=None, texture=True, compact=True):
         """Create a rigid scene object with a matched GLB and GGG at its bottom center."""
         from .scene import Node
 
-        data, glb, report = self._encode(texture)
+        data, glb, report = self._encode(texture, compact)
         return Node.aligned(
             name,
             label or name,
@@ -163,14 +163,14 @@ class Scan:
             evidence={"geometry": "scan", "scan": report},
         )
 
-    def save(self, directory, *, texture=True):
+    def save(self, directory, *, texture=True, compact=True):
         """Write a portable GGG proxy and a co-registered Y-up GLB visual skin."""
         from .recording import publish
 
         path = Path(directory)
         if path.exists():
             raise FileExistsError(path)
-        data, glb, report = self._encode(texture)
+        data, glb, report = self._encode(texture, compact)
 
         payloads = {"model.glb": glb, "model.ggg": data}
         report["sha256"] = {key: sha256(raw).hexdigest() for key, raw in payloads.items()}

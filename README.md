@@ -972,6 +972,19 @@ python examples/evaluate_uco3d.py build/hub/uco3d build/masks --mode masks --dev
 
 Use `--resume` after interruption or `--score-only` to rescore existing scans. Each mode has a separate output directory with a scan for each category and a `scores.json` report. A missing scan counts as four zero overlaps. Use `--category flashlight` in the downloader with a clean directory for a one-video trial. Keep the [source attribution and license](NOTICE) with any shared derivatives.
 
+### Smaller GLBs without rescaling the texture
+
+New exports keep every texel touched by a UV triangle and an extra eight-pixel border. Outside those regions the encoder replaces each unused 8 × 8 block with its mean color. This helps PNG compression while retaining coarse colors for distant views. The UV coordinates, atlas dimensions, mesh and GGG stay unchanged. Use `--keep-tiles` or `scan.save(path, compact=False)` to retain all detail in the masked source tiles for editing. Existing exports stay as written.
+
+| 52 refined video scans | Full source tiles | Compact tiles |
+| --- | ---: | ---: |
+| Total GLB size with texture patches | 116.9 MB | 58.3 MB |
+| Median export time with texture patches | 384 ms | 242 ms |
+
+The timing covers texture selection, baking, GLB and GGG encoding and writing to disk. It excludes camera and mask inference. We alternated the export order, reloaded both versions and compared near and distant RoboGraphics views at 512 × 512. All 104 image pairs matched pixel for pixel. With local texture selection the median GLB reduction was 44.7% and the 208 unlit reference projections also matched exactly. Other renderers can blend different colors at low mip levels. Decoded texture memory stays the same.
+
+Use `python examples/benchmark_texture.py --texture patches` to compare the two GLB sizes on the included carton. The texture report records `compact`, `atlas_pixels` and `simplified_pixels`. A simplified pixel belongs to an unused block, including blocks that were already uniform. This is a storage optimization. Inspect exports separately for sensitive imagery.
+
 ### Preserve printed detail with texture patches
 
 Use `--texture patches` on `object`, `fuse` or `reconstruct`. In Python use `scan.save(path, texture="patches")` or `scan.node(name, bottom, texture="patches")`. This changes only the visual export. The quick per-triangle option remains the default (`--texture local`). `--no-texture` skips the atlas.
@@ -986,7 +999,7 @@ Each camera can take over a connected set of visible triangles in one graph cut.
 
 On the 52 refined RGB sweeps, the median fraction of measured edges crossing between cameras fell from **22.6% to 7.9%**. The median held-out color error fell from **28.80 to 26.96**. It improved on 164 of 208 frames and on 44 of 52 objects by per-object median. All 52 GGG files stayed byte-identical. Projected area and all 208 silhouette scores stayed the same. A wrong shape or camera can still displace a stripe, as on the basketball. The sharpener’s median error rose by 1.37. [Inspect every comparison](docs/texture-patches.json).
 
-The `texture` block in `scan.json` reports the selection mode, measured edges, seam counts and reassigned faces. A measured edge has a directly observed triangle on both sides. The patch optimizer runs on the CPU after visibility testing. It keeps local selection above 250,000 faces or four million face and view combinations and records `patch_memory_limit`. Across the 52 scans with CUDA visibility on an RTX A6000, the paired median cost of patches was 49 ms extra per bake. The median number of exported vertices fell by 15.8% because fewer UV boundaries needed split vertices. On the included carton the CUDA bake took 51 ms with local selection and 102 ms with patches. Reproduce the latter with `python examples/benchmark_texture.py --device cuda --texture patches`.
+The `texture` block in `scan.json` reports the selection mode, measured edges, seam counts and reassigned faces. A measured edge has a directly observed triangle on both sides. The patch optimizer runs on the CPU after visibility testing. It keeps local selection above 250,000 faces or four million face and view combinations and records `patch_memory_limit`. Across the 52 scans with CUDA visibility on an RTX A6000, the paired median cost of patches with full source tiles was 49 ms extra per bake. The median number of exported vertices fell by 15.8% because fewer UV boundaries needed split vertices. On the included carton the CUDA bake with full tiles took 51 ms with local selection and 102 ms with patches. Reproduce the latter with `python examples/benchmark_texture.py --device cuda --texture patches --keep-tiles`.
 
 ### Check the exported texture on held-out video frames
 

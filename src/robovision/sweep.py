@@ -266,6 +266,7 @@ def run(
     depth_dir,
     refine=False,
     texture=True,
+    compact=True,
     **options,
 ):
     if Path(output).exists():
@@ -286,7 +287,7 @@ def run(
         scan = scanner(inputs, **options)
     else:
         raise ValueError("Pass a video file or 3 to 32 photos without video sampling options")
-    report = scan.save(output, texture=texture)
+    report = scan.save(output, texture=texture, compact=compact)
     return {
         "size_m": report["size_m"],
         "scale_source": report["fusion"]["scale_source"],

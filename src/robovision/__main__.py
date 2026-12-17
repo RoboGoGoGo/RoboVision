@@ -464,12 +464,19 @@ def main(argv=None):
                 depth_dir=options["depth_dir"],
                 depth_model=options["depth_model"],
             )
-            print(json.dumps(scan.save(output, texture=options["texture"]), indent=2))
+            print(
+                json.dumps(
+                    scan.save(output, texture=options["texture"], compact=options["compact"]),
+                    indent=2,
+                )
+            )
             return
         if command == "reconstruct":
             print(
                 json.dumps(
-                    from_manifest(options["manifest"]).save(output, texture=options["texture"]),
+                    from_manifest(options["manifest"]).save(
+                        output, texture=options["texture"], compact=options["compact"]
+                    ),
                     indent=2,
                 )
             )
