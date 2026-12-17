@@ -131,3 +131,13 @@ def test_rgbd_cli(tmp_path, capsys):
     assert report["measurement"]["reference"] == "support"
     assert report["dimensions_m"][2] == pytest.approx(0.2712, abs=0.001)
     assert output.is_file()
+
+
+def test_robust_depth_rejects_background_leakage():
+    depth = np.full((80, 100), 2.0)
+    depth[20:23, 30:75] = 8
+    subject = rv.isolate(rectangle())
+    assert rv.DepthFrame(depth, K).measure(subject).height_m > 0.7
+    filtered = rv.DepthFrame(depth, K, robust=True).measure(subject)
+    assert filtered.height_m == pytest.approx(0.4)
+    assert filtered.valid_pixels == 3000 - 135

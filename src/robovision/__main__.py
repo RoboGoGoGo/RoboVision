@@ -61,6 +61,9 @@ def main(argv=None):
         cmd.add_argument(
             "--color", default="sample" if cmd is lathe else None, help="#RRGGBB or sample"
         )
+    export.add_argument(
+        "--robust", action="store_true", default=None, help="Filter depth and vertical outliers"
+    )
     export.add_argument("--depth", type=Path, help="Aligned axial depth (.npy or 16-bit .png)")
     export.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
     export.add_argument(
@@ -104,7 +107,8 @@ def main(argv=None):
         else:
             if command == "fit":
                 calibration = {
-                    k: options.pop(k) for k in ("intrinsics", "up", "depth_scale", "camera_height")
+                    k: options.pop(k)
+                    for k in ("intrinsics", "up", "depth_scale", "camera_height", "robust")
                 }
                 if options["depth"] is not None:
                     if calibration["intrinsics"] is None:

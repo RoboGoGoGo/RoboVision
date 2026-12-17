@@ -164,6 +164,20 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
 
+## Real-image checks
+
+The [benchmark script](examples/evaluate_real.py) reads public archives locally without extracting or distributing photos. Results use sampled targets, not official leaderboard metrics.
+
+| Task | Inputs | Observation |
+| --- | --- | --- |
+| Instance segmentation | 168 distinct COCO validation photos, 14 categories | 136 targets with the right class and mask intersection over union ≥ 0.50 for the highest-overlap detection |
+| MobileNet retrieval | Annotated masks for 84 of those objects in seven supported categories | 8 top-1 and 20 top-5 matches across 261 designs |
+| Height estimation | 300 YCB-V observations, annotated visible masks and object vertical axes | 281 estimates, median absolute relative error 3.95%, 90th percentile 31.00%, worst 82.23% |
+
+The seven supported categories are laptop, keyboard, cell phone, microwave, refrigerator, fork and scissors. For each category we take 12 non-crowd targets of at least 4,096 pixels in annotation ID order, skipping duplicate photos. Seven more categories act as unknowns. Masks are rasterized from polygons with Pillow. The RGB-D check samples every tenth available frame per scene with at least 90% object visibility, comparing visible Z extent to model bounds. It uses `robust=True` (`fit --robust`) to discard axial and vertical outliers outside 1.5 interquartile ranges with a minimum 8 mm allowance. This option was developed on these observations. Partial views and inaccurate masks can still badly bias scale.
+
+Download [COCO validation photos](https://s3.amazonaws.com/images.cocodataset.org/zips/val2017.zip), [annotations](https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip) and [BOP YCB-V](https://huggingface.co/datasets/bop-benchmark/ycbv/tree/main) (`ycbv_test_bop19.zip` and `ycbv_models.zip`) into `build/real`. Run `python examples/evaluate_real.py build/real --device cuda` or choose `--dataset coco` or `--dataset ycb`. The directory receives per-target JSON results. Dataset terms apply separately.
+
 ## How well does retrieval work?
 
 We used [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) to render 2,088 orthographic index views. We evaluated each design from **two different perspective cameras with changed lighting**, giving 522 queries. No semantic filters were supplied. Top 5 means the correct design appeared among the first five distinct names.
@@ -177,7 +191,7 @@ We used [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) to render 2,0
 
 **Two views per object.** Pairing the same 522 alpha images into 261 queries gave MobileNet 256/261 top 1 (98.1%) and 260/261 top 5 (99.6%). The shape matcher reached 125/261 (47.9%) and 187/261 (71.6%) respectively.
 
-This measures **synthetic viewpoint transfer for known designs**. The two background runs reuse the same image content. Real camera accuracy, unseen object categories, general 3D reconstruction and unknown-object rejection remain unmeasured. For example, the shape matcher ranks a power bank first for the foreshortened shirt in the gallery. MobileNet retrieves the shirt.
+This measures **synthetic viewpoint transfer for known designs**. The two background runs reuse the same image content. These synthetic results substantially overestimate performance on real photographs. For example, the shape matcher ranks a power bank first for the foreshortened shirt in the gallery. MobileNet retrieves the shirt.
 
 ## Reproduce locally
 

@@ -28,6 +28,7 @@ class DepthFrame:
     up: tuple[float, float, float] = (0, -1, 0)
     scale: float = 1.0
     camera_height: float | None = None
+    robust: bool = False
 
     @classmethod
     def read(cls, path, intrinsics, **options):
@@ -83,6 +84,19 @@ class DepthFrame:
         z = z[keep]
         vertical = z * (ux * (u[keep] - cx) / fx + uy * (v[keep] - cy) / fy + uz)
         radius = 0.5 * z * (abs(ux) / fx + abs(uy) / fy)
+        if self.robust:
+            # Misregistered edges often capture the wall behind the object.
+            # Condition on both axial depth and the projected vertical span.
+            inliers = np.ones(count, dtype=bool)
+            for values in (z, vertical):
+                lo, hi = np.percentile(values, [25, 75])
+                pad = max(0.008, 1.5 * (hi - lo))
+                inliers &= (values >= lo - pad) & (values <= hi + pad)
+            count = int(inliers.sum())
+            if count < 32 or count * 2 < len(u):
+                raise ValueError("Insufficient consistent depth")
+            vertical = vertical[inliers]
+            radius = radius[inliers]
         bottom = np.percentile(vertical - radius, 0.25)
         top = np.percentile(vertical + radius, 99.75)
         reference = "visible"
