@@ -149,6 +149,13 @@ def associate(views, detections, *, max_gap=4):
     return list(tracks.values())
 
 
+def _chroma(rgb, mask):
+    # Normalize intensity so opposite shaded sides of a colored object can match.
+    colors = rgb[mask].astype(float)
+    bins = (colors[:, :2] * 12 / np.maximum(colors.sum(axis=1, keepdims=True), 1)).astype(int)
+    return np.sqrt(np.bincount(bins @ [13, 1], minlength=169) / len(bins))
+
+
 @dataclass
 class _State:
     name: str
@@ -159,18 +166,22 @@ class _State:
     velocity: np.ndarray
     area: float
     age: int
+    chroma: np.ndarray | None
 
 
-def _dynamic_score(track, center, area, gap, iou, similarity, same, span):
+def _dynamic_score(track, center, area, gap, iou, similarity, same, span, chroma):
     # Predict in the background's reference frame. Limit extrapolation during
     # long occlusions and do not resurrect a similar object across the image.
-    expected = track.center + track.velocity * min(4, gap)
+    mature = track.age >= 5 and np.linalg.norm(track.velocity) > 0.005 * span
+    expected = track.center + track.velocity * min(12 if mature else 4, gap)
     distance = np.linalg.norm(center - expected)
     size = np.sqrt(max(area, track.area))
     radius = min(0.35 * span, max(1.35 * size, 0.08 * span) + 0.035 * span * (gap - 1))
     ratio = min(area, track.area) / max(area, track.area)
     near = max(0, 1 - distance / radius)
     if gap > 1:
+        if mature and near > 0.51 and similarity > 0.4 and track.chroma @ chroma > 0.85:
+            similarity = max(similarity, 0.9 * (track.chroma @ chroma))
         if not same or distance > radius or similarity < 0.68 or ratio < 0.32:
             return 0.0
         if iou < 0.08 and (track.age < 2 or similarity < 0.82 or near < 0.22):
@@ -222,12 +233,21 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
             center = (box[:2] + box[2:]) / 2
             if stabilizer is not None:
                 center = stabilizer.center(center)
-            items.append((item, mask, _appearance(rgb, item.mask), center, float(item.mask.sum())))
+            items.append(
+                (
+                    item,
+                    mask,
+                    _appearance(rgb, item.mask),
+                    center,
+                    float(item.mask.sum()),
+                    _chroma(rgb, item.mask) if dynamic else None,
+                )
+            )
         choices = list(active.values())
         scores = np.zeros((len(choices), len(items)))
         for a, state in enumerate(choices):
             track, pred, color, last = state.name, state.mask, state.color, state.last
-            for b, (item, mask, hist, center, area) in enumerate(items):
+            for b, (item, mask, hist, center, area, chroma) in enumerate(items):
                 common = np.count_nonzero(pred & mask)
                 iou = common / max(1, np.count_nonzero(pred | mask))
                 similarity = color @ hist
@@ -237,7 +257,7 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                         scores[a, b] = 0.65 * iou + 0.35 * similarity
                 elif dynamic:
                     scores[a, b] = _dynamic_score(
-                        state, center, area, i - last, iou, similarity, same, min(w, h)
+                        state, center, area, i - last, iou, similarity, same, min(w, h), chroma
                     )
                 elif (iou > 0.22 and (same or iou > 0.5) and (similarity > 0.24 or iou > 0.65)) or (
                     same and similarity > 0.84 and (iou > 0.04 or i - last > 1)
@@ -261,7 +281,7 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
         if reset:
             active.clear()
         output = []
-        for b, (item, mask, hist, center, area) in enumerate(items):
+        for b, (item, mask, hist, center, area, chroma) in enumerate(items):
             recovered = False
             velocity = np.zeros(2)
             age = 1
@@ -272,6 +292,19 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                     velocity = (center - state.center) / (i - last)
                     if state.age > 1:
                         velocity = 0.6 * velocity + 0.4 * state.velocity
+                    if dynamic:
+                        if (
+                            state.age >= 4
+                            and 0.30 * state.area < area < 0.84 * state.area
+                            and i - last == 1
+                        ):
+                            # Occlusion shrinks the visible mask toward its trailing side.
+                            # Only the predictor uses this extrapolation.
+                            velocity = state.velocity
+                            center = state.center + velocity
+                            area = state.area * 0.96
+                        chroma = 0.3 * chroma + 0.7 * state.chroma
+                        chroma /= np.linalg.norm(chroma)
                     age = state.age + 1
                 if i - last > 1:
                     recovered = True
@@ -281,6 +314,6 @@ def assign(samples, *, max_gap=4, dynamic=False, stabilizer=None):
                 track = f"object_{len(labels) + 1:03d}"
                 labels[track] = Counter()
             labels[track][item.label] += 1
-            active[track] = _State(track, mask, hist, i, center, velocity, area, age)
+            active[track] = _State(track, mask, hist, i, center, velocity, area, age, chroma)
             output.append((track, item, recovered))
         yield view, output

@@ -124,3 +124,25 @@ def test_no_motion_across_unregistered_frames():
     assert _changes(row, {**row, "stabilization": stab.report}) == {
         "cup": {"delta_center_px": [0, 0]}
     }
+
+
+def test_partial_mask_and_shaded_reappearance():
+    from robovision.tracking import assign
+
+    def sequence():
+        for i in range(19):
+            image = np.full((160, 320, 3), 240, np.uint8)
+            items = []
+            if i < 8 or i >= 16:
+                x = 30 + i * 9
+                mask = np.zeros(image.shape[:2], bool)
+                mask[60:90, x : x + (16 if i in (7, 16) else 28)] = True
+                image[mask] = [200, 60, 40] if i < 8 else [120, 36, 24]
+                if i < 8:
+                    image[60:72, x : x + (16 if i == 7 else 28)] = [120, 36, 24]
+                items.append(rv.Instance("cup", 1.0, mask))
+            yield rv.Keyframe(i, rv.Frame.capture(image), 0, 1), items
+
+    matches = list(assign(sequence(), dynamic=True, max_gap=8))
+    assert matches[16][1][0][0] == "object_001"
+    assert matches[16][1][0][2] and not matches[17][1][0][2]
