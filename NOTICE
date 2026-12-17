@@ -12,3 +12,7 @@ The optional neural encoder uses TorchVision MobileNetV3 Small. Its weights
 are downloaded separately from https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth .
 No weights or source training images are packaged here. Third-party model
 and dataset terms remain applicable. See https://github.com/pytorch/vision .
+
+Optional instance segmentation uses TorchVision Mask R-CNN ResNet-50 FPN
+trained on COCO. Weights are downloaded separately from
+https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth .

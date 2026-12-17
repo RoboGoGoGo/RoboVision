@@ -34,6 +34,18 @@ For a script that already has its own images, install directly with `python -m p
 
 `fit` requires an explicit choice on the command line. Use `--reference` after review or `--accept-best` to automate selection. It prints a JSON report with the dimensions, foreground method, parameters, fidelity, byte count and ranked matches. Output paths are overwritten. A recipe stores its reference and overrides with a content digest. Keep a compatible RoboAssets version to resolve it. Use `ra.ggg.dumps(asset, inline=True)` to store the full definition instead.
 
+## Extract objects from a cluttered image
+
+```bash
+python -m pip install '.[ml]'
+robovision segment kitchen.jpg -o objects --threshold 0.65
+robovision rank objects/000.png --encoder mobilenet
+```
+
+The optional TorchVision Mask R-CNN backend downloads verified COCO weights on first use. Add `--device cuda` for a CUDA installation. It produces a new directory with transparent cutouts, full-frame masks, and `instances.json` containing detector labels, scores and pixel bounds (right and bottom excluded). The detector vocabulary is limited. An empty list means no mask passed the thresholds. Use the **original image and full-frame mask** for depth sizing.
+
+In Python call `instances = rv.Segmenter("maskrcnn")(image)`, then `matcher.rank(image, mask=instances[0].mask)` if a detection is present. For separate objects on a contrasting background, use `--backend components` offline. This groups touching foreground pixels, assigns the generic label `foreground` and gives every component score 1.
+
 ## Use pretrained recognition
 
 ```bash

@@ -11,6 +11,7 @@ from .convert import fit, revolve
 from .depth import DepthFrame
 from .image import isolate
 from .search import Matcher
+from .segment import Segmenter
 
 
 def main(argv=None):
@@ -18,6 +19,12 @@ def main(argv=None):
         prog="robovision", description="Recognize or reconstruct one isolated object."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    segment = commands.add_parser("segment", help="Extract instance masks and transparent cutouts")
+    segment.add_argument("image", type=Path)
+    segment.add_argument("-o", "--output", type=Path, required=True)
+    segment.add_argument("--backend", choices=["maskrcnn", "components"], default="maskrcnn")
+    segment.add_argument("--device", default="cpu")
+    segment.add_argument("--threshold", type=float, default=0.65)
     rank = commands.add_parser("rank", help="Show candidate designs")
     export = commands.add_parser("fit", help="Write a reference recipe")
     lathe = commands.add_parser("revolve", help="Write a new body from a side view")
@@ -76,6 +83,10 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "segment":
+            model = Segmenter(options.pop("backend"), device=options.pop("device"))
+            print(json.dumps(model.save(output=output, **options), indent=2))
+            return
         if output is not None and output.resolve() in {
             p.resolve()
             for p in [

@@ -11,6 +11,22 @@ WEIGHTS = "https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth"
 SHA256 = "047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f"
 
 
+def checkpoint(url, digest):
+    import torch
+
+    cache = Path(torch.hub.get_dir()) / "checkpoints"
+    cache.mkdir(parents=True, exist_ok=True)
+    weights = cache / url.split("/")[-1]
+    if not weights.exists():
+        with TemporaryDirectory(dir=cache) as d:
+            tmp = Path(d) / weights.name
+            torch.hub.download_url_to_file(url, str(tmp), hash_prefix=digest)
+            tmp.replace(weights)
+    if sha256(weights.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"Unexpected weights checksum for {weights.name}")
+    return weights
+
+
 class MobileNet:
     def __init__(self, device):
         try:
@@ -18,16 +34,7 @@ class MobileNet:
             from torchvision.models import mobilenet_v3_small
         except ImportError as exc:
             raise ImportError("Install robovision[ml] for MobileNet recognition") from exc
-        cache = Path(torch.hub.get_dir()) / "checkpoints"
-        cache.mkdir(parents=True, exist_ok=True)
-        weights = cache / WEIGHTS.split("/")[-1]
-        if not weights.exists():
-            with TemporaryDirectory(dir=cache) as d:
-                tmp = Path(d) / weights.name
-                torch.hub.download_url_to_file(WEIGHTS, str(tmp), hash_prefix=SHA256)
-                tmp.replace(weights)
-        if sha256(weights.read_bytes()).hexdigest() != SHA256:
-            raise ValueError(f"Unexpected MobileNet checksum for {weights.name}")
+        weights = checkpoint(WEIGHTS, SHA256)
         model = mobilenet_v3_small(weights=None)
         model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
         model.classifier = torch.nn.Identity()
