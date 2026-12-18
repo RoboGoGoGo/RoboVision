@@ -2,6 +2,8 @@
 
 from .action import record_actions
 from .box import fit_box
+from .box_source import export_box
+from .box_views import fit_box_views
 from .camera import Camera, calibrate, estimate_intrinsics
 from .capture import capture
 from .convert import Conversion, fit, revolve
@@ -48,6 +50,8 @@ from .video import Keyframe, keyframes
 
 __all__ = [
     "fit_box",
+    "fit_box_views",
+    "export_box",
     "Device",
     "Response",
     "fit_response",

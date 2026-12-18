@@ -99,7 +99,7 @@ class Writer:
         row["objects"][key] = obs
         return obs
 
-    def finish(self, *, entities, calibration=None, fps=None):
+    def finish(self, *, entities, calibration=None, fps=None, clock="decoder"):
         if not self.frames:
             raise ValueError("No observations")
         if self.kind == "photo":
@@ -111,7 +111,6 @@ class Writer:
                 if fps is None
                 else None
             )
-            clock = "decoder"
             if (
                 fps is not None
                 or not np.isfinite(times).all()

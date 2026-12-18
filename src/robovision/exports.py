@@ -68,7 +68,26 @@ def _observation_evidence(kind, scene, node):
         warnings.append("assumed_hidden_surface")
     if scan:
         result["mass_source"] = scan.get("physics", {}).get("assumption", "estimated")
-    recognition = scan.get("fusion", {}).get("recognition")
+    fusion = scan.get("fusion", {})
+    if "box" in fusion:
+        faces = scan["texture"].get("observed_faces", [])
+        mass = scan["mass_kg"]
+        friction = scan["material"]["friction"]
+        result.update(
+            geometry="box",
+            mask_iou=fusion["box"]["mask_iou"],
+            observed_faces=faces,
+            mass_source="supplied" if mass["reference"] == "supplied mass" else mass["source"],
+            friction_source="supplied"
+            if friction["reference"] == "supplied contact coefficient"
+            else friction["source"],
+        )
+        for key in ("source_recording", "source_track", "source_label", "intrinsics_source"):
+            if key in fusion:
+                result[key] = fusion[key]
+        if len(faces) < 6:
+            warnings.append("unseen_faces_solid_color")
+    recognition = fusion.get("recognition")
     if recognition:
         result["recognition"] = recognition
         if recognition.get("source") == "predicted":

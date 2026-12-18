@@ -175,20 +175,23 @@ class Scan:
         path = Path(directory)
         if path.exists():
             raise FileExistsError(path)
+        with publish(path) as root:
+            return self._write(root, texture=texture, compact=compact, preview=preview)
+
+    def _write(self, root, *, texture=True, compact=True, preview=False):
         if preview and not texture:
             raise ValueError("Input previews require a texture")
         data, glb, report = self._encode(texture, compact)
 
         payloads = {"model.glb": glb, "model.ggg": data}
         report["sha256"] = {key: sha256(raw).hexdigest() for key, raw in payloads.items()}
-        with publish(path) as root:
-            for name, raw in payloads.items():
-                (root / name).write_bytes(raw)
-            if preview:
-                from .preview import save_pair
+        for name, raw in payloads.items():
+            (root / name).write_bytes(raw)
+        if preview:
+            from .preview import save_pair
 
-                report["preview"] = save_pair(root, self, glb)
-            (root / "scan.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
+            report["preview"] = save_pair(root, self, glb)
+        (root / "scan.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
         return report
 
 

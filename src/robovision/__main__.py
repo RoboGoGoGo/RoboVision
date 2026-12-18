@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from . import action, movie, scene_cli, sweep, video
-from .box import fit_box
+from .box_source import export_box
 from .convert import fit, revolve
 from .demonstration import export_demonstration
 from .depth import DepthFrame
@@ -129,11 +129,28 @@ def main(argv=None):
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    box = commands.add_parser("box", help="Rebuild a closed rectangular box from one photo")
-    box.add_argument("image", type=Path)
+    box = commands.add_parser(
+        "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
+    )
+    box.add_argument("source", type=Path)
+    box.add_argument("--select", help="Track name in a saved recording")
+    box.add_argument(
+        "--label", default="box", help="Object name to use in the catalog and recordings"
+    )
+    box.add_argument("--up", type=float, nargs=3, help="World up in the first video camera")
+    box.add_argument("--stride", type=int)
+    box.add_argument("--limit", type=int, help="Maximum selected video frames, 3 to 16")
+    box.add_argument(
+        "--min-motion", type=float, help="Keyframe motion as a fraction of image width"
+    )
+    box.add_argument(
+        "--record",
+        action="store_true",
+        help="Also include full RGB frames, masks and a single-object scene",
+    )
     box.add_argument("--mask", type=Path, help="White foreground on black")
     box.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
-    scale = box.add_mutually_exclusive_group(required=True)
+    scale = box.add_mutually_exclusive_group()
     scale.add_argument(
         "--longest", type=float, help="Longest edge in metres, requires three visible faces"
     )
@@ -549,8 +566,7 @@ def main(argv=None):
             )
             return
         if command == "box":
-            preview = options.pop("preview")
-            print(json.dumps(fit_box(**options).save(output, preview=preview), indent=2))
+            print(json.dumps(export_box(output=output, **options), indent=2))
             return
         if command == "reconstruct":
             print(

@@ -88,6 +88,11 @@ def _features(frame, foreground):
         raise ValueError("Foreground registration requires masks")
     mask = frame.mask.astype(np.uint8) * 255 if foreground else None
     gray = cv.cvtColor(frame.rgb, cv.COLOR_RGB2GRAY)
+    return _sift(gray, mask)
+
+
+def _sift(gray, mask=None):
+    cv = _cv()
     keys, desc = cv.SIFT_create(nfeatures=2400, contrastThreshold=0.02).detectAndCompute(gray, mask)
     if desc is None or len(keys) < 10:
         raise ValueError("Insufficient texture for registration")

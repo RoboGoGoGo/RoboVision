@@ -130,3 +130,135 @@ def test_real_box_cli(tmp_path, capsys):
     world = ra.make_world([elevated.place])
     center = world.key("object.body", "position")
     assert world.step(steps=200)[center][2] == pytest.approx(report["size_m"][2] / 2, abs=1e-4)
+
+
+def sweep(eyes=None):
+    eyes = eyes or [
+        [0.31, -0.5, 0.34],
+        [-0.37, -0.46, 0.3],
+        [-0.35, 0.48, 0.25],
+        [0.30, 0.45, 0.28],
+    ]
+    frames, poses = [], []
+    for eye in np.asarray(eyes):
+        rgb, mask = photo(eye)
+        frames.append(rv.Frame(rgb, K, mask))
+        forward = -eye / np.linalg.norm(eye)
+        right = np.cross(forward, [0, 0, 1])
+        right /= np.linalg.norm(right)
+        pose = np.eye(4)
+        pose[:3, :3] = np.stack([right, np.cross(forward, right), forward])
+        pose[:3, 3] = -pose[:3, :3] @ eye
+        poses.append(pose)
+    return frames, np.array(poses)
+
+
+def test_sweep_textures_and_scale(tmp_path):
+    frames, poses = sweep()
+    relative = poses @ np.linalg.inv(poses[0])
+    registration = rv.Registration(tuple(relative), (), "depth")
+    up = poses[0, :3, 2]
+    scan = rv.fit_box_views(frames, alignment=registration, up=up)
+    assert scan.size == pytest.approx(SIZE[[1, 0, 2]], abs=0.001)
+    assert scan.fusion["box"]["mask_iou"] > 0.97
+    path = tmp_path / "multi"
+    report = scan.save(path)
+    assert 0.75 < report["projected_area_fraction"] < 1
+    texture = report["texture"]
+    assert set(texture["observed_faces"]) == {"-x", "+x", "-y", "+y", "+z"}
+    assert len({row["view"] for row in texture["face_sources"].values()}) >= 2
+    node = rv.Node.from_scan(path)
+    assert len(_mesh(node.visual).faces) == 12
+    assert len([p for p in node.place.asset.parts if p.collision]) == 1
+    measured = rv.fit_box_views(frames, alignment=registration, up=up, size=SIZE)
+    assert measured.size == pytest.approx(SIZE)
+    calibrated = rv.fit_box_views(frames, alignment=registration, up=up, longest=0.161)
+    assert max(calibrated.size) == pytest.approx(0.161)
+    np.testing.assert_allclose(calibrated.fusion["camera_from_first"], relative, atol=1e-8)
+    relative[:, :3, 3] *= 5
+    rgb = rv.fit_box_views(
+        frames, alignment=rv.Registration(tuple(relative), (), "arbitrary"), longest=max(SIZE)
+    )
+    assert rgb.size == pytest.approx(SIZE[[1, 0, 2]], abs=0.001)
+    assert rgb.fusion["meters_per_unit"] == pytest.approx(0.2, abs=0.001)
+
+
+def test_recording_reuse_and_catalog(tmp_path):
+    from robovision.recording import Writer
+    from robovision.segment import Instance
+
+    frames, poses = sweep()
+    writer = Writer(tmp_path, "scan")
+    writer.timing = {}
+    for i, (frame, pose) in enumerate(zip(frames, poses, strict=True)):
+        index = i * 7 + 3
+        writer.timing[index] = (0.04 * index, None)
+        row = writer.frame(
+            index, frame.rgb, depth=frame.mask.astype(float) * 0.59, pose=np.linalg.inv(pose)
+        )
+        writer.observe(row, "object_002", Instance("book", 0.7, frame.mask))
+    writer.finish(
+        entities={"object_002": {"label": "book"}},
+        calibration={"intrinsics": K, "scale_source": "depth"},
+        clock="supplied_fps",
+    )
+    out = tmp_path / "box"
+    source = rv.Recording.load(tmp_path)
+    rv.export_box(
+        tmp_path, out, select="object_002", label="tea carton", mass=0.2, record=True, preview=True
+    )
+    take = rv.Recording.load(out)
+    assert take.data["clock"] == source.data["clock"]
+    assert take.data["entities"]["object_002"]["label"] == "tea carton"
+    (node,) = take.scene().nodes
+    assert node.record == (out / "model.ggg").read_bytes()
+    assert node.visual == (out / "model.glb").read_bytes()
+    for a, b in zip(take.data["frames"], source.data["frames"], strict=True):
+        assert a["frame"] == b["frame"] and a["time_s"] == b["time_s"]
+        assert take.read(a["rgb"]) == source.read(b["rgb"])
+        assert take.read(a["depth_m"]) == source.read(b["depth_m"])
+        assert np.allclose(a["objects"][node.name]["world_from_asset"], node.place.root)
+        p = np.linalg.inv(a["world_from_camera"]) @ node.place.root
+        _, pred = project_base_color(_mesh(node.visual), p, K, frames[0].mask.shape)
+        assert (pred ^ frames[a["frame"] // 7].mask).sum() < 200
+    rv.export_assets(out, tmp_path / "library")
+    with ra.ObservationLibrary(tmp_path / "library") as lib:
+        item = lib.get(take.id, node.name)
+        assert item.record() == node.record
+        evidence = item.data["evidence"]
+        assert evidence["geometry"] == "box" and evidence["source_recording"] == source.id
+        assert evidence["source_label"] == "book" and evidence["mass_source"] != "estimated"
+        assert len(evidence["observed_faces"]) == 5
+        assert "unseen_faces_solid_color" in evidence["warnings"]
+    rv.export_demonstration(out, tmp_path / "episode", instruction="Inspect the carton")
+    episode = rv.Episode(tmp_path / "episode")
+    assert not any(row["action_valid"] for row in episode.steps)
+    with pytest.raises(ValueError, match="Observation-only"):
+        next(episode.training_windows())
+    (tmp_path / source.data["frames"][0]["rgb"]).write_bytes(b"broken")
+    with pytest.raises(ValueError, match="checksum"):
+        rv.export_box(tmp_path, tmp_path / "broken", select="object_002")
+    assert not (tmp_path / "broken").exists()
+
+
+def test_refuse_unreliable_sweep(tmp_path):
+    frames, poses = sweep()
+    candidates = poses @ np.linalg.inv(poses[0])
+    with pytest.raises(ValueError, match="longest edge"):
+        rv.fit_box_views(frames, alignment=rv.Registration(tuple(candidates), (), "estimated"))
+    with pytest.raises(ValueError, match="rigid"):
+        rv.fit_box_views(frames, alignment=rv.Registration(tuple(poses), (), "depth"))
+    with pytest.raises(ValueError, match="3 to 64"):
+        rv.fit_box_views(frames[:2], longest=0.16)
+    with pytest.raises(ValueError, match="Move the camera"):
+        rv.fit_box_views(frames, alignment=rv.Registration((np.eye(4),) * 4, (), "depth"))
+    frames, poses = sweep([[0.31 + v, -0.5, 0.34] for v in [0, 0.005, 0.01]])
+    with pytest.raises(ValueError, match="parallax"):
+        rv.fit_box_views(
+            frames,
+            alignment=rv.Registration(tuple(poses @ np.linalg.inv(poses[0])), (), "depth"),
+            up=poses[0, :3, 2],
+            size=SIZE,
+        )
+    with pytest.raises(ValueError, match="3 to 16"):
+        rv.export_box("anything.avi", tmp_path / "bad", mask="start.png", longest=0.2, limit=2)

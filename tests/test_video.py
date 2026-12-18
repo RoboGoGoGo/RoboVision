@@ -67,3 +67,18 @@ def test_video_cli(tmp_path):
     for row in doc["views"]:
         assert (output / row["image"]).is_file()
         assert (output / row["mask"]).is_file()
+
+
+def test_recover_large_planar_step():
+    from robovision.video import _recover_plane
+
+    previous = np.random.default_rng(61).integers(0, 256, (240, 320), dtype=np.uint8)
+    mask = np.zeros(previous.shape, bool)
+    mask[50:180, 30:150] = True
+    flow = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    recovered, score, count = _recover_plane(previous, np.roll(previous, 95, axis=1), mask, flow)
+    goal = np.roll(mask, 95, axis=1)
+    assert count >= 10 and score > 0.95
+    assert (recovered & goal).sum() / (recovered | goal).sum() > 0.98
+    with pytest.raises(ValueError, match="texture"):
+        _recover_plane(previous, np.zeros_like(previous), mask, flow)

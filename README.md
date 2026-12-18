@@ -8,7 +8,7 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**Have a photo of a box?** [Rebuild a rectangular package](#rebuild-a-box-from-one-photo) with straight edges, a separate texture for each visible face and one matching collision box.
+**Have a photo or video of a box?** Rebuild a rectangular package from [one photo](#rebuild-a-box-from-one-photo) or [several views](#rebuild-one-box-from-video). Each well-observed face gets a separate texture. A single box handles collisions.
 
 **Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
 
@@ -48,6 +48,26 @@ Open the scan in **Studio → Library** or load `robovision.Node.from_scan("runs
 ```bash
 python examples/evaluate_box.py runs/sugar-box /path/to/ycbv_test_bop19.zip --preview comparison.png
 ```
+
+### Rebuild one box from video
+
+Move the camera around a stationary, closed package in a textured scene. Start with a tight white-on-black mask. Keep the horizon level or supply `--up X Y Z` in first-camera coordinates (right, down, forward). Provide a length in metres to scale RGB video. An existing recording with sensor depth or a measured baseline already has scale.
+
+```bash
+robovision box orbit.mp4 --mask first-mask.png --longest 0.176 --label "sugar box" \
+  --intrinsics 1066.778 1067.487 312.9869 241.3109 --record --preview -o runs/orbit
+robovision box runs/rgbd-recording --select object_001 --label "sugar box" \
+  --record --preview -o runs/depth-carton
+robovision asset runs/orbit runs/depth-carton -o runs/packages
+robovision scenario runs/depth-carton --steps 100 -o runs/carton-scene
+robovision demonstration runs/orbit --instruction "Inspect the sugar box." -o runs/inspection
+```
+
+The solver fits one cuboid to the registered masks and image edges. It needs at least three views, 4° of parallax and median input mask overlap of 90%. It drops views below 85%. `scan.json` lists retained views, tracking recoveries and the source view for each rectified face. Grazing views, drift and occlusions can leave a face untextured. A high input overlap alone cannot establish accurate camera motion or physical size.
+
+Use `--record` to save full retained frames, sensor depth when available, masks, timestamps and a one-object scene. The support plane is the inferred box base. Each pose is an estimate for a stationary object. The inspection episode has no action labels. In Python, `robovision.fit_box_views` accepts masked frames and an optional `Registration` relative to the first camera.
+
+**Video check.** On the 60-frame MJPEG input from [real_capture.py](examples/real_capture.py) for YCB-Video scene 49, the first mask plus a 176 mm edge gave 88 × 176 × 38 mm. The recorded depth track gave 86 × 169 × 36 mm without a supplied length. On the same 15 withheld views, median silhouette IoU was 74.3% for RGB, 80.9% for depth and 80.7% for the earlier depth mesh. The first photo alone reached 86.9% on these 15 views. The video path gives a clean solid with informative side views, but it still shows placement errors. To score this particular split, pass `--video-split` to [evaluate_box.py](examples/evaluate_box.py). Use only the 60 input frames for reconstruction.
 
 ## Explore the results in RoboVision Studio
 
