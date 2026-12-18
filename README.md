@@ -1473,6 +1473,27 @@ The first 60% of the timeline selects a rule and a delay of zero to three frames
 
 A prediction from video alone is labeled `observation`. To compare against deliberate interventions, pass `--trials trials.json` or `trials=` in Python. Provide a `check_start` frame number and a chronological `trials` array. Each entry has `start` (inclusive), `stop` (exclusive) and `target_m`. Use a point in the two face coordinates such as `[0.02, 0.04]` for one actuation and `null` for an idle trial. Cover every stroke. Include an idle trial on each side of the split. Each action must start and end at rest with other observed controls still. The detector checks these conditions before labeling the evidence `logged_trials`. An unexplained change during an idle interval vetoes the output. These checks cannot rule out a hidden controller or identify an internal circuit, temperature, force or motor speed.
 
+#### Drive a learned response
+
+Load the discovery directory to replay its checked rules with new joint inputs. Use `Device(result.node)` for a direct Python discovery or `Device(node)` for a fixture in an exported scene. The GGG on its own stores the geometry and initial indicator colors. Keep the bundle or the scene evidence for the learned responses.
+
+```python
+import roboassets as ra
+import robovision as rv
+
+device = rv.Device.load("build/controls", source_fps=25)
+print(device.inputs, device.evidence)
+world = ra.make_world([device.place])
+joint = device.inputs[0]
+effort = world.key(f"{device.node.name}.{joint}", "effort")
+state = device.advance(world, {effort: 1.0}, steps=30)
+print(device.levels, device.colors)
+```
+
+Use an effort appropriate to the fixture, in N for slides or N·m for rotary joints. `advance` samples every simulation tick. Pass the original capture frequency to convert observed frame delays to simulation time. Without a frequency, one simulation tick counts as one observed frame. For multiple devices in one world, call `device.observe(world, state)` for each device after every `world.step`. Use `device.sample(positions)` for direct motion replay, with local positions in metres or radians. `reset()` clears state between runs.
+
+For rendering, create `visuals = ra.Visuals([device.place])` and `display = device.attach(visuals)` once. After stepping the world, call `visuals.update(world, state)` and `display.update()` before rendering `visuals.scene`. Proportional indicators use 17 colors in the live view to keep GPU geometry fixed. `device.snapshot()` returns a RoboAssets model with the current RGB values.
+
 ### Discover a moving panel from video
 
 ![A red probe hooks the recovered pull, opens the teal drawer with a loose block inside, then pushes the front closed](docs/discovered-tray.webp)

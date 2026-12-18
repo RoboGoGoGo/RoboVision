@@ -229,3 +229,83 @@ def test_idle_flicker_veto():
     cap.colors[34, 13:22, 40:56] = [130, 184, 135]
     outcome = indicators(cap, controls, mask, tolerance=0.001, protocol=trials)
     assert not outcome["outputs"]
+
+
+@pytest.mark.parametrize("kind", ["level", "toggle", "set_reset", "proportional"])
+def test_live_unseen_input(kind, tmp_path):
+    import robovision as rv
+
+    _, result = observed_device(kind)
+    root = tmp_path / "controller"
+    result.save(root)
+    device = rv.Device.load(root)
+    assert device.evidence == "logged_trials"
+    assert device.place.asset == result.node.place.asset
+    observed = next(iter(result.report["responses"]["outputs"].values()))
+    rule = Response(**observed["rule"])
+    travel = {j.name: j.travel for j in device.place.asset.joints}
+    histories = {
+        key: np.random.default_rng(i + 1).choice([0.0, 0.15, 0.34, 0.78, 1.0], size=40)
+        for i, key in enumerate(device.inputs)
+    }
+    got = []
+    for i in range(40):
+        commanded = {key: v[i] * travel[key] for key, v in histories.items()}
+        got.append(device.sample(commanded)["output_00"])
+    np.testing.assert_allclose(got, rule.run(histories), atol=1e-7)
+    (lamp,) = [p for p in device.snapshot().parts if p.name == "output_00"]
+    assert lamp.finish.rgb == device.colors["output_00"]
+    device.reset()
+    assert device.levels == {"output_00": 0}
+    with pytest.raises(ValueError, match="input"):
+        device.sample({})
+    (root / "model.ggg").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Checksum"):
+        rv.Device.load(root)
+
+
+def test_toggle_from_force():
+    pytest.importorskip("robophysics")
+    import roboassets as ra
+
+    import robovision as rv
+
+    _, result = observed_device("toggle")
+    device = rv.Device(result.node, source_fps=25)
+    world = ra.make_world([device.place])
+    drive = f"{device.node.name}.{device.inputs[0]}"
+    key = world.key(drive, "effort")
+    state = device.advance(world, {key: 1}, steps=6)
+    assert state[world.key(drive, "q")] > 0.005
+    assert device.levels["output_00"] == 0  # one observation frame is eight simulation ticks
+    device.advance(world, {key: 1}, steps=20)
+    assert device.levels["output_00"] == 1
+    device.advance(world, {key: -1}, steps=25)
+    assert device.levels["output_00"] == 1
+    device.advance(world, {key: 1}, steps=25)
+    assert device.levels["output_00"] == 0
+
+
+def test_display_reuses_graphics_scene():
+    pytest.importorskip("robographics")
+    import roboassets as ra
+
+    import robovision as rv
+
+    _, result = observed_device("level")
+    device = rv.Device(result.node)
+    visuals = ra.Visuals([device.place])
+    n = visuals.scene.part_count
+    display = device.attach(visuals)
+    assert visuals.scene.part_count == n + 1
+    layer, front, back = display._layers["output_00"]
+    np.testing.assert_allclose(layer[0], back)
+    command = {j.name: j.travel for j in device.place.asset.joints}
+    for _ in range(3):
+        device.sample(command)
+    display.update()
+    np.testing.assert_allclose(layer[0], front)
+    device.reset()
+    display.update()
+    np.testing.assert_allclose(layer[0], back)
+    assert visuals.scene.part_count == n + 1

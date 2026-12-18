@@ -7,6 +7,7 @@ from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .demonstration import Episode, export_demonstration
 from .depth import DepthFrame, Measurement
+from .device import Device
 from .discover_parts import PartDiscovery, discover_parts
 from .discovery import discover_control
 from .exports import Scenario, export_assets, export_scenario
@@ -29,6 +30,7 @@ from .recognition import Prediction, Recognizer, propose
 from .reconstruction import Scan, View, from_manifest, reconstruct
 from .recording import Recording
 from .registration import Frame, Registration, register
+from .response import Response, fit_response
 from .retrack import retrack
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
@@ -41,6 +43,9 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "Device",
+    "Response",
+    "fit_response",
     "PartDiscovery",
     "discover_parts",
     "functionalize",
