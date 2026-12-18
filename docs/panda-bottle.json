@@ -1,0 +1,41 @@
+{
+  "models": {
+    "rgb_language": {
+      "training_episodes": 108,
+      "views": [
+        "front",
+        "wrist"
+      ],
+      "sha256": "cf85d47c6000248574f5cd727ed247ca45f500b1e23fde376ac1378149960c11"
+    },
+    "language": {
+      "training_episodes": 108,
+      "views": [],
+      "sha256": "3028926c0c857d551a1052b21b0d9fbc840fa81e1d1cf346bda3f52623483afd"
+    }
+  },
+  "split": "test",
+  "evaluations": [
+    {
+      "label": "product",
+      "manifest_sha256": "f8f2ba8eb1c09783273e3e18f849511d88d6ddd1dd2f44f85a5bff6e213d4943",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 23,
+          "transfer_attempts": 24,
+          "median_target_error_mm": 4.95,
+          "successful_holds": 12,
+          "hold_attempts": 12
+        },
+        "language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 24,
+          "median_target_error_mm": 102.13,
+          "successful_holds": 12,
+          "hold_attempts": 12
+        }
+      },
+      "held_out_dataset": false
+    }
+  ]
+}

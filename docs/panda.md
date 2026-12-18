@@ -37,6 +37,19 @@ For [profiled bottles](twins.md#read-the-output) above 115 mm and up to 275 mm, 
 
 To reduce swing, the controller splits the sideways move into two overlapping smooth steps separated by half the estimated swing period. It uses the native solid's center of mass and inertia about the grasp. Check `payload.grasp` in the manifest. The scorer uses the resting center height of that solid and additionally requires the bottle to finish within 2° of upright with the tool center more than 20 mm above the cap.
 
+The scripted controller completed all 108 transfers and all 54 holds. All 54 weak grasps failed. The 216 recordings passed exact replay, leaving 108 successful training episodes with 9,936 actions. The RGB and language policy completed 10 of 12 development transfers and [23 of 24 test transfers](panda-bottle.json), with a median test error of 4.95 mm. Its one miss ended 17.26 mm from the target. The language-only policy completed 0 of 24. Both held still on all 12 test requests. The checkpoint digests were unchanged between development and test.
+
+![Test replay of a milk bottle held by the cap, with measured pad force and lift](panda-bottle.webp)
+
+Install the training dependency described below to run this experiment.
+
+```bash
+python examples/train_twin.py runs/panda-milk --split development --workers 4 -o runs/milk-dev
+python examples/train_twin.py runs/panda-milk --workers 4 -o runs/milk-test
+python examples/preview_panda.py runs/panda-milk layout-6642-blue \
+  --rollout runs/milk-test/dataset-0/rgb_language -o runs/milk-learned.webp
+```
+
 ## What is recorded
 
 Each layout uses the same starting state for blue, orange, keep still and a deliberately weak grip on the blue command. Assign whole layouts to train, development and test before simulation. Different datasets should use disjoint seed ranges. The controller adjusts its grasp height to the collider and uses a fixed smooth approach and lift. It has access to initial object and target positions. RoboPhysics advances at 500 Hz with 20 substeps per action. A transfer needs a lift above 45 mm supported by both pads, release, rest near the target within 12 mm and no disallowed link or table contact. Both ordinary failures and weak controls remain in the recording.
