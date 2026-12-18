@@ -73,7 +73,31 @@ export type Run = {
   evaluated: number | null;
   testScores: number[];
 };
-export type Box = { center: Triple; size: Triple; color: Triple };
+export type Radial = { foot: number; sides: number; sections: Triple[] };
+export type Box = {
+  center: Triple;
+  size: Triple;
+  color: Triple;
+  radial?: Radial;
+};
+
+export function collisionLabel(parts: Box[]) {
+  const profiles = parts.filter((part) => part.radial);
+  const boxes = parts.length - profiles.length;
+  const first = profiles[0]?.radial;
+  if (first && parts.length === 1)
+    return first.sections.length === 1
+      ? `Cylinder · ${first.sides} sides`
+      : `${first.sections.length} sections · ${first.sides} sides`;
+  return [
+    boxes ? `${boxes} ${boxes === 1 ? "box" : "boxes"}` : "",
+    profiles.length
+      ? `${profiles.length} radial ${profiles.length === 1 ? "solid" : "solids"}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export type ScanDetails = {
   mass: number | null;
   massSource: string;

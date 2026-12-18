@@ -16,6 +16,7 @@ import {
 import {
   bytes,
   changeLabel,
+  collisionLabel,
   labelStatus,
   median,
   modeNames,
@@ -645,7 +646,7 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
               "Projected area",
               s.coverage === null ? null : percent(s.coverage, 1),
             ],
-            ["Proxy boxes", d.boxes.length || null],
+            ["Collision", collisionLabel(d.boxes)],
           ]}
         />
       </section>

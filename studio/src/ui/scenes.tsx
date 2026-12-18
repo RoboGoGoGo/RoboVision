@@ -13,6 +13,7 @@ import {
   SquareDashed,
 } from "lucide-react";
 import {
+  collisionLabel,
   pretty,
   type Scene,
   type SceneDetails,
@@ -227,7 +228,7 @@ function ObjectInfo({
           ["Dimensions", o.size ? dimensions(o.size) : null],
           ["X, Y, Z (m)", o.position.map((n) => n.toFixed(3)).join(", ")],
           ["Yaw", ((o.yaw * 180) / Math.PI).toFixed(1) + "°"],
-          ["Proxy boxes", o.boxes.length || null],
+          ["Collision", collisionLabel(o.boxes)],
         ]}
       />
       {(o.model || o.native) && (

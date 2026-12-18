@@ -1,8 +1,9 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Asset, Settings, ViewerHandle } from "./geometry";
-import type { Matrix, Triple } from "../types";
+import type { Box, Matrix, Triple } from "../types";
 
 export function free(scene: T.Object3D) {
   const materials = new Set<T.Material>();
@@ -101,6 +102,24 @@ function tint(rgb: Triple) {
   );
 }
 
+export function contactGeometry(part: Box) {
+  if (!part.radial) return new T.BoxGeometry(...part.size);
+  const { foot, sections, sides } = part.radial;
+  const point = (r: number, z: number) =>
+    new T.Vector2(r, z - part.size[2] / 2);
+  const wall = [
+    point(0, 0),
+    point(foot, 0),
+    ...sections.map(([top, outer]) => point(outer, top)),
+  ];
+  // The base is solid through the first level. Further levels have a bore.
+  if (sections.length > 1)
+    for (const [top, , inner] of [...sections].reverse())
+      wall.push(point(inner, top));
+  wall.push(point(0, sections[0][0]));
+  return new T.LatheGeometry(wall, sides).rotateX(Math.PI / 2);
+}
+
 export async function createViewer(
   canvas: HTMLCanvasElement,
   asset: Asset,
@@ -136,6 +155,7 @@ export async function createViewer(
   });
   const wire = new T.MeshBasicMaterial({ color: 0x304c68, wireframe: true });
   const originals = new Map<T.Mesh, T.Material | T.Material[]>();
+  let lighting: T.WebGLRenderTarget | undefined;
   const parts = asset.parts.map((part) => {
     const holder = new T.Group();
     holder.position.fromArray(part.position);
@@ -147,11 +167,11 @@ export async function createViewer(
     holder.add(visual, proxy);
     world.add(holder);
     for (const box of part.boxes) {
-      const geo = new T.BoxGeometry(...box.size);
+      const geo = contactGeometry(box);
       const block = new T.Mesh(
         geo,
         new T.MeshStandardMaterial({
-          color: tint(box.color),
+          color: box.radial ? 0x7dc8bd : tint(box.color),
           roughness: 0.9,
           polygonOffset: true,
           polygonOffsetFactor: 1,
@@ -196,6 +216,7 @@ export async function createViewer(
     controls.dispose();
     for (const [mesh, material] of originals) mesh.material = material;
     free(scene);
+    lighting?.dispose();
     clay.dispose();
     wire.dispose();
     renderer.dispose();
@@ -217,7 +238,22 @@ export async function createViewer(
             child.geometry.computeVertexNormals();
           originals.set(child, child.material);
           for (const m of [child.material].flat()) {
-            if (m instanceof T.MeshStandardMaterial) {
+            if (m instanceof T.MeshStandardMaterial && m.metalnessMap) {
+              // Native products carry metallic and roughness maps.
+              // Give reflective parts an environment without loading remote assets.
+              if (!lighting) {
+                const pmrem = new T.PMREMGenerator(renderer);
+                const room = new RoomEnvironment();
+                try {
+                  lighting = pmrem.fromScene(room);
+                  scene.environment = lighting.texture;
+                  scene.environmentIntensity = 0.8;
+                } finally {
+                  room.dispose();
+                  pmrem.dispose();
+                }
+              }
+            } else if (m instanceof T.MeshStandardMaterial) {
               m.metalness = 0;
               m.roughness = 0.88;
             }

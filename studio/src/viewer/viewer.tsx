@@ -11,6 +11,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { Busy, Segments } from "../ui/shared";
+import { collisionLabel } from "../types";
 import type { Asset, Layer, Settings, ViewerHandle } from "./geometry";
 
 const modes: [Layer, string][] = [
@@ -197,9 +198,11 @@ export function Viewer({
                 {asset.cameras?.length} camera poses
               </>
             ) : layer === "proxy" ? (
-              asset.parts
-                .filter((p) => !isolated || !selected || p.name === selected)
-                .reduce((sum, p) => sum + p.boxes.length, 0) + " proxy boxes"
+              collisionLabel(
+                asset.parts
+                  .filter((p) => !isolated || !selected || p.name === selected)
+                  .flatMap((p) => p.boxes),
+              )
             ) : preview ? (
               "Simplified preview"
             ) : (

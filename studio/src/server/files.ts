@@ -9,7 +9,7 @@ import {
 import { basename, extname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { crc32, gunzipSync, inflateSync } from "node:zlib";
-import type { Box, Triple } from "../types.ts";
+import type { Box, Triple, Radial } from "../types.ts";
 
 const MIB = 1024 * 1024;
 export const hash = (data: Buffer | string) =>
@@ -78,19 +78,71 @@ export function inlineAsset(
   }).toString();
   return doc(JSON.parse(text).asset);
 }
+function profile(value: unknown, r: number, h: number): Radial {
+  const data = doc(value);
+  const sides = num(data.sides) ?? 12;
+  const foot = num(data.foot) ?? 0;
+  const levels = rows(data.sections);
+  if (
+    !Number.isInteger(sides) ||
+    sides < 8 ||
+    sides > 48 ||
+    sides % 4 ||
+    foot <= 0 ||
+    foot > r + 1e-8 ||
+    levels.length < 1 ||
+    levels.length > 16
+  )
+    throw new Error("Invalid radial collider");
+  let z = 0;
+  const sections = levels.map((level) => {
+    const row = triple(level);
+    const [top, outer, inner] = row;
+    if (
+      top <= z ||
+      inner < 0 ||
+      inner >= outer ||
+      outer > r + 1e-8 ||
+      (inner === 0) !== (levels.length === 1)
+    ) {
+      throw new Error("Invalid radial section");
+    }
+    z = top;
+    return row;
+  });
+  if (Math.abs(z - h) > 1e-8) throw new Error("Radial height mismatch");
+  return { foot, sides, sections };
+}
+
 export function boxes(root: string, file: string, expected?: string): Box[] {
   const asset = inlineAsset(root, file, expected);
+  const attachments = new Set(rows(asset.attachments));
   return rows(asset.parts)
     .map(doc)
     .filter((p) =>
-      asset.compound ? p.visible !== false : p.collision !== false,
+      asset.compound
+        ? p.visible !== false
+        : p.collision !== false || attachments.has(p.name),
     )
     .slice(0, 2048)
-    .map((p) => ({
-      center: triple(p.center),
-      size: triple(p.size),
-      color: triple(doc(p.finish).rgb, [155, 165, 177]),
-    }));
+    .map((p): Box => {
+      const center = triple(p.center);
+      const color = triple(doc(p.finish).rgb, [155, 165, 177]);
+      const dims = rows(p.size);
+      if (dims.length === 2 && p.collision !== false && asset.radial) {
+        const r = num(dims[0]) ?? 0,
+          h = num(dims[1]) ?? 0;
+        if (!(r > 0 && h > 0 && Number.isFinite(2 * r)))
+          throw new Error("Invalid cylinder bounds");
+        return {
+          center,
+          size: [2 * r, 2 * r, h],
+          color,
+          radial: profile(asset.radial, r, h),
+        };
+      }
+      return { center, size: triple(p.size), color };
+    });
 }
 const mime: Record<string, string> = {
   ".json": "application/json",
