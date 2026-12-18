@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .face_capture import FaceCapture
+from .indicators import indicators, response_plan
 from .mechanism import exercise
 from .part_dial import dial_motions
 from .part_geometry import footprint
@@ -96,6 +97,7 @@ def discover_parts(
     tolerance_m=0.001,
     tray=False,
     hollow=False,
+    trials=None,
 ):
     """Recover independent controls from (RGB or None, metric depth) pairs starting at rest.
 
@@ -135,6 +137,7 @@ def discover_parts(
         "controls": {},
         "events": [],
     }
+    excluded = np.zeros(sequence.face.shape, bool)
     ordered = sorted(candidates, key=lambda c: tuple(reversed(_indices(c.mask))))
     for motion in ordered:
         center = _indices(motion.mask)
@@ -152,6 +155,7 @@ def discover_parts(
                 {"reason": str(error), "cells": int(motion.mask.sum()), "center_uv": center}
             )
             continue
+        excluded |= motion.mask
         controls[name] = row
         report["controls"][name] = {
             "kind": row["kind"],
@@ -164,6 +168,11 @@ def discover_parts(
         for event in motion.events():
             report["events"].append({**event, "joint": name})
         bound = placed
+    responses = indicators(sequence, controls, excluded, tolerance=tolerance_m, protocol=trials)
+    report["responses"] = responses
+    if responses["outputs"]:
+        spec["responses"] = response_plan(responses, trials)
+        (bound,) = bind_parts([node], plan)
     report["events"].sort(key=lambda e: (e["start_frame"], e["joint"]))
     report["status"] = "review" if controls else "no_controls"
     return PartDiscovery(bound if controls else None, plan if controls else None, report)
@@ -202,8 +211,12 @@ def _recorded_frames(take):
         yield rgb, depth
 
 
-def discover_source(source, output, *, select=None, capture=None, validate=False, **options):
+def discover_source(
+    source, output, *, select=None, capture=None, validate=False, trials=None, **options
+):
     root = Path(source)
+    if trials is not None:
+        options["trials"] = json.loads(Path(trials).read_bytes(), object_pairs_hook=_unique)
     take = None
     if (root / "recording.json").is_file():
         take = Recording.load(root)
@@ -247,7 +260,16 @@ def discover_source(source, output, *, select=None, capture=None, validate=False
     report = result.save(output, validate=validate)
     return {
         k: report[k]
-        for k in ("status", "object", "face", "frames", "controls", "events", "rejected")
+        for k in (
+            "status",
+            "object",
+            "face",
+            "frames",
+            "controls",
+            "events",
+            "rejected",
+            "responses",
+        )
     }
 
 
@@ -257,6 +279,11 @@ def register_cli(commands):
     )
     command.add_argument("source", type=Path, help="Scan directory or a fixed-camera recording")
     command.add_argument("--capture", type=Path, help="Calibrated depth sequence manifest")
+    command.add_argument(
+        "--trials",
+        type=Path,
+        help="Optional log of isolated actions and idle trials for output checks",
+    )
     command.add_argument("--select", help="Rigid track name")
     command.add_argument(
         "--face", help="Face normal, e.g. --face=-y. Default is the largest visible face"

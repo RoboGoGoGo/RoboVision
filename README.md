@@ -1458,6 +1458,21 @@ At 1 mm with the default seeds, all 18 proposed joints reached both stops in an 
 
 To test rotary controls, add `--suite rotary` to each evaluation command and use fresh output paths. This suite presses a button, then turns a knob on each of five independently modeled appliances. Development uses a dimmer, a fan and a gas hob. Transfer uses a mixer and a bench supply from a different angle. Both splits include a stationary example. The ten actuated controls passed with 1 mm depth noise at the default seeds and at seed 705. All ten reached both stops at the default seeds. A knob's measured motion does not identify the appliance or establish which function it controls.
 
+### Learn a visible response
+
+Record the controls in different orders. Start at rest, include idle intervals and show at least two complete activations of each relevant control early and another later. Keep the indicator and some fixed housing visible. `discover` looks for color changes away from moving geometry and compensates for global color shifts. It tries four simple rules.
+
+| Rule | Predicted change |
+|---|---|
+| `level` | The output follows a control with separate on and off thresholds. |
+| `toggle` | Each new activation reverses the previous state. |
+| `set_reset` | One control activates the output and a second resets it. |
+| `proportional` | The visible level follows the normalized position of one joint. |
+
+The first 60% of the timeline selects a rule and a delay of zero to three frames. The rest can reject that rule. The score gives equal weight to active and inactive frames. Missing inputs, tied explanations, changing unrelated colors or poor later predictions can prevent a match. A successful fit adds a visible `read` site to the GGG. The model starts with the observed initial color. `discovery.json` records the rule, levels, split and error. `parts.json` retains the measurements for checking the fit again on import.
+
+A prediction from video alone is labeled `observation`. To compare against deliberate interventions, pass `--trials trials.json` or `trials=` in Python. Provide a `check_start` frame number and a chronological `trials` array. Each entry has `start` (inclusive), `stop` (exclusive) and `target_m`. Use a point in the two face coordinates such as `[0.02, 0.04]` for one actuation and `null` for an idle trial. Cover every stroke. Include an idle trial on each side of the split. Each action must start and end at rest with other observed controls still. The detector checks these conditions before labeling the evidence `logged_trials`. An unexplained change during an idle interval vetoes the output. These checks cannot rule out a hidden controller or identify an internal circuit, temperature, force or motor speed.
+
 ### Discover a moving panel from video
 
 ![A red probe hooks the recovered pull, opens the teal drawer with a loose block inside, then pushes the front closed](docs/discovered-tray.webp)

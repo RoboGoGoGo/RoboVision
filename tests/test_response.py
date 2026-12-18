@@ -98,3 +98,134 @@ def test_logged_actions_and_idle_windows():
     trials.pop(0)
     with pytest.raises(ValueError, match="Unlogged"):
         verify_trials(protocol, controls)
+
+
+def color_scene(mode="toggle", bad=None):
+    from robovision.face_capture import Face, FaceCapture
+
+    history, start = program()
+    n = len(history["a"])
+    face = Face(np.array([[0.0, 0.0, 0.0], [0.12, 0.04, 0.08]]), "-y", (80, 120))
+    rng = np.random.default_rng(0)
+    h = rng.normal(-0.003, 0.0001, (n, *face.shape)).astype(np.float32)
+    excluded = np.zeros(face.shape, bool)
+    controls = {}
+    trials = [
+        {
+            "start": 16 * i,
+            "stop": 16 * (i + 1),
+            "target_m": {"a": [0.02, 0.02], "b": [0.09, 0.02], "x": None}[k],
+        }
+        for i, k in enumerate("abxbabxabxbaxabx")
+    ]
+    for key, col in (("a", 20), ("b", 90)):
+        mask = np.zeros_like(excluded)
+        mask[53:67, col - 7 : col + 7] = True
+        excluded |= mask
+        h[:, mask] -= history[key][:, None] * 0.006
+        controls[key] = {
+            "kind": "push",
+            "positions": (history[key] * 0.006).tolist(),
+            "footprint_m": [face.rectangle(mask)[:, face.side].tolist()],
+        }
+    drivers = ["a", "b"] if mode == "set_reset" else ["a"]
+    y = Response(mode, drivers, lag_frames=1).run(history)
+    if bad == "later_failure":
+        y[start:] = 1 - y[start:]
+    colors = np.full((*h.shape, 3), 80, dtype=np.float32)
+    colors[:, 13:22, 40:56] = [30, 44, 55] + y[:, None, None, None] * [100, 140, 80]
+    if bad == "moved":
+        h[:, 13:22, 40:56] += y[:, None, None] * 0.01
+    if bad == "exposure":
+        colors[:] = 80
+        colors += y[:, None, None, None] * [100, 140, 80]
+    colors[:, 31:40, 77:92] = 80 + np.roll(y, 29)[:, None, None, None] * 130
+    colors += rng.normal(0, 2, colors.shape).astype(np.float32)
+    colors += rng.uniform(-12, 12, (n, 1, 1, 3)).astype(np.float32)
+    cap = FaceCapture(face, h, colors.clip(0, 255).astype(np.uint8))
+    return cap, controls, excluded, {"check_start": start, "trials": trials}
+
+
+@pytest.mark.parametrize("kind", ["level", "proportional", "toggle", "set_reset"])
+def test_visible_output(kind):
+    from robovision.indicators import indicators
+
+    cap, controls, mask, trials = color_scene(kind)
+    found = indicators(cap, controls, mask, tolerance=0.001, protocol=trials)
+    assert found["evidence"] == "logged_trials"
+    (out,) = found["outputs"].values()
+    assert out["rule"]["kind"] == kind and out["rule"]["lag_frames"] == 1
+    assert out["rule"]["inputs"][0] == "a"
+    np.testing.assert_allclose(out["bounds_m"], [[0.04, 0.058], [0.056, 0.067]])
+    assert found["rejected"][0]["reason"] == "no_unique_repeatable_rule"
+
+
+@pytest.mark.parametrize("bad", ["later_failure", "exposure", "moved"])
+def test_coincidence_or_global_lighting(bad):
+    from robovision.indicators import indicators
+
+    cap, controls, mask, trials = color_scene(bad=bad)
+    assert not indicators(cap, controls, mask, tolerance=0.001, protocol=trials)["outputs"]
+
+
+def observed_device(kind="toggle", **options):
+    import roboassets as ra
+
+    import robovision as rv
+
+    capture, _, _, trials = color_scene(kind)
+    box = ra.Part(
+        "housing",
+        tuple(capture.face.bounds.mean(axis=0)),
+        tuple(capture.face.span),
+        ra.Finish((80, 90, 100)),
+        "body",
+        mass=0.45,
+    )
+    record = ra.ggg.dumps(ra.Asset("scan", (box,)), inline=True)
+    node = rv.Node("console", "object", record, (0.1, 0.3, 0))
+    result = rv.discover_parts(
+        node,
+        zip(capture.colors, 1 - capture.heights, strict=True),
+        intrinsics=[[980, 0, 59.5], [0, 980, 39.5], [0, 0, 1]],
+        world_from_camera=[[1, 0, 0, 0.06], [0, 0, 1, -1], [0, -1, 0, 0.04], [0, 0, 0, 1]],
+        tolerance_m=0.0005,
+        trials=trials,
+        **options,
+    )
+    return node, result
+
+
+def test_replay_color_evidence(tmp_path):
+    import json
+
+    from robovision.parts import bind_parts
+
+    node, result = observed_device()
+    report = result.save(tmp_path / "verified")
+    info = report["responses"]
+    assert info["evidence"] == "logged_trials"
+    (output,) = info["outputs"].values()
+    assert output["rule"]["kind"] == "toggle"
+    doc = json.loads((tmp_path / "verified/parts.json").read_bytes())
+    (bound,) = bind_parts([node], doc)
+    assert bound.record == result.node.record
+    assert (
+        bound.evidence["functional"]["responses"]["outputs"]["output_00"]["rule"] == output["rule"]
+    )
+    (light,) = [p for p in bound.place.asset.parts if p.name == "output_00"]
+    assert not light.collision
+    assert list(light.finish.rgb) == output["initial_rgb"]
+    saved = doc["objects"]["console"]["responses"]["outputs"]["output_00"]
+    saved["levels"][-128:] = [0] * 128
+    with pytest.raises(ValueError, match="holdout"):
+        bind_parts([node], doc)
+
+
+def test_idle_flicker_veto():
+    from robovision.indicators import indicators
+
+    cap, controls, mask, trials = color_scene("level")
+    cap.colors[34, 13:22, 40:56] = [130, 184, 135]
+    outcome = indicators(cap, controls, mask, tolerance=0.001, protocol=trials)
+    assert not outcome["outputs"]

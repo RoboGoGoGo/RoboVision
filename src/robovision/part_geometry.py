@@ -7,6 +7,7 @@ import roboassets as ra
 
 from .dial_geometry import dial_boxes, dial_link
 from .face_capture import Face
+from .indicators import compile_responses
 from .panel_discovery import _tray_voids
 from .part_boxes import check_fields, check_sweep, cut, pieces, source_boxes
 
@@ -215,7 +216,7 @@ def _link(name, data, face, group, material, travel):
 
 def compile_controls(source, spec):
     """Compile a portable parts/2 plan, including plans edited after discovery."""
-    check_fields(spec, ("asset_sha256", "face", "controls"))
+    check_fields(spec, ("asset_sha256", "face", "controls"), ("responses",))
     if spec["face"] not in ("-x", "+x", "-y", "+y", "-z", "+z"):
         raise ValueError("Unknown scan face")
     face = Face(source.bounds, spec["face"], ())
@@ -251,9 +252,17 @@ def compile_controls(source, spec):
     if len(lengths) != 1 or not boxes:
         raise ValueError("Controls need a shared timeline and fixed housing")
     parts.extend(pieces(boxes, "fixed", 0, material))
+    extra = {}
+    if "responses" in spec:
+        indicators, output_sites, extra["responses"] = compile_responses(
+            face, controls, spec["responses"]
+        )
+        parts.extend(indicators)
+        sites.extend(output_sites)
     asset = ra.Asset("observed_fixture", tuple(parts), tuple(joints), sites=tuple(sites))
     check_sweep(asset)
     return asset, {
+        **extra,
         "geometry": "motion_footprints",
         "face": face.name,
         "mass_source": next(iter(sources)) if len(sources) == 1 else "mixed",
