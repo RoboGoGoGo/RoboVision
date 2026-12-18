@@ -662,6 +662,10 @@ def export_twin(
                     intrinsics=saved.evidence["scan"]["fusion"]["intrinsics"],
                 )
                 original = saved.evidence["scan"]["fusion"]
+                if "first_view_check" in original["box"]:
+                    meta["first_view_check"] = original["box"]["first_view_check"]
+                if original.get("sweep", {}).get("stop"):
+                    meta["tracking_stop"] = original["sweep"]["stop"]
                 if "source_recording" in original:
                     meta.update(
                         original_recording=original["source_recording"],

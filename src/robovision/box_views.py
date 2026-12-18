@@ -1,10 +1,11 @@
 """Fit one static cuboid to multiple registered silhouettes and RGB edges."""
 
 import numpy as np
+from scipy import ndimage
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
-from .box import _CORNERS, _canonical, _image_edges, _measurements, _rotation, _scan
+from .box import _CORNERS, _canonical, _fit, _image_edges, _measurements, _rotation, _scan
 from .camera import Camera
 from .reconstruction import SurfaceError
 from .registration import _cv, register
@@ -189,10 +190,107 @@ def _consensus(frames, poses, up, size, fixed_length=None):
     return (*fit, ious)
 
 
+def _landmarks(frames, poses, samples):
+    """Triangulated texture features inside the masks, in first-camera units."""
+    points, cameras = [], []
+    for frame, pose, row in zip(frames, poses, samples, strict=True):
+        row = np.asarray(row, float)
+        if row.ndim != 2 or row.shape[1] != 3 or not np.isfinite(row).all():
+            raise ValueError("Expected sparse (u, v, depth) samples per frame")
+        x, y = row[:, :2].round().astype(int).T
+        h, w = frame.mask.shape
+        valid = (x >= 0) & (x < w) & (y >= 0) & (y < h) & (row[:, 2] > 0)
+        inside = ndimage.binary_erosion(frame.mask, iterations=4)
+        row = row[valid][inside[y[valid], x[valid]]]
+        if len(row):
+            k = np.asarray(frame.intrinsics)
+            rays = np.column_stack(((row[:, :2] - k[2:]) / k[:2], np.ones(len(row))))
+            points.append((rays * row[:, 2:] - pose[:3, 3]) @ pose[:3, :3])
+            cameras.append(np.tile(-pose[:3, 3] @ pose[:3, :3], (len(row), 1)))
+    if len(points) < 3:
+        return None
+    return np.vstack(points), np.vstack(cameras)
+
+
+def _anchored(frames, poses, samples, fit, length):
+    """Check the original foreground against independent depths and subsequent views.
+
+    Later masks share accumulated optical flow errors. They can agree on
+    a flattened box or displace the initial camera. Keep the RGB trajectory
+    rigid and recover the scale of a second hypothesis from matched points.
+    """
+    _, _, center, agreement = fit
+    evidence = {"selected": False}
+    points = _landmarks(frames, poses, samples)
+    if points is None:
+        return fit, evidence
+    try:
+        rot, size, origin, detail = _fit(frames[0], length, None)
+    except ValueError:
+        return fit, evidence
+    # Similar long edges leave a single ruler measurement ambiguous.
+    if np.sort(size)[1] > 0.8 * size.max() or detail["mask_iou"] < 0.94:
+        return fit, evidence
+    xyz, eyes = points
+    initial_scale = center[2] / origin[2]
+    size = size * initial_scale
+    origin = origin * initial_scale
+    local = (xyz - origin) @ rot
+    # Each feature votes for the distance of its nearest visible face
+    # along the outward normal. Skip planes passing close to the camera.
+    axis = (np.abs(local) - size / 2).argmax(1)
+    indices = np.arange(len(xyz)), axis
+    sign = np.sign(local[indices])
+    visible = ((eyes - origin) @ rot)[indices] * sign > size[axis] / 2
+    source = (xyz @ rot)[indices]
+    target = (origin @ rot)[axis] + sign * size[axis] / 2
+    valid = (
+        visible
+        & (np.abs(target) > 0.1 * origin[2])
+        & (np.abs(source - target) < 0.1 * np.abs(target))
+    )
+    if valid.sum() < 32 or len(np.unique(eyes[valid], axis=0)) < 3:
+        return fit, evidence
+    scale = np.median(source[valid] / target[valid])
+    trial = rot, size * scale, origin * scale
+    distances = (np.abs((xyz - trial[2]) @ rot) - trial[1] / 2).max(1)
+    error = float(np.median(np.abs(distances)) / trial[1].max())
+    evidence.update(
+        landmark_observations=int(valid.sum()),
+        median_surface_error_fraction=error,
+        previous_first_iou=float(agreement[0]),
+        center_change_m=float(
+            np.linalg.norm(trial[2] * (length / trial[1].max()) - center * (length / fit[1].max()))
+        ),
+    )
+    if error > 0.02:
+        return fit, evidence
+    try:
+        scores = _agreement(frames, poses, trial)
+    except SurfaceError:
+        return fit, evidence
+    evidence.update(
+        first_iou=float(scores[0]),
+        median_iou=float(np.median(scores)),
+        previous_median_iou=float(np.median(agreement)),
+    )
+    if (
+        scores[0] > agreement[0]
+        and np.median(scores) >= max(0.9, np.median(agreement) - 0.02)
+        and scores.mean() >= agreement.mean() - 0.02
+        and (scores >= 0.85).sum() >= 3
+        and trial[1].min() >= 0.025 * trial[1].max()
+    ):
+        evidence["selected"] = True
+        return (*trial, scores), evidence
+    return fit, evidence
+
+
 def fit_box_views(
     frames,
     *,
     alignment=None,
+    samples=None,
     up=None,
     longest=None,
     size=None,
@@ -205,6 +303,8 @@ def fit_box_views(
 
     RGB registration is up to scale. Supply the longest edge or measured XYZ
     dimensions. A sensor-calibrated camera path can supply metric scale directly.
+    For an arbitrary-scale RGB trajectory, optional samples from register()
+    constrain the first silhouette using sparse (u, v, depth) measurements.
     """
     frames = tuple(frames)
     if not 3 <= len(frames) <= 64 or any(f.mask is None for f in frames):
@@ -225,16 +325,24 @@ def fit_box_views(
         metric=source in _METRIC,
     )
     if alignment is None:
-        alignment = register(frames, baseline=None if metric else 1.0)
+        if samples is not None:
+            raise ValueError("Sparse samples require the corresponding RGB alignment")
+        if metric or up is not None or size is not None:
+            alignment = register(frames, baseline=None if metric else 1.0)
+        else:
+            alignment, samples = register(frames, baseline=1.0, return_samples=True)
     poses = _camera_poses(alignment.poses, len(frames))
     if not np.allclose(poses[0], np.eye(4), atol=1e-6):
         raise ValueError("Supply rigid camera transforms relative to the first frame")
     if np.linalg.norm(poses[:, :3, 3], axis=1).max() < 1e-6:
         raise SurfaceError("Move the camera between views to triangulate the box")
     length = size.max() if size is not None else longest
-    rot, dims, center, ious = _consensus(
-        frames, poses, up, size, length if source in _METRIC else None
-    )
+    fit = _consensus(frames, poses, up, size, length if source in _METRIC else None)
+    anchor_info = {}
+    if source == "arbitrary" and samples is not None and up is None and size is None:
+        fit, detail = _anchored(frames, poses, samples, fit, length)
+        anchor_info["first_view_check"] = detail
+    rot, dims, center, ious = fit
     retained = np.flatnonzero(ious >= 0.85)
     if np.median(ious) < 0.9 or len(retained) < 3 or min(dims) < 0.025 * max(dims):
         raise SurfaceError("Poor multi-view box fit. Check camera motion, masks and occlusions")
@@ -267,6 +375,7 @@ def fit_box_views(
             "parallax_deg": parallax,
             "camera_scale_source": source,
             "up": "supplied" if up is not None else "fitted",
+            **anchor_info,
         },
         "sweep": {
             "inputs": len(frames),

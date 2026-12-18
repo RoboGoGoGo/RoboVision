@@ -21,7 +21,7 @@ K = (710, 690, 245, 184)
 SIZE = np.array([0.16, 0.09, 0.105])
 
 
-def photo(eye):
+def photo(eye, *, depth=False):
     # Intersect independent pinhole rays with six planes. Facets have different
     # colors and narrow stripes so orientation errors and smearing are visible.
     forward = -eye / np.linalg.norm(eye)
@@ -37,6 +37,8 @@ def photo(eye):
     rgb = np.full((*mask.shape, 3), [255, 0, 255], np.uint8)
     rgb[mask] = np.eye(3, dtype=np.uint8)[enter[mask].argmax(1)] * 200
     rgb[mask & (x % 10 < 4)] //= 5
+    if depth:
+        return rgb, mask, enter.max(2)
     return rgb, mask
 
 
@@ -181,6 +183,39 @@ def test_sweep_textures_and_scale(tmp_path):
     )
     assert rgb.size == pytest.approx(SIZE[[1, 0, 2]], abs=0.001)
     assert rgb.fusion["meters_per_unit"] == pytest.approx(0.2, abs=0.001)
+
+
+def test_sparse_depth_checks_first_mask_with_correlated_tracking_errors():
+    frames, poses = sweep()
+    samples = []
+    relative = poses @ np.linalg.inv(poses[0])
+    relative[:, :3, 3] *= 5
+    for i, pose in enumerate(poses):
+        eye = -pose[:3, 3] @ pose[:3, :3]
+        rgb, mask, depth = photo(eye, depth=True)
+        v, u = np.nonzero(mask)
+        samples.append(np.column_stack([u, v, 5 * depth[v, u]])[::100])
+        if i:
+            # Simulate drifting silhouettes without a strong RGB edge to snap to.
+            frames[i] = rv.Frame(np.zeros_like(rgb), K, np.roll(mask, i * 3, axis=1))
+    alignment = rv.Registration(tuple(relative), (), "arbitrary")
+    options = {"alignment": alignment, "longest": SIZE.max()}
+    scan = rv.fit_box_views(frames, samples=samples, **options)
+    check = scan.fusion["box"]["first_view_check"]
+    assert check["selected"] and check["landmark_observations"] > 100
+    assert check["first_iou"] > check["previous_first_iou"]
+    assert check["median_surface_error_fraction"] < 0.001
+    assert scan.fusion["meters_per_unit"] == pytest.approx(0.2, abs=0.001)
+    assert scan.size == pytest.approx(SIZE[[1, 0, 2]], abs=0.001)
+    # Inconsistent depths cannot overrule the multiview solution.
+    bad = [s * [1, 1, 3] for s in samples]
+    fallback = rv.fit_box_views(frames, samples=bad, **options)
+    assert not fallback.fusion["box"]["first_view_check"]["selected"]
+    np.testing.assert_allclose(fallback.size, rv.fit_box_views(frames, **options).size)
+    with pytest.raises(ValueError, match="sparse"):
+        rv.fit_box_views(frames, samples=[s[:, :2] for s in samples], **options)
+    with pytest.raises(ValueError, match="corresponding"):
+        rv.fit_box_views(frames, samples=samples, longest=0.16)
 
 
 def test_recording_reuse_and_catalog(tmp_path):

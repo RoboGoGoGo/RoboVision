@@ -63,7 +63,15 @@ def _recover_plane(previous, current, mask, flow):
 
 
 def keyframes(
-    images, mask, *, intrinsics=None, min_motion=0.06, limit=10, stride=1, plane_recoveries=None
+    images,
+    mask,
+    *,
+    intrinsics=None,
+    min_motion=0.06,
+    limit=10,
+    stride=1,
+    plane_recoveries=None,
+    tracking_stop=None,
 ):
     """Stream RGB images, keeping distinct tracked views. Motion is a fraction of image width."""
     cv = _cv()
@@ -108,6 +116,9 @@ def keyframes(
             try:
                 current_mask, score, count = _recover_plane(previous, gray, current_mask, flow)
             except ValueError as failure:
+                if tracking_stop is not None and len(result) >= 3:
+                    tracking_stop.update(frame=i, reason=str(failure))
+                    break
                 raise ValueError(f"Lost foreground at frame {i}: {failure}") from failure
             plane_recoveries.append({"frame": i, "inliers": count, "flow_consistency": score})
             recovered = True

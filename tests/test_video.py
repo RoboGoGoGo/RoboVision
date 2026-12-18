@@ -82,3 +82,27 @@ def test_recover_large_planar_step():
     assert (recovered & goal).sum() / (recovered | goal).sum() > 0.98
     with pytest.raises(ValueError, match="texture"):
         _recover_plane(previous, np.zeros_like(previous), mask, flow)
+
+
+def test_lost_foreground_can_end_a_box_prefix_only_if_requested(monkeypatch):
+    from robovision import video
+
+    images, mask = sequence()
+    blank = np.zeros_like(images[0])
+    track = video._track
+
+    def stop_on_blank(previous, current, mask, flow):
+        if not current.any():
+            raise ValueError("scene cut")
+        return track(previous, current, mask, flow)
+
+    monkeypatch.setattr(video, "_track", stop_on_blank)
+    options = {"min_motion": 0.04, "plane_recoveries": []}
+    with pytest.raises(ValueError, match="frame 9"):
+        rv.keyframes([*images[:9], blank], mask, **options)
+    with pytest.raises(ValueError, match="frame 1"):
+        rv.keyframes([images[0], blank], mask, tracking_stop={}, **options)
+    stop = {}
+    keys = rv.keyframes([*images[:9], blank], mask, tracking_stop=stop, **options)
+    assert len(keys) >= 3 and keys[-1].index < 9
+    assert stop["frame"] == 9 and stop["reason"]

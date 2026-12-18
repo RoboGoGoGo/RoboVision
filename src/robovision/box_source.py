@@ -74,19 +74,7 @@ def _recording(path, select, options):
     return scan, timing, take.data["clock"]
 
 
-def _video(path, mask, intrinsics, up, options, **sampling):
-    if mask is None:
-        raise ValueError("Supply a mask of the stationary box in the first frame")
-    _measurements(
-        options["longest"], options["size"], options["mass"], options["friction"], options["label"]
-    )
-    if type(sampling["limit"]) is not int or not 3 <= sampling["limit"] <= 16:
-        raise ValueError("Use a limit of 3 to 16 video frames")
-    timing, recoveries = [], []
-    with closing(decode(path, timing=timing)) as images:
-        keys = keyframes(
-            images, mask, intrinsics=intrinsics, plane_recoveries=recoveries, **sampling
-        )
+def _register_keys(keys):
     if len(keys) < 3:
         raise ValueError("Move around the box to capture at least three distinct views")
     # Close first pairs sometimes have rotation but no triangulable baseline.
@@ -95,13 +83,38 @@ def _video(path, mask, intrinsics, up, options, **sampling):
         selected = (keys[0], *keys[second:])
         frames = tuple(item.frame for item in selected)
         try:
-            registration = register(frames, baseline=1.0)
-            break
+            registration, samples = register(frames, baseline=1.0, return_samples=True)
+            return selected, replace(registration, scale_source="arbitrary"), samples
         except ValueError:
             if second == min(len(keys) - 2, 5):
                 raise
+
+
+def _video(path, mask, intrinsics, up, options, **sampling):
+    if mask is None:
+        raise ValueError("Supply a mask of the stationary box in the first frame")
+    _measurements(
+        options["longest"], options["size"], options["mass"], options["friction"], options["label"]
+    )
+    if type(sampling["limit"]) is not int or not 3 <= sampling["limit"] <= 16:
+        raise ValueError("Use a limit of 3 to 16 video frames")
+    timing, recoveries, stop = [], [], {}
+    with closing(decode(path, timing=timing)) as images:
+        keys = keyframes(
+            images,
+            mask,
+            intrinsics=intrinsics,
+            plane_recoveries=recoveries,
+            tracking_stop=stop,
+            **sampling,
+        )
+    selected, alignment, samples = _register_keys(keys)
     scan = fit_box_views(
-        frames, alignment=replace(registration, scale_source="arbitrary"), up=up, **options
+        [item.frame for item in selected],
+        alignment=alignment,
+        samples=samples,
+        up=up,
+        **options,
     )
     scan.fusion["sweep"].update(
         video_frames=[item.index for item in selected],
@@ -109,6 +122,8 @@ def _video(path, mask, intrinsics, up, options, **sampling):
         flow_consistency=[item.consistency for item in selected],
         plane_recoveries=recoveries,
     )
+    if stop:
+        scan.fusion["sweep"]["stop"] = stop
     scan.fusion["intrinsics_source"] = "supplied" if intrinsics is not None else "estimated"
     return scan, timing, "decoder"
 

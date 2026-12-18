@@ -92,11 +92,15 @@ python examples/build_twins.py runs/examples --steps 200
 python examples/evaluate_products.py runs/products.json --seed 4217
 python examples/evaluate_twins.py build/ycb14 build/real/ycbv_test_bop19.zip \
   build/real/ycbv_models.zip runs/paired
+python examples/evaluate_orbits.py build/real/ycbv_test_bop19.zip \
+  build/real/ycbv_models.zip runs/orbits.json --workers 4
 ```
 
 **Library renders.** In the [230-product check](twin-products.json), the side view ranked 219 original designs first. Three views ranked 217 first and 228 in the first five. The export gate accepted 146 appearance matches, all with the original design. Of 30 additional shape substitutes, 20 used the original design. The other 54 products and all six out-of-group examples went to review. The test varied angle, lighting and exposure and supplied camera intrinsics. The source designs were in the search index. Real photos can differ much more.
 
 **Real bottle.** Five separately masked frames from the uCO3D clip with `--family flasks` gave a 95.6% median input IoU using `thermal_carafe_56mm`. Tracking from the first mask alone selected `vacuum_flask_66mm` on ten earlier frames. The camera fits and similar projections cannot determine which dimensions are correct. The three milk-bottle views in the figure are a separate synthetic test with known intrinsics. The 99.1% comparison there is a projection check.
+
+**RGB box video.** The [orbit evaluation](box-orbits.json) uses cracker, sugar and gelatin boxes. It withholds every fifth camera starting at index two. From the remaining 60 frames it tests the full clip and four overlapping 24-frame windows spaced 12 frames apart, keeping cases with at least 95% of the initial box visible. Each solver gets that first mask, RGB, camera intrinsics and the rounded longest side of the object's oriented bounds. Only the scorer uses annotated poses to transfer the reloaded GLB to the 15 reserved cameras. The baseline fits the tracked masks and edges. The second solver can keep an earlier track after tracking loss and checks an independent first-view fit against foreground features triangulated in the RGB sequence. In 12 paired clips the median surface F1 within 10 mm rose from 31.1% to 91.2%. Depth placement dominates this measure. The clips overlap and the development set informed the checks. Nine of 23 clips still failed, including all three eligible cracker box clips.
 
 **Real RGB-D.** The [paired evaluation](twin-tracks.json) uses the same recorded masks and depth for both methods. It matches earlier reconstructed tracks to closed products or drills at their first input frame with at least 50% visible overlap. The new solver receives the recording and track ID. It receives no ground truth class, pose or size. Every fifth view starting at index two is withheld from both methods. The scorer transfers the original estimated pose into each reserved camera. It makes no alignment adjustment to improve the scores. Each score is a median over tracks, after taking the median over views for that track.
 
