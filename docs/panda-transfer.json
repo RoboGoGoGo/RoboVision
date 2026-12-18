@@ -1,0 +1,62 @@
+{
+  "models": {
+    "rgb_language": {
+      "training_episodes": 144,
+      "views": [
+        "front",
+        "wrist"
+      ],
+      "sha256": "5a5b41e991f29fa4383d92c7273dc9b4f72aa8833591151827b432d5aa373a60"
+    },
+    "language": {
+      "training_episodes": 144,
+      "views": [],
+      "sha256": "5bf4e6361fa19fcb521c034791ceda1d4861b27cb7b797b55057a18520c4c114"
+    }
+  },
+  "split": "test",
+  "evaluations": [
+    {
+      "label": "sugar box",
+      "manifest_sha256": "2624c3ace516407090d1a66e4527b7b31dc00a78efba45d6d81172a2b1362624",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 32,
+          "transfer_attempts": 32,
+          "median_target_error_mm": 3.17,
+          "successful_holds": 16,
+          "hold_attempts": 16
+        },
+        "language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 32,
+          "median_target_error_mm": 107.88,
+          "successful_holds": 16,
+          "hold_attempts": 16
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "sugar box",
+      "manifest_sha256": "2936d69b290a2f415a9cab137ef8e2292f6821fddebca2595a73c6551fd2d1d5",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 12,
+          "transfer_attempts": 12,
+          "median_target_error_mm": 3.36,
+          "successful_holds": 6,
+          "hold_attempts": 6
+        },
+        "language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 12,
+          "median_target_error_mm": 104.28,
+          "successful_holds": 6,
+          "hold_attempts": 6
+        }
+      },
+      "held_out_dataset": true
+    }
+  ]
+}

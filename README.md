@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [Grow an asset library](#enrich-an-asset-library) | [`robovision twin`](#match-a-product-or-build-it-from-solids), [`robovision object`](#scan-one-object-from-an-ordinary-video) or `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
-| [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
+| [Prepare VLA data](#build-a-vision-language-action-episode) | [`robovision panda`](#collect-simulated-robot-actions), `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Simulated manipulation, observed object tracks or synchronized real robot commands |
 
 **Have a photo or video of a box?** Rebuild a rectangular package from [one photo](#rebuild-a-box-from-one-photo) or [several views](#rebuild-one-box-from-video). Each well-observed face gets a separate texture. A single box handles collisions.
 
@@ -30,6 +30,18 @@ robovision asset runs/bottle runs/flask runs/carton -o runs/products
 **Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result contains only the ranked candidates and reason. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
 
 The first example uses three **renders** of a library milk bottle. The other examples use real footage. See [how to work with video, compare candidates and check the results](docs/twins.md). For the calibrated comparison above, the example builder uses a different focal length for each milk-bottle render.
+
+## Collect simulated robot actions
+
+Use a rebuilt package to collect new front and wrist RGB, language, robot state and controls. A Panda grasps the saved collider in RoboPhysics. The cameras show its GLB. The source photo or video supplies the object. Each action comes from the simulated controller.
+
+```bash
+python -m pip install -e '.[panda]'  # Python 3.11 or 3.12
+robovision panda runs/carton --workers 4 -o runs/panda-carton
+robovision panda-audit runs/panda-carton --workers 4
+```
+
+[Watch a learned policy move a video-derived box](docs/panda-transfer.webp) · [Read the training data and reproduce the transfer test](docs/panda.md)
 
 ## Interactive objects
 

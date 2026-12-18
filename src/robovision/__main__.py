@@ -130,6 +130,18 @@ def main(argv=None):
     )
     commands = parser.add_subparsers(dest="command", required=True)
     twin.register_cli(commands)
+    panda = commands.add_parser("panda", help="Collect simulated Panda VLA trials on a product")
+    panda.add_argument("source", type=Path, help="Checksummed box or twin scan directory")
+    panda.add_argument("-o", "--output", type=Path, required=True)
+    panda.add_argument("--seed", type=int, default=51, help="First layout seed")
+    panda.add_argument("--train", type=int, default=4, help="Training layouts")
+    panda.add_argument("--development", type=int, default=1, help="Development layouts")
+    panda.add_argument("--test", type=int, default=2, help="Held-out layouts")
+    panda.add_argument("--size", type=int, default=96, help="Pixels per edge of each camera")
+    panda.add_argument("--workers", type=int, default=1)
+    audit = commands.add_parser("panda-audit", help="Replay all Panda physics and cameras")
+    audit.add_argument("path", type=Path)
+    audit.add_argument("--workers", type=int, default=1)
     box = commands.add_parser(
         "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
     )
@@ -568,6 +580,16 @@ def main(argv=None):
             return
         if command == "twin":
             print(json.dumps(twin.export_twin(output=output, **options), indent=2))
+            return
+        if command in ("panda", "panda-audit"):
+            from .panda_data import audit_panda, export_panda
+
+            report = (
+                export_panda(output=output, **options)
+                if command == "panda"
+                else audit_panda(**options)
+            )
+            print(json.dumps(report, indent=2))
             return
         if command == "box":
             print(json.dumps(export_box(output=output, **options), indent=2))

@@ -12,6 +12,13 @@ The sugar box and soup can in docs/twins.webp and the RGB-D track
 evaluation use YCB-Video frames and derived measurements. Copyright
 (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
 
+The sugar box in docs/panda-transfer.webp uses measurements and colors
+from YCB-Video. This simulation uses RoboPhysics and RoboScenario by
+RoboGoGoGo contributors. RoboPhysics uses Panda parameters from
+robosuite 1.5.2. No simulator code or parameter files are bundled.
+https://github.com/RoboGoGoGo/RoboPhysics/tree/3a13e51b4eb87ec47956bfcb7aeeee5f369fbb41
+https://github.com/RoboGoGoGo/RoboScenario/tree/b3bef060c3080fec68917e1c365a980e3ae097bd
+
 The bundled search index (src/robovision/data/references.npz), fan, microwave,
 shirt, flan, desk, carton and RGB-D examples, and galleries incorporate rendered
 and transformed
