@@ -132,6 +132,12 @@ def _fit(frame, longest, size):
         iterations += 1
         best = least_squares(objective, best.x, bounds=(lower, upper), loss="soft_l1", f_scale=1)
     rot, dims, t = unpack(best.x)
+    # A quarter turn and an XY swap project identically. Give the shorter
+    # horizontal edge to X when the caller did not prescribe the asset axes.
+    if size is None and dims[0] > dims[1]:
+        sign = 1 if rot[0, 1] >= 0 else -1
+        rot = rot[:, [1, 0, 2]] * [sign, -sign, 1]
+        dims = dims[[1, 0, 2]]
     scale = longest / dims.max() if size is None else size[2] / dims[2]
     xyz = (_CORNERS * dims) @ rot.T + t
     if xyz[:, 2].min() <= 0:

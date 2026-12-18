@@ -44,7 +44,7 @@ def photo(eye):
 def test_estimated_box(tmp_path, side):
     rgb, mask = photo(np.array([side * 0.31, -0.5, 0.34]))
     scan = rv.fit_box(rgb, longest=0.16, intrinsics=K, mass=0.3, friction=0.33)
-    np.testing.assert_allclose(sorted(scan.size[:2]), [0.09, 0.16], atol=0.002)
+    np.testing.assert_allclose(scan.size[:2], [0.09, 0.16], atol=0.002)
     assert scan.size[2] == pytest.approx(0.105, abs=0.002)
     assert scan.mesh.is_watertight
     path = tmp_path / "package"

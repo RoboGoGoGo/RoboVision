@@ -37,7 +37,7 @@ robovision box examples/images/box/sugar.png --mask examples/images/box/mask.png
 robovision box my-box.jpg --longest 0.24 --mass 0.42 --preview -o runs/my-box
 ```
 
-Replace the example length in metres and mass in kilograms. A single view cannot determine absolute scale. For accurate contact dimensions, replace `--longest 0.24` with measured `--size 0.24 0.16 0.08` in X, Y, Z order with Z vertical. This also works for a front view that hides the depth. Set `--friction` and `--finish` if known. The default paperboard mass and friction estimates can be far off for filled packages.
+Replace the example length in metres and mass in kilograms. A single view cannot determine absolute scale. With `--longest`, X follows the shorter horizontal edge and Z is vertical. For accurate contact dimensions, replace `--longest 0.24` with measured `--size 0.24 0.16 0.08` in X, Y, Z order with Z vertical. This also works for a front view that hides the depth. Set `--friction` and `--finish` if known. The default paperboard mass and friction estimates can be far off for filled packages.
 
 The fit projects eight corners onto the silhouette, then checks nearby color edges for coarse masks. Each visible plane gets its own perspective correction. Hidden faces use the median foreground color. Small print on a foreshortened side can still be blurry. Use this for rigid cuboids. An open box needs a different collision model.
 
