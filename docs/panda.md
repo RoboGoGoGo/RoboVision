@@ -79,3 +79,26 @@ The [held-out scores](panda-transfer.json) come from executing the predicted com
 | RGB-D video | 12/12 | 3.36 mm | 0/12 | 104.28 mm |
 
 Both policies also held still on all 22 requested test layouts. The camera and workcell remain fixed. Target sides alternate with layout seed and both positions vary in narrow ranges. The two box fits share the same style and supplied text. These results cover a specific simulation, with no evidence yet of real robot performance.
+
+### Changing the product
+
+The same checkpoint failed on all 24 transfers with a smaller jelly box and a soup can. Adding 70 successful training demonstrations from those two objects improved their combined result to 22/24 on the same test layouts. The two remaining misses lifted the product but ended 13.4 and 13.6 mm from the requested target. This comparison measures the benefit of data for each product. New product categories remain a separate transfer challenge.
+
+| Test moves | [Sugar training only](panda-unseen.json) | [Joint training](panda-joint.json) |
+| --- | ---: | ---: |
+| Sugar box | 32/32 | 32/32 |
+| Jelly box | 0/12 | 11/12 |
+| Soup can | 0/12 | 11/12 |
+
+The language-only control completed 0/56 in both conditions. Each policy held still on all 28 requests. The additional recordings contained 160 attempts, including 40 weak grasps and two ordinary failures with the can. In those failures both commands started from the same layout and neither lifted the can by more than 10 mm. The recordings retained all attempts and passed strict replay.
+
+```bash
+robovision panda runs/examples/jelly --seed 8300 --train 12 --development 2 --test 6 \
+  --workers 4 -o runs/jelly-data
+robovision panda runs/examples/soup --seed 7100 --train 12 --development 2 --test 6 \
+  --workers 4 -o runs/soup-data
+python examples/train_twin.py runs/train-carton --transfer runs/jelly-data runs/soup-data \
+  --workers 4 -o runs/unseen
+python examples/train_twin.py runs/train-carton runs/jelly-data runs/soup-data \
+  --workers 4 -o runs/joint
+```
