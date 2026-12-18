@@ -7,6 +7,7 @@ from .convert import Conversion, fit, revolve
 from .decision import Decision, assess, classify
 from .demonstration import Episode, export_demonstration
 from .depth import DepthFrame, Measurement
+from .discover_parts import PartDiscovery, discover_parts
 from .discovery import discover_control
 from .exports import Scenario, export_assets, export_scenario
 from .fusion import fuse
@@ -40,6 +41,8 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "PartDiscovery",
+    "discover_parts",
     "functionalize",
     "SceneGraph",
     "build_graph",

@@ -12,6 +12,8 @@ from . import action, movie, scene_cli, sweep, video
 from .convert import fit, revolve
 from .demonstration import export_demonstration
 from .depth import DepthFrame
+from .discover_parts import discover_source
+from .discover_parts import register_cli as register_discovery
 from .exports import export_assets, export_scenario
 from .graph import export_graph
 from .image import isolate
@@ -127,6 +129,7 @@ def main(argv=None):
     )
     commands = parser.add_subparsers(dest="command", required=True)
     sweep.register_cli(commands)
+    register_discovery(commands)
     asset = commands.add_parser(
         "asset", help="Export GGG or a catalog from photos, scans or saved recordings"
     )
@@ -398,6 +401,9 @@ def main(argv=None):
     try:
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
+            return
+        if command == "discover":
+            print(json.dumps(discover_source(output=output, **options), indent=2))
             return
         if command == "parts":
             print(json.dumps(prepare_parts(output=output, **options), indent=2))

@@ -100,3 +100,84 @@ def test_multi_depth_camera():
     for candidate, travel in zip(motions, [0.12, 0.007], strict=True):
         assert candidate.travel == pytest.approx(travel, abs=1e-5)
         assert len(list(candidate.events())) == 2
+
+
+def recorded_take(root, *, moving=False):
+    import robovision as rv
+    from robovision.recording import Writer, entities_for
+
+    obj = rv.Node(
+        "cabinet", "fixture", ra.ggg.dumps(housing(), inline=True), (0.5, 0.7, 0), yaw=0.41
+    )
+    scene = rv.Scene(rv.Camera((400, 400, 160, 120), (0, -1, 0), 0.2), (obj,))
+    scene.save(root)
+    writer = Writer(root, "action")
+    for index, (_, depth) in enumerate(multi_frames()):
+        rgb = np.full((*depth.shape, 3), [46, 83, 140], np.uint8)
+        pose = obj.place.root @ POSE
+        if moving:
+            pose[0, 3] += 0.01 * index
+        writer.frame(index * 3, rgb, depth=depth, pose=pose)
+    writer.finish(
+        entities=entities_for(scene, []),
+        calibration={"fixed_camera": True, "intrinsics": scene.camera.intrinsics},
+        fps=30,
+    )
+    return obj
+
+
+def test_recording_to_controls_and_scene(tmp_path):
+    import json
+    from hashlib import sha256
+
+    import robovision as rv
+    from robovision.__main__ import main
+
+    take = tmp_path / "recording"
+    original = recorded_take(take)
+    output = tmp_path / "discovered"
+    main(["discover", str(take), "--tray", "--face=-y", "-o", str(output)])
+    report = json.loads((output / "discovery.json").read_text())
+    plan = output / "parts.json"
+    assert report["frame_indices"] == list(range(0, 72, 3))
+    assert report["time_s"][-1] == pytest.approx(2.3)
+    assert report["recording"] == rv.Recording.load(take).id
+    assert len(report["events"]) == 4
+    assert {t["kind"] for t in report["controls"].values()} == {"tray", "push"}
+    assert not report["rejected"]
+    for name, digest in report["sha256"].items():
+        assert digest == sha256((output / name).read_bytes()).hexdigest()
+    main(["scenario", str(take), "--parts", str(plan), "-o", str(tmp_path / "room")])
+    result = rv.Scenario.load(tmp_path / "room")
+    (node,) = result.scene.nodes
+    assert node.translation == original.translation and node.yaw == original.yaw
+    assert node.record == (output / "model.ggg").read_bytes()
+    assert len(result.goals) == 2
+    assert all(p.finish.rgb == (46, 83, 140) for p in node.place.asset.parts if p.link != "fixed")
+    rv.export_assets(take, tmp_path / "out.ggg", parts=plan)
+    assert (tmp_path / "out.ggg").read_bytes() == node.record
+    assert rv.Recording.load(take).nodes()[0].record == original.record
+
+
+def test_manifest_and_unmoved_case(tmp_path):
+    import json
+
+    from robovision.discover_parts import discover_source
+
+    take = tmp_path / "take"
+    recorded_take(take)
+    depth = np.ones((240, 320))
+    np.save(tmp_path / "depth.npy", depth)
+    path = tmp_path / "input.json"
+    path.write_text(
+        json.dumps({"depth": ["depth.npy"] * 7, "intrinsics": K, "world_from_camera": POSE})
+    )
+    report = discover_source(take, tmp_path / "out", capture=path)
+    assert report["status"] == "no_controls"
+    assert [f.name for f in (tmp_path / "out").iterdir()] == ["discovery.json"]
+    assert str(tmp_path) not in (tmp_path / "out/discovery.json").read_text()
+    moving = tmp_path / "moving"
+    recorded_take(moving, moving=True)
+    with pytest.raises(ValueError, match="Camera moved"):
+        discover_source(moving, tmp_path / "bad")
+    assert not (tmp_path / "bad").exists()

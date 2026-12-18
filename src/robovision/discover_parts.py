@@ -1,0 +1,254 @@
+"""Discover independently moving parts on a fixed-camera scan and export a review bundle."""
+
+import json
+from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from .face_capture import FaceCapture
+from .mechanism import exercise
+from .part_geometry import footprint
+from .part_motion import depth_motions
+from .parts import _unique, bind_parts
+from .recording import Recording, _digest, encode, publish
+from .scene import Node
+from .video import decode
+
+
+@dataclass(frozen=True)
+class PartDiscovery:
+    """A proposal and its evidence. Abstentions carry a report alone."""
+
+    node: Node | None
+    plan: dict | None
+    report: dict
+
+    def save(self, output, *, validate=False):
+        report = self.report.copy()
+        with publish(output) as root:
+            if self.node is not None:
+                payload = encode(self.plan) + b"\n"
+                (root / "parts.json").write_bytes(payload)
+                (root / "model.ggg").write_bytes(self.node.record)
+                report["sha256"] = {
+                    "parts.json": _digest(payload),
+                    "model.ggg": _digest(self.node.record),
+                }
+                if validate:
+                    model = self.node.place.asset
+                    report["validation"] = {j.name: exercise(model, j.name) for j in model.joints}
+            (root / "discovery.json").write_bytes(encode(report) + b"\n")
+        return report
+
+
+def _entry(sequence, motion, *, tray):
+    face = sequence.face
+    kind = motion.kind
+    if tray and kind == "slide" and motion.travel >= 0.15 * face.span[face.normal]:
+        kind = "tray"
+    rectangles, iou = footprint(face, motion.mask)
+    if kind == "tray" and iou < 0.9:
+        raise ValueError("Tray prior requires a rectangular moving front")
+    row = {
+        "kind": kind,
+        "positions": [round(float(q), 8) if np.isfinite(q) else None for q in motion.positions],
+        "footprint_m": rectangles,
+        "fit": {
+            "residual_m": motion.residual_m,
+            "coverage": motion.coverage,
+            "outline_iou": iou,
+            "cells": int(motion.mask.sum()),
+        },
+    }
+    if sequence.colors is not None:
+        row["rgb"] = np.median(sequence.colors[0, motion.mask], axis=0).astype(int).tolist()
+    return row
+
+
+def _indices(mask):
+    y, x = np.nonzero(mask)
+    return [float(x.mean()), float(y.mean())]
+
+
+def discover_parts(
+    node,
+    frames,
+    *,
+    intrinsics,
+    world_from_camera,
+    face=None,
+    resolution=192,
+    tolerance_m=0.001,
+    tray=False,
+):
+    """Recover independent controls from (RGB or None, metric depth) pairs starting at rest.
+
+    The camera pose maps camera coordinates into the selected scan's local frame.
+    All observations share a single, stationary calibration. No pixels are saved.
+    """
+    source = node.place.asset
+    if source.joints or source.behavior or node.role not in ("object", "container"):
+        raise ValueError("Choose a rigid scan before fitting mechanisms")
+    sequence = FaceCapture.sample(
+        source,
+        frames,
+        intrinsics=intrinsics,
+        world_from_camera=world_from_camera,
+        face=face,
+        resolution=resolution,
+    )
+    candidates, rejected = depth_motions(sequence, tolerance=tolerance_m)
+    controls = {}
+    spec = {"asset_sha256": _digest(node.record), "face": sequence.face.name, "controls": controls}
+    plan = {"schema": "robovision/parts/2", "objects": {node.name: spec}}
+    report = {
+        "schema": "robovision/discovery/1",
+        "object": node.name,
+        "asset_sha256": spec["asset_sha256"],
+        "face": sequence.face.name,
+        "face_grid_hw": list(sequence.face.shape),
+        "bounds_m": source.bounds.tolist(),
+        "frames": len(sequence.heights),
+        "tolerance_m": tolerance_m,
+        "tray_prior": tray,
+        "rejected": rejected,
+        "controls": {},
+        "events": [],
+    }
+    ordered = sorted(candidates, key=lambda c: tuple(reversed(_indices(c.mask))))
+    for motion in ordered:
+        center = _indices(motion.mask)
+        try:
+            if len(controls) >= 16:
+                raise ValueError("At most 16 controls per fixture")
+            row = _entry(sequence, motion, tray=tray)
+            name = f"{row['kind']}_{len(controls):02d}"
+            # Check conflicts against the whole accepted set. Reject impossible fits
+            # without discarding unrelated controls from the same capture.
+            candidate = {**spec, "controls": {**controls, name: row}}
+            (placed,) = bind_parts([node], {**plan, "objects": {node.name: candidate}})
+        except ValueError as error:
+            rejected.append(
+                {"reason": str(error), "cells": int(motion.mask.sum()), "center_uv": center}
+            )
+            continue
+        controls[name] = row
+        report["controls"][name] = {
+            "kind": row["kind"],
+            "travel": motion.travel,
+            "unit": "m" if motion.pivot is None else "rad",
+            "center_uv": center,
+            **row["fit"],
+        }
+        for event in motion.events():
+            report["events"].append({**event, "joint": name})
+        bound = placed
+    report["events"].sort(key=lambda e: (e["start_frame"], e["joint"]))
+    report["status"] = "review" if controls else "no_controls"
+    return PartDiscovery(bound if controls else None, plan if controls else None, report)
+
+
+def _manifest_frames(path, doc):
+    depths = doc.get("depth")
+    if not isinstance(depths, list) or not all(isinstance(x, str) and x for x in depths):
+        raise ValueError("Supply one path per depth frame")
+    frames = None
+    if "video" in doc:
+        video = path.parent / doc["video"]
+        if not video.is_file():
+            raise ValueError("Supply a local RGB video")
+        frames = decode(video)
+    try:
+        for name in depths:
+            rgb = None if frames is None else next(frames, None)
+            if frames is not None and rgb is None:
+                raise ValueError("More depth maps than video frames")
+            depth = np.load(path.parent / name, allow_pickle=False)
+            yield rgb, depth
+        if frames is not None and next(frames, None) is not None:
+            raise ValueError("More video frames than depth maps")
+    finally:
+        if frames is not None:
+            frames.close()
+
+
+def _recorded_frames(take):
+    for row in take.data["frames"]:
+        if "depth_m" not in row:
+            raise ValueError("Use aligned depth throughout the capture")
+        rgb = np.asarray(Image.open(BytesIO(take.read(row["rgb"]))).convert("RGB"))
+        depth = np.load(BytesIO(take.read(row["depth_m"])), allow_pickle=False)
+        yield rgb, depth
+
+
+def discover_source(source, output, *, select=None, capture=None, validate=False, **options):
+    root = Path(source)
+    take = None
+    if (root / "recording.json").is_file():
+        take = Recording.load(root)
+        nodes = take.nodes()
+    else:
+        nodes = [Node.from_scan(root)]
+    selected = [n for n in nodes if select is None or n.name == select]
+    if len(selected) != 1:
+        raise ValueError("Choose one scan with --select")
+    node = selected[0]
+    if capture is not None:
+        path = Path(capture)
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+        if not isinstance(doc, dict) or not {"intrinsics", "world_from_camera"} <= doc.keys():
+            raise ValueError("Provide intrinsics and world_from_camera in the scan frame")
+        k, pose = doc["intrinsics"], doc["world_from_camera"]
+        frames = _manifest_frames(path, doc)
+    else:
+        if take is None:
+            raise ValueError("Supply --capture for a standalone scan")
+        rows = take.data["frames"]
+        calibration = take.data.get("calibration") or {}
+        if not calibration.get("fixed_camera") or "world_from_camera" not in rows[0]:
+            raise ValueError("Provide a calibrated fixed camera recording")
+        fx, fy, cx, cy = calibration["intrinsics"]
+        k = [[fx, 0, cx], [0, fy, cy], [0, 0, 1]]
+        if any(row.get("world_from_camera") != rows[0]["world_from_camera"] for row in rows):
+            raise ValueError("Camera moved during discovery")
+        pose = np.linalg.inv(node.place.root) @ np.asarray(rows[0]["world_from_camera"])
+        frames = _recorded_frames(take)
+    try:
+        result = discover_parts(node, frames, intrinsics=k, world_from_camera=pose, **options)
+    finally:
+        frames.close()
+    if capture is None:
+        result.report.update(
+            recording=take.id,
+            frame_indices=[r["frame"] for r in rows],
+            time_s=[r["time_s"] for r in rows],
+        )
+    report = result.save(output, validate=validate)
+    return {
+        k: report[k]
+        for k in ("status", "object", "face", "frames", "controls", "events", "rejected")
+    }
+
+
+def register_cli(commands):
+    command = commands.add_parser(
+        "discover", help="Discover independent controls from calibrated depth video"
+    )
+    command.add_argument("source", type=Path, help="Scan directory or a fixed-camera recording")
+    command.add_argument("--capture", type=Path, help="Calibrated depth sequence manifest")
+    command.add_argument("--select", help="Rigid track name")
+    command.add_argument(
+        "--face", help="Face normal, e.g. --face=-y. Default is the largest visible face"
+    )
+    command.add_argument("--tolerance-m", type=float, default=0.001)
+    command.add_argument("--resolution", type=int, default=192, help="Maximum grid edge in cells")
+    command.add_argument(
+        "--tray", action="store_true", help="Assume long sliding fronts carry an open tray"
+    )
+    command.add_argument(
+        "--validate", action="store_true", help="Exercise each joint in RoboPhysics"
+    )
+    command.add_argument("-o", "--output", type=Path, required=True)

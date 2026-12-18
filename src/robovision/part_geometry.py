@@ -190,7 +190,8 @@ def compile_controls(source, spec):
     observed = {}
     lengths = set()
     sources = set()
-    for name, data in controls.items():
+    # The same plan must reproduce identical GGG bytes after JSON key reordering.
+    for name, data in sorted(controls.items()):
         travel, regions = _check_control(data, face)
         lengths.add(len(data["positions"]))
         boxes, group = _remove(boxes, face, regions, travel, data["kind"], occupied)

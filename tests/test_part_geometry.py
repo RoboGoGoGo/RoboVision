@@ -46,8 +46,8 @@ def test_mixed_controls_roundtrip():
     assert bound.yaw == node.yaw
     asset = bound.place.asset
     assert len(asset.joints) == len(asset.sites) == 3
-    assert asset.joints[2].axis == (0, 1, 0)
-    assert asset.sites[2].actions == ("press",)
+    assert next(j.axis for j in asset.joints if j.name == "key") == (0, 1, 0)
+    assert next(s.actions for s in asset.sites if s.name == "key") == ("press",)
     key = [p for p in asset.parts if p.link == "key"]
     assert all(p.finish.rgb == (5, 150, 240) for p in key)
     assert sum(p.mass for p in key) == pytest.approx(0.008)
