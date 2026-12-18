@@ -36,7 +36,7 @@ class _Channel:
             self.gates[driver] = level > rule.low if high else level >= rule.high
             edges.append(self.gates[driver] and not high)
         if rule.kind == "proportional":
-            self.output = inputs[key]
+            self.output = inputs[key] ** rule.exponent
         elif rule.kind == "level":
             self.output = float(self.gates[key])
         elif rule.kind == "toggle":

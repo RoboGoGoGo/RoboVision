@@ -346,3 +346,21 @@ def test_native_signal(tmp_path):
 def test_no_toggle_as_momentary_signal():
     with pytest.raises(ValueError, match="momentary"):
         observed_device("toggle", signal=True)
+
+
+def test_nonlinear_indicator_and_edge_shadow():
+    from robovision.indicators import indicators
+
+    history, start = program()
+    levels = history["a"] ** 0.7
+    result = fit_response(history, levels, check_start=start)
+    assert result["rule"]["exponent"] == 0.7
+    np.testing.assert_allclose(Response(**result["rule"]).run(history), levels)
+    cap, controls, mask, trials = color_scene("level")
+    shadow = np.zeros(mask.shape, bool)
+    shadow[41:48, 7:9] = True
+    shadow[46:48, 7:16] = True
+    cap.colors[:, shadow] = np.rint(32 + levels[:, None, None] * 88).astype(np.uint8)
+    result = indicators(cap, controls, mask, tolerance=0.001, protocol=trials)
+    assert len(result["outputs"]) == 1
+    assert any(r["reason"] == "sparse_output_outline" for r in result["rejected"])

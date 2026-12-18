@@ -132,6 +132,12 @@ def indicators(capture, controls, excluded, *, tolerance, protocol=None):
         palette = _colors(capture, mask, exposure, stop, tolerance)
         box = capture.face.rectangle(mask)[:, capture.face.side]
         shape = {"bounds_m": box.tolist(), "cells": int(mask.sum())}
+        # The exported indicator is a rectangular plate. A thin shadow along
+        # two edges of a control cannot justify filling the whole rectangle.
+        height, width = np.ptp(np.argwhere(mask), axis=0) + 1
+        if mask.sum() < 0.62 * height * width:
+            result["rejected"].append({**shape, "reason": "sparse_output_outline"})
+            continue
         if _overlap(box, reserved):
             result["rejected"].append({**shape, "reason": "overlapping_output"})
             continue

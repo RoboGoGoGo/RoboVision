@@ -1467,7 +1467,7 @@ Record the controls in different orders. Start at rest, include idle intervals a
 | `level` | The output follows a control with separate on and off thresholds. |
 | `toggle` | Each new activation reverses the previous state. |
 | `set_reset` | One control activates the output and a second resets it. |
-| `proportional` | The visible level follows the normalized position of one joint. |
+| `proportional` | The visible level follows one normalized joint position with an optional display exponent fitted on earlier frames. |
 
 The first 60% of the timeline selects a rule and a delay of zero to three frames. The rest can reject that rule. The score gives equal weight to active and inactive frames. Missing inputs, tied explanations, changing unrelated colors or poor later predictions can prevent a match. A successful fit adds a visible `read` site to the GGG. The model starts with the observed initial color. `discovery.json` records the rule, levels, split and error. `parts.json` retains the measurements for checking the fit again on import.
 

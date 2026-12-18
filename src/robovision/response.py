@@ -15,6 +15,7 @@ class Response:
     high: float = 0.65
     low: float = 0.25
     lag_frames: int = 0
+    exponent: float = 1.0
 
     def __post_init__(self):
         if self.kind not in ("level", "toggle", "proportional", "set_reset"):
@@ -28,6 +29,12 @@ class Response:
             raise ValueError("Use one input or an ordered set/reset pair")
         object.__setattr__(self, "inputs", tuple(self.inputs))
         if (
+            type(self.exponent) not in (float, int)
+            or not 0.5 <= self.exponent <= 2
+            or (self.kind != "proportional" and self.exponent != 1)
+        ):
+            raise ValueError("Invalid display exponent")
+        if (
             type(self.lag_frames) is not int
             or not 0 <= self.lag_frames <= 3
             or any(type(x) not in (int, float) for x in (self.high, self.low))
@@ -36,7 +43,10 @@ class Response:
             raise ValueError("Invalid hysteresis or frame delay")
 
     def to_dict(self):
-        return {**asdict(self), "inputs": list(self.inputs)}
+        spec = {**asdict(self), "inputs": list(self.inputs)}
+        if self.exponent == 1:
+            del spec["exponent"]
+        return spec
 
     def run(self, positions):
         """Replay normalized joint histories, including memory and frame delay."""
@@ -44,7 +54,7 @@ class Response:
         if series.ndim != 2 or not series.shape[1] or not np.all((series >= 0) & (series <= 1)):
             raise ValueError("Expected complete normalized input histories")
         if self.kind == "proportional":
-            signal = series[0].copy()
+            signal = series[0] ** self.exponent
         else:
             gates = _high(series, self.high, self.low)
             if self.kind == "level":
@@ -84,7 +94,10 @@ def _error(values, prediction):
 
 def _models(eligible):
     for name in eligible:
-        yield Response("proportional", (name,))
+        # Display brightness can have a different transfer curve from the
+        # mechanical coordinate. Compare a small fixed family on fit data.
+        for power in (1.0, 0.85, 1.2, 0.7, 1.5, 0.5, 2.0):
+            yield Response("proportional", (name,), exponent=power)
         for high, low in ((0.65, 0.25), (0.5, 0.45), (0.8, 0.2), (0.8, 0.65)):
             for kind in ("level", "toggle"):
                 yield Response(kind, (name,), high, low)
@@ -115,7 +128,10 @@ def fit_response(histories, values, *, check_start):
     train = slice(None, check_start)
     check = slice(check_start, None)
     scores = {}
+    intermediate = np.count_nonzero((values[train] > 0.12) & (values[train] < 0.88))
     for base in _models(eligible):
+        if base.exponent != 1 and intermediate < 4:
+            continue
         y = base.run(histories)
         for delay in range(4):
             pred = np.pad(y, (delay, 0))[: len(y)]
@@ -124,7 +140,7 @@ def fit_response(histories, values, *, check_start):
             if key not in scores or score < scores[key][0]:
                 scores[key] = (
                     score,
-                    Response(base.kind, base.inputs, base.high, base.low, delay),
+                    Response(base.kind, base.inputs, base.high, base.low, delay, base.exponent),
                     pred,
                 )
     if not scores:
