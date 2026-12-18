@@ -361,6 +361,18 @@ function Experiment({ d, item }: { d: DiscoveryDetails; item: Discovery }) {
             <h2>
               Moving parts <span>{d.controls.length}</span>
             </h2>
+            {d.rgb?.kind === "rotary" && d.rgb.capDepth !== null && (
+              <p>
+                RGB only · {(d.rgb.capDepth * 1000).toFixed(1)} mm cap thickness{" "}
+                {d.rgb.supplied ? "supplied" : "assumed from radius"}
+              </p>
+            )}
+            {d.rgb?.kind === "opening" && (
+              <p>
+                Calibrated RGB · {plural(d.rgb.poses, "distinct pose")} ·{" "}
+                {d.rgb.automatic ? "automatic" : "tracked"} grip
+              </p>
+            )}
             <div className="control-list">
               {[...d.controls]
                 .sort(
@@ -436,11 +448,13 @@ function Experiment({ d, item }: { d: DiscoveryDetails; item: Discovery }) {
             </h2>
             {!d.outputs.length && (
               <p>
-                {d.responses === "no_rgb"
-                  ? "RGB frames are needed to detect a visible response."
-                  : d.responses === "need_repetitions"
-                    ? "Record repeated activations followed by idle periods to test responses."
-                    : "No repeatable indicator rule met the checks."}
+                {d.responses === "single_stroke"
+                  ? "One opening measures motion. Repeat the action to test for a visible response."
+                  : d.responses === "no_rgb"
+                    ? "RGB frames are needed to detect a visible response."
+                    : d.responses === "need_repetitions"
+                      ? "Record repeated activations followed by idle periods to test responses."
+                      : "No repeatable indicator rule met the checks."}
               </p>
             )}
             <div className="control-list">

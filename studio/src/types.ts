@@ -425,6 +425,10 @@ export type DiscoveryDetails = {
   split: number | null;
   timing: "recorded" | "playback";
   behavior: string;
+  rgb:
+    | { kind: "opening"; poses: number; automatic: boolean }
+    | { kind: "rotary"; capDepth: number | null; supplied: boolean }
+    | null;
   responses: string;
   trialCounts: Record<string, number[]>;
   idle: number[];

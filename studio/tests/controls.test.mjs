@@ -151,3 +151,33 @@ test("disagreeing geometry, rules and truncated joint samples fail closed", (t) 
     assert.throws(s.details.get(s.catalog.discoveries[0].id));
   }
 });
+
+test("mark thickness assumptions separately from the observed marker motion", (t) => {
+  const { report, save, snapshot } = run(t);
+  report.rgb_prior = {
+    kind: "rotary_cap",
+    depth_m: 0.009,
+    depth_source: "radius_estimate",
+  };
+  save();
+  const a = snapshot();
+  const item = a.catalog.discoveries[0];
+  assert.deepEqual(a.details.get(item.id)().rgb, {
+    kind: "rotary",
+    capDepth: 0.009,
+    supplied: false,
+  });
+  delete report.rgb_prior;
+  report.opening = {
+    projection: "metric_plane",
+    distinct_poses: 3,
+    automatic: true,
+  };
+  save();
+  const b = snapshot();
+  assert.deepEqual(b.details.get(item.id)().rgb, {
+    kind: "opening",
+    poses: 3,
+    automatic: true,
+  });
+});

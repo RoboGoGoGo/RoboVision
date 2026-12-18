@@ -149,6 +149,20 @@ function loadDetails(
         ? null
         : index(responses.check_start, n - 1),
     behavior: str(report.behavior_prior),
+    rgb:
+      doc(report.rgb_prior).kind === "rotary_cap"
+        ? {
+            kind: "rotary",
+            capDepth: num(doc(report.rgb_prior).depth_m),
+            supplied: doc(report.rgb_prior).depth_source === "supplied",
+          }
+        : doc(report.opening).projection === "metric_plane"
+          ? {
+              kind: "opening",
+              poses: index(doc(report.opening).distinct_poses, n),
+              automatic: doc(report.opening).automatic === true,
+            }
+          : null,
     responses: str(responses.status),
     trialCounts: {},
     idle: rows(trials.idle).map((x) => index(x, n)),
