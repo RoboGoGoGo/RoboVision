@@ -58,7 +58,11 @@ export function json(root: string, path: string) {
     ),
   );
 }
-export function boxes(root: string, file: string, expected?: string): Box[] {
+export function inlineAsset(
+  root: string,
+  file: string,
+  expected?: string,
+): Doc {
   const data = read(root, file, 17 * MIB);
   if (expected && hash(data) !== expected)
     throw new Error("GGG digest mismatch");
@@ -68,11 +72,14 @@ export function boxes(root: string, file: string, expected?: string): Box[] {
     data.readUInt32LE(data.length - 4) !== crc32(data.subarray(0, -4))
   )
     throw new Error("Invalid GGG record");
-  if (data[4] !== 73 || data[5] !== 1) return [];
+  if (data[4] !== 73 || data[5] !== 1) return {};
   const text = inflateSync(data.subarray(6, -36), {
     maxOutputLength: 16 * MIB,
   }).toString();
-  const asset = doc(JSON.parse(text).asset);
+  return doc(JSON.parse(text).asset);
+}
+export function boxes(root: string, file: string, expected?: string): Box[] {
+  const asset = inlineAsset(root, file, expected);
   return rows(asset.parts)
     .map(doc)
     .filter((p) =>

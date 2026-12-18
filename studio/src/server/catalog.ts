@@ -9,6 +9,7 @@ import { basename, delimiter, dirname, join, resolve } from "node:path";
 import type {
   Box,
   Catalog,
+  DiscoveryDetails,
   Episode,
   EpisodeDetails,
   LabelScore,
@@ -40,6 +41,8 @@ import {
   type Doc,
   type FileRef,
 } from "./files.ts";
+
+import { addDiscovery } from "./controls.ts";
 
 const numbers = (x: unknown) =>
   rows(x).filter((v): v is number => num(v) !== null);
@@ -80,7 +83,7 @@ const filesToSkip = new Set([
   "indexes",
 ]);
 const liveModeOrder = { rgb: 0, refined: 1, calibrated: 2, masks: 3, local: 4 };
-type Details = ScanDetails | EpisodeDetails | SceneDetails;
+type Details = ScanDetails | EpisodeDetails | SceneDetails | DiscoveryDetails;
 export type Snapshot = {
   catalog: Catalog;
   media: Map<string, FileRef>;
@@ -114,7 +117,7 @@ type Batch = {
   scans: Entry[];
   report?: string;
 };
-type Store = {
+export type Store = {
   catalog: Catalog;
   media: Map<string, FileRef>;
   details: Map<string, () => Details>;
@@ -122,7 +125,7 @@ type Store = {
   files: (root: string, path: string, digest?: string) => string;
 };
 const cache = new Map<string, { stamp: string; data: Doc }>();
-const scanDigests = new WeakMap<Doc, string>();
+const manifestDigests = new WeakMap<Doc, string>();
 function manifest(root: string, path: string): Doc {
   const info = statSync(checked(root, path));
   const stamp = info.size + "-" + info.mtimeMs + "-" + info.ino;
@@ -130,15 +133,18 @@ function manifest(root: string, path: string): Doc {
   if (old?.stamp === stamp) return old.data;
   if (cache.size > 4000) cache.clear();
   // Hash the exact bytes that supplied the review, even if a scan is replaced later.
-  const raw = basename(path) === "scan.json" ? read(root, path) : undefined;
+  const raw = ["scan.json", "discovery.json"].includes(basename(path))
+    ? read(root, path)
+    : undefined;
   const data = raw ? doc(JSON.parse(raw.toString())) : json(root, path);
   if (
     raw &&
-    ["model.glb", "model.ggg"].every((k) =>
-      /^[0-9a-f]{64}$/.test(str(doc(data.sha256)[k])),
-    )
+    (basename(path) === "discovery.json" ||
+      ["model.glb", "model.ggg"].every((k) =>
+        /^[0-9a-f]{64}$/.test(str(doc(data.sha256)[k])),
+      ))
   )
-    scanDigests.set(data, hash(raw));
+    manifestDigests.set(data, hash(raw));
   cache.set(path, { stamp, data });
   return data;
 }
@@ -496,7 +502,7 @@ function scanDetails(
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
     recognition: readRecognition(fusion),
-    reportDigest: scanDigests.get(report),
+    reportDigest: manifestDigests.get(report),
     texture: texture.selection
       ? {
           selection: str(texture.selection),
@@ -690,6 +696,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     runs: [],
     scenes: [],
     episodes: [],
+    discoveries: [],
     warnings: [],
     revision: "",
   };
@@ -741,6 +748,17 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     if (visited.has(dir)) return;
     visited.add(dir);
     try {
+      const discovery = lookup(root, dir, "discovery.json");
+      if (discovery.schema === "robovision/discovery/1") {
+        addDiscovery(
+          store,
+          root,
+          dir,
+          discovery,
+          manifestDigests.get(discovery),
+        );
+        return;
+      }
       const index = lookup(root, join(dir, ".robovision"), "index.json");
       if (index.schema === "robovision/studio-episodes/1") {
         addLeRobot(store, root, dir, index);
@@ -1071,6 +1089,23 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     for (const key of directoryNames(join(samples, "scenes")))
       exampleScene(store, samples, key);
   }
+  const exampleControls = join(samples, "controls");
+  if (
+    config.examples !== false &&
+    !catalog.discoveries.length &&
+    isFile(join(exampleControls, "discovery.json"))
+  ) {
+    const demo = lookup(samples, exampleControls, "discovery.json");
+    addDiscovery(
+      store,
+      samples,
+      exampleControls,
+      demo,
+      manifestDigests.get(demo),
+      true,
+    );
+  }
+  catalog.discoveries.sort((a, b) => b.updated - a.updated);
   catalog.episodes.sort(
     (a, b) => ordered(a.source, b.source) || a.index - b.index,
   );

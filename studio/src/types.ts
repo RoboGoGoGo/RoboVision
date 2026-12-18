@@ -200,10 +200,11 @@ export type Catalog = {
   scans: Scan[];
   scenes: Scene[];
   episodes: Episode[];
+  discoveries: Discovery[];
   warnings: string[];
   revision: string;
 };
-export type Selection = "library" | "runs" | "scenes" | "episodes";
+export type Selection = "library" | "runs" | "scenes" | "episodes" | "controls";
 export const modeNames: Record<Mode, string> = {
   rgb: "RGB video",
   refined: "Refined RGB",
@@ -356,3 +357,75 @@ export function featured(key: string) {
   const i = priorities.indexOf(key);
   return i < 0 ? priorities.length : i;
 }
+
+export type Discovery = {
+  id: string;
+  name: string;
+  folder: string;
+  example: boolean;
+  updated: number;
+  face: string;
+  frames: number;
+  status: "review" | "no_controls";
+  mechanisms: number;
+  outputs: number;
+  evidence: string;
+  validation: boolean;
+  json: string;
+  plan?: string;
+  native?: string;
+  preview?: string;
+  textured: boolean;
+};
+export type JointTrack = {
+  name: string;
+  kind: string;
+  unit: "m" | "rad";
+  travel: number;
+  estimator: string;
+  axis: Triple;
+  pivot: Triple | null;
+  handle: Triple;
+  positions: (number | null)[];
+  coverage: number;
+  iou: number;
+  residual: number;
+  stops: boolean;
+  current: number[];
+};
+export type Indicator = {
+  name: string;
+  initial: Triple;
+  active: Triple;
+  levels: number[];
+  inputs: string[];
+  kind: "level" | "toggle" | "set_reset" | "proportional";
+  high: number;
+  low: number;
+  exponent: number;
+  lag: number;
+  fit: number;
+  check: number;
+};
+export type FixturePart = Box & {
+  name: string;
+  link: string;
+  visible: boolean;
+  collision: boolean;
+  roundAxis: string;
+};
+export type DiscoveryDetails = {
+  times: number[];
+  originalFrames: number[];
+  controls: JointTrack[];
+  parts: FixturePart[];
+  outputs: Indicator[];
+  events: { joint: string; start: number; end: number; direction: string }[];
+  rejected: { reason: string; cells: number }[];
+  split: number | null;
+  timing: "recorded" | "playback";
+  behavior: string;
+  responses: string;
+  trialCounts: Record<string, number[]>;
+  idle: number[];
+};
