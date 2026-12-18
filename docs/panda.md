@@ -50,6 +50,31 @@ python examples/preview_panda.py runs/panda-milk layout-6642-blue \
   --rollout runs/milk-test/dataset-0/rgb_language -o runs/milk-learned.webp
 ```
 
+## Transfer to a bottle built from video
+
+![A simulated Panda grasps the fitted steel bottle by the stopper and sets it on the blue target](panda-steel.webp)
+
+The [real RGB video](twins.md#fit-one-stationary-bottle-across-a-video) supplies the model used in this simulation. Its stopper is 33.5 mm wide, the robot grasps it at 191 mm, and the estimated mass is 187 g. All 60 scripted transfers and 30 holds succeeded, all 30 deliberately weak grasps failed, and the 120 episodes passed exact replay. The fixed cap, catalog scale and friction are assumptions.
+
+| Test object | [Milk training only](panda-bottle-transfer.json) | [Both bottles](panda-bottle-joint.json) | Median error with both |
+| --- | ---: | ---: | ---: |
+| Milk bottle from renders | 23/24 | 23/24 | 3.95 mm |
+| Steel bottle from video | 0/16 | 15/16 | 3.77 mm |
+
+The original 108-episode policy missed the shorter bottle entirely. Adding 54 demonstrations from 18 training layouts brought the combined total to 14,904 training actions. The new policy lifted both objects in all 40 transfer tests. The two misses ended 13.07 mm and 12.19 mm from the target, beyond the 12 mm threshold. The language-only policy completed 0/40 transfers. All policies held still on all 20 hold tests. This experiment shows the benefit of adding data for a new product in this workcell. The source video contains no robot demonstration.
+
+```bash
+robovision panda runs/orbit --seed 6800 --train 18 --development 4 --test 8 \
+  --workers 4 -o runs/panda-steel
+robovision panda-audit runs/panda-steel --workers 4
+python examples/train_twin.py runs/panda-milk --transfer runs/panda-steel \
+  --workers 4 -o runs/bottle-transfer
+python examples/train_twin.py runs/panda-milk runs/panda-steel \
+  --workers 4 -o runs/bottle-joint
+python examples/preview_panda.py runs/panda-steel layout-6822-blue \
+  --rollout runs/bottle-joint/dataset-1/rgb_language -o runs/steel-learned.webp
+```
+
 ## What is recorded
 
 Each layout uses the same starting state for blue, orange, keep still and a deliberately weak grip on the blue command. Assign whole layouts to train, development and test before simulation. Different datasets should use disjoint seed ranges. The controller adjusts its grasp height to the collider and uses a fixed smooth approach and lift. It has access to initial object and target positions. RoboPhysics advances at 500 Hz with 20 substeps per action. A transfer needs a lift above 45 mm supported by both pads, release, rest near the target within 12 mm and no disallowed link or table contact. Both ordinary failures and weak controls remain in the recording.
