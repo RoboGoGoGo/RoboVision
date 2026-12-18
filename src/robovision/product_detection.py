@@ -27,6 +27,11 @@ def _image(path):
     return Image.fromarray(rgb)
 
 
+def image_digest(image):
+    """Bind a product selection to the decoded pixels and their dimensions."""
+    return _digest(encode(image.size) + image.convert("RGBA").tobytes())
+
+
 def _point(image, point, sam_dir, device):
     """Offer whole-object and part hypotheses from one positive point prompt."""
     import torch
@@ -150,7 +155,7 @@ def locate(paths, root, *, find, at, detector_dir, sam_dir, device):
         selected = 0 if detector or not ranked else _whole(ranked)
         view = {
             "size": list(image.size),
-            "image_sha256": _digest(encode(image.size) + image.convert("RGBA").tobytes()),
+            "image_sha256": image_digest(image),
             "candidates": [candidate for _, candidate in ranked],
         }
         info["views"].append(view)

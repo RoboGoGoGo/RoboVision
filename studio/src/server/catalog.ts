@@ -43,6 +43,12 @@ import {
 } from "./files.ts";
 
 import { addDiscovery } from "./controls.ts";
+import {
+  orbitReview,
+  productDetails,
+  productFrames,
+  productName,
+} from "./products.ts";
 
 const numbers = (x: unknown) =>
   rows(x).filter((v): v is number => num(v) !== null);
@@ -107,6 +113,7 @@ type Entry = {
   ggg?: string;
   json?: string;
   preview?: boolean;
+  orbit?: Doc;
 };
 type Batch = {
   mode: Mode;
@@ -482,6 +489,7 @@ function scanDetails(
 ): ScanDetails {
   const fusion = doc(report.fusion),
     sweep = doc(fusion.sweep),
+    twin = doc(fusion.twin),
     mass = doc(report.mass_kg);
   const first = matrix(fusion.first_camera_from_asset);
   const plane = doc(fusion.flat_base);
@@ -495,13 +503,17 @@ function scanDetails(
     massSource: str(mass.source, "unknown"),
     friction: num(doc(doc(report.material).friction).value),
     finish: str(report.finish_preset, "unknown"),
-    cameras: rows(fusion.camera_from_first).map(matrix).filter(realMatrix),
+    cameras:
+      twin.pose_source === "independent_profile_fits"
+        ? []
+        : rows(fusion.camera_from_first).map(matrix).filter(realMatrix),
     first: realMatrix(first) ? first : undefined,
     retained: numbers(sweep.retained),
-    samples: numbers(sweep.video_frames),
+    samples: productFrames(fusion) ? numbers(sweep.video_frames) : [],
     agreement: numbers(sweep.agreement),
     recovered: sweep.edge_recovery === true,
     recognition: readRecognition(fusion),
+    product: productDetails(twin),
     reportDigest: manifestDigests.get(report),
     texture: texture.selection
       ? {
@@ -538,7 +550,9 @@ function scanDetails(
         : undefined,
     boxes: shapes,
     resolution: num(fusion.resolution),
-    method: [str(reg.method), str(reg.model)].filter(Boolean).join(" "),
+    method:
+      str(twin.camera_model) ||
+      [str(reg.method), str(reg.model)].filter(Boolean).join(" "),
     scaleSamples: numbers(fusion.scale_samples),
   };
 }
@@ -570,8 +584,12 @@ function sourceSummary(batch: Batch, now: number, example = false): Run {
   for (const problem of strings(progress.failed))
     if (!failed.includes(problem)) failed.push(problem);
   const expected = num(progress.total) ?? num(doc(score.summary).clips);
-  const evaluated = Array.isArray(score.rows) ? score.rows.length : null;
-  const testScores = rows(score.rows).flatMap((r) =>
+  const reviews = [
+    ...rows(score.rows),
+    ...scans.flatMap((s) => (s.orbit ? [s.orbit] : [])),
+  ];
+  const evaluated = reviews.length || (Array.isArray(score.rows) ? 0 : null);
+  const testScores = reviews.flatMap((r) =>
     rows(doc(r).targets)
       .map((v) => num(doc(v).iou))
       .filter((v): v is number => v !== null && v >= 0 && v <= 1),
@@ -764,6 +782,12 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         addLeRobot(store, root, dir, index);
         return;
       }
+      // A Panda export embeds a copy of its payload for replay. It isn't a new scan.
+      if (
+        isFile(join(dir, "payload", "scan.json")) &&
+        lookup(root, dir, "manifest.json").format === "roboscenario.panda-vla/1"
+      )
+        return;
       const episode = lookup(root, dir, "episode.json");
       if (episode.schema === "robovision/episode/1") {
         addEpisode(store, root, dir, episode);
@@ -781,11 +805,36 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         const meta = join(dir, "scan.json");
         const hashes = doc(report.sha256);
         const group = batch(root, dir === root ? dir : dirname(dir));
+        let orbit: Doc | undefined;
+        if (
+          dir !== root &&
+          doc(doc(report.fusion).twin).pose_source === "joint_profile_da3"
+        ) {
+          const folder = join(group.run, ".robovision", basename(dir));
+          if (isFile(join(folder, "orbit.json"))) {
+            try {
+              orbit = orbitReview(
+                report,
+                manifestDigests.get(report),
+                lookup(root, folder, "orbit.json"),
+              );
+            } catch {
+              // A broken evaluation must not hide a valid asset.
+            }
+            if (!orbit)
+              catalog.warnings.push(
+                "Ignored stale or invalid product checks for " +
+                  basename(dir) +
+                  ".",
+              );
+          }
+        }
         group.scans.push({
           root,
           dir,
           key: basename(dir),
           report,
+          orbit,
           time: statSync(meta).mtimeMs,
           size: [model, ggg, meta].reduce((n, p) => n + statSync(p).size, 0),
           model: store.files(root, model, str(hashes["model.glb"])),
@@ -882,8 +931,10 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     );
     for (const entry of batch.scans) {
       const { root, dir, key, report } = entry;
-      const ref = results.get(key) ?? {};
+      const ref = entry.orbit ?? results.get(key) ?? {};
       const fusion = doc(report.fusion);
+      const twin = doc(fusion.twin);
+      const product = productName(twin);
       const sequence = str(ref.sequence);
       const changed = run.mode === "refined" && Object.hasOwn(revised, key);
       const demo = changed
@@ -942,7 +993,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         : known
           ? file(join(samples, "models", key + "-source.webp"))
           : undefined;
-      const frame = num(info.frame);
+      const frame = productFrames(fusion) ? num(info.frame) : null;
       const overlap = num(info.input_iou);
       const input = paired
         ? {
@@ -959,13 +1010,21 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         ? str(demo.model_sha256)
         : str(doc(report.sha256)["model.glb"]);
       const reviewed =
-        /^[0-9a-f]{64}$/.test(hash) &&
-        ref.review_sha256 === hash &&
-        rows(ref.targets).length === 4;
+        !!entry.orbit ||
+        (/^[0-9a-f]{64}$/.test(hash) &&
+          ref.review_sha256 === hash &&
+          rows(ref.targets).length === 4);
       const strip = (name: string) => {
         const path = join(batch.run, ".robovision", key, name + ".webp");
         if (reviewed && !entry.preview && isFile(path))
-          return store.files(root, path);
+          return store.files(
+            root,
+            path,
+            entry.orbit
+              ? str(doc(entry.orbit.sha256)[name + ".webp"])
+              : undefined,
+          );
+        if (entry.orbit) return;
         return matches
           ? file(join(previewRoot, key + "-" + name + ".webp"))
           : undefined;
@@ -987,14 +1046,20 @@ export function buildSnapshot(config: Config = {}): Snapshot {
               ? file(join(previewDir, key + "-" + i + ".webp"))
               : undefined),
           tile: tiles || colors ? i : undefined,
+          tiles: entry.orbit ? rows(ref.targets).length : undefined,
         }));
       const video = entry.preview ? undefined : videos.get(sequence);
       const url = video ? store.files(video.root, video.path) : undefined;
       const recognition = readRecognition(fusion);
-      const label = str(fusion.object_label).trim();
+      const label =
+        product && fusion.object_label === "product"
+          ? ""
+          : str(fusion.object_label).trim();
       const labelSource: LabelSource | undefined =
-        recognition?.source ?? (label && !sequence ? "supplied" : undefined);
-      const name = sequence ? objectName(key, label) : pretty(label || key);
+        recognition?.source ??
+        (label && (!sequence || product) ? "supplied" : undefined);
+      const name =
+        sequence && !product ? objectName(key, label) : pretty(label || key);
       const labelCategory = category(label.toLowerCase().replaceAll(" ", "_"));
       const item: Scan = {
         id: id(batch.run + "/" + key),
@@ -1004,18 +1069,30 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         category:
           sequence || labelCategory === "Other" ? category(key) : labelCategory,
         labelSource,
-        suggestions: recognition?.candidates.map((x) => x.label),
+        product,
+        suggestions: product
+          ? [
+              str(twin.reference),
+              str(doc(twin.detection).prompt),
+              product,
+            ].filter(Boolean)
+          : recognition?.candidates.map((x) => x.label),
         sequence,
         views: num(report.views) ?? 0,
         faces: num(report.triangles) ?? 0,
         size: triple(report.size_m),
-        coverage: num(report.projected_area_fraction),
+        coverage:
+          doc(report.texture).method === "native_parts"
+            ? null
+            : num(report.projected_area_fraction),
         source: str(fusion.scale_source, "unknown"),
         median: median(targets.map((t) => t.iou)),
         targets,
         cloud: num(ref.cloud_within_5pct),
         surface: num(ref.surface_within_5pct),
-        rotation: num(ref.median_rotation_error_deg),
+        rotation:
+          num(ref.median_rotation_error_deg) ??
+          num(ref.median_camera_error_deg),
         updated: entry.time,
         bytes: entry.size,
         thumb,
@@ -1030,7 +1107,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         native: entry.ggg,
         json: entry.json,
         preview: !!entry.preview,
-        fps: known ? (num(demo.fps) ?? undefined) : undefined,
+        fps: entry.orbit
+          ? (num(ref.fps) ?? undefined)
+          : known
+            ? (num(demo.fps) ?? undefined)
+            : undefined,
       };
       catalog.scans.push(item);
       const proxy = str(doc(report.sha256)["model.ggg"]);

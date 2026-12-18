@@ -12,6 +12,7 @@ export type Target = {
   pixels?: number;
   baseline?: { colors: string; error: number };
   tile?: number;
+  tiles?: number;
 };
 export type LabelSource = "predicted" | "supplied" | "unknown";
 export const labelStatus: Record<LabelSource, string> = {
@@ -28,6 +29,7 @@ export type Scan = {
   category: string;
   labelSource?: LabelSource;
   suggestions?: string[];
+  product?: string;
   sequence?: string;
   views: number;
   faces: number;
@@ -110,6 +112,28 @@ export type ScanDetails = {
   agreement: number[];
   recovered: boolean;
   reportDigest?: string;
+  product?: {
+    reference: string;
+    palette: string;
+    pose: string;
+    heading: string;
+    prompt: string;
+    warnings: string[];
+    preserved: string[];
+    overlap: number | null;
+    sourceOverlap: number | null;
+    original: number | null;
+    parallax: number | null;
+    stopper: number | null;
+    candidates: {
+      reference: string;
+      profile: number | null;
+      color: number | null;
+      projection: number | null;
+      score: number | null;
+      compatible?: boolean;
+    }[];
+  };
   recognition?: {
     source: LabelSource;
     model: string;

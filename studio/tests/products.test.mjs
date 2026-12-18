@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { deflateSync, crc32 } from "node:zlib";
 import { Vector3 } from "three";
-import { boxes, hash } from "../src/server/files.ts";
+import { boxes, hash, stream } from "../src/server/files.ts";
+import { buildSnapshot } from "../src/server/catalog.ts";
+import { orbitReview } from "../src/server/products.ts";
 import { collisionLabel } from "../src/types.ts";
 import { contactGeometry } from "../src/viewer/renderer.ts";
 
-function fixture(t) {
+function fixture(t, nested = false) {
   const root = mkdtempSync(join(tmpdir(), "product-scan-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = (name) => join(root, name);
+  if (nested) mkdirSync(join(root, "milk"));
+  const path = (name) => join(root, nested ? "milk" : "", name);
   function record(asset) {
     const data = Buffer.from(JSON.stringify({ asset }));
     const record = Buffer.concat([
@@ -56,6 +59,117 @@ const bottle = {
     ],
   },
 };
+
+test("product checks stay attached to the evaluated scan and later frames", (t) => {
+  const { root, path, record } = fixture(t, true);
+  const cameras = Array(3).fill(
+    Array.from({ length: 4 }, (_, i) =>
+      Array.from({ length: 4 }, (_, j) => Number(i === j)),
+    ),
+  );
+  const inputs = [0, 9, 51];
+  const twin = {
+    pose_source: "joint_profile_da3",
+    camera_model: "DA3-BASE",
+    tracking: {},
+    selection: "shape_substitute",
+    reference: "thermal_carafe",
+    candidates: [
+      {
+        reference: "thermal_carafe",
+        color_agreement: 0.41,
+        projection_iou: [0.94, 0.91, 0.93],
+      },
+    ],
+    metrics: {
+      mask_iou: 0.95,
+      orbit: { profile_fit: { original_iou: 0.89, stopper_diameter_m: 0.033 } },
+    },
+    warnings: ["catalog_scale", "fixed_closure"],
+  };
+  const report = {
+    schema: "robovision/scan/1",
+    views: 3,
+    texture: { method: "native_parts" },
+    projected_area_fraction: 0,
+    fusion: {
+      twin,
+      object_label: "product",
+      camera_from_first: cameras,
+      sweep: { video_frames: inputs },
+    },
+    sha256: { "model.glb": hash("mesh"), "model.ggg": record(bottle) },
+  };
+  writeFileSync(path("model.glb"), "mesh");
+  writeFileSync(path("scan.json"), JSON.stringify(report));
+  const folder = join(root, ".robovision", "milk");
+  mkdirSync(folder, { recursive: true });
+  const digest = hash(JSON.stringify(report));
+  const review = {
+    schema: "robovision/product-checks/1",
+    sequence: "film",
+    fps: 30,
+    scan_sha256: digest,
+    glb_sha256: hash("mesh"),
+    sha256: { "checks.webp": hash("strips"), "colors.webp": hash("colors") },
+    inputs,
+    targets: Array.from({ length: 24 }, (_, i) => ({
+      frame: 52 + i,
+      iou: 0.92,
+      rgb_mae: 15,
+      overlap_pixels: 123,
+    })),
+  };
+  writeFileSync(join(folder, "checks.webp"), "strips");
+  writeFileSync(join(folder, "colors.webp"), "colors");
+  writeFileSync(join(folder, "orbit.json"), JSON.stringify(review));
+  const inspect = () => buildSnapshot({ roots: [root], examples: false });
+  const { catalog, details, media } = inspect();
+  assert.deepEqual(catalog.warnings, []);
+  const scan = catalog.scans[0];
+  assert.equal(scan.labelSource, undefined);
+  assert.equal(scan.name, "Milk");
+  assert.equal(scan.product, "Shape substitute");
+  assert.ok(scan.suggestions.includes("thermal_carafe"));
+  assert.equal(scan.coverage, null);
+  assert.equal(scan.median, 0.92);
+  assert.equal(scan.fps, 30);
+  assert.equal(scan.targets[23].tiles, 24);
+  assert.equal(scan.targets[23].tile, 23);
+  assert.equal(catalog.runs[0].testScores.length, 24);
+  const d = details.get(scan.id)();
+  assert.equal(d.cameras.length, 3);
+  assert.equal(d.product.stopper, 0.033);
+  assert.equal(d.product.candidates[0].projection, 0.93);
+  assert.equal(d.product.original, 0.89);
+  const ref = media.get(scan.targets[23].colors.split("/").pop());
+  assert.equal(ref.expected, hash("colors"));
+  writeFileSync(join(folder, "colors.webp"), "wrong");
+  assert.equal(stream(new Request("http://localhost/"), ref).status, 409);
+  for (const change of [
+    { inputs: [0, 4, 51] },
+    { targets: review.targets.slice(0, -1) },
+    { targets: [{ frame: 51, iou: 1 }, ...review.targets.slice(1)] },
+    { targets: review.targets.toReversed() },
+    { sha256: {} },
+    { glb_sha256: hash("other") },
+    { targets: review.targets.map((v) => ({ ...v, iou: 1.1 })) },
+  ])
+    assert.equal(
+      orbitReview(report, digest, { ...review, ...change }),
+      undefined,
+    );
+  writeFileSync(path("scan.json"), JSON.stringify(report, null, 2));
+  assert.equal(inspect().catalog.scans[0].median, null);
+  twin.pose_source = "independent_profile_fits";
+  delete twin.tracking;
+  writeFileSync(path("scan.json"), JSON.stringify(report));
+  const next = inspect();
+  const other = next.details.get(scan.id)();
+  assert.deepEqual(other.samples, []);
+  assert.deepEqual(other.cameras, []);
+  assert.equal(next.catalog.scans[0].targets.length, 0);
+});
 
 test("the viewer follows the native polygonal shoulder and inner wall", (t) => {
   const { root, path, record } = fixture(t);

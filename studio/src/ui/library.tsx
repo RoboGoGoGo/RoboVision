@@ -96,6 +96,7 @@ function list(scans: Scan[], q: Params) {
           s.sequence ?? "",
           s.category,
           s.source,
+          ...(s.suggestions ?? []),
           ...(s.suggestions ?? []).map(pretty),
         ]
           .join(" ")
@@ -261,14 +262,16 @@ function Card({
           <div className="scan-label">
             <h2 title={s.name}>{s.name}</h2>
             <small>
-              {s.labelSource
-                ? labelStatus[s.labelSource] + " · " + plural(s.views, "view")
-                : run
-                  ? run.name
-                  : plural(s.views, "view") +
-                    " · " +
-                    s.faces.toLocaleString("en-US") +
-                    " tris"}
+              {s.product
+                ? s.product + " · " + plural(s.views, "view")
+                : s.labelSource
+                  ? labelStatus[s.labelSource] + " · " + plural(s.views, "view")
+                  : run
+                    ? run.name
+                    : plural(s.views, "view") +
+                      " · " +
+                      s.faces.toLocaleString("en-US") +
+                      " tris"}
             </small>
           </div>
           {rows && (
@@ -289,16 +292,20 @@ export function Library(props: PageProps) {
   const { data, query: q, go, saved } = props;
   const [filter, setFilter] = useState(false);
   const onlySaved = q.saved === "1";
+  const products = data.scans.filter((s) => s.product).length;
+  const fitted = products > 0 && q.run === "products";
   const run =
     data.runs.find((r) => r.id === q.run) ??
-    (onlySaved ? undefined : data.runs[0]);
+    (onlySaved || fitted ? undefined : data.runs[0]);
   const scans = useMemo(
     () =>
       data.scans.filter(
         (s) =>
-          (!run || s.run === run.id) && (!onlySaved || saved.includes(s.id)),
+          (!fitted || !!s.product) &&
+          (!run || s.run === run.id) &&
+          (!onlySaved || saved.includes(s.id)),
       ),
-    [data, run, onlySaved, saved],
+    [data, run, fitted, onlySaved, saved],
   );
   const sort = Object.hasOwn(sortFn, q.sort) ? q.sort : "featured";
   const items = useMemo(
@@ -337,6 +344,7 @@ export function Library(props: PageProps) {
     );
   }
   const runOptions: [string, string][] = data.runs.map((r) => [r.id, r.name]);
+  if (products) runOptions.unshift(["products", "Fitted products"]);
   if (onlySaved) runOptions.unshift(["", "All runs"]);
   const filtersPresent = !!q.q || count > 0;
   const toggle = (field: string, value: string) =>
@@ -423,6 +431,16 @@ export function Library(props: PageProps) {
           </section>
           <section>
             <h2>Reconstruction runs</h2>
+            {products > 0 && (
+              <FilterRow
+                count={products}
+                selected={fitted}
+                onClick={() => go({ ...reset, run: "products" }, { top: true })}
+              >
+                <Box size={16} />
+                Fitted products
+              </FilterRow>
+            )}
             {data.runs.map((r) => (
               <FilterRow
                 key={r.id}
@@ -446,7 +464,7 @@ export function Library(props: PageProps) {
                   <span>from</span>
                   <Choice
                     className="run-choice"
-                    value={run?.id ?? ""}
+                    value={fitted ? "products" : (run?.id ?? "")}
                     label="Reconstruction run"
                     options={runOptions}
                     onChange={(run) => go({ ...reset, run })}

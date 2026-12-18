@@ -3,9 +3,11 @@
 from contextlib import closing
 
 import numpy as np
+from PIL import Image
 from scipy import ndimage
 
 from .box_views import _contour
+from .product_detection import image_digest
 from .registration import Frame, _cv
 from .video import decode
 
@@ -108,6 +110,7 @@ def product_views(path, mask, intrinsics):
                 continue
             if not index:
                 first = Frame.capture(rgb, intrinsics=intrinsics, mask=mask)
+                fingerprint = image_digest(Image.fromarray(rgb))
                 h, w = rgb.shape[:2]
                 scale = min(1, 640 / max(w, h))
                 size = (round(w * scale), round(h * scale))
@@ -150,6 +153,7 @@ def product_views(path, mask, intrinsics):
         raise ValueError("Use a clear first mask and a clip with two complete, distinct views")
     info = {
         "method": "foreground_affine_edges",
+        "first_frame_sha256": fingerprint,
         "keyframes": diagnostics,
         "clipped": clipped,
         "stop": stopped,

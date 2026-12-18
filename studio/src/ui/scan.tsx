@@ -146,7 +146,8 @@ export function MatchImage({ target: t }: { target: Target }) {
         aria-label="Projected silhouette comparison"
         style={{
           backgroundImage: "url(" + t.overlay + ")",
-          backgroundPosition: (t.tile * 100) / 3 + "% 50%",
+          backgroundSize: (t.tiles ?? 4) * 100 + "% 100%",
+          backgroundPosition: (t.tile * 100) / ((t.tiles ?? 4) - 1) + "% 50%",
         }}
       />
     )
@@ -157,6 +158,7 @@ export function MatchImage({ target: t }: { target: Target }) {
   );
 }
 function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const overlays = s.targets.some((t) => t.overlay);
   const errors = s.targets.flatMap((t) => (t.error == null ? [] : [t.error]));
   return (
@@ -172,7 +174,7 @@ function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
         )}
       </div>
       <div className="check-grid">
-        {s.targets.map((t, i) => (
+        {(expanded ? s.targets : s.targets.slice(0, 4)).map((t, i) => (
           <button
             key={i}
             onClick={() => show(i)}
@@ -188,6 +190,18 @@ function Evidence({ s, show }: { s: Scan; show: (i: number) => void }) {
           </button>
         ))}
       </div>
+      {s.targets.length > 4 && (
+        <button
+          type="button"
+          className="panel-link"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? "Show fewer frames"
+            : "Show all " + s.targets.length + " frames"}
+        </button>
+      )}
       <p>
         Each frame was excluded from reconstruction. The percentage measures
         overlap between the projected model and the reference silhouette.
@@ -223,6 +237,7 @@ function ColorPair({ target: t }: { target: Target }) {
               src={url}
               alt={label + " of the reconstructed object"}
               style={{
+                width: (t.tiles ?? 4) * 100 + "%",
                 left: -(t.tile ?? 0) * 100 + "%",
                 top: -row * 100 + "%",
               }}
@@ -625,6 +640,79 @@ function Recognition({ d }: { d: ScanDetails }) {
   );
 }
 
+function ProductDetails({
+  title,
+  product: p,
+}: {
+  title: string;
+  product: NonNullable<ScanDetails["product"]>;
+}) {
+  const chosen = p.candidates.find((row) => row.reference === p.reference);
+  const pct = (n?: number | null) => (n == null ? null : percent(n, 1));
+  const independent = p.pose === "independent_profile_fits";
+  const assumptions = [
+    p.reference && "Product identity is unverified.",
+    p.warnings.includes("catalog_scale") &&
+      "Size comes from the reference design.",
+    p.warnings.includes("fixed_closure") && "The cap is fixed.",
+    p.warnings.includes("approximated_hidden_volume") &&
+      "Hidden volume is estimated.",
+    p.warnings.includes("assumed_closed") && "The body is closed.",
+    independent && "Each view was fitted separately.",
+  ].filter(Boolean);
+  return (
+    <section className="spec-block recognition">
+      <h2>{title}</h2>
+      <Specs
+        rows={[
+          ["Prompt", p.prompt],
+          ["RoboAssets design", p.reference],
+          ["Profile match", pct(chosen?.profile)],
+          ["Color agreement", pct(chosen?.color)],
+          ["Before adaptation", pct(p.original)],
+          ["Input mask IoU", pct(p.overlap)],
+          ["Source box IoU", pct(p.sourceOverlap)],
+          ["Palette", pretty(p.palette)],
+          ["Metal finish kept", p.preserved.join(", ")],
+          [
+            "Cap diameter",
+            p.stopper == null ? null : (p.stopper * 1000).toFixed(1) + " mm",
+          ],
+          [
+            "Camera sweep",
+            p.parallax == null ? null : p.parallax.toFixed(1) + "°",
+          ],
+          ["Heading", pretty(p.heading)],
+        ]}
+      />
+      {!!assumptions.length && <p>{assumptions.join(" ")}</p>}
+      {!!p.candidates.length && (
+        <details>
+          <summary>Compared designs ({p.candidates.length})</summary>
+          <p>
+            Ranking scores use the original designs. Projection IoU, where
+            available, checks the fit in the input views. Scores do not verify
+            identity.
+          </p>
+          <Specs
+            rows={p.candidates.map((c) => [
+              c.reference,
+              [
+                c.reference === p.reference ? "Used" : "",
+                c.compatible === false ? "Size mismatch" : "",
+                c.score?.toFixed(3),
+                c.projection == null ? "" : pct(c.projection) + " IoU",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            ])}
+          />
+        </details>
+      )}
+    </section>
+  );
+}
+
 function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
   const mass =
     d.mass != null
@@ -634,6 +722,9 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
       : null;
   return (
     <>
+      {s.product && d.product && (
+        <ProductDetails title={s.product} product={d.product} />
+      )}
       <Recognition d={d} />
       <section className="spec-block">
         <h2>Geometry</h2>

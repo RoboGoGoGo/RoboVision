@@ -199,6 +199,9 @@ def test_track_clip_with_first_mask_only(tmp_path):
     ids = [r["frame"] for r in result["tracking"]["keyframes"]]
     assert ids[0] == 0 and len(ids) >= 4
     assert ids == rv.Node.from_scan(out).evidence["scan"]["fusion"]["sweep"]["video_frames"]
+    from robovision.product_detection import _image, image_digest
+
+    assert result["tracking"]["first_frame_sha256"] == image_digest(_image(clip))
     with pytest.raises(ValueError, match="first video frame"):
         rv.export_twin(clip, tmp_path / "no-mask")
 

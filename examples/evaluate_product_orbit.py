@@ -2,7 +2,9 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import trimesh
@@ -19,6 +21,28 @@ from PIL import Image, ImageDraw, ImageFont
 
 import robovision as rv
 from robovision.preview import _mesh, render_scan
+from robovision.product_detection import _image, image_digest
+from robovision.recording import encode
+
+
+def save_studio(directory, metrics, fps, scan_digest):
+    """Bind the two image strips to the exact saved scan and its reserved frames."""
+    folder = directory.parent / ".robovision" / directory.name
+    sidecar = {
+        "schema": "robovision/product-checks/1",
+        "sequence": metrics["sequence"],
+        "fps": fps,
+        "scan_sha256": scan_digest,
+        "sha256": {
+            name: sha256((folder / name).read_bytes()).hexdigest()
+            for name in ("colors.webp", "checks.webp")
+        },
+        "inputs": metrics["input_frames"],
+        **metrics["joint"],
+    }
+    with NamedTemporaryFile("wb", dir=folder, delete=False) as temp:
+        temp.write(encode(sidecar))
+    Path(temp.name).replace(folder / "orbit.json")
 
 
 def targets(sequence, last_input):
@@ -57,6 +81,11 @@ def evaluate(sequence, directory, *, baseline=None, independent=None, preview=Fa
     twin = fusion["twin"]
     if twin["pose_source"] != "joint_profile_da3" or not twin.get("tracking"):
         raise ValueError("Expected a video processed with twin --orbit")
+    fingerprint = twin["tracking"].get("first_frame_sha256")
+    if not fingerprint and twin.get("detection"):
+        fingerprint = twin["detection"]["views"][0]["image_sha256"]
+    if not fingerprint or image_digest(_image(sequence.path)) != fingerprint:
+        raise ValueError("The first RGB frame does not match the source of this scan")
     inputs = np.asarray(fusion["sweep"]["video_frames"])
     if not np.array_equal(inputs, [r["frame"] for r in twin["tracking"]["keyframes"]]):
         raise ValueError("Tracking timestamps disagree with the camera path")
@@ -113,6 +142,8 @@ def evaluate(sequence, directory, *, baseline=None, independent=None, preview=Fa
     if baseline:
         model, report, rotation = registered(sequence, baseline)
         result["full_clip_scan"] = quality(model, report, rotation)
+    if preview:
+        save_studio(directory, result, sequence.fps, node.evidence["scan_sha256"])
     return result
 
 
