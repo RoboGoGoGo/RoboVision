@@ -91,7 +91,11 @@ def _region(stroke, quad, mask):
     return low, high, iou, int(overlap.sum())
 
 
-def _tray_voids(cut, normal, front, handle):
+def tray_depth(depth, travel):
+    return min(0.94 * depth, max(0.65 * depth, 1.25 * travel))
+
+
+def tray_layout(cut, normal, front, handle):
     """Hollow a sliding proxy and leave a horizontal U-pull at the tracked patch."""
     width = 1 - normal
     sign = 2 * front - 1
@@ -116,6 +120,12 @@ def _tray_voids(cut, normal, front, handle):
     inside[front, normal] = fascia - sign * wall
     if sign * (inside[front, normal] - inside[1 - front, normal]) <= wall:
         raise ValueError("Insufficient depth behind the tray pull")
+    return inside, grip, fascia, radius
+
+
+def _tray_voids(cut, normal, front, handle):
+    width = 1 - normal
+    inside, grip, fascia, radius = tray_layout(cut, normal, front, handle)
     yield inside.tolist()
     # Remove material around the grip. Keep the two ends connected to the fascia.
     outer = cut.copy()
@@ -181,7 +191,7 @@ def infer_panel(asset, stroke, doc, *, tray=False, depth=None):
     if tray:
         if normal == 2 or not 0.15 <= j.travel / size[normal] <= 0.95:
             raise ValueError("Tray requires a horizontal slide with plausible travel")
-        thickness = min(0.94 * size[normal], max(0.65 * size[normal], 1.25 * j.travel))
+        thickness = tray_depth(size[normal], j.travel)
     cut[1 - front, normal] = cut[front, normal] - sign * thickness
     voids = []
     if hinge:

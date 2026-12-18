@@ -333,13 +333,23 @@ def discover_source(
     if len(selected) != 1:
         raise ValueError("Choose one scan with --select")
     node = selected[0]
+    if options.get("tolerance_m") is None:
+        options.pop("tolerance_m", None)
+    result = None
     if capture is not None:
         path = Path(capture)
         doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
-        if not isinstance(doc, dict) or not {"intrinsics", "world_from_camera"} <= doc.keys():
-            raise ValueError("Provide intrinsics and world_from_camera in the scan frame")
-        k, pose = doc["intrinsics"], doc["world_from_camera"]
-        frames = _manifest_frames(path, doc)
+        if isinstance(doc, dict) and "plane" in doc:
+            from .rgb_panel import rgb_opening
+
+            result = rgb_opening(node, path, doc, **options)
+        elif isinstance(doc, dict) and {"intrinsics", "world_from_camera"} <= doc.keys():
+            k, pose = doc["intrinsics"], doc["world_from_camera"]
+            frames = _manifest_frames(path, doc)
+        else:
+            raise ValueError(
+                "Provide intrinsics and world_from_camera in the scan frame, or plane and face_pixels for RGB"
+            )
     else:
         if take is None:
             raise ValueError("Supply --capture for a standalone scan")
@@ -353,10 +363,11 @@ def discover_source(
             raise ValueError("Camera moved during discovery")
         pose = np.linalg.inv(node.place.root) @ np.asarray(rows[0]["world_from_camera"])
         frames = _recorded_frames(take)
-    try:
-        result = discover_parts(node, frames, intrinsics=k, world_from_camera=pose, **options)
-    finally:
-        frames.close()
+    if result is None:
+        try:
+            result = discover_parts(node, frames, intrinsics=k, world_from_camera=pose, **options)
+        finally:
+            frames.close()
     if capture is None:
         result.report.update(
             recording=take.id,
@@ -381,10 +392,12 @@ def discover_source(
 
 def register_cli(commands):
     command = commands.add_parser(
-        "discover", help="Discover independent controls from calibrated depth video"
+        "discover", help="Discover controls from calibrated depth or an RGB opening"
     )
     command.add_argument("source", type=Path, help="Scan directory or a fixed-camera recording")
-    command.add_argument("--capture", type=Path, help="Calibrated depth sequence manifest")
+    command.add_argument(
+        "--capture", type=Path, help="Calibrated depth sequence or RGB opening manifest"
+    )
     command.add_argument(
         "--trials",
         type=Path,
@@ -410,7 +423,9 @@ def register_cli(commands):
     command.add_argument(
         "--face", help="Face normal, e.g. --face=-y. Default is the largest visible face"
     )
-    command.add_argument("--tolerance-m", type=float, default=0.001)
+    command.add_argument(
+        "--tolerance-m", type=float, help="Override the metric fit tolerance (depth default 0.001)"
+    )
     command.add_argument("--resolution", type=int, default=192, help="Maximum grid edge in cells")
     command.add_argument(
         "--tray", action="store_true", help="Assume long sliding fronts carry an open tray"

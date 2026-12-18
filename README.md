@@ -8,7 +8,7 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use a [single moving panel clip](#discover-a-moving-panel-from-video) when only RGB is available. Watch the [drawer contact test](docs/discovered-tray.webp).
+**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
 
 **Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
 
@@ -1583,6 +1583,20 @@ python examples/parts_contact.py build/discovered/library --probe --preview buil
 | Estimated | An upper sliding panel, 25.6 cm of travel and 4.1 mm RMS path residual. Only three positions were distinct at the chosen 18 mm tolerance. |
 | Constructed | Ten moving collision boxes, including a hollow tray and a pull at the tracked patch. The lower part of the cabinet stays fixed. |
 | Simulated | 1,510 steps, 25.6 cm peak opening, return to the closed stop and 2.7 mm maximum displacement of the loose 40 g block relative to the tray |
+
+**Replay the real RGB recording as an interactive discovery.** Reuse the `scan` and `stroke.json` written by the example. This second route produces the same `parts/2` format as the multiple-control workflow and preserves the decoder timestamps. Use `--appearance` in place of `--preview` to include pixels from the closed front. Those pixels can include occluders.
+
+```bash
+robovision discover build/discovered/scan --capture build/discovered/stroke.json \
+  --tray --validate --preview -o runs/upper-drawer
+robovision asset build/discovered/scan --parts runs/upper-drawer/parts.json -o build/upper-library
+python examples/parts_contact.py build/upper-library --probe
+make run
+```
+
+Open [Controls](http://127.0.0.1:3020/?view=controls). In the 120 decoded frames, the slide passed from below 15% of observed travel to above 85% between frames 59 and 70. Constraining the slide to the housing normal gave 256.0 mm of travel and 4.0 mm RMS path residual. The fitted rectangle overlapped the rectified optical flow mask at **0.638 IoU**. That score measures agreement with the motion estimate. There is no manually labeled ground truth in this test. Rebuilding from the plan gave identical GGG bytes and passed the loaded probe test with 2.7 mm maximum block drift.
+
+In Python, `rv.panel_from_stroke(node, stroke, face_pixels=corners, tolerance_m=0.018, tray=True)` takes an existing `rv.Stroke` in the scan frame. For an opening door, leave out `tray` and pass `hollow=True` only when an empty cavity is appropriate. This path requires one opening from rest. It uses a scan-aligned slide or hinge, an optional tracked `grip_m` for trays and a rectangular front. It cannot infer indicator logic from one opening.
 
 The observed travel may be shorter than the mechanical limit. Panel thickness, rail clearance, tray depth, horizontal pull shape and mass distribution are simulation assumptions. The assumed pull can differ from the real handle. A scripted sphere reaching behind it demonstrates contact in the generated asset. It gives no guarantee that a particular robot hand will fit.
 

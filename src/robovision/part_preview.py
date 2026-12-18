@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .face_capture import Face
+from .panel_discovery import tray_depth, tray_layout
 from .part_boxes import _partition
 from .response import Response, normalized_inputs
 
@@ -123,6 +124,21 @@ def on_front(part, face, spec):
     else:
         depth = row.get("surface_m", depth)
     position = part.center[face.normal] + face.sign * part.half[face.normal]
+    if row.get("kind") == "tray":
+        # The moving pull and the recessed fascia are both visible at rest.
+        cut = face.bounds.copy()
+        cut[:, face.side] = np.asarray(row["footprint_m"][0])
+        front = int(face.sign > 0)
+        thickness = tray_depth(
+            face.span[face.normal], max(q for q in row["positions"] if q is not None)
+        )
+        cut[1 - front, face.normal] = face.front - face.sign * thickness
+        handle = cut.mean(axis=0)
+        handle[face.normal] = face.front
+        _, grip, fascia, _ = tray_layout(
+            cut, face.normal, front, np.asarray(row.get("grip_m", handle))
+        )
+        return min(abs(position - fascia), abs(position - grip[front, face.normal])) < 1e-6
     return abs(position - depth) < 1e-6
 
 

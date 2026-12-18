@@ -27,20 +27,24 @@ class PartMotion:
         return float(np.nanmax(self.positions))
 
     def events(self):
-        """Stop transitions with hysteresis. Missing observations break continuity."""
-        start = None
-        for i, q in enumerate(self.positions / self.travel):
-            if not np.isfinite(q):
-                start = None
-            elif q <= 0.15 or q >= 0.85:
-                high = bool(q >= 0.85)
-                if start is not None and high != start[1]:
-                    yield {
-                        "start_frame": start[0],
-                        "end_frame": i,
-                        "direction": "out" if high else "back",
-                    }
-                start = (i, high)
+        return transitions(self.positions, self.travel)
+
+
+def transitions(positions, travel):
+    """Stop transitions with hysteresis. Missing observations break continuity."""
+    start = None
+    for i, q in enumerate(np.asarray(positions, float) / travel):
+        if not np.isfinite(q):
+            start = None
+        elif q <= 0.15 or q >= 0.85:
+            high = bool(q >= 0.85)
+            if start is not None and high != start[1]:
+                yield {
+                    "start_frame": start[0],
+                    "end_frame": i,
+                    "direction": "out" if high else "back",
+                }
+            start = (i, high)
 
 
 def _profile(series, tolerance):

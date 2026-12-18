@@ -261,7 +261,7 @@ def _depths(root, names, writer):
         yield depth
 
 
-def _measure_stroke(path, doc, writer=None):
+def _measure_stroke(path, doc, writer=None, *, timing=None):
     options = {"tolerance_m": doc.get("tolerance_m", 0.003), "plane": doc.get("plane")}
     if "chord_m" in doc:
         chord = float(doc["chord_m"])
@@ -283,7 +283,7 @@ def _measure_stroke(path, doc, writer=None):
     if "roi_xywh" not in doc:
         discovery = discover_control(frames())
         doc["roi_xywh"] = discovery["roi_xywh"]
-    images = frames(writer.timing if writer else None)
+    images = frames(writer.timing if writer else timing)
     if writer:
         images = _keep_frames(images, writer)
     stroke = track_stroke(images, doc["roi_xywh"], **options)

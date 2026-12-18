@@ -164,3 +164,106 @@ def test_calibrated_depth_video_without_marks(tmp_path):
     assert n.place.asset.joints[0].travel == pytest.approx(0.18, abs=0.005)
     actual = np.asarray(report["bounds_m"])[:, [0, 2]]
     np.testing.assert_allclose(actual, [[-0.14, 0.18], [0.14, 0.36]], atol=0.012)
+
+    # Same movie without the depth maps. A calibrated section through the
+    # tracked patch provides metric motion. The front corners supply its extent.
+    doc = {
+        "video": video.name,
+        "roi_xywh": [156, 85, 28, 24],
+        "plane": {
+            "pixels": [[170, 70], [170, 150], [90, 150], [90, 50]],
+            "xyz_m": [
+                [-0.1, -0.15, 0.4],
+                [-0.1, -0.15, 0.2],
+                [-0.1, -0.35, 0.2],
+                [-0.1, -0.35, 0.4],
+            ],
+        },
+        "face_pixels": [[130, 70], [290, 70], [290, 230], [130, 230]],
+        "tolerance_m": 0.006,
+    }
+    path.write_text(json.dumps(doc))
+    root = tmp_path / "rgb-only"
+    main(
+        [
+            "discover",
+            str(take),
+            "--capture",
+            str(path),
+            "--tray",
+            "--validate",
+            "--preview",
+            "-o",
+            str(root),
+        ]
+    )
+    rgb = json.loads((root / "discovery.json").read_bytes())
+    assert rgb["controls"]["tray_00"]["travel"] == pytest.approx(0.18, abs=0.005)
+    assert rgb["opening"]["automatic"] is False
+    assert rgb["time_s"][-1] == pytest.approx(20 / 15, abs=0.0001)
+    assert not rgb["preview"]["appearance"]
+    assert (
+        rv.functionalize(scene, root / "parts.json").nodes[0].record
+        == (root / "model.ggg").read_bytes()
+    )
+
+
+@pytest.mark.parametrize("kind", ["slide", "tray", "hinge"])
+def test_rgb_stroke_as_discovery(kind, tmp_path):
+    import json
+
+    from robovision.face_capture import Face
+    from robovision.part_preview import on_front
+
+    node = fixture()
+    s = stroke(kind == "hinge")
+    image = np.full((240, 240, 3), [90, 60, 40], np.uint8)
+    result = rv.panel_from_stroke(
+        node,
+        s,
+        face_pixels=FACE,
+        tolerance_m=0.002,
+        tray=kind == "tray",
+        hollow=kind == "hinge",
+        rest_rgb=image,
+    )
+    report = result.save(tmp_path / "bundle", validate=True)
+    assert report["face"] == "-y"
+    assert report["frames"] == 21
+    assert report["controls"][kind + "_00"]["estimator"] == "rgb_plane"
+    assert report["events"][0]["direction"] == "out"
+    assert report["responses"]["status"] == "single_stroke"
+    assert report["validation"][kind + "_00"]["closed"] == 0
+    plan = json.loads((tmp_path / "bundle/parts.json").read_bytes())
+    (reloaded,) = bind_parts([node], plan)
+    assert reloaded.record == (tmp_path / "bundle/model.ggg").read_bytes()
+    assert rv.PartSkin.load(tmp_path / "bundle").image.shape == (192, 192, 3)
+    if kind == "tray":
+        asset = reloaded.place.asset
+        np.testing.assert_allclose(asset.joints[0].handle, s.points[0], atol=1e-8)
+        spec = plan["objects"][node.name]
+        face = Face(node.place.asset.bounds, "-y", ())
+        levels = {
+            round(p.center[1] - p.half[1], 7)
+            for p in asset.parts
+            if p.link == "tray_00" and on_front(p, face, spec)
+        }
+        assert len(levels) == 2
+        spec["controls"]["tray_00"]["grip_m"] = [0.2, 0.1, 0.5]
+        with pytest.raises(ValueError, match="grip"):
+            bind_parts([node], plan)
+
+
+def test_rgb_stroke_checks_support():
+    with pytest.raises(ValueError, match="face disagrees"):
+        rv.panel_from_stroke(fixture(), stroke(), face_pixels=FACE, tolerance_m=0.002, face="+y")
+    with pytest.raises(ValueError, match="hinged"):
+        rv.panel_from_stroke(fixture(), stroke(), face_pixels=FACE, tolerance_m=0.002, hollow=True)
+    with pytest.raises(ValueError, match="initial RGB"):
+        rv.panel_from_stroke(
+            fixture(),
+            stroke(),
+            face_pixels=FACE,
+            tolerance_m=0.002,
+            rest_rgb=np.ones((120, 240, 3), np.uint8),
+        )

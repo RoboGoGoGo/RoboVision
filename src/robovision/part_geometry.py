@@ -8,7 +8,7 @@ import roboassets as ra
 from .dial_geometry import dial_boxes, dial_link
 from .face_capture import Face
 from .indicators import compile_responses, signal_driver
-from .panel_discovery import _tray_voids
+from .panel_discovery import _tray_voids, tray_depth
 from .part_boxes import check_fields, check_sweep, cut, pieces, source_boxes
 
 
@@ -64,7 +64,7 @@ def _check_control(data, face):
     check_fields(
         data,
         ("kind", "footprint_m", "positions", "fit"),
-        ("mass_kg", "rgb", "hinge", "dial", "surface_m"),
+        ("mass_kg", "rgb", "hinge", "dial", "surface_m", "grip_m"),
     )
     if data["kind"] not in ("slide", "push", "tray", "hinge", "dial") or any(
         (key in data) != (data["kind"] == key) for key in ("dial", "hinge")
@@ -102,6 +102,16 @@ def _check_control(data, face):
         or (regions[:, 1] > face.bounds[1, face.side] + 1e-8).any()
     ):
         raise ValueError("Control footprint must fit the selected face")
+    if "grip_m" in data:
+        grip = np.asarray(data["grip_m"], float)
+        if (
+            data["kind"] != "tray"
+            or grip.shape != (3,)
+            or not np.isfinite(grip).all()
+            or not np.all((face.bounds[0] - 1e-8 <= grip) & (grip <= face.bounds[1] + 1e-8))
+            or not np.all((regions[0, 0] < grip[face.side]) & (grip[face.side] < regions[0, 1]))
+        ):
+            raise ValueError("A measured grip must be inside one tray front")
     return float(max(actual)), regions
 
 
@@ -120,7 +130,7 @@ def _extrude(face, regions, travel, kind, surface, panel):
     if kind == "tray":
         if n == 2 or len(regions) != 1 or not 0.15 <= travel / depth <= 0.95:
             raise ValueError("Use one rectangular tray with a plausible horizontal stroke")
-        thickness = min(0.94 * depth, max(0.65 * depth, 1.25 * travel))
+        thickness = tray_depth(depth, travel)
     elif travel > depth:
         raise ValueError("Stroke exceeds housing depth")
     rear_gap = travel + 0.001 if kind == "push" else 0
@@ -169,6 +179,7 @@ def _remove(boxes, face, regions, travel, data, occupied, panel):
         if kind == "tray":
             handle = shape.mean(axis=0)
             handle[face.normal] = face.front
+            handle = np.asarray(data.get("grip_m", handle))
             for void in _tray_voids(shape, face.normal, int(face.sign > 0), handle):
                 section, _ = cut(section, void)
         moving.extend(section)
@@ -216,6 +227,16 @@ def _link(name, data, face, group, material, travel):
             offset = np.zeros(3)
         else:
             offset = face.outward + 0.8 * np.cross(face.outward, axis)
+    if "grip_m" in data:
+        grip = np.asarray(data["grip_m"])
+        for part in candidates:
+            local = (grip - part.center) / part.half
+            if np.max(abs(local)) <= 1 + 1e-7:
+                offset = np.clip(local, -1, 1)
+                host = part
+                break
+        else:
+            raise ValueError("Measured grip misses the tray pull")
     handle = np.array(host.center) + offset * host.half
     joint = ra.Joint(
         name, tuple(axis), travel, tuple(handle), pivot=pivot, damping=0.35 if pivot else 2.0
