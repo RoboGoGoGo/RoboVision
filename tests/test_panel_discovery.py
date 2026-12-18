@@ -267,3 +267,37 @@ def test_rgb_stroke_checks_support():
             tolerance_m=0.002,
             rest_rgb=np.ones((120, 240, 3), np.uint8),
         )
+
+
+def test_rgb_tray_finishes_keep_grip_off_the_fascia():
+    from dataclasses import replace
+
+    from robovision.rgb_panel import _grip_material
+
+    s = replace(stroke(), colors={"panel": [155, 150, 140]})
+    rgb = np.full((*s.mask.shape, 3), [155, 150, 140], np.uint8)
+    rgb[75:85, 153:185] = [20, 19, 17]
+    rgb[160:210, 100:180] = [8, 12, 229]
+    rgb[52:64, 73:86] = [160, 155, 145]
+    grip = _grip_material(rgb, s, [150, 65, 40, 30])
+    assert grip == [20, 19, 17]
+    assert _grip_material(rgb, s, [60, 50, 30, 24]) is None
+    result = rv.panel_from_stroke(
+        fixture(), s, face_pixels=FACE, tolerance_m=0.002, tray=True, rest_rgb=rgb, grip_rgb=grip
+    )
+    asset = result.node.place.asset
+    site = asset.sites[0]
+    pull = next(p for p in asset.parts if p.name == site.part)
+    assert list(pull.finish.rgb) == grip
+    front = result.report["panel_m"]
+    assert min(p.center[1] - p.half[1] for p in asset.parts if p.link == "fixed") == pytest.approx(
+        front
+    )
+    assert pull.center[1] < front
+    assert result.texture.min() >= 140
+    assert result.texture.max() == 160
+    assert 0 < result.report["opening"]["texture_fraction"] < 1
+    with pytest.raises(ValueError, match="color"):
+        rv.panel_from_stroke(
+            fixture(), s, face_pixels=FACE, tolerance_m=0.002, tray=True, grip_rgb=[256, 32, 14]
+        )

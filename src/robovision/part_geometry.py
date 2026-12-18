@@ -8,7 +8,7 @@ import roboassets as ra
 from .dial_geometry import dial_boxes, dial_link
 from .face_capture import Face
 from .indicators import compile_responses, signal_driver
-from .panel_discovery import _tray_voids, tray_depth
+from .panel_discovery import _tray_voids, tray_depth, tray_front
 from .part_boxes import check_fields, check_sweep, cut, pieces, source_boxes
 
 
@@ -64,7 +64,7 @@ def _check_control(data, face):
     check_fields(
         data,
         ("kind", "footprint_m", "positions", "fit"),
-        ("mass_kg", "rgb", "hinge", "dial", "surface_m", "grip_m"),
+        ("mass_kg", "rgb", "hinge", "dial", "surface_m", "grip_m", "grip_rgb"),
     )
     if data["kind"] not in ("slide", "push", "tray", "hinge", "dial") or any(
         (key in data) != (data["kind"] == key) for key in ("dial", "hinge")
@@ -102,6 +102,8 @@ def _check_control(data, face):
         or (regions[:, 1] > face.bounds[1, face.side] + 1e-8).any()
     ):
         raise ValueError("Control footprint must fit the selected face")
+    if "grip_rgb" in data and "grip_m" not in data:
+        raise ValueError("A grip color requires a measured tray grip")
     if "grip_m" in data:
         grip = np.asarray(data["grip_m"], float)
         if (
@@ -193,15 +195,29 @@ def _link(name, data, face, group, material, travel):
     mass = data.get("mass_kg", float(material.mass * volume / np.prod(face.span)))
     if type(mass) not in (float, int) or not 0 < mass < np.inf:
         raise ValueError("Supply a positive mass_kg for a control on a fixed scan")
-    if "rgb" in data:
-        color = data["rgb"]
+    for key in ("rgb", "grip_rgb"):
+        if key not in data:
+            continue
+        color = data[key]
         if (
             not isinstance(color, list)
             or len(color) != 3
             or any(type(x) is not int or not 0 <= x <= 255 for x in color)
         ):
             raise ValueError("Use a three-channel color in [0,255]")
-        group = [(b, replace(f, rgb=tuple(color))) for b, f in group]
+        if key == "rgb":
+            group = [(b, replace(f, rgb=tuple(color))) for b, f in group]
+        else:
+            _, fascia = tray_front(face, data)
+            group = [
+                (
+                    b,
+                    replace(f, rgb=tuple(color))
+                    if face.sign * (b[:, face.normal].mean() - fascia) > 1e-8
+                    else f,
+                )
+                for b, f in group
+            ]
     parts = list(pieces(group, name, mass, material))
     kind = data["kind"]
     if kind == "dial":
@@ -269,7 +285,12 @@ def compile_controls(source, spec):
     for name, data in sorted(controls.items()):
         travel, regions = _check_control(data, face)
         if "panel_m" in spec and data["kind"] not in ("dial", "push"):
-            raise ValueError("A recessed panel only supports pushes and dials")
+            if (
+                data["kind"] != "tray"
+                or "grip_m" not in data
+                or abs(tray_front(face, data)[1] - panel) > 1e-6
+            ):
+                raise ValueError("A recessed panel needs pushes, dials or a flush tray front")
         if "surface_m" in data and (
             data["kind"] != "push"
             or "panel_m" not in spec

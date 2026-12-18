@@ -123,6 +123,21 @@ def tray_layout(cut, normal, front, handle):
     return inside, grip, fascia, radius
 
 
+def tray_front(face, row):
+    """Surfaces in the local frame shared by the compiler and both renderers."""
+    cut = face.bounds.copy()
+    cut[:, face.side] = np.asarray(row["footprint_m"][0])
+    front = int(face.sign > 0)
+    thickness = tray_depth(
+        face.span[face.normal], max(q for q in row["positions"] if q is not None)
+    )
+    cut[1 - front, face.normal] = face.front - face.sign * thickness
+    handle = cut.mean(axis=0)
+    handle[face.normal] = face.front
+    _, grip, fascia, _ = tray_layout(cut, face.normal, front, np.asarray(row.get("grip_m", handle)))
+    return float(grip[front, face.normal]), float(fascia)
+
+
 def _tray_voids(cut, normal, front, handle):
     width = 1 - normal
     inside, grip, fascia, radius = tray_layout(cut, normal, front, handle)

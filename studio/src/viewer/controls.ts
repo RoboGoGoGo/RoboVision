@@ -125,7 +125,7 @@ function animate(root: T.Object3D, data: DiscoveryDetails, collision: boolean) {
     for (const update of lights) update(value);
   };
 }
-function direction(face: string) {
+function direction(face: string, cabinet: boolean) {
   const v = new T.Vector3();
   const axis = Math.max(0, "xyz".indexOf(face.at(-1) ?? "y"));
   v.setComponent(axis, face.startsWith("-") ? -1 : 1);
@@ -133,7 +133,10 @@ function direction(face: string) {
   const up =
     axis === 2 ? new T.Vector3(0, 0, -Math.sign(v.y)) : new T.Vector3(0, 1, 0);
   const right = new T.Vector3().crossVectors(up, v).normalize();
-  return v.addScaledVector(right, 0.26).addScaledVector(up, 0.22).normalize();
+  return v
+    .addScaledVector(right, cabinet ? 0.72 : 0.26)
+    .addScaledVector(up, cabinet ? 0.58 : 0.22)
+    .normalize();
 }
 
 export async function mount(
@@ -153,12 +156,17 @@ export async function mount(
   const collision = fromNative(d, true);
   const scene = new T.Scene();
   scene.add(visual, collision);
+  const cabinet = d.controls.some((c) =>
+    ["tray", "slide", "hinge"].includes(c.kind),
+  );
+  const sun = new T.DirectionalLight(0xfffaf4, cabinet ? 2.3 : 1.75);
   let renderer: T.WebGLRenderer | undefined,
     orbit: OrbitControls | undefined,
     observer: ResizeObserver | undefined;
   function dispose() {
     observer?.disconnect();
     orbit?.dispose();
+    sun.dispose();
     free(scene);
     renderer?.dispose();
   }
@@ -191,8 +199,38 @@ export async function mount(
       powerPreference: "low-power",
     });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    const sun = new T.DirectionalLight(0xfffaf4, 1.75);
     sun.position.set(3, 5, 4);
+    if (cabinet) {
+      // A moving drawer or door casts a changing shadow into its housing.
+      // Orbiting the camera alone doesn't require recomputing the shadow map.
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      sun.castShadow = true;
+      sun.position
+        .normalize()
+        .multiplyScalar(2 * span)
+        .add(center);
+      sun.target.position.copy(center);
+      scene.add(sun.target);
+      const half = 0.55 * span;
+      Object.assign(sun.shadow.camera, {
+        near: span,
+        far: 3 * span,
+        left: -half,
+        right: half,
+        bottom: -half,
+        top: half,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.normalBias = span * 0.0008;
+      sun.shadow.bias = -0.0002;
+      visual.traverse((child) => {
+        if (child instanceof T.Mesh)
+          child.castShadow = child.receiveShadow = true;
+      });
+    }
     const fill = new T.DirectionalLight(0xdbeaff, 1.05);
     fill.position.set(-3, 1, -4);
     scene.add(sun, fill, new T.HemisphereLight(0xffffff, 0xd0daee, 1.8));
@@ -201,7 +239,7 @@ export async function mount(
     controller.maxDistance = span * 7;
     const render = () => renderer?.render(scene, camera);
     function reset() {
-      const look = direction(item.face);
+      const look = direction(item.face, cabinet);
       const right = new T.Vector3().crossVectors(camera.up, look).normalize();
       const up = new T.Vector3().crossVectors(look, right).normalize();
       let distance = 0;
@@ -290,6 +328,8 @@ export async function mount(
     return {
       reset,
       update(pose: Pose) {
+        if (cabinet && renderer && !pose.collision)
+          renderer.shadowMap.needsUpdate = true;
         collision.visible = pose.collision;
         visual.visible = !pose.collision;
         if (pose.collision) animateCollision(pose);
