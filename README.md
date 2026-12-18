@@ -122,6 +122,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 | Indoor photo or RGB-D frame | `scene` | Editable Z-up objects, camera, relationships and validation report |
 | A cluttered scene | `segment` | Object masks, individual cutouts and optional category proposals |
 | Registered silhouettes or RGB-D views | `reconstruct` | Textured GLB, GGG collision model and provenance report |
+| Fixed camera showing several moving controls | [`discover`](#discover-independent-controls-in-one-recording) | Measured displacements, stop transitions and one multi-link GGG |
 | Scan or recorded scene with a moving part | [`parts`](#make-a-rigid-scan-interactive) | Reviewed links, collision shapes and controls for `asset` and `scenario` |
 | Fixed camera, moving control | [`mechanism`](#turn-a-control-video-into-a-working-asset) | Travel, moving region, interactive template and optional physics check |
 | Two part scans and a metric point track | `articulate` | A GGG fixture with a simulated slide or hinge |
@@ -1400,6 +1401,39 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 ## Make a rigid scan interactive
 
 A scan tells you where surfaces are. Film the control moving to measure its path. Use a reviewed model for effects that cannot be read from a surface, such as a microwave stopping when its door opens.
+
+### Discover independent controls in one recording
+
+Start with the object at rest. Move its controls through separate cycles with intermediate positions. A stationary RGB-D camera can distinguish parts that have different displacement histories, including controls that touch in the starting image. Cover the full face of the object and keep some of the surrounding housing still. Use the `camera` extra for a video file and `physics` for the optional stop checks.
+
+```bash
+# A fixed-camera RGB-D recording with the rigid object in its starting layout
+robovision discover build/take --select cabinet --tray --validate -o build/controls
+robovision asset build/take --parts build/controls/parts.json -o build/library
+robovision scenario build/take --parts build/controls/parts.json -o build/interactive-room
+
+# A standalone scan with a calibrated capture in the same object-local coordinates
+robovision discover build/scan --capture capture.json --face=-y -o build/face
+```
+
+Use `--capture` with a JSON document containing `depth` (an ordered list of paths to aligned axial depth arrays in metres, one `.npy` per frame), `intrinsics` (3×3) and `world_from_camera` (4×4 camera-to-scan transform). Optional `video` supplies matching RGB frames. For an existing action recording without `--capture`, the camera pose is transformed from world coordinates into the selected object's local frame. With either source, the largest fully visible face is used by default. Use `--face=-y`, `--face=+z` or another signed local axis to select a different one.
+
+* `discovery.json` records the status, fitted controls, rejected motion candidates and stop transitions. Frame numbers in the events index the analyzed sequence. A recording also supplies the original frame indices and timestamps. If nothing qualifies, this report is the only output.
+* `parts.json` uses `robovision/parts/2`. Each control has a local footprint made of disjoint rectangles in the two remaining axes, in XYZ order. `positions` gives a trajectory from rest. Missing samples are `null` and break event continuity. Controls can be reviewed and edited before exporting. `model.ggg` contains the assembled simulation model without the image sequence.
+* The scan supplies an initial box, orientation and average density. Surface motion supplies travel and the visible footprint. Hidden thickness, grip geometry, masses and losses are estimates. Add `mass_kg` per control to override the density estimate. `--tray` assumes a hollow tray with a pull behind each qualifying long slide. Simple push controls have a physical stroke and socket. A press alone does not establish a return spring, electrical function or downstream effect.
+* `--tolerance-m` defaults to 0.001. Detected motion must span at least four tolerances. Millimetre-scale key travel requires sufficiently precise depth and a smaller tolerance. A missing detection can mean inadequate resolution. Two disconnected regions moving together throughout the clip supply no evidence of independent operation and are withheld.
+
+```python
+import robovision as rv
+
+node = rv.Node.from_scan("build/scan")
+# frames yields (RGB uint8 array or None, axial depth in metres) pairs.
+result = rv.discover_parts(node, frames, intrinsics=K, world_from_camera=pose)
+print(result.report["events"])
+result.save("build/proposal", validate=True)
+```
+
+The [rendered control evaluation](examples/evaluate_parts.py) passes only a rigid box, calibrated frames and a selected face to the detector. Reference labels and joint coordinates are used for scoring afterwards. A match requires at least 50% footprint intersection over union, the correct mechanism type and direction, at least 90% temporal coverage, and RMS position error at most 10% of the demonstrated travel. The `transfer` split changes geometry, active controls, stroke lengths and viewpoint.
 
 ### Discover a moving panel from video
 
