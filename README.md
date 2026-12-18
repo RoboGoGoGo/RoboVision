@@ -1473,6 +1473,28 @@ The first 60% of the timeline selects a rule and a delay of zero to three frames
 
 A prediction from video alone is labeled `observation`. To compare against deliberate interventions, pass `--trials trials.json` or `trials=` in Python. Provide a `check_start` frame number and a chronological `trials` array. Each entry has `start` (inclusive), `stop` (exclusive) and `target_m`. Use a point in the two face coordinates such as `[0.02, 0.04]` for one actuation and `null` for an idle trial. Cover every stroke. Include an idle trial on each side of the split. Each action must start and end at rest with other observed controls still. The detector checks these conditions before labeling the evidence `logged_trials`. An unexplained change during an idle interval vetoes the output. These checks cannot rule out a hidden controller or identify an internal circuit, temperature, force or motor speed.
 
+#### Export a spring-loaded electrical switch
+
+For a verified momentary button, opt in to the standard RoboAssets switch circuit. This requires action logs and exactly one push driving a `level` response with matching on and off thresholds (65% and 25% of the stroke). The joint is named `control` in the saved model. A toggle, dial or ambiguous recording will fail this request.
+
+```bash
+robovision discover build/take --select console --trials trials.json --signal --validate -o build/switch
+```
+
+The return spring and circuit are simulation presets. The video supplies evidence for the motion and visible response. It provides no electrical rating or spring constant. `--validate` presses the control, releases the force and checks both the return stroke and switched current. These physical properties travel in the standalone `model.ggg` through the native `signal` behavior.
+
+```python
+from pathlib import Path
+import roboassets as ra
+
+fixture = ra.ggg.loads(Path("build/switch/model.ggg").read_bytes())
+world = ra.make_world([ra.Place("panel", fixture)])
+force = world.key("panel.control", "effort")
+current = world.key("panel.load", "current")
+print(world.step({force: 18}, steps=100)[current])
+print(world.step({force: 0}, steps=100)[current])
+```
+
 #### Drive a learned response
 
 Load the discovery directory to replay its checked rules with new joint inputs. Use `Device(result.node)` for a direct Python discovery or `Device(node)` for a fixture in an exported scene. The GGG on its own stores the geometry and initial indicator colors. Keep the bundle or the scene evidence for the learned responses.

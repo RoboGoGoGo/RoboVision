@@ -228,3 +228,21 @@ def compile_responses(face, controls, data):
             **fit,
         }
     return parts, sites, report
+
+
+def signal_driver(controls, responses):
+    """One logged momentary push can opt in to RoboAssets' standard signal circuit."""
+    if responses.get("evidence") != "logged_trials":
+        raise ValueError("The signal prior needs logged actuation and idle trials")
+    drivers = set()
+    for output in responses["outputs"].values():
+        rule = Response(**output["rule"])
+        if rule.kind == "level" and (rule.high, rule.low) == (0.65, 0.25):
+            key = rule.inputs[0]
+            if controls[key]["kind"] == "push":
+                drivers.add(key)
+    if len(drivers) != 1:
+        raise ValueError(
+            "The signal prior needs one unambiguous momentary push with a matching threshold"
+        )
+    return drivers.pop()

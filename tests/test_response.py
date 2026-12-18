@@ -309,3 +309,40 @@ def test_display_reuses_graphics_scene():
     display.update()
     np.testing.assert_allclose(layer[0], back)
     assert visuals.scene.part_count == n + 1
+
+
+def test_native_signal(tmp_path):
+    pytest.importorskip("robophysics")
+    import roboassets as ra
+
+    import robovision as rv
+    from robovision.parts import bind_parts
+
+    original, result = observed_device("level", signal=True)
+    model = result.node.place.asset
+    assert model.behavior == "signal"
+    assert any(j.name == "control" for j in model.joints)
+    report = result.save(tmp_path / "ready", validate=True)
+    exercise = report["validation"]["control"]
+    assert exercise["passive_return"]
+    assert exercise["current_a"][0] > 0.09 and exercise["current_a"][1] == pytest.approx(0.0)
+    device = rv.Device.load(tmp_path / "ready", source_fps=30)
+    assert device.inputs == ["control"]
+    # The standalone GGG needs no RoboVision runtime to press, release or switch current.
+    model = ra.ggg.loads((tmp_path / "ready/model.ggg").read_bytes())
+    world = ra.make_world([ra.Place("unit", model)])
+    effort = world.key("unit.control", "effort")
+    current = world.key("unit.load", "current")
+    assert world.step({effort: 18}, steps=100)[current] > 0
+    state = world.step({effort: 0}, steps=100)
+    assert state[current] == pytest.approx(0.0) and state[
+        world.key("unit.control", "q")
+    ] == pytest.approx(0.0)
+    del result.plan["objects"]["console"]["responses"]["protocol"]
+    with pytest.raises(ValueError, match="logged"):
+        bind_parts([original], result.plan)
+
+
+def test_no_toggle_as_momentary_signal():
+    with pytest.raises(ValueError, match="momentary"):
+        observed_device("toggle", signal=True)

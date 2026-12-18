@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .face_capture import FaceCapture
-from .indicators import indicators, response_plan
+from .indicators import indicators, response_plan, signal_driver
 from .mechanism import exercise
 from .part_dial import dial_motions
 from .part_geometry import footprint
@@ -98,6 +98,7 @@ def discover_parts(
     tray=False,
     hollow=False,
     trials=None,
+    signal=False,
 ):
     """Recover independent controls from (RGB or None, metric depth) pairs starting at rest.
 
@@ -169,6 +170,22 @@ def discover_parts(
             report["events"].append({**event, "joint": name})
         bound = placed
     responses = indicators(sequence, controls, excluded, tolerance=tolerance_m, protocol=trials)
+    if signal:
+        driver = signal_driver(controls, responses)
+        # RoboAssets binds the standard spring and circuit by the joint name.
+        controls["control"] = controls.pop(driver)
+        observed = report["controls"]
+        observed["control"] = observed.pop(driver)
+        for event in report["events"]:
+            if event["joint"] == driver:
+                event["joint"] = "control"
+        actions = responses["trials"]["actions"]
+        actions["control"] = actions.pop(driver)
+        for row in responses["outputs"].values():
+            rule = row["rule"]
+            rule["inputs"] = ["control" if k == driver else k for k in rule["inputs"]]
+        spec["behavior"] = "signal"
+        report["behavior_prior"] = "signal"
     report["responses"] = responses
     if responses["outputs"]:
         spec["responses"] = response_plan(responses, trials)
@@ -283,6 +300,11 @@ def register_cli(commands):
         "--trials",
         type=Path,
         help="Optional log of isolated actions and idle trials for output checks",
+    )
+    command.add_argument(
+        "--signal",
+        action="store_true",
+        help="Add a standard spring and switch circuit to one verified momentary push",
     )
     command.add_argument("--select", help="Rigid track name")
     command.add_argument(

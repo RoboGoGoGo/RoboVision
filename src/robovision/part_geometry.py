@@ -7,7 +7,7 @@ import roboassets as ra
 
 from .dial_geometry import dial_boxes, dial_link
 from .face_capture import Face
-from .indicators import compile_responses
+from .indicators import compile_responses, signal_driver
 from .panel_discovery import _tray_voids
 from .part_boxes import check_fields, check_sweep, cut, pieces, source_boxes
 
@@ -216,7 +216,7 @@ def _link(name, data, face, group, material, travel):
 
 def compile_controls(source, spec):
     """Compile a portable parts/2 plan, including plans edited after discovery."""
-    check_fields(spec, ("asset_sha256", "face", "controls"), ("responses",))
+    check_fields(spec, ("asset_sha256", "face", "controls"), ("responses", "behavior"))
     if spec["face"] not in ("-x", "+x", "-y", "+y", "-z", "+z"):
         raise ValueError("Unknown scan face")
     face = Face(source.bounds, spec["face"], ())
@@ -259,7 +259,14 @@ def compile_controls(source, spec):
         )
         parts.extend(indicators)
         sites.extend(output_sites)
-    asset = ra.Asset("observed_fixture", tuple(parts), tuple(joints), sites=tuple(sites))
+    behavior = spec.get("behavior")
+    if "behavior" in spec:
+        if behavior != "signal" or signal_driver(controls, extra.get("responses", {})) != "control":
+            raise ValueError("Use signal with a checked push named control")
+        extra["behavior_prior"] = "signal"
+    asset = ra.Asset(
+        "observed_fixture", tuple(parts), tuple(joints), sites=tuple(sites), behavior=behavior
+    )
     check_sweep(asset)
     return asset, {
         **extra,

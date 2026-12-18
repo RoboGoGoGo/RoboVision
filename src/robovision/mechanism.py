@@ -188,13 +188,25 @@ def exercise(asset, link):
         2 * joint.damping + 4 * _inertia(asset.parts, joint)
     )
     effort += _gravity_limit(asset.parts, joint)
+    signal = asset.behavior == "signal" and link == "control" and joint.pivot is None
+    if signal:
+        # Overcome the standard 12 N return spring and its gravity preload.
+        mass = sum(p.mass for p in asset.parts if p.link == link)
+        effort += 12.48 + 9.81 * mass + 4 * joint.travel
     reached = []
+    readings = []
     for sign, target in ((1, joint.travel), (-1, 0)):
-        q = world.step({action: sign * effort}, steps=240)[position]
+        state = world.step({action: 0.0 if signal and sign < 0 else sign * effort}, steps=240)
+        q = state[position]
+        if signal:
+            readings.append(float(state[world.key("unit.load", "current")]))
         if not np.isclose(q, target, atol=1e-6):
             raise ValueError("Could not drive the unloaded mechanism to both stops")
         reached.append(float(q))
+    if signal and (readings[0] <= 1e-6 or abs(readings[1]) > 1e-8):
+        raise ValueError("Expected the signal circuit to close on press and open on release")
     return {
+        **({"current_a": readings, "passive_return": True} if signal else {}),
         "effort": effort,
         "opened": reached[0],
         "closed": reached[1],
