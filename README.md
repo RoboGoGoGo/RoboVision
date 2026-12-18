@@ -8,7 +8,9 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**Make an existing scan interactive.** [Discover a moving panel from video](#discover-a-moving-panel-from-video), turn a rigid scan into a working drawer or door, or attach a reviewed appliance with switches, keys and a controller. Watch the [contact test](docs/discovered-tray.webp).
+**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use a [single moving panel clip](#discover-a-moving-panel-from-video) when only RGB is available. Watch the [drawer contact test](docs/discovered-tray.webp).
+
+**Try a working device locally.** With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
 
 ## Explore the results in RoboVision Studio
 
@@ -1458,6 +1460,28 @@ These local trials used two or three drawers, keyboard keys, microwave buttons, 
 At 1 mm with the default seeds, all 18 proposed joints reached both stops in an unloaded RoboPhysics check. At 1.5 mm the small keys were unreliable. The default seeds are 452 and 509. Use `--seed` to override them. This small controlled test uses known camera poses, dimensions and fixed lighting. Real recordings add occlusions, sensor bias and registration errors.
 
 To test rotary controls, add `--suite rotary` to each evaluation command and use fresh output paths. This suite presses a button, then turns a knob on each of five independently modeled appliances. Development uses a dimmer, a fan and a gas hob. Transfer uses a mixer and a bench supply from a different angle. Both splits include a stationary example. The ten actuated controls passed with 1 mm depth noise at the default seeds and at seed 705. All ten reached both stops at the default seeds. A knob's measured motion does not identify the appliance or establish which function it controls.
+
+### Reproduce the control panel experiment
+
+```bash
+python examples/learn_panel.py build/panel
+python examples/learn_panel.py build/noisy-panel --noise 0.001
+```
+
+A reference panel has two buttons, a knob and four lights. The estimator receives the RGB-D frames, calibration and a blank box with the assembly dimensions. Logged touch points check the results after motion discovery. The first 136 frames select the output rules. The next 136 check them. A separate 144-frame test includes overlapping presses and partial turns. A final RoboPhysics test applies forces only to a simulated Cartesian probe.
+
+| Check | Clean | 1 mm depth noise and 2% pixel loss |
+|---|---:|---:|
+| Controls and responses recovered | 3 and 4 | 3 and 4 |
+| Binary mismatches on new actions | 0/432 | 0/432 |
+| Mean absolute error in normalized dial light brightness | 0.027 | 0.027 |
+| Dial travel error | 0.027 rad | 0.029 rad |
+| Probe stroke on the 7 mm button | 7.000 mm | 7.028 mm |
+| Simulated switch current during contact and after release | 0.100 A, 0 A | 0.100 A, 0 A |
+
+These are controlled synthetic results. Display brightness is nonlinear. On the new sequence, comparing the learned visible level directly to the mechanical dial fraction gives a larger mean absolute difference of 0.081. The model predicts what is visible. It cannot infer the electrical transfer function from the images.
+
+The default experiment saves the discovery bundle, trial log and evaluation only. Add `--save-capture` to retain the frames and verify matching RoboAssets and scenario exports. That option uses about 202 MiB here. Reprocess the retained recording with `robovision discover build/panel/take --trials build/panel/trials.json --resolution 216 --signal --validate -o build/recheck`.
 
 ### Learn a visible response
 
