@@ -16,11 +16,11 @@ def _mass(model):
     return next(p for p in model.parts if p.collision)
 
 
-def recolor(asset, colors, bands, *, keep_metal):
+def recolor(asset, colors, bands):
     """Rebuild a printed band as a thin native panel within the existing bounds."""
     parts = []
     for p in asset.parts:
-        if p.name in colors and not (keep_metal and p.finish.metal > 0.6):
+        if p.name in colors:
             p = replace(p, finish=replace(p.finish, rgb=tuple(colors[p.name])))
         if not bands or p.name != bands["part"]:
             parts.append(p)

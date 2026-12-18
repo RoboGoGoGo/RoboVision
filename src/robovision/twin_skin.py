@@ -2,6 +2,7 @@
 
 import numpy as np
 from PIL import Image
+from roboassets.scene import _profile_mesh
 
 from .appearance import _hit_pixels
 from .part_preview import _box, _cylinder
@@ -19,26 +20,10 @@ def geometry(part):
 
 
 def _revolve(profile):
-    """Keep profile breaks sharp while interpolating normals around each circular band."""
-    theta = np.linspace(0, 2 * np.pi, 49)
-    radial = np.column_stack((np.cos(theta), np.sin(theta), np.zeros_like(theta)))
-    for (r0, z0), (r1, z1) in zip(profile, profile[1:], strict=False):
-        a = radial * r0 + [0, 0, z0]
-        b = radial * r1 + [0, 0, z1]
-        n = radial * (z1 - z0) + [0, 0, r0 - r1]
-        n /= np.linalg.norm(n, axis=1, keepdims=True)
-        if r0:
-            yield (
-                np.stack([a[:-1], a[1:], b[1:]], axis=1).reshape(-1, 3),
-                np.stack([n[:-1], n[1:], n[1:]], axis=1).reshape(-1, 3),
-                None,
-            )
-        if r1:
-            yield (
-                np.stack([a[:-1], b[1:], b[:-1]], axis=1).reshape(-1, 3),
-                np.stack([n[:-1], n[1:], n[:-1]], axis=1).reshape(-1, 3),
-                None,
-            )
+    """Match the native shoulder normals and the sharp boundaries at rims and bases."""
+    vertices, faces, normals = _profile_mesh(profile, 48)
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    yield vertices[faces.ravel()], normals[faces.ravel()], None
 
 
 def skin(asset):

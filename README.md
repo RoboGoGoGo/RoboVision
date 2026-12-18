@@ -27,7 +27,9 @@ robovision twin examples/images/box/sugar.png --mask examples/images/box/mask.pn
 robovision asset runs/bottle runs/flask runs/carton -o runs/products
 ```
 
-**Working with clutter?** Install the optional `vision` extra. Replace `--mask examples/images/box/mask.png` above with `--find "sugar box"` or `--at 330 213`. For a video try `robovision twin bottle.mp4 --find "water bottle" --family flasks --preview -o runs/steel`. [Select an object by text or a point](docs/twins.md#select-an-object-in-clutter).
+**Working with clutter?** Install the optional `vision` extra. Replace `--mask examples/images/box/mask.png` above with `--find "sugar box"` or `--at 330 213`. [Select an object by text or a point](docs/twins.md#select-an-object-in-clutter).
+
+**Moving the camera around a stationary bottle?** Install `.[vision,metric,mesh]` and run `robovision twin bottle.mp4 --find "water bottle" --orbit --preview -o runs/steel`. The joint fit keeps the cap at one end throughout the clip. On one real video, median silhouette overlap on 24 later views reached 92.6%, compared with 61.2% for the earlier mesh. [See both assets, their inputs and the contact shape](docs/twins.md#fit-one-stationary-bottle-across-a-video).
 
 **Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result explains why the fit failed and lists available candidates. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
 

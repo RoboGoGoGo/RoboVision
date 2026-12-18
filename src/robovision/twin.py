@@ -16,6 +16,7 @@ from .camera import estimate_intrinsics
 from .image import Subject, _read
 from .preview import save_pair
 from .product_detection import VIDEO, locate
+from .product_orbit import Orbit
 from .product_pose import photo_pose, registered_pose
 from .product_video import product_views
 from .reconstruction import SurfaceError, View
@@ -58,6 +59,10 @@ def register_cli(commands):
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--detector-dir", type=Path, help="Local Grounding DINO model")
     parser.add_argument("--sam-dir", type=Path, help="Local SlimSAM model")
+    parser.add_argument(
+        "--orbit", action="store_true", help="Fit one fixed round product using camera motion"
+    )
+    parser.add_argument("--pose-dir", type=Path, help="Local DA3 Base model for --orbit")
     parser.add_argument("--intrinsics", type=float, nargs=4, metavar=("FX", "FY", "CX", "CY"))
     parser.add_argument("--select", help="Name of the stationary track in a recording")
     parser.add_argument(
@@ -153,8 +158,7 @@ def _dimensions(name, height, diameter):
     return size, origin
 
 
-def _substitute(frames, choices, height, diameter):
-    """Compare a shortlist from different viewpoints when the colors or identity are ambiguous."""
+def _aspect_ratios(frames):
     # Duplicate frames or a series at the same elevation are poor evidence
     # for separating visually similar products of different aspect ratios.
     ratios = []
@@ -162,6 +166,12 @@ def _substitute(frames, choices, height, diameter):
         v, u = np.nonzero(f.mask)
         a, b = np.linalg.eigvalsh(np.cov(np.stack([v, u])))
         ratios.append(np.sqrt(max(a, 0) / b))
+    return ratios
+
+
+def _substitute(frames, choices, height, diameter):
+    """Compare a shortlist from different viewpoints when the colors or identity are ambiguous."""
+    ratios = _aspect_ratios(frames)
     if len(frames) < 3 or np.ptp(ratios) < 0.075:
         return None
     # Include the most side-on and most top-down view, even in long videos.
@@ -187,7 +197,46 @@ def _substitute(frames, choices, height, diameter):
     )
 
 
-def _photos(frames, indices, *, label, family, reference, height, diameter, options):
+def _accepted(metrics, name, family, selection):
+    threshold, floor = (0.92, 0.86) if selection == "shape_substitute" else (0.90, 0.80)
+    if not family and any(e.name == name for e in ra.search(family="tins", motion="free")):
+        # Open tumblers can have the same side profile as closed cans.
+        threshold, floor = 0.95, 0.90
+    return metrics["mask_iou"] >= threshold and min(metrics["per_view_iou"]) >= floor
+
+
+def _joint(orbit, choices, selection, family, height, diameter, options):
+    substitute = selection == "shape_substitute"
+    if substitute and np.ptp(_aspect_ratios(orbit.track.frames)) < 0.075:
+        raise Review("Ambiguous shape. Include broadside and higher views", choices)
+    viable = []
+    for match in choices if substitute else choices[:1]:
+        if (match["dimension_error"] or 0) > 0.36 or (substitute and match["profile_iou"] < 0.88):
+            continue
+        name = match["reference"]
+        size, origin = _dimensions(name, height, diameter)
+        try:
+            asset = catalog_asset(name, size, **options)
+            model, shape, track, metrics = orbit.fit(asset, origin, adapt=substitute)
+        except ValueError as error:
+            match["rejection"] = str(error)
+            continue
+        ious = metrics["per_view_iou"]
+        match["projection_views"] = list(range(len(ious)))
+        match["projection_iou"] = ious
+        if "profile_fit" in metrics["orbit"]:
+            match["profile_fit"] = metrics["orbit"]["profile_fit"]["method"]
+        if _accepted(metrics, name, family, selection):
+            score = metrics["mask_iou"] + 0.25 * min(ious) + 0.25 * match["score"]
+            result = _Result(model, name, shape, metrics, choices, selection)
+            viable.append((score, result, track))
+    if not viable:
+        raise Review("No single design fits the camera motion and foregrounds", choices)
+    _, result, track = max(viable, key=lambda row: row[0])
+    return result, track
+
+
+def _photos(frames, indices, *, label, family, reference, height, diameter, options, orbit=None):
     match, choices = _rank(frames, family, label, reference, height, diameter)
     selection = "requested" if reference else "appearance"
     if not reference and (
@@ -196,12 +245,15 @@ def _photos(frames, indices, *, label, family, reference, height, diameter, opti
         or match["profile_iou"] < 0.90
         or match["color_agreement"] < 0.56
     ):
+        selection = "shape_substitute"
+    if orbit is not None:
+        return _joint(orbit, choices, selection, family, height, diameter, options)
+    if selection == "shape_substitute":
         match = _substitute(frames, choices, height, diameter)
         if not match:
             raise Review(
                 "Ambiguous product. Add views, measurements or a reviewed reference", choices
             )
-        selection = "shape_substitute"
     if (match["dimension_error"] or 0) > 0.36:
         raise Review("The reference and supplied size disagree", choices)
     name = match["reference"]
@@ -212,12 +264,7 @@ def _photos(frames, indices, *, label, family, reference, height, diameter, opti
     # profile cannot recover camera motion around the product.
     track = Track("", "product", label or "product", frames, indices, np.linalg.inv(poses), origin)
     metrics = measure(model, np.eye(4), track)
-    threshold, floor = (0.92, 0.86) if selection == "shape_substitute" else (0.90, 0.80)
-    if not family and any(e.name == name for e in ra.search(family="tins", motion="free")):
-        # Plain cups and open tumblers can have the same side profile as
-        # closed cans. Require a closer outline from every angle.
-        threshold, floor = 0.95, 0.90
-    if metrics["mask_iou"] < threshold or min(metrics["per_view_iou"]) < floor:
+    if not _accepted(metrics, name, family, selection):
         raise Review("The projected reference does not agree with the input masks", choices)
     return _Result(model, name, Shape("round", size, np.eye(4)), metrics, choices, selection), track
 
@@ -399,12 +446,21 @@ def _save(root, result, track, label, preview, metadata, palette):
         palette == "auto" and (bool(track.recording) or result.selection == "shape_substitute")
     )
     colors = result.metrics.get("observed_srgb", {}) if observed else {}
+    # Color reflected by a polished part can belong to its surroundings.
+    # Keep the original measurements in metrics even when retaining the
+    # library's metallic finish on the generated visual.
+    preserved = [
+        p.name
+        for p in asset.parts
+        if palette == "auto" and p.name in colors and p.finish.metal > 0.6
+    ]
+    colors = {k: v for k, v in colors.items() if k not in preserved}
     # A geometric donor is not a semantic label. Keep the original design
     # ID in the report, not as the inferred name of an unrelated product.
     if result.reference and result.selection not in ("requested", "appearance"):
         asset = replace(asset, name=f"adapted_{result.shape.kind}")
     if colors:
-        asset = recolor(asset, colors, result.metrics.get("bands"), keep_metal=palette == "auto")
+        asset = recolor(asset, colors, result.metrics.get("bands"))
     asset = fit_contact(asset)
     proxy = next(p for p in asset.parts if p.collision)
     volume, center = proxy_moments(asset)
@@ -467,6 +523,8 @@ def _save(root, result, track, label, preview, metadata, palette):
             "foot_m": asset.radial.foot,
             "sections_m": [list(s) for s in asset.radial.sections],
         }
+    if preserved:
+        meta["retained_metal_finishes"] = preserved
     fusion = {
         "twin": meta,
         "object_label": label,
@@ -552,6 +610,8 @@ def export_twin(
     device="cpu",
     detector_dir=None,
     sam_dir=None,
+    orbit=False,
+    pose_dir=None,
     intrinsics=None,
     label=None,
     select=None,
@@ -607,7 +667,19 @@ def export_twin(
     detect = find is not None or at is not None
     if detect and (mask or any(p.is_dir() for p in paths)):
         raise ValueError("Use --find or --at with unmasked photos or one video")
-    if not detect and (detector_dir is not None or sam_dir is not None or device != "cpu"):
+    if pose_dir is not None and not orbit:
+        raise ValueError("Use --pose-dir with --orbit")
+    if orbit and (
+        any(p.is_dir() for p in paths)
+        or longest is not None
+        or size is not None
+        or family == "pantry_boxes"
+        or method == "blocks"
+    ):
+        raise ValueError("Use --orbit with photos or a video of a stationary round product")
+    if not detect and (
+        detector_dir is not None or sam_dir is not None or (not orbit and device != "cpu")
+    ):
         raise ValueError("Detector options require --find or --at")
     meta = {
         "requested_reference": reference,
@@ -734,6 +806,22 @@ def export_twin(
                         for f in frames
                     ],
                 )
+                joint = None
+                if orbit:
+                    meta.update(pose_source="joint_profile_da3", camera_model="DA3-BASE")
+                    if intrinsics is None:
+                        meta["intrinsics_source"] = "da3"
+                    try:
+                        joint = Orbit.register(
+                            frames,
+                            indices,
+                            label,
+                            model_dir=pose_dir,
+                            device=device,
+                            calibrated=intrinsics is not None,
+                        )
+                    except ValueError as error:
+                        raise Review(str(error)) from error
                 result, track = _photos(
                     frames,
                     indices,
@@ -743,6 +831,7 @@ def export_twin(
                     height=height,
                     diameter=diameter,
                     options=options,
+                    orbit=joint,
                 )
                 label = label or "product"
             if mark is not None:

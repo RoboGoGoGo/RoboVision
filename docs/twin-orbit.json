@@ -1,0 +1,318 @@
+{
+  "sequence": "70-1164-44120",
+  "category": "water_bottle",
+  "reference": "thermal_carafe_56mm",
+  "scale_source": "catalog",
+  "input_frames": [
+    0,
+    9,
+    42,
+    117,
+    141,
+    177,
+    198,
+    228,
+    273,
+    306
+  ],
+  "joint": {
+    "upright_error_deg": 2.0253,
+    "axis_error_deg": [
+      2.431,
+      1.971,
+      2.461,
+      1.876,
+      2.132,
+      2.144,
+      1.682,
+      1.306,
+      2.723,
+      2.699
+    ],
+    "median_axis_error_deg": 2.138,
+    "max_axis_error_deg": 2.723,
+    "glb_sha256": "7d31b75e3748319c406cc947604266e30d69e0a72c2f670cc013db00b81f3a62",
+    "input_views": 10,
+    "triangles": 2304,
+    "median_camera_error_deg": 0.9698,
+    "median_iou": 0.92595,
+    "minimum_iou": 0.89778,
+    "cloud_median_distance": 0.01141,
+    "cloud_within_5pct": 0.94628,
+    "surface_p90_distance": 0.01593,
+    "surface_within_5pct": 0.99149,
+    "targets": [
+      {
+        "frame": 317,
+        "iou": 0.90352,
+        "overlap_pixels": 13704,
+        "rgb_mae": 73.9093
+      },
+      {
+        "frame": 364,
+        "iou": 0.91636,
+        "overlap_pixels": 18344,
+        "rgb_mae": 80.1877
+      },
+      {
+        "frame": 411,
+        "iou": 0.92588,
+        "overlap_pixels": 25520,
+        "rgb_mae": 82.8565
+      },
+      {
+        "frame": 452,
+        "iou": 0.94023,
+        "overlap_pixels": 28458,
+        "rgb_mae": 80.977
+      },
+      {
+        "frame": 499,
+        "iou": 0.93572,
+        "overlap_pixels": 21141,
+        "rgb_mae": 80.8732
+      },
+      {
+        "frame": 546,
+        "iou": 0.92601,
+        "overlap_pixels": 12231,
+        "rgb_mae": 78.0865
+      },
+      {
+        "frame": 587,
+        "iou": 0.92638,
+        "overlap_pixels": 12876,
+        "rgb_mae": 89.2368
+      },
+      {
+        "frame": 621,
+        "iou": 0.94655,
+        "overlap_pixels": 15996,
+        "rgb_mae": 92.7841
+      },
+      {
+        "frame": 675,
+        "iou": 0.97113,
+        "overlap_pixels": 20336,
+        "rgb_mae": 85.5628
+      },
+      {
+        "frame": 722,
+        "iou": 0.97773,
+        "overlap_pixels": 21626,
+        "rgb_mae": 99.5518
+      },
+      {
+        "frame": 755,
+        "iou": 0.95746,
+        "overlap_pixels": 23683,
+        "rgb_mae": 119.4165
+      },
+      {
+        "frame": 809,
+        "iou": 0.95293,
+        "overlap_pixels": 16094,
+        "rgb_mae": 107.2696
+      },
+      {
+        "frame": 843,
+        "iou": 0.9403,
+        "overlap_pixels": 14707,
+        "rgb_mae": 94.0922
+      },
+      {
+        "frame": 904,
+        "iou": 0.92403,
+        "overlap_pixels": 11970,
+        "rgb_mae": 68.0832
+      },
+      {
+        "frame": 938,
+        "iou": 0.91968,
+        "overlap_pixels": 15864,
+        "rgb_mae": 58.3598
+      },
+      {
+        "frame": 978,
+        "iou": 0.92187,
+        "overlap_pixels": 18736,
+        "rgb_mae": 84.6004
+      },
+      {
+        "frame": 1032,
+        "iou": 0.9176,
+        "overlap_pixels": 18536,
+        "rgb_mae": 93.595
+      },
+      {
+        "frame": 1066,
+        "iou": 0.89778,
+        "overlap_pixels": 16967,
+        "rgb_mae": 95.6977
+      },
+      {
+        "frame": 1113,
+        "iou": 0.91687,
+        "overlap_pixels": 14533,
+        "rgb_mae": 84.2951
+      },
+      {
+        "frame": 1154,
+        "iou": 0.9016,
+        "overlap_pixels": 11192,
+        "rgb_mae": 73.4168
+      },
+      {
+        "frame": 1201,
+        "iou": 0.90875,
+        "overlap_pixels": 12170,
+        "rgb_mae": 59.4767
+      },
+      {
+        "frame": 1242,
+        "iou": 0.92357,
+        "overlap_pixels": 16435,
+        "rgb_mae": 63.2021
+      },
+      {
+        "frame": 1296,
+        "iou": 0.93956,
+        "overlap_pixels": 16997,
+        "rgb_mae": 58.6835
+      },
+      {
+        "frame": 1329,
+        "iou": 0.9518,
+        "overlap_pixels": 18190,
+        "rgb_mae": 75.0705
+      }
+    ]
+  },
+  "independent": {
+    "reference": "dish_soap_50mm",
+    "axis_error_deg": [
+      8.028,
+      13.306,
+      7.371,
+      2.526,
+      3.016,
+      4.124,
+      5.219,
+      23.725,
+      16.02,
+      5.875
+    ],
+    "median_axis_error_deg": 6.623,
+    "max_axis_error_deg": 23.725
+  },
+  "full_clip_scan": {
+    "glb_sha256": "1dcee8dea3a94440c7e39a823be9cd256b65e0b86613f633d58109e1ac92b326",
+    "input_views": 16,
+    "triangles": 5904,
+    "median_camera_error_deg": 3.057,
+    "median_iou": 0.61218,
+    "minimum_iou": 0.53898,
+    "cloud_median_distance": 0.03784,
+    "cloud_within_5pct": 0.69885,
+    "surface_p90_distance": 0.06218,
+    "surface_within_5pct": 0.84564,
+    "targets": [
+      {
+        "frame": 317,
+        "iou": 0.63082
+      },
+      {
+        "frame": 364,
+        "iou": 0.65731
+      },
+      {
+        "frame": 411,
+        "iou": 0.66678
+      },
+      {
+        "frame": 452,
+        "iou": 0.72874
+      },
+      {
+        "frame": 499,
+        "iou": 0.66675
+      },
+      {
+        "frame": 546,
+        "iou": 0.57286
+      },
+      {
+        "frame": 587,
+        "iou": 0.53898
+      },
+      {
+        "frame": 621,
+        "iou": 0.55535
+      },
+      {
+        "frame": 675,
+        "iou": 0.58229
+      },
+      {
+        "frame": 722,
+        "iou": 0.58139
+      },
+      {
+        "frame": 755,
+        "iou": 0.57293
+      },
+      {
+        "frame": 809,
+        "iou": 0.56638
+      },
+      {
+        "frame": 843,
+        "iou": 0.56138
+      },
+      {
+        "frame": 904,
+        "iou": 0.58943
+      },
+      {
+        "frame": 938,
+        "iou": 0.77046
+      },
+      {
+        "frame": 978,
+        "iou": 0.86609
+      },
+      {
+        "frame": 1032,
+        "iou": 0.8447
+      },
+      {
+        "frame": 1066,
+        "iou": 0.85701
+      },
+      {
+        "frame": 1113,
+        "iou": 0.84674
+      },
+      {
+        "frame": 1154,
+        "iou": 0.79652
+      },
+      {
+        "frame": 1201,
+        "iou": 0.64186
+      },
+      {
+        "frame": 1242,
+        "iou": 0.57832
+      },
+      {
+        "frame": 1296,
+        "iou": 0.59353
+      },
+      {
+        "frame": 1329,
+        "iou": 0.58876
+      }
+    ]
+  }
+}

@@ -44,7 +44,7 @@ if result["status"] == "built":
 
 ## Select an object in clutter
 
-The optional `vision` extra provides text and point selection. Without `--find` or `--at`, the command runs without the extra models. On first use the models can download their pinned checkpoints. For offline operation pass `--sam-dir` with a local SlimSAM-uniform-77 directory and, for text, `--detector-dir` with a local grounding-dino-tiny directory.
+The optional `vision` extra provides text and point selection. Without `--find` or `--at`, the command skips detection. On first use the models can download their pinned checkpoints. For offline operation pass `--sam-dir` with a local SlimSAM-uniform-77 directory and, for text, `--detector-dir` with a local grounding-dino-tiny directory.
 
 ```bash
 python -m pip install -e '.[vision,camera,mesh]'
@@ -68,6 +68,45 @@ The two sugar box commands above achieved 87.2% and 86.7% median silhouette IoU 
 python examples/evaluate_product_masks.py runs/found-flask mask_video.mkv
 ```
 
+## Fit one stationary bottle across a video
+
+![A masked frame, earlier mesh, fitted steel bottle and collision profile, with five held-out comparisons](twin-orbit.webp)
+
+Use `--orbit` when the camera moves around a stationary bottle, flask, jar or sealed tin. Include the entire object, a few overlapping side views and a change in elevation. Keep a textured background in the RGB frames. The camera model needs three or more equal-sized views. A video or a series of photos with masks works. For isolated photos taken at different times, use the default independent fits.
+
+```bash
+python -m pip install -e '.[vision,metric,mesh]'
+video=build/hub/uco3d/containers_and_storage/water_bottle/70-1164-44120/rgb_video.mp4
+robovision twin "$video" --find "water bottle" --label bottle --orbit --preview -o runs/orbit
+robovision asset runs/orbit -o runs/bottle-library
+```
+
+For offline camera inference pass `--pose-dir` with the pinned DA3 Base directory. A supplied `--intrinsics` takes precedence over estimated focal lengths. The algorithm estimates camera poses from RGB and fits a shared center, axis and scale to the silhouette tangents. It tries both directions for the entire axis. It keeps camera rotations fixed while correcting centers and reprojects the full model, including the neck. `metrics.orbit` records parallax and translation corrections after removing a common origin and scale. Less than 8° parallax or a correction above 12% of a camera's range prevents accepting that fit.
+
+For a substitute flask, the fitter also checks whether the observed shell and grips have similar colors. At least two side views must agree on a taper. If the new profile improves median mask IoU by at least one percentage point and fits every view, it replaces the rings and reshapes the shoulder and stopper. `profile_fit` records which views supported the change. An explicit `--reference` preserves the design. With the automatic palette, `retained_metal_finishes` distinguishes a catalog material from the measured colors. The body of the example reflects the red cloth.
+
+The [comparison on one real clip](twin-orbit.json) uses no supplied intrinsic calibration, dimensions, masks, family or model ID for the orbit. Ten tracked views from frames 0 through 306 led to `thermal_carafe_56mm`. Its 56 mm diameter, 207 mm height and 187 g mass come from the catalog. The visual and contact model both use the fitted 33.5 mm stopper. It remains a single rigid object. Check the size, contact coefficient and mass on the real object before depending on them.
+
+| Check | Earlier RGB mesh | Fitted bottle |
+| --- | ---: | ---: |
+| RGB inputs | 16 across the clip | 10 near the start |
+| Visual triangles | 5,904 | 2,304 |
+| Median silhouette IoU on 24 other views | 61.2% | 92.6% |
+| Lowest IoU on these views | 53.9% | 89.8% |
+| Cloud points within 5% of the cloud diagonal of the mesh | 69.9% | 94.6% |
+| Mesh samples within the same distance of the cloud | 84.6% | 99.1% |
+
+The two workflows use different inputs. During scoring, one similarity transform aligns each method's input cameras to the dataset cameras. The evaluator never moves the mesh to improve agreement with an object mask or cloud. It excludes the earlier scan inputs, four standard checks and fourteen development views. On the identical ten tracked masks, independent photo fits selected a dish-soap bottle and had a maximum axis error of 23.7° versus 2.7° with the joint fit, assuming the real bottle stands upright. These tests cover a development clip. They do not establish product identity, metric scale or performance on other objects.
+
+To repeat the comparison, use the [uCO3D data and earlier RGB scan](../README.md#how-well-does-an-object-sweep-reconstruct-the-shape) and install the `render` extra. The evaluator can also check a new orbit alone by omitting `--baseline`, `--independent` and `--comparison`.
+
+```bash
+robovision twin "$video" --find "water bottle" --label bottle --preview -o runs/independent
+python examples/evaluate_product_orbit.py build/hub/uco3d runs/orbit \
+  --independent runs/independent --baseline build/rgb/water_bottle \
+  --comparison runs/comparison.webp -o runs/orbit.json
+```
+
 ## What the fit establishes
 
 - The round product index projects the native profiles of 230 closed designs from several elevations. The matcher compares the silhouette width and the color distribution along both image axes, in both directions. Measured height or diameter and an optional label can help separate lookalikes. The scores rank compatibility and have no probability interpretation.
@@ -81,7 +120,7 @@ python examples/evaluate_product_masks.py runs/found-flask mask_video.mkv
 
 `twin.json` reports **built** or **review**. A review directory has no usable geometry. An accepted directory contains the self-contained Z-up physical `model.ggg`, a co-registered Y-up `model.glb` with sharp edges and material maps, and `scan.json` with checksums, poses, per-view scores and physical assumptions. `robovision asset` preserves the design digest, observation label and warnings in the library. An inferred product identity is always unverified.
 
-A single unscaled view inherits catalog dimensions. In ordinary product photos or video, poses are independent fits, with axial heading unobserved. These poses are unsuitable as a camera trajectory or a robot action stream. Measure the dimensions in metres, mass in kilograms and friction before relying on a contact-sensitive result. Weight estimates inherit an effective density or a volume-scaled catalog prior.
+A single unscaled view inherits catalog dimensions. Without `--orbit`, ordinary product photos or videos have independent fits that cannot serve as a camera trajectory. The heading around a symmetric axis remains unobserved in either mode. Camera motion cannot supply robot actions. Measure the dimensions in metres, mass in kilograms and friction before relying on a contact-sensitive result. Weight estimates inherit an effective density or a volume-scaled catalog prior.
 
 **Physical contact.** Bottles, flasks and jars use a 24-sided radial GGG solid with up to 16 bands, following the outside of the body, shoulder, neck and fixed closure. The `radial` report gives each section's height, outer radius and inner radius in metres. The native format requires positive inner radii in multi-level walls. The collider therefore has a 0.1 mm diameter recess along its axis above the solid base. Its volume is subtracted when computing mass properties. Avoid using these models for fluid simulation, fine probes, cap removal or validating a closure's strength. The cap and contents are rigidly attached. Tins retain the simpler closed cylinder.
 
