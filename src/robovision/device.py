@@ -10,6 +10,7 @@ import roboassets as ra
 
 from .face_capture import Face
 from .indicators import compile_responses
+from .part_skin import PartSkin
 from .parts import _unique
 from .recording import _digest
 from .response import Response
@@ -71,6 +72,7 @@ class Device:
         self.source_fps = source_fps
         self.node = node
         self.place = node.place
+        self.skin = None
         self.face = report["face"]
         self.evidence = data["evidence"]
         self._outputs = data["outputs"]
@@ -124,12 +126,16 @@ class Device:
             raise ValueError("Incompatible model, responses and parts plan")
         functional = {"face": face.name, "responses": responses}
         node = Node(name, "fixture", record, (0.0, 0.0, 0.0), evidence={"functional": functional})
-        return cls(node, source_fps=source_fps)
+        device = cls(node, source_fps=source_fps)
+        if report.get("preview", {}).get("appearance"):
+            device.skin = PartSkin.load(root)
+        return device
 
     def reset(self):
         """Reset output memory and delay queues when returning to the initial pose."""
         self._channels = {k: _Channel(v) for k, v in self._outputs.items()}
         self._tick = 0.0
+        self.positions = dict.fromkeys(self._travel, 0.0)
 
     @property
     def levels(self):
@@ -147,11 +153,12 @@ class Device:
         if not set(self.inputs) <= positions.keys():
             raise ValueError("Supply every input joint at each sample")
         inputs = {}
-        for key in self.inputs:
+        for key in self._travel.keys() & positions.keys():
             value = positions[key] / self._travel[key]
             if not -1e-6 <= value <= 1 + 1e-6:
                 raise ValueError(f"Input {key} outside the fitted stroke")
             inputs[key] = min(1.0, max(0.0, float(value)))
+        self.positions.update({k: v * self._travel[k] for k, v in inputs.items()})
         self._tick += elapsed
         for c in self._channels.values():
             c.update(inputs, self._tick)
@@ -161,7 +168,7 @@ class Device:
         """Advance one world and sample each physics tick, including short presses."""
         if type(steps) is not int or steps < 1:
             raise ValueError("Supply a positive step count")
-        keys = {key: world.key(f"{self.node.name}.{key}", "q") for key in self.inputs}
+        keys = {key: world.key(f"{self.node.name}.{key}", "q") for key in self._travel}
         elapsed = 1.0 if self.source_fps is None else world.dt * self.source_fps
         for _ in range(steps):
             state = world.step(actions)
@@ -181,7 +188,7 @@ class Device:
 
     def observe(self, world, state):
         """Read one physics tick without advancing the world, for multi-device scenes."""
-        positions = {k: state[world.key(f"{self.node.name}.{k}", "q")] for k in self.inputs}
+        positions = {k: state[world.key(f"{self.node.name}.{k}", "q")] for k in self._travel}
         elapsed = 1.0 if self.source_fps is None else world.dt * self.source_fps
         return self._update(positions, elapsed)
 
@@ -197,6 +204,7 @@ class IndicatorDisplay:
         import robographics as rg
 
         self._device = device
+        self._skin = device.skin.attach(visuals, device.node) if device.skin is not None else None
         self._layers = {}
         ident = visuals.labels.get(f"{device.node.name}.fixed")
         if ident is None:
@@ -219,6 +227,8 @@ class IndicatorDisplay:
 
     def update(self):
         """Select the nearest of 17 colors for analog outputs or either binary state."""
+        if self._skin is not None:
+            self._skin.update(self._device.positions)
         for key, level in self._device.levels.items():
             layers, front, back = self._layers[key]
             visible = round(level * len(layers))

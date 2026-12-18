@@ -22,6 +22,7 @@ from .metric import MetricDepth
 from .monocular import IndoorDepth
 from .motion import Motion, articulate, fit_joint, marker_path
 from .movie import assemble, video_scene
+from .part_skin import PartSkin
 from .parts import functionalize
 from .photogrammetry import register_rgb
 from .pose import CameraMotion
@@ -46,6 +47,7 @@ __all__ = [
     "Device",
     "Response",
     "fit_response",
+    "PartSkin",
     "PartDiscovery",
     "discover_parts",
     "functionalize",

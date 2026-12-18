@@ -152,3 +152,29 @@ def test_single_texture_with_per_link_uv(tmp_path):
     ]
     np.testing.assert_allclose(uv.min(axis=0), [0.02 / 0.24, 0.75])
     np.testing.assert_allclose(uv.max(axis=0), [0.06 / 0.24, 0.875])
+
+
+def test_surface_tracks_physics_and_checks_digest(tmp_path):
+    from dataclasses import replace
+
+    pytest.importorskip("robographics")
+    d = replace(proposal(), texture=np.full((80, 120, 3), [40, 129, 185], np.uint8))
+    d.report.update(schema="robovision/discovery/1", object=d.node.name)
+    d.save(tmp_path / "surface")
+    skin = rv.PartSkin.load(tmp_path / "surface")
+    np.testing.assert_array_equal(skin.image, d.texture)
+    vis = ra.Visuals([d.node.place])
+    labels = vis.labels.copy()
+    display = skin.attach(vis, d.node)
+    assert vis.labels == labels
+    assert len(display._moving) == 1
+    joint, pose = display._moving[0]
+    display.update({"key": 0.003})
+    np.testing.assert_allclose(pose, d.node.place.root @ joint.transform(0.003))
+    model = replace(d.node.place.asset, name="other")
+    different = replace(d.node, record=ra.ggg.dumps(model, inline=True))
+    with pytest.raises(ValueError, match="match"):
+        skin.attach(vis, different)
+    (tmp_path / "surface/preview.glb").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Checksum"):
+        rv.PartSkin.load(tmp_path / "surface")

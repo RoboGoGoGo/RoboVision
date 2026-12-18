@@ -1541,6 +1541,8 @@ print(device.levels, device.colors)
 
 Use an effort appropriate to the fixture, in N for slides or N·m for rotary joints. `advance` samples every simulation tick. Pass the original capture frequency to convert observed frame delays to simulation time. Without a frequency, one simulation tick counts as one observed frame. For multiple devices in one world, call `device.observe(world, state)` for each device after every `world.step`. Use `device.sample(positions)` for direct motion replay, with local positions in metres or radians. `reset()` clears state between runs.
 
+If the bundle includes an opt-in surface texture, `Device.load` verifies the GLB checksum and uses that texture for the live display. You can also texture a fixture without any responses. Call `skin = rv.PartSkin.load("build/controls")`, attach it with `display = skin.attach(visuals, node)` and call `display.update(positions)` after updating the joint poses. The node must have the same GGG checksum.
+
 For rendering, create `visuals = ra.Visuals([device.place])` and `display = device.attach(visuals)` once. After stepping the world, call `visuals.update(world, state)` and `display.update()` before rendering `visuals.scene`. Proportional indicators use 17 colors in the live view to keep GPU geometry fixed. `device.snapshot()` returns a RoboAssets model with the current RGB values.
 
 ### Discover a moving panel from video
