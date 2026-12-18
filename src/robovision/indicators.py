@@ -173,7 +173,7 @@ def response_plan(results, protocol):
     return draft
 
 
-def compile_responses(face, controls, data):
+def compile_responses(face, controls, data, *, panel=None):
     """Recheck evidence on load. Changed strokes may invalidate an old association."""
     import roboassets as ra
 
@@ -221,7 +221,7 @@ def compile_responses(face, controls, data):
         center = np.zeros(3)
         center[face.side] = box.mean(axis=0)
         thickness = min(0.0005, 0.02 * min(box[1] - box[0]))
-        center[face.normal] = face.front + face.sign * thickness / 2
+        center[face.normal] = (face.front if panel is None else panel) + face.sign * thickness / 2
         size = np.full(3, thickness)
         size[face.side] = box[1] - box[0]
         part = ra.Part(

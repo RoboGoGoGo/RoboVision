@@ -86,6 +86,34 @@ def _indices(mask):
     return [float(x.mean()), float(y.mean())]
 
 
+def _panel(capture, accepted, tolerance):
+    """Estimate the common bezel plane and exposed cap heights from a rest frame."""
+    if not accepted or any(m.kind not in ("push", "dial") for m in accepted.values()):
+        return None
+    face = capture.face
+    rest = capture.heights[0]
+    stationary = np.isfinite(rest) & ~np.logical_or.reduce([m.mask for m in accepted.values()])
+    if stationary.mean() < 0.30:
+        return None
+    reference = rest[stationary]
+    level = float(np.median(reference))
+    if not -0.36 * face.span[face.normal] < level < -2 * tolerance:
+        return None
+    support = float(np.mean(abs(reference - level) < 2 * tolerance))
+    if support < 0.55:
+        return None
+    offsets = {}
+    for key, m in accepted.items():
+        surface = float(np.nanmedian(rest[m.mask]))
+        if not level - tolerance <= surface <= 2 * tolerance:
+            return None
+        if m.kind == "push":
+            offsets[key] = float(face.front + face.sign * np.clip(surface, level, 0.0))
+        elif (surface - level) > m.dial["thickness_m"] + 2 * tolerance:
+            return None
+    return float(face.front + face.sign * level), offsets, support
+
+
 def discover_parts(
     node,
     frames,
@@ -139,6 +167,7 @@ def discover_parts(
         "events": [],
     }
     excluded = np.zeros(sequence.face.shape, bool)
+    accepted = {}
     ordered = sorted(candidates, key=lambda c: tuple(reversed(_indices(c.mask))))
     for motion in ordered:
         center = _indices(motion.mask)
@@ -157,6 +186,7 @@ def discover_parts(
             )
             continue
         excluded |= motion.mask
+        accepted[name] = motion
         controls[name] = row
         report["controls"][name] = {
             "kind": row["kind"],
@@ -169,6 +199,22 @@ def discover_parts(
         for event in motion.events():
             report["events"].append({**event, "joint": name})
         bound = placed
+    panel = _panel(sequence, accepted, tolerance_m)
+    if panel is not None and sum(p.visible for p in source.parts) == 1:
+        level, offsets, support = panel
+        fitted = {
+            k: ({**data, "surface_m": offsets[k]} if k in offsets else data)
+            for k, data in controls.items()
+        }
+        detailed = {**spec, "controls": fitted, "panel_m": level}
+        try:
+            (bound,) = bind_parts([node], {**plan, "objects": {node.name: detailed}})
+        except ValueError as exc:
+            report["panel_rejection"] = str(exc)
+        else:
+            spec["panel_m"] = level
+            controls.update(fitted)
+            report.update(panel_m=level, panel_support=support)
     responses = indicators(sequence, controls, excluded, tolerance=tolerance_m, protocol=trials)
     if signal:
         driver = signal_driver(controls, responses)

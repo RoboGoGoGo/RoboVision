@@ -108,7 +108,9 @@ class Device:
         record = read("model.ggg")
         asset = ra.ggg.loads(record)
         face = Face(np.asarray(report["bounds_m"], float), spec["face"], ())
-        parts, _, responses = compile_responses(face, spec["controls"], spec["responses"])
+        parts, _, responses = compile_responses(
+            face, spec["controls"], spec["responses"], panel=spec.get("panel_m")
+        )
         joints = {j.name: j for j in asset.joints}
         if (
             spec["asset_sha256"] != report["asset_sha256"]

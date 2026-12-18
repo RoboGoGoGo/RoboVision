@@ -62,7 +62,9 @@ def footprint(face, mask):
 
 def _check_control(data, face):
     check_fields(
-        data, ("kind", "footprint_m", "positions", "fit"), ("mass_kg", "rgb", "hinge", "dial")
+        data,
+        ("kind", "footprint_m", "positions", "fit"),
+        ("mass_kg", "rgb", "hinge", "dial", "surface_m"),
     )
     if data["kind"] not in ("slide", "push", "tray", "hinge", "dial") or any(
         (key in data) != (data["kind"] == key) for key in ("dial", "hinge")
@@ -103,13 +105,18 @@ def _check_control(data, face):
     return float(max(actual)), regions
 
 
-def _extrude(face, regions, travel, kind):
+def _extrude(face, regions, travel, kind, surface, panel):
     front = int(face.sign > 0)
     n = face.normal
     depth = face.span[n]
     short = min(regions[:, 1].max(axis=0) - regions[:, 0].min(axis=0))
     # Only the silhouette and motion were measured. The hidden section is a prior.
     thickness = min(0.15 * short, 0.1 * depth)
+    if kind == "push":
+        # Extend the measured cap into the socket so a glove or probe
+        # makes contact above the case. Hidden stem length is a prior.
+        rise = face.sign * (surface - panel)
+        thickness = max(thickness, rise + min(0.08 * short, 0.05 * depth))
     if kind == "tray":
         if n == 2 or len(regions) != 1 or not 0.15 <= travel / depth <= 0.95:
             raise ValueError("Use one rectangular tray with a plausible horizontal stroke")
@@ -117,18 +124,20 @@ def _extrude(face, regions, travel, kind):
     elif travel > depth:
         raise ValueError("Stroke exceeds housing depth")
     rear_gap = travel + 0.001 if kind == "push" else 0
-    if thickness + rear_gap >= depth:
+    if thickness + rear_gap + face.sign * (face.front - surface) >= depth:
         raise ValueError("Insufficient backing material behind the control")
     for region in regions:
         box = face.bounds.copy()
         box[:, face.side] = region
-        box[1 - front, n] = face.front - face.sign * thickness
+        box[front, n] = surface
+        box[1 - front, n] = surface - face.sign * thickness
         envelope = box.copy()
+        envelope[front, n] = face.front
         envelope[1 - front, n] -= face.sign * rear_gap
         yield box, envelope
 
 
-def _remove(boxes, face, regions, travel, data, occupied):
+def _remove(boxes, face, regions, travel, data, occupied, panel):
     kind = data["kind"]
     moving = []
     if kind == "hinge":
@@ -138,7 +147,8 @@ def _remove(boxes, face, regions, travel, data, occupied):
         envelope, solids = dial_boxes(face, regions, travel, data["dial"])
         segments = [(solids[0], envelope)]
     else:
-        segments = _extrude(face, regions, travel, kind)
+        surface = data.get("surface_m", float(face.front))
+        segments = _extrude(face, regions, travel, kind, surface, panel)
     for shape, envelope in segments:
         a, b = envelope
         if any(np.all(np.minimum(hi, b) - np.maximum(lo, a) > 1e-8) for lo, hi in occupied):
@@ -216,13 +226,19 @@ def _link(name, data, face, group, material, travel):
 
 def compile_controls(source, spec):
     """Compile a portable parts/2 plan, including plans edited after discovery."""
-    check_fields(spec, ("asset_sha256", "face", "controls"), ("responses", "behavior"))
+    check_fields(spec, ("asset_sha256", "face", "controls"), ("responses", "behavior", "panel_m"))
     if spec["face"] not in ("-x", "+x", "-y", "+y", "-z", "+z"):
         raise ValueError("Unknown scan face")
     face = Face(source.bounds, spec["face"], ())
     controls = spec["controls"]
     if not isinstance(controls, dict) or not 1 <= len(controls) <= 16:
         raise ValueError("Use 1 to 16 controls per object")
+    panel = spec.get("panel_m", float(face.front))
+    if (
+        type(panel) not in (int, float)
+        or not 0 <= face.sign * (face.front - panel) < 0.4 * face.span[face.normal]
+    ):
+        raise ValueError("Invalid control panel depth")
     boxes, material = source_boxes(source)
     parts, joints, sites, occupied = [], [], [], []
     observed = {}
@@ -231,8 +247,19 @@ def compile_controls(source, spec):
     # The same plan must reproduce identical GGG bytes after JSON key reordering.
     for name, data in sorted(controls.items()):
         travel, regions = _check_control(data, face)
+        if "panel_m" in spec and data["kind"] not in ("dial", "push"):
+            raise ValueError("A recessed panel only supports pushes and dials")
+        if "surface_m" in data and (
+            data["kind"] != "push"
+            or "panel_m" not in spec
+            or type(data["surface_m"]) not in (int, float)
+            or not 0
+            <= face.sign * (data["surface_m"] - panel)
+            <= face.sign * (face.front - panel) + 1e-8
+        ):
+            raise ValueError("Button must sit on or above the measured panel")
         lengths.add(len(data["positions"]))
-        boxes, group = _remove(boxes, face, regions, travel, data, occupied)
+        boxes, group = _remove(boxes, face, regions, travel, data, occupied, panel)
         moving, joint, site = _link(name, data, face, group, material, travel)
         if len(parts) + len(moving) + len(boxes) > 256:
             raise ValueError("Simplify the footprints to at most 256 boxes")
@@ -249,13 +276,24 @@ def compile_controls(source, spec):
             "mass_source": mass_source,
             "samples": sum(v is not None for v in data["positions"]),
         }
+    if "panel_m" in spec:
+        axis = face.normal
+        front = int(face.sign > 0)
+        trimmed = []
+        for box, finish in boxes:
+            if face.sign * (box[front, axis] - panel) > 0:
+                box = box.copy()
+                box[front, axis] = panel
+            if box[1, axis] - box[0, axis] > 1e-7:
+                trimmed.append((box, finish))
+        boxes = trimmed
     if len(lengths) != 1 or not boxes:
         raise ValueError("Controls need a shared timeline and fixed housing")
     parts.extend(pieces(boxes, "fixed", 0, material))
-    extra = {}
+    extra = {"panel_m": panel} if "panel_m" in spec else {}
     if "responses" in spec:
         indicators, output_sites, extra["responses"] = compile_responses(
-            face, controls, spec["responses"]
+            face, controls, spec["responses"], panel=panel
         )
         parts.extend(indicators)
         sites.extend(output_sites)

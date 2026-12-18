@@ -110,3 +110,34 @@ def test_no_duplicate_regions():
     controls["other"] = deepcopy(controls["key"])
     with pytest.raises(ValueError, match="Overlapping"):
         bind_parts([node], plan)
+
+
+@pytest.mark.parametrize("name", ["-x", "+x", "-y", "+y", "-z", "+z"])
+def test_raised_cap_and_housing(name):
+    from robovision.discover_parts import _panel
+    from robovision.face_capture import FaceCapture
+    from robovision.part_geometry import compile_controls
+    from robovision.part_motion import depth_motions
+
+    node, _ = fixture()
+    source = node.place.asset
+    face = Face(source.bounds, name, (100, 140))
+    h = np.full((15, *face.shape), -0.022, dtype=np.float32)
+    stroke = np.sin(np.linspace(0, np.pi, 15)) ** 2 * 0.007
+    h[:, 31:56, 40:69] = -0.005 - stroke[:, None, None]
+    capture = FaceCapture(face, h, None)
+    (button,), _ = depth_motions(capture, tolerance=0.001)
+    panel, caps, support = _panel(capture, {"pad": button}, 0.001)
+    assert support == 1.0
+    row = control("push", footprint(face, button.mask)[0], 0.007)
+    row["surface_m"] = caps["pad"]
+    doc = {"asset_sha256": "a" * 64, "controls": {"pad": row}, "face": name, "panel_m": panel}
+    model, _ = compile_controls(source, doc)
+    exposed = max(
+        face.outward @ p.center + p.half[face.normal] for p in model.parts if p.link == "fixed"
+    )
+    assert exposed == pytest.approx(face.sign * panel)
+    assert face.outward @ model.joints[0].handle - exposed == pytest.approx(0.017)
+    row["surface_m"] = panel - face.sign * 0.001
+    with pytest.raises(ValueError, match="above"):
+        compile_controls(source, doc)
