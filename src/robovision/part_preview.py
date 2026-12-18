@@ -2,8 +2,10 @@
 
 import json
 import struct
+from io import BytesIO
 
 import numpy as np
+from PIL import Image
 
 from .face_capture import Face
 from .response import Response, normalized_inputs
@@ -58,6 +60,30 @@ def _chunk(tag, payload, pad):
     return struct.pack("<I4s", len(data), tag) + data
 
 
+def surface_uv(face, points):
+    a, b = face.side
+    return np.column_stack(
+        (
+            (points[:, a] - face.bounds[0, a]) / face.span[a],
+            (face.bounds[1, b] - points[:, b]) / face.span[b],
+        )
+    ).clip(0, 1)
+
+
+def on_front(part, face, spec):
+    """Do not project button text onto the rear of its socket or a hidden wall."""
+    if not part.visible or not part.collision or part.round_axis:
+        return False
+    row = spec["controls"].get(part.link, {})
+    depth = spec.get("panel_m", face.front)
+    if row.get("kind") == "hinge":
+        depth = row["hinge"]["surface_m"]
+    else:
+        depth = row.get("surface_m", depth)
+    position = part.center[face.normal] + face.sign * part.half[face.normal]
+    return abs(position - depth) < 1e-6
+
+
 class _Preview:
     def __init__(self):
         self.payload = bytearray()
@@ -75,6 +101,25 @@ class _Preview:
         }
         self.animation = {"name": "Demonstration", "channels": [], "samplers": []}
         self.materials = {}
+        self.atlas = None
+
+    def texture(self, image, face, spec):
+        data = BytesIO()
+        Image.fromarray(image).save(data, format="PNG")
+        self.doc["images"] = [{"bufferView": self.view(data.getvalue()), "mimeType": "image/png"}]
+        self.doc["samplers"] = [{"wrapS": 33071, "wrapT": 33071}]
+        self.doc["textures"] = [{"source": 0, "sampler": 0}]
+        material = self.add(
+            "materials",
+            {
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0},
+                    "metallicFactor": 0.0,
+                    "roughnessFactor": 0.85,
+                }
+            },
+        )
+        self.atlas = face, spec, material
 
     def add(self, kind, row):
         index = len(self.doc[kind])
@@ -139,9 +184,23 @@ class _Preview:
         return {"attributes": attributes, "material": material}
 
     def part(self, part, parent, pivot):
-        points, normals, _ = zip(*_surface(part), strict=True)
-        front = self.primitive(np.vstack(points), np.vstack(normals), self.material(part.finish))
-        mesh = self.add("meshes", {"primitives": [front]})
+        surfaces = list(_surface(part))
+        primitives = []
+        if self.atlas is not None:
+            face, spec, material = self.atlas
+            if on_front(part, face, spec):
+                side = 2 * face.normal + int(face.sign > 0)
+                points, normals, _ = surfaces.pop(side)
+                front = self.primitive(points, normals, material)
+                front["attributes"]["TEXCOORD_0"] = self.array(
+                    surface_uv(face, points + part.center)
+                )
+                primitives.append(front)
+        points, normals, _ = zip(*surfaces, strict=True)
+        primitives.append(
+            self.primitive(np.vstack(points), np.vstack(normals), self.material(part.finish))
+        )
+        mesh = self.add("meshes", {"primitives": primitives})
         return self.node(
             parent, part.name, mesh=mesh, translation=(np.asarray(part.center) - pivot).tolist()
         )
@@ -207,6 +266,8 @@ def preview_glb(discovery, *, fps=30):
     spec = discovery.plan["objects"][discovery.node.name]
     face = Face(np.array(report["bounds_m"]), spec["face"], tuple(report["face_grid_hw"]))
     out = _Preview()
+    if discovery.texture is not None:
+        out.texture(discovery.texture, face, spec)
     times = np.asarray(report.get("time_s", np.arange(report["frames"]) / fps), float)
     times = (times - times[0]).astype("f4")
     if np.any(np.diff(times) <= 0):

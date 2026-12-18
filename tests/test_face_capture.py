@@ -181,3 +181,26 @@ def test_manifest_and_unmoved_case(tmp_path):
     with pytest.raises(ValueError, match="Camera moved"):
         discover_source(moving, tmp_path / "bad")
     assert not (tmp_path / "bad").exists()
+
+
+def test_appearance_requires_explicit_color_request(tmp_path):
+    import robovision as rv
+
+    node = rv.Node("unit", "object", ra.ggg.dumps(housing(), inline=True), (0, 0, 0))
+    args = {"intrinsics": K, "world_from_camera": POSE, "face": "-y"}
+    depths = [d for _, d in multi_frames()]
+    with pytest.raises(ValueError, match="RGB"):
+        rv.discover_parts(node, [(None, d) for d in depths], appearance=True, **args)
+
+    def reused():
+        frame = np.empty((240, 320, 3), np.uint8)
+        for i, d in enumerate(depths):
+            frame[:] = [35, 150, 184] if i == 0 else [255, 0, 0]
+            yield frame, d
+
+    assert rv.discover_parts(node, reused(), **args).texture is None
+    result = rv.discover_parts(node, reused(), appearance=True, **args)
+    assert result.texture.shape == (160, 200, 3)
+    np.testing.assert_array_equal(result.texture[25, 120], [35, 150, 184])
+    report = result.save(tmp_path / "demo")
+    assert "preview.glb" in report["sha256"]

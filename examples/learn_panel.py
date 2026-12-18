@@ -396,6 +396,7 @@ def run(destination, *, noise=0.0, save_capture=False):
             tolerance_m=max(0.001, 3 * noise),
             trials=trials,
             signal=True,
+            appearance=True,
         )
         info = result.save(output, validate=True, preview=True, fps=FPS)
         (root / "trials.json").write_text(json.dumps(trials, indent=2) + "\n")

@@ -1,14 +1,14 @@
 """Discover independently moving parts on a fixed-camera scan and export a review bundle."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from .face_capture import FaceCapture
+from .face_capture import FaceCapture, rest_texture
 from .indicators import indicators, response_plan, signal_driver
 from .mechanism import exercise
 from .part_geometry import footprint
@@ -28,6 +28,7 @@ class PartDiscovery:
     node: Node | None
     plan: dict | None
     report: dict
+    texture: np.ndarray | None = field(default=None, repr=False, compare=False)
 
     def save(self, output, *, validate=False, preview=False, fps=30):
         report = self.report.copy()
@@ -40,11 +41,12 @@ class PartDiscovery:
                     "parts.json": _digest(payload),
                     "model.ggg": _digest(self.node.record),
                 }
-                if preview:
+                if preview or self.texture is not None:
                     mesh = preview_glb(self, fps=fps)
                     (root / "preview.glb").write_bytes(mesh)
                     report["sha256"]["preview.glb"] = _digest(mesh)
                     report["preview"] = {
+                        "appearance": self.texture is not None,
                         "timing": "recorded" if "time_s" in report else "playback_rate",
                         "static_joints": [
                             k
@@ -141,6 +143,7 @@ def discover_parts(
     hollow=False,
     trials=None,
     signal=False,
+    appearance=False,
 ):
     """Recover independent controls from (RGB or None, metric depth) pairs starting at rest.
 
@@ -150,6 +153,17 @@ def discover_parts(
     source = node.place.asset
     if source.joints or source.behavior or node.role not in ("object", "container"):
         raise ValueError("Choose a rigid scan before fitting mechanisms")
+    texture = None
+    if appearance:
+        from itertools import chain
+
+        source_frames = iter(frames)
+        first = next(source_frames, None)
+        if first is None or first[0] is None:
+            raise ValueError("Appearance export requires aligned RGB frames")
+        # A streaming camera can reuse buffers for subsequent frames.
+        rest = tuple(np.array(x, copy=True) for x in first)
+        frames = chain((rest,), source_frames)
     sequence = FaceCapture.sample(
         source,
         frames,
@@ -249,7 +263,16 @@ def discover_parts(
         (bound,) = bind_parts([node], plan)
     report["events"].sort(key=lambda e: (e["start_frame"], e["joint"]))
     report["status"] = "review" if controls else "no_controls"
-    return PartDiscovery(bound if controls else None, plan if controls else None, report)
+    if controls and appearance:
+        texture = rest_texture(
+            source,
+            rest,
+            intrinsics=intrinsics,
+            world_from_camera=world_from_camera,
+            face=sequence.face.name,
+            tolerance_m=tolerance_m,
+        )
+    return PartDiscovery(bound if controls else None, plan if controls else None, report, texture)
 
 
 def _manifest_frames(path, doc):
@@ -377,6 +400,11 @@ def register_cli(commands):
     )
     command.add_argument(
         "--fps", type=float, default=30, help="Preview rate for untimed captures (default 30)"
+    )
+    command.add_argument(
+        "--appearance",
+        action="store_true",
+        help="Embed the visible face from the initial RGB frame in preview.glb",
     )
     command.add_argument("--select", help="Rigid track name")
     command.add_argument(

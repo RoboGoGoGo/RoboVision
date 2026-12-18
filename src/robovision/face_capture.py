@@ -229,3 +229,26 @@ class FaceCapture:
         if len(heights) < 5:
             raise ValueError("Use at least five aligned depth frames")
         return cls(selected, np.stack(heights), np.stack(colors) if colors else None)
+
+
+def rest_texture(asset, sample, *, intrinsics, world_from_camera, face, tolerance_m):
+    """Rectify just the initial face at sensor resolution, bounded to 512 cells."""
+    rgb, depth = sample
+    if rgb is None:
+        raise ValueError("Appearance export requires aligned RGB frames")
+    k, pose = check_projection(intrinsics, world_from_camera)
+    depth = np.asarray(depth)
+    selected = _select(asset.bounds, k, pose, depth.shape, face, 512)
+    height, texture = _Raster(selected, k, pose, depth.shape)(depth, rgb)
+    if texture is None:
+        raise ValueError("No visible samples to texture")
+    # Avoid copying foreground occluders outside the measured rest envelope.
+    valid = np.isfinite(height) & (height <= 2 * tolerance_m)
+    if valid.mean() < 0.3:
+        raise ValueError("Too little visible housing to export a surface texture")
+    if not valid.all():
+        distance, nearest = ndimage.distance_transform_edt(~valid, return_indices=True)
+        holes = (~valid) & (distance <= 2)
+        texture[~valid] = np.median(texture[valid], axis=0).astype(np.uint8)
+        texture[holes] = texture[tuple(nearest[:, holes])]
+    return texture

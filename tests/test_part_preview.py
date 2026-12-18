@@ -118,3 +118,37 @@ def test_gaps_do_not_interpolate_hidden_controls(tmp_path):
     with pytest.raises(ValueError, match="rate"):
         d.save(tmp_path / "bad", preview=True, fps=0)
     assert not (tmp_path / "bad").exists()
+
+
+def test_single_texture_with_per_link_uv(tmp_path):
+    from dataclasses import replace
+
+    from PIL import Image
+
+    proposal0 = proposal()
+    proposal0.save(tmp_path / "plain", preview=True)
+    plain, _ = read((tmp_path / "plain/preview.glb").read_bytes())
+    assert "images" not in plain
+    original = np.random.default_rng(22).integers(0, 255, (54, 81, 3), dtype=np.uint8)
+    textured = replace(proposal0, texture=original)
+    info = textured.save(tmp_path / "color")
+    assert info["preview"]["appearance"]
+    assert (tmp_path / "plain/model.ggg").read_bytes() == (
+        tmp_path / "color/model.ggg"
+    ).read_bytes()
+    raw = (tmp_path / "color/preview.glb").read_bytes()
+    doc, array = read(raw)
+    (image,) = doc["images"]
+    assert image["mimeType"] == "image/png"
+    offset = 28 + struct.unpack_from("<I", raw, 12)[0]
+    view = doc["bufferViews"][image["bufferView"]]
+    start = offset + view["byteOffset"]
+    pixels = Image.open(io.BytesIO(raw[start : start + view["byteLength"]]))
+    np.testing.assert_array_equal(pixels, original)
+    key = next(n for n in doc["nodes"] if n["name"] == "key_0")
+    primitives = doc["meshes"][key["mesh"]]["primitives"]
+    (uv,) = [
+        array(p["attributes"]["TEXCOORD_0"]) for p in primitives if "TEXCOORD_0" in p["attributes"]
+    ]
+    np.testing.assert_allclose(uv.min(axis=0), [0.02 / 0.24, 0.75])
+    np.testing.assert_allclose(uv.max(axis=0), [0.06 / 0.24, 0.875])
