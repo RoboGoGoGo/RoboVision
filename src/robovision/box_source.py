@@ -18,8 +18,7 @@ from .segment import Instance
 from .video import decode, keyframes
 
 
-def _recording(path, select, options):
-    take = Recording.load(path)
+def _track_frames(take, select):
     if take.data["kind"] not in ("photo", "scan"):
         raise ValueError("Use a static photo or a stationary-object scan")
     if select not in take.data["entities"]:
@@ -31,7 +30,7 @@ def _recording(path, select, options):
         rows = [rows[i] for i in np.linspace(0, len(rows) - 1, 64, dtype=int)]
     calib = take.data["calibration"]
     if not calib or not calib.get("intrinsics"):
-        raise ValueError("A saved box track needs camera intrinsics")
+        raise ValueError("A saved track needs camera intrinsics")
     k = calib["intrinsics"]
     frames = []
     for row in rows:
@@ -44,9 +43,16 @@ def _recording(path, select, options):
             Image.open(BytesIO(take.read(obs["mask"]))) as mask,
         ):
             frames.append(Frame.capture(rgb, mask=mask, intrinsics=k, depth=depth))
+    return rows, frames
+
+
+def _recording(path, select, options):
+    take = Recording.load(path)
+    rows, frames = _track_frames(take, select)
+    calib = take.data["calibration"]
     if take.data["kind"] == "photo":
         frame = frames[0]
-        scan = fit_box(frame.rgb, mask=frame.mask, intrinsics=k, **options)
+        scan = fit_box(frame.rgb, mask=frame.mask, intrinsics=frame.intrinsics, **options)
     else:
         world = _camera_poses([r.get("world_from_camera") for r in rows], len(rows))
         alignment = Registration(

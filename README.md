@@ -4,11 +4,34 @@
 
 | Goal | Command | Result |
 | --- | --- | --- |
-| [Grow an asset library](#enrich-an-asset-library) | [`robovision object`](#scan-one-object-from-an-ordinary-video) or `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
+| [Grow an asset library](#enrich-an-asset-library) | [`robovision twin`](#match-a-product-or-build-it-from-solids), [`robovision object`](#scan-one-object-from-an-ordinary-video) or `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
 **Have a photo or video of a box?** Rebuild a rectangular package from [one photo](#rebuild-a-box-from-one-photo) or [several views](#rebuild-one-box-from-video). Each well-observed face gets a separate texture. A single box handles collisions.
+
+## Match a product or build it from solids
+
+![A rendered milk bottle and three real products with their masked inputs, fitted projections and exported models in another camera](docs/twins.webp)
+
+Use `twin` for a rigid object with a known design or a simple physical shape. It compares color, width along the object, cap and shoulder shape, then projects the actual model back into the cameras. A box can use a compatible design or one measured cuboid. A calibrated RGB-D recording can also yield a connected assembly of blocks. The output uses clean modeled surfaces, color regions and optional text you supply.
+
+```bash
+python -m pip install -e '.[camera,mesh]'
+robovision twin examples/images/twin/view-*.png --preview -o runs/bottle
+robovision twin examples/images/twin/flask-*.png --family flasks --label "water bottle" \
+  --intrinsics 620.65 620.65 320 180 --palette library --preview -o runs/flask
+robovision twin examples/images/box/sugar.png --mask examples/images/box/mask.png \
+  --intrinsics 1066.778 1067.487 312.9869 241.3109 --longest 0.176 \
+  --label "sugar box" --mark SUGAR --preview -o runs/carton
+robovision asset runs/bottle runs/flask runs/carton -o runs/products
+```
+
+**Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result contains only the ranked candidates and reason. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
+
+The first example uses three **renders** of a library milk bottle. The other examples use real footage. See [how to work with video, compare candidates and check the results](docs/twins.md). For the calibrated comparison above, the example builder uses a different focal length for each milk-bottle render.
+
+## Interactive objects
 
 **Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
 

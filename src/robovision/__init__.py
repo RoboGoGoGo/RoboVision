@@ -1,6 +1,7 @@
 """Image-guided RoboAssets construction."""
 
 from .action import record_actions
+from .bottle import rank_products
 from .box import fit_box
 from .box_source import export_box
 from .box_views import fit_box_views
@@ -45,10 +46,13 @@ from .stroke import Stroke, track_stroke
 from .subject import ObjectMasker, ObjectMasks
 from .sweep import ObjectScanner, sweep_frames
 from .tracking import Track, associate, detections, sample_video
+from .twin import export_twin
 from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "rank_products",
+    "export_twin",
     "fit_box",
     "fit_box_views",
     "export_box",

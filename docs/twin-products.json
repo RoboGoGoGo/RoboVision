@@ -1,0 +1,3794 @@
+{
+  "seed": 4217,
+  "summary": {
+    "products": 230,
+    "one_correct": 219,
+    "three_correct": 217,
+    "three_top5": 228,
+    "built": 176,
+    "built_same_design": 166,
+    "appearance": 146,
+    "appearance_same_design": 146,
+    "median_projected_iou": 0.9899828675954081,
+    "distractors": 6,
+    "distractors_built": 0
+  },
+  "rows": [
+    {
+      "design": "olive_oil",
+      "side": "olive_oil",
+      "three": [
+        "olive_oil",
+        "sesame_oil_50mm",
+        "vinegar",
+        "sparkling_water_70mm",
+        "dish_soap_50mm"
+      ],
+      "gap": 0.06711106421661517,
+      "status": "built",
+      "reference": "olive_oil",
+      "selection": "appearance",
+      "iou": 0.9853530152191327
+    },
+    {
+      "design": "vinegar",
+      "side": "vinegar",
+      "three": [
+        "vinegar",
+        "sesame_oil_50mm",
+        "hot_sauce",
+        "sesame_oil_60mm",
+        "olive_oil"
+      ],
+      "gap": 0.050639059706439116,
+      "status": "built",
+      "reference": "vinegar",
+      "selection": "appearance",
+      "iou": 0.9866200395317014
+    },
+    {
+      "design": "soy_sauce",
+      "side": "soy_sauce",
+      "three": [
+        "soy_sauce",
+        "grape_juice_80mm",
+        "grape_juice_70mm",
+        "grape_juice_90mm",
+        "teriyaki_sauce_60mm"
+      ],
+      "gap": 0.0035440839628705367,
+      "status": "built",
+      "reference": "soy_sauce",
+      "selection": "shape_substitute",
+      "iou": 0.9838673537978938
+    },
+    {
+      "design": "mineral_water",
+      "side": "mineral_water",
+      "three": [
+        "mineral_water",
+        "sparkling_water_80mm",
+        "sparkling_water_90mm",
+        "sparkling_water_70mm",
+        "sparkling_water_60mm"
+      ],
+      "gap": 0.010059048683364935,
+      "status": "built",
+      "reference": "sparkling_water_80mm",
+      "selection": "shape_substitute",
+      "iou": 0.9792189997716374
+    },
+    {
+      "design": "juice_bottle",
+      "side": "juice_bottle",
+      "three": [
+        "juice_bottle",
+        "vanilla_extract_50mm",
+        "chili_oil_80mm",
+        "vanilla_extract_60mm",
+        "salad_dressing_70mm"
+      ],
+      "gap": 0.03377360030666654,
+      "status": "built",
+      "reference": "juice_bottle",
+      "selection": "appearance",
+      "iou": 0.9896698026194429
+    },
+    {
+      "design": "ketchup",
+      "side": "ketchup",
+      "three": [
+        "ketchup",
+        "chili_oil_60mm",
+        "chili_oil_50mm",
+        "hot_sauce",
+        "soy_sauce"
+      ],
+      "gap": 0.027226698686085626,
+      "status": "built",
+      "reference": "ketchup",
+      "selection": "appearance",
+      "iou": 0.9867822318526543
+    },
+    {
+      "design": "maple_syrup",
+      "side": "maple_syrup",
+      "three": [
+        "maple_syrup",
+        "vanilla_extract_70mm",
+        "vanilla_extract_80mm",
+        "vanilla_extract_60mm",
+        "chili_oil_90mm"
+      ],
+      "gap": 0.037731831020336726,
+      "status": "built",
+      "reference": "maple_syrup",
+      "selection": "appearance",
+      "iou": 0.9891554586211074
+    },
+    {
+      "design": "milk_bottle",
+      "side": "milk_bottle",
+      "three": [
+        "milk_bottle",
+        "conditioner_bottle_60mm",
+        "conditioner_bottle_50mm",
+        "thermal_carafe_76mm",
+        "conditioner_bottle_70mm"
+      ],
+      "gap": 0.03777574261027605,
+      "status": "built",
+      "reference": "milk_bottle",
+      "selection": "appearance",
+      "iou": 0.9864397398643974
+    },
+    {
+      "design": "hot_sauce",
+      "side": "hot_sauce",
+      "three": [
+        "hot_sauce",
+        "vinegar",
+        "sesame_oil_50mm",
+        "olive_oil",
+        "grape_juice_60mm"
+      ],
+      "gap": 0.03453403598078342,
+      "status": "built",
+      "reference": "hot_sauce",
+      "selection": "appearance",
+      "iou": 0.9863258993976884
+    },
+    {
+      "design": "travel_flask",
+      "side": "travel_flask",
+      "three": [
+        "travel_flask",
+        "thermal_carafe_86mm",
+        "thermal_carafe_76mm",
+        "thermal_carafe_66mm",
+        "thermal_carafe_56mm"
+      ],
+      "gap": 0.044066778378064275,
+      "status": "built",
+      "reference": "travel_flask",
+      "selection": "appearance",
+      "iou": 0.9906732989873868
+    },
+    {
+      "design": "sesame_oil_50mm",
+      "side": "sesame_oil_50mm",
+      "three": [
+        "sesame_oil_50mm",
+        "sesame_oil_60mm",
+        "olive_oil",
+        "vinegar",
+        "hot_sauce"
+      ],
+      "gap": 0.03640302222763714,
+      "status": "built",
+      "reference": "sesame_oil_50mm",
+      "selection": "appearance",
+      "iou": 0.9902170999731975
+    },
+    {
+      "design": "sesame_oil_60mm",
+      "side": "sesame_oil_60mm",
+      "three": [
+        "sesame_oil_60mm",
+        "sesame_oil_70mm",
+        "sesame_oil_50mm",
+        "grape_juice_70mm",
+        "olive_oil"
+      ],
+      "gap": 0.039312636456575234,
+      "status": "built",
+      "reference": "sesame_oil_60mm",
+      "selection": "appearance",
+      "iou": 0.9898259377298357
+    },
+    {
+      "design": "sesame_oil_70mm",
+      "side": "sesame_oil_70mm",
+      "three": [
+        "sesame_oil_70mm",
+        "sesame_oil_80mm",
+        "sesame_oil_60mm",
+        "sesame_oil_90mm",
+        "grape_juice_80mm"
+      ],
+      "gap": 0.018998865634480833,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "sesame_oil_80mm",
+      "side": "sesame_oil_80mm",
+      "three": [
+        "sesame_oil_80mm",
+        "sesame_oil_90mm",
+        "sesame_oil_70mm",
+        "grape_juice_90mm",
+        "dish_soap_80mm"
+      ],
+      "gap": 0.022084280897361475,
+      "status": "built",
+      "reference": "sesame_oil_80mm",
+      "selection": "appearance",
+      "iou": 0.9907929907929908
+    },
+    {
+      "design": "sesame_oil_90mm",
+      "side": "sesame_oil_90mm",
+      "three": [
+        "sesame_oil_90mm",
+        "sesame_oil_80mm",
+        "vanilla_extract_50mm",
+        "sesame_oil_70mm",
+        "dish_soap_90mm"
+      ],
+      "gap": 0.020998641872845836,
+      "status": "built",
+      "reference": "sesame_oil_90mm",
+      "selection": "appearance",
+      "iou": 0.988628223495702
+    },
+    {
+      "design": "chili_oil_50mm",
+      "side": "chili_oil_50mm",
+      "three": [
+        "chili_oil_50mm",
+        "ketchup",
+        "chili_oil_60mm",
+        "vinegar",
+        "hot_sauce"
+      ],
+      "gap": 0.03738601139328701,
+      "status": "built",
+      "reference": "chili_oil_50mm",
+      "selection": "appearance",
+      "iou": 0.9909362219520284
+    },
+    {
+      "design": "chili_oil_60mm",
+      "side": "chili_oil_60mm",
+      "three": [
+        "chili_oil_60mm",
+        "chili_oil_70mm",
+        "ketchup",
+        "chili_oil_50mm",
+        "grape_juice_90mm"
+      ],
+      "gap": 0.0323443316155656,
+      "status": "built",
+      "reference": "chili_oil_60mm",
+      "selection": "appearance",
+      "iou": 0.9879931389365352
+    },
+    {
+      "design": "chili_oil_70mm",
+      "side": "chili_oil_70mm",
+      "three": [
+        "chili_oil_70mm",
+        "chili_oil_80mm",
+        "vanilla_extract_50mm",
+        "chili_oil_60mm",
+        "chili_oil_90mm"
+      ],
+      "gap": 0.028002718214566236,
+      "status": "built",
+      "reference": "chili_oil_70mm",
+      "selection": "appearance",
+      "iou": 0.9877563834240268
+    },
+    {
+      "design": "chili_oil_80mm",
+      "side": "chili_oil_80mm",
+      "three": [
+        "chili_oil_80mm",
+        "chili_oil_90mm",
+        "chili_oil_70mm",
+        "vanilla_extract_60mm",
+        "vanilla_extract_50mm"
+      ],
+      "gap": 0.02219813378220392,
+      "status": "built",
+      "reference": "chili_oil_80mm",
+      "selection": "appearance",
+      "iou": 0.9873598006053054
+    },
+    {
+      "design": "chili_oil_90mm",
+      "side": "chili_oil_90mm",
+      "three": [
+        "chili_oil_90mm",
+        "chili_oil_80mm",
+        "vanilla_extract_60mm",
+        "chili_oil_70mm",
+        "maple_syrup"
+      ],
+      "gap": 0.01944477162466207,
+      "status": "built",
+      "reference": "chili_oil_90mm",
+      "selection": "shape_substitute",
+      "iou": 0.9900265422665487
+    },
+    {
+      "design": "grape_juice_50mm",
+      "side": "grape_juice_50mm",
+      "three": [
+        "grape_juice_50mm",
+        "grape_juice_60mm",
+        "dish_soap_50mm",
+        "grape_juice_70mm",
+        "sparkling_water_50mm"
+      ],
+      "gap": 0.04147990544878655,
+      "status": "built",
+      "reference": "grape_juice_50mm",
+      "selection": "appearance",
+      "iou": 0.9917073170731707
+    },
+    {
+      "design": "grape_juice_60mm",
+      "side": "grape_juice_60mm",
+      "three": [
+        "grape_juice_60mm",
+        "grape_juice_70mm",
+        "grape_juice_50mm",
+        "soy_sauce",
+        "teriyaki_sauce_50mm"
+      ],
+      "gap": 0.026143009473074574,
+      "status": "built",
+      "reference": "grape_juice_60mm",
+      "selection": "appearance",
+      "iou": 0.9854949708840657
+    },
+    {
+      "design": "grape_juice_70mm",
+      "side": "grape_juice_70mm",
+      "three": [
+        "grape_juice_70mm",
+        "soy_sauce",
+        "grape_juice_80mm",
+        "grape_juice_60mm",
+        "grape_juice_90mm"
+      ],
+      "gap": 0.012736793817661796,
+      "status": "built",
+      "reference": "grape_juice_70mm",
+      "selection": "shape_substitute",
+      "iou": 0.9913455838767042
+    },
+    {
+      "design": "grape_juice_80mm",
+      "side": "grape_juice_80mm",
+      "three": [
+        "grape_juice_80mm",
+        "soy_sauce",
+        "grape_juice_90mm",
+        "grape_juice_70mm",
+        "teriyaki_sauce_60mm"
+      ],
+      "gap": 0.012688652332258354,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "grape_juice_90mm",
+      "side": "grape_juice_90mm",
+      "three": [
+        "grape_juice_90mm",
+        "grape_juice_80mm",
+        "soy_sauce",
+        "teriyaki_sauce_70mm",
+        "grape_juice_70mm"
+      ],
+      "gap": 0.03523386178318666,
+      "status": "built",
+      "reference": "grape_juice_90mm",
+      "selection": "appearance",
+      "iou": 0.9868530143313988
+    },
+    {
+      "design": "sparkling_water_50mm",
+      "side": "sparkling_water_50mm",
+      "three": [
+        "sparkling_water_50mm",
+        "sparkling_water_60mm",
+        "sparkling_water_70mm",
+        "grape_juice_50mm",
+        "sparkling_water_80mm"
+      ],
+      "gap": 0.04489149134070791,
+      "status": "built",
+      "reference": "sparkling_water_50mm",
+      "selection": "appearance",
+      "iou": 0.9886798734809389
+    },
+    {
+      "design": "sparkling_water_60mm",
+      "side": "sparkling_water_60mm",
+      "three": [
+        "sparkling_water_60mm",
+        "sparkling_water_70mm",
+        "sparkling_water_50mm",
+        "sparkling_water_80mm",
+        "mineral_water"
+      ],
+      "gap": 0.025227327932769605,
+      "status": "built",
+      "reference": "sparkling_water_60mm",
+      "selection": "appearance",
+      "iou": 0.9903730445246691
+    },
+    {
+      "design": "sparkling_water_70mm",
+      "side": "sparkling_water_70mm",
+      "three": [
+        "sparkling_water_70mm",
+        "sparkling_water_80mm",
+        "mineral_water",
+        "sparkling_water_60mm",
+        "sparkling_water_90mm"
+      ],
+      "gap": 0.02882262247663736,
+      "status": "built",
+      "reference": "sparkling_water_70mm",
+      "selection": "appearance",
+      "iou": 0.9907544989268615
+    },
+    {
+      "design": "sparkling_water_80mm",
+      "side": "sparkling_water_80mm",
+      "three": [
+        "sparkling_water_80mm",
+        "mineral_water",
+        "sparkling_water_90mm",
+        "sparkling_water_70mm",
+        "sparkling_water_60mm"
+      ],
+      "gap": 0.015681282128402363,
+      "status": "built",
+      "reference": "sparkling_water_80mm",
+      "selection": "shape_substitute",
+      "iou": 0.9921312202150061
+    },
+    {
+      "design": "sparkling_water_90mm",
+      "side": "sparkling_water_90mm",
+      "three": [
+        "sparkling_water_90mm",
+        "mineral_water",
+        "sparkling_water_80mm",
+        "sparkling_water_70mm",
+        "soy_sauce"
+      ],
+      "gap": 0.0279241963027983,
+      "status": "built",
+      "reference": "sparkling_water_90mm",
+      "selection": "appearance",
+      "iou": 0.9881285847672402
+    },
+    {
+      "design": "salad_dressing_50mm",
+      "side": "salad_dressing_50mm",
+      "three": [
+        "salad_dressing_50mm",
+        "salad_dressing_60mm",
+        "shampoo_bottle_50mm",
+        "camp_flask_76mm",
+        "camp_flask_66mm"
+      ],
+      "gap": 0.05086258695008117,
+      "status": "built",
+      "reference": "salad_dressing_50mm",
+      "selection": "appearance",
+      "iou": 0.9878526645768025
+    },
+    {
+      "design": "salad_dressing_60mm",
+      "side": "salad_dressing_60mm",
+      "three": [
+        "salad_dressing_60mm",
+        "salad_dressing_70mm",
+        "salad_dressing_50mm",
+        "salad_dressing_80mm",
+        "shampoo_bottle_60mm"
+      ],
+      "gap": 0.029492929826026915,
+      "status": "built",
+      "reference": "salad_dressing_60mm",
+      "selection": "appearance",
+      "iou": 0.9892053701015965
+    },
+    {
+      "design": "salad_dressing_70mm",
+      "side": "salad_dressing_70mm",
+      "three": [
+        "salad_dressing_70mm",
+        "salad_dressing_80mm",
+        "salad_dressing_60mm",
+        "vanilla_extract_50mm",
+        "olive_oil"
+      ],
+      "gap": 0.03631774494295037,
+      "status": "built",
+      "reference": "salad_dressing_70mm",
+      "selection": "appearance",
+      "iou": 0.9902020355461036
+    },
+    {
+      "design": "salad_dressing_80mm",
+      "side": "salad_dressing_80mm",
+      "three": [
+        "salad_dressing_80mm",
+        "salad_dressing_90mm",
+        "salad_dressing_70mm",
+        "vanilla_extract_60mm",
+        "shampoo_bottle_80mm"
+      ],
+      "gap": 0.019413175418232176,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salad_dressing_90mm",
+      "side": "salad_dressing_90mm",
+      "three": [
+        "salad_dressing_90mm",
+        "salad_dressing_80mm",
+        "vanilla_extract_60mm",
+        "vanilla_extract_70mm",
+        "salad_dressing_70mm"
+      ],
+      "gap": 0.030796423062947942,
+      "status": "built",
+      "reference": "salad_dressing_90mm",
+      "selection": "appearance",
+      "iou": 0.9896895662893646
+    },
+    {
+      "design": "teriyaki_sauce_50mm",
+      "side": "teriyaki_sauce_50mm",
+      "three": [
+        "teriyaki_sauce_50mm",
+        "teriyaki_sauce_60mm",
+        "grape_juice_60mm",
+        "dish_soap_60mm",
+        "grape_juice_70mm"
+      ],
+      "gap": 0.04520203874842155,
+      "status": "built",
+      "reference": "teriyaki_sauce_50mm",
+      "selection": "appearance",
+      "iou": 0.9902997275204359
+    },
+    {
+      "design": "teriyaki_sauce_60mm",
+      "side": "teriyaki_sauce_60mm",
+      "three": [
+        "teriyaki_sauce_60mm",
+        "teriyaki_sauce_70mm",
+        "dish_soap_70mm",
+        "teriyaki_sauce_50mm",
+        "grape_juice_80mm"
+      ],
+      "gap": 0.03938906630034922,
+      "status": "built",
+      "reference": "teriyaki_sauce_60mm",
+      "selection": "appearance",
+      "iou": 0.9859950570789691
+    },
+    {
+      "design": "teriyaki_sauce_70mm",
+      "side": "teriyaki_sauce_70mm",
+      "three": [
+        "teriyaki_sauce_70mm",
+        "teriyaki_sauce_80mm",
+        "teriyaki_sauce_60mm",
+        "dish_soap_80mm",
+        "teriyaki_sauce_90mm"
+      ],
+      "gap": 0.028286829068437713,
+      "status": "built",
+      "reference": "teriyaki_sauce_70mm",
+      "selection": "appearance",
+      "iou": 0.9874070401586514
+    },
+    {
+      "design": "teriyaki_sauce_80mm",
+      "side": "teriyaki_sauce_80mm",
+      "three": [
+        "teriyaki_sauce_80mm",
+        "teriyaki_sauce_90mm",
+        "teriyaki_sauce_70mm",
+        "dish_soap_90mm",
+        "teriyaki_sauce_60mm"
+      ],
+      "gap": 0.024697995692662178,
+      "status": "built",
+      "reference": "teriyaki_sauce_80mm",
+      "selection": "appearance",
+      "iou": 0.9846898717613191
+    },
+    {
+      "design": "teriyaki_sauce_90mm",
+      "side": "teriyaki_sauce_90mm",
+      "three": [
+        "teriyaki_sauce_90mm",
+        "teriyaki_sauce_80mm",
+        "teriyaki_sauce_70mm",
+        "salad_dressing_80mm",
+        "dish_soap_90mm"
+      ],
+      "gap": 0.0296450633851415,
+      "status": "built",
+      "reference": "teriyaki_sauce_90mm",
+      "selection": "appearance",
+      "iou": 0.9916557591623036
+    },
+    {
+      "design": "dish_soap_50mm",
+      "side": "dish_soap_50mm",
+      "three": [
+        "dish_soap_50mm",
+        "dish_soap_60mm",
+        "thermal_carafe_56mm",
+        "grape_juice_60mm",
+        "teriyaki_sauce_50mm"
+      ],
+      "gap": 0.05206829234715471,
+      "status": "built",
+      "reference": "dish_soap_50mm",
+      "selection": "appearance",
+      "iou": 0.992678381256656
+    },
+    {
+      "design": "dish_soap_60mm",
+      "side": "dish_soap_60mm",
+      "three": [
+        "dish_soap_60mm",
+        "dish_soap_70mm",
+        "dish_soap_50mm",
+        "teriyaki_sauce_50mm",
+        "dish_soap_80mm"
+      ],
+      "gap": 0.040216180702868365,
+      "status": "built",
+      "reference": "dish_soap_60mm",
+      "selection": "appearance",
+      "iou": 0.9898010576680937
+    },
+    {
+      "design": "dish_soap_70mm",
+      "side": "dish_soap_70mm",
+      "three": [
+        "dish_soap_70mm",
+        "dish_soap_80mm",
+        "dish_soap_60mm",
+        "teriyaki_sauce_60mm",
+        "dish_soap_90mm"
+      ],
+      "gap": 0.031174579687636705,
+      "status": "built",
+      "reference": "dish_soap_70mm",
+      "selection": "appearance",
+      "iou": 0.9833110814419226
+    },
+    {
+      "design": "dish_soap_80mm",
+      "side": "dish_soap_80mm",
+      "three": [
+        "dish_soap_80mm",
+        "dish_soap_90mm",
+        "dish_soap_70mm",
+        "teriyaki_sauce_70mm",
+        "grape_juice_90mm"
+      ],
+      "gap": 0.016419675853730165,
+      "status": "built",
+      "reference": "dish_soap_80mm",
+      "selection": "shape_substitute",
+      "iou": 0.9852372931734866
+    },
+    {
+      "design": "dish_soap_90mm",
+      "side": "dish_soap_90mm",
+      "three": [
+        "dish_soap_90mm",
+        "dish_soap_80mm",
+        "teriyaki_sauce_80mm",
+        "teriyaki_sauce_70mm",
+        "dish_soap_70mm"
+      ],
+      "gap": 0.024329994780238562,
+      "status": "built",
+      "reference": "dish_soap_90mm",
+      "selection": "appearance",
+      "iou": 0.9863587731811697
+    },
+    {
+      "design": "shampoo_bottle_50mm",
+      "side": "shampoo_bottle_50mm",
+      "three": [
+        "shampoo_bottle_50mm",
+        "shampoo_bottle_60mm",
+        "tea_flask_66mm",
+        "salad_dressing_50mm",
+        "coffee_flask_56mm"
+      ],
+      "gap": 0.04927936143652112,
+      "status": "built",
+      "reference": "shampoo_bottle_50mm",
+      "selection": "appearance",
+      "iou": 0.9913939757830481
+    },
+    {
+      "design": "shampoo_bottle_60mm",
+      "side": "shampoo_bottle_60mm",
+      "three": [
+        "shampoo_bottle_60mm",
+        "shampoo_bottle_70mm",
+        "salad_dressing_60mm",
+        "shampoo_bottle_50mm",
+        "teriyaki_sauce_70mm"
+      ],
+      "gap": 0.04210392184631229,
+      "status": "built",
+      "reference": "shampoo_bottle_60mm",
+      "selection": "appearance",
+      "iou": 0.988953050464474
+    },
+    {
+      "design": "shampoo_bottle_70mm",
+      "side": "shampoo_bottle_70mm",
+      "three": [
+        "shampoo_bottle_70mm",
+        "shampoo_bottle_80mm",
+        "shampoo_bottle_60mm",
+        "teriyaki_sauce_80mm",
+        "shampoo_bottle_90mm"
+      ],
+      "gap": 0.015447154033488064,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "shampoo_bottle_80mm",
+      "side": "shampoo_bottle_80mm",
+      "three": [
+        "shampoo_bottle_80mm",
+        "shampoo_bottle_90mm",
+        "shampoo_bottle_70mm",
+        "salad_dressing_80mm",
+        "teriyaki_sauce_90mm"
+      ],
+      "gap": 0.02845677444708339,
+      "status": "built",
+      "reference": "shampoo_bottle_80mm",
+      "selection": "appearance",
+      "iou": 0.9862915509362961
+    },
+    {
+      "design": "shampoo_bottle_90mm",
+      "side": "shampoo_bottle_90mm",
+      "three": [
+        "shampoo_bottle_90mm",
+        "shampoo_bottle_80mm",
+        "salad_dressing_90mm",
+        "teriyaki_sauce_90mm",
+        "shampoo_bottle_70mm"
+      ],
+      "gap": 0.02721963191634391,
+      "status": "built",
+      "reference": "shampoo_bottle_90mm",
+      "selection": "appearance",
+      "iou": 0.9887302779864763
+    },
+    {
+      "design": "conditioner_bottle_50mm",
+      "side": "conditioner_bottle_50mm",
+      "three": [
+        "conditioner_bottle_50mm",
+        "thermal_carafe_76mm",
+        "vacuum_flask_96mm",
+        "milk_bottle",
+        "thermal_carafe_66mm"
+      ],
+      "gap": 0.03139506428523664,
+      "status": "built",
+      "reference": "conditioner_bottle_50mm",
+      "selection": "appearance",
+      "iou": 0.9927377521613833
+    },
+    {
+      "design": "conditioner_bottle_60mm",
+      "side": "conditioner_bottle_60mm",
+      "three": [
+        "conditioner_bottle_60mm",
+        "milk_bottle",
+        "conditioner_bottle_70mm",
+        "thermal_carafe_86mm",
+        "conditioner_bottle_50mm"
+      ],
+      "gap": 0.034266534818845895,
+      "status": "built",
+      "reference": "conditioner_bottle_60mm",
+      "selection": "appearance",
+      "iou": 0.9908857403264562
+    },
+    {
+      "design": "conditioner_bottle_70mm",
+      "side": "conditioner_bottle_70mm",
+      "three": [
+        "conditioner_bottle_70mm",
+        "conditioner_bottle_80mm",
+        "conditioner_bottle_60mm",
+        "conditioner_bottle_90mm",
+        "thermal_carafe_96mm"
+      ],
+      "gap": 0.028536295560438463,
+      "status": "built",
+      "reference": "conditioner_bottle_70mm",
+      "selection": "appearance",
+      "iou": 0.987152034261242
+    },
+    {
+      "design": "conditioner_bottle_80mm",
+      "side": "conditioner_bottle_80mm",
+      "three": [
+        "conditioner_bottle_80mm",
+        "conditioner_bottle_90mm",
+        "conditioner_bottle_70mm",
+        "conditioner_bottle_60mm",
+        "milk_bottle"
+      ],
+      "gap": 0.03412872674718559,
+      "status": "built",
+      "reference": "conditioner_bottle_80mm",
+      "selection": "appearance",
+      "iou": 0.9856655765082458
+    },
+    {
+      "design": "conditioner_bottle_90mm",
+      "side": "conditioner_bottle_90mm",
+      "three": [
+        "conditioner_bottle_90mm",
+        "conditioner_bottle_80mm",
+        "conditioner_bottle_70mm",
+        "dish_soap_90mm",
+        "milk_bottle"
+      ],
+      "gap": 0.03362859109379723,
+      "status": "built",
+      "reference": "conditioner_bottle_90mm",
+      "selection": "appearance",
+      "iou": 0.9877535101404056
+    },
+    {
+      "design": "vanilla_extract_50mm",
+      "side": "vanilla_extract_50mm",
+      "three": [
+        "vanilla_extract_50mm",
+        "vanilla_extract_60mm",
+        "salad_dressing_70mm",
+        "salad_dressing_80mm",
+        "sesame_oil_90mm"
+      ],
+      "gap": 0.04099504321647163,
+      "status": "built",
+      "reference": "vanilla_extract_50mm",
+      "selection": "appearance",
+      "iou": 0.9869020501138952
+    },
+    {
+      "design": "vanilla_extract_60mm",
+      "side": "vanilla_extract_60mm",
+      "three": [
+        "vanilla_extract_60mm",
+        "vanilla_extract_70mm",
+        "vanilla_extract_50mm",
+        "salad_dressing_90mm",
+        "sesame_oil_80mm"
+      ],
+      "gap": 0.02277886870100798,
+      "status": "built",
+      "reference": "vanilla_extract_60mm",
+      "selection": "appearance",
+      "iou": 0.9864879242472604
+    },
+    {
+      "design": "vanilla_extract_70mm",
+      "side": "vanilla_extract_70mm",
+      "three": [
+        "vanilla_extract_70mm",
+        "vanilla_extract_80mm",
+        "vanilla_extract_60mm",
+        "vanilla_extract_90mm",
+        "maple_syrup"
+      ],
+      "gap": 0.026149274145203516,
+      "status": "built",
+      "reference": "vanilla_extract_70mm",
+      "selection": "appearance",
+      "iou": 0.9886838440111421
+    },
+    {
+      "design": "vanilla_extract_80mm",
+      "side": "vanilla_extract_80mm",
+      "three": [
+        "vanilla_extract_80mm",
+        "vanilla_extract_90mm",
+        "vanilla_extract_70mm",
+        "vanilla_extract_60mm",
+        "vanilla_extract_50mm"
+      ],
+      "gap": 0.019332579702441732,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "vanilla_extract_90mm",
+      "side": "vanilla_extract_90mm",
+      "three": [
+        "vanilla_extract_90mm",
+        "vanilla_extract_80mm",
+        "vanilla_extract_70mm",
+        "vanilla_extract_60mm",
+        "sesame_oil_90mm"
+      ],
+      "gap": 0.02337126675066581,
+      "status": "built",
+      "reference": "vanilla_extract_90mm",
+      "selection": "appearance",
+      "iou": 0.9911425381466319
+    },
+    {
+      "design": "tea_flask_56mm",
+      "side": "tea_flask_56mm",
+      "three": [
+        "tea_flask_56mm",
+        "tea_flask_66mm",
+        "sports_flask_76mm",
+        "tea_flask_76mm",
+        "sports_flask_66mm"
+      ],
+      "gap": 0.030865562454388207,
+      "status": "built",
+      "reference": "tea_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.991202731092437
+    },
+    {
+      "design": "tea_flask_66mm",
+      "side": "tea_flask_66mm",
+      "three": [
+        "tea_flask_66mm",
+        "tea_flask_76mm",
+        "coffee_flask_56mm",
+        "sports_flask_86mm",
+        "tea_flask_56mm"
+      ],
+      "gap": 0.029984987927675566,
+      "status": "built",
+      "reference": "tea_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9865045592705167
+    },
+    {
+      "design": "tea_flask_76mm",
+      "side": "tea_flask_76mm",
+      "three": [
+        "tea_flask_76mm",
+        "tea_flask_86mm",
+        "tea_flask_96mm",
+        "coffee_flask_66mm",
+        "tea_flask_66mm"
+      ],
+      "gap": 0.03357923415513164,
+      "status": "built",
+      "reference": "tea_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.9884564643799473
+    },
+    {
+      "design": "tea_flask_86mm",
+      "side": "tea_flask_86mm",
+      "three": [
+        "tea_flask_86mm",
+        "tea_flask_96mm",
+        "coffee_flask_76mm",
+        "tea_flask_76mm",
+        "coffee_flask_66mm"
+      ],
+      "gap": 0.027856093476452903,
+      "status": "built",
+      "reference": "tea_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.9853336087585209
+    },
+    {
+      "design": "tea_flask_96mm",
+      "side": "tea_flask_96mm",
+      "three": [
+        "tea_flask_96mm",
+        "tea_flask_86mm",
+        "coffee_flask_86mm",
+        "coffee_flask_76mm",
+        "tea_flask_76mm"
+      ],
+      "gap": 0.02584194090741887,
+      "status": "built",
+      "reference": "tea_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9870493244863698
+    },
+    {
+      "design": "camp_flask_56mm",
+      "side": "camp_flask_56mm",
+      "three": [
+        "camp_flask_56mm",
+        "camp_flask_66mm",
+        "camp_flask_76mm",
+        "thermal_carafe_56mm",
+        "vacuum_flask_66mm"
+      ],
+      "gap": 0.03210419502985151,
+      "status": "built",
+      "reference": "camp_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9849691868330077
+    },
+    {
+      "design": "camp_flask_66mm",
+      "side": "camp_flask_66mm",
+      "three": [
+        "camp_flask_66mm",
+        "camp_flask_76mm",
+        "camp_flask_56mm",
+        "camp_flask_86mm",
+        "salad_dressing_50mm"
+      ],
+      "gap": 0.03385914692156733,
+      "status": "built",
+      "reference": "camp_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9872673849167483
+    },
+    {
+      "design": "camp_flask_76mm",
+      "side": "camp_flask_76mm",
+      "three": [
+        "camp_flask_76mm",
+        "camp_flask_86mm",
+        "camp_flask_66mm",
+        "camp_flask_96mm",
+        "camp_flask_56mm"
+      ],
+      "gap": 0.031205662317259186,
+      "status": "built",
+      "reference": "camp_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.9861482613679786
+    },
+    {
+      "design": "camp_flask_86mm",
+      "side": "camp_flask_86mm",
+      "three": [
+        "camp_flask_86mm",
+        "camp_flask_96mm",
+        "camp_flask_76mm",
+        "camp_flask_66mm",
+        "camp_flask_56mm"
+      ],
+      "gap": 0.021753807485769827,
+      "status": "built",
+      "reference": "camp_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.9879057358826145
+    },
+    {
+      "design": "camp_flask_96mm",
+      "side": "camp_flask_96mm",
+      "three": [
+        "camp_flask_96mm",
+        "camp_flask_86mm",
+        "camp_flask_76mm",
+        "camp_flask_66mm",
+        "coffee_flask_66mm"
+      ],
+      "gap": 0.018773250041916767,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "thermal_carafe_56mm",
+      "side": "thermal_carafe_56mm",
+      "three": [
+        "thermal_carafe_56mm",
+        "thermal_carafe_66mm",
+        "vacuum_flask_76mm",
+        "vacuum_flask_66mm",
+        "camp_flask_66mm"
+      ],
+      "gap": 0.026852576522846672,
+      "status": "built",
+      "reference": "thermal_carafe_56mm",
+      "selection": "appearance",
+      "iou": 0.9863935406698564
+    },
+    {
+      "design": "thermal_carafe_66mm",
+      "side": "thermal_carafe_66mm",
+      "three": [
+        "coffee_flask_56mm",
+        "thermal_carafe_66mm",
+        "thermal_carafe_76mm",
+        "thermal_carafe_56mm",
+        "vacuum_flask_86mm"
+      ],
+      "gap": 0.0023751604324353526,
+      "status": "built",
+      "reference": "thermal_carafe_66mm",
+      "selection": "shape_substitute",
+      "iou": 0.9849316817775507
+    },
+    {
+      "design": "thermal_carafe_76mm",
+      "side": "thermal_carafe_76mm",
+      "three": [
+        "thermal_carafe_76mm",
+        "coffee_flask_56mm",
+        "thermal_carafe_86mm",
+        "thermal_carafe_66mm",
+        "vacuum_flask_96mm"
+      ],
+      "gap": 0.010768056790617098,
+      "status": "built",
+      "reference": "thermal_carafe_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9882656653367754
+    },
+    {
+      "design": "thermal_carafe_86mm",
+      "side": "thermal_carafe_86mm",
+      "three": [
+        "thermal_carafe_86mm",
+        "coffee_flask_66mm",
+        "thermal_carafe_96mm",
+        "thermal_carafe_76mm",
+        "coffee_flask_56mm"
+      ],
+      "gap": 0.01206706563994997,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "thermal_carafe_96mm",
+      "side": "thermal_carafe_96mm",
+      "three": [
+        "thermal_carafe_96mm",
+        "coffee_flask_76mm",
+        "coffee_flask_66mm",
+        "thermal_carafe_86mm",
+        "thermal_carafe_76mm"
+      ],
+      "gap": 0.014199816849211677,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "sports_flask_56mm",
+      "side": "sports_flask_56mm",
+      "three": [
+        "sports_flask_56mm",
+        "sports_flask_66mm",
+        "sports_flask_76mm",
+        "sparkling_water_50mm",
+        "camp_flask_56mm"
+      ],
+      "gap": 0.05303142534497929,
+      "status": "built",
+      "reference": "sports_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9824434126523506
+    },
+    {
+      "design": "sports_flask_66mm",
+      "side": "sports_flask_66mm",
+      "three": [
+        "sports_flask_66mm",
+        "sports_flask_76mm",
+        "sports_flask_56mm",
+        "tea_flask_56mm",
+        "sports_flask_86mm"
+      ],
+      "gap": 0.04409887210488528,
+      "status": "built",
+      "reference": "sports_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9887736555116006
+    },
+    {
+      "design": "sports_flask_76mm",
+      "side": "sports_flask_76mm",
+      "three": [
+        "sports_flask_76mm",
+        "sports_flask_66mm",
+        "sports_flask_86mm",
+        "sports_flask_56mm",
+        "tea_flask_56mm"
+      ],
+      "gap": 0.030947675399376817,
+      "status": "built",
+      "reference": "sports_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.987965358227421
+    },
+    {
+      "design": "sports_flask_86mm",
+      "side": "sports_flask_86mm",
+      "three": [
+        "sports_flask_86mm",
+        "sports_flask_96mm",
+        "sports_flask_76mm",
+        "sports_flask_66mm",
+        "tea_flask_66mm"
+      ],
+      "gap": 0.025585337759883586,
+      "status": "built",
+      "reference": "sports_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.9865825573245218
+    },
+    {
+      "design": "sports_flask_96mm",
+      "side": "sports_flask_96mm",
+      "three": [
+        "sports_flask_96mm",
+        "sports_flask_86mm",
+        "tea_flask_76mm",
+        "sports_flask_76mm",
+        "sports_flask_66mm"
+      ],
+      "gap": 0.030153636708437292,
+      "status": "built",
+      "reference": "sports_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9867828176629618
+    },
+    {
+      "design": "hiking_flask_56mm",
+      "side": "hiking_flask_56mm",
+      "three": [
+        "hiking_flask_56mm",
+        "hiking_flask_66mm",
+        "thermal_carafe_66mm",
+        "camp_flask_66mm",
+        "vacuum_flask_86mm"
+      ],
+      "gap": 0.0307289432885246,
+      "status": "built",
+      "reference": "hiking_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.98286794971632
+    },
+    {
+      "design": "hiking_flask_66mm",
+      "side": "hiking_flask_66mm",
+      "three": [
+        "hiking_flask_66mm",
+        "hiking_flask_76mm",
+        "soup_flask_56mm",
+        "hiking_flask_56mm",
+        "hiking_flask_86mm"
+      ],
+      "gap": 0.023369392431909608,
+      "status": "built",
+      "reference": "hiking_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9834455358128242
+    },
+    {
+      "design": "hiking_flask_76mm",
+      "side": "hiking_flask_76mm",
+      "three": [
+        "hiking_flask_76mm",
+        "soup_flask_56mm",
+        "hiking_flask_86mm",
+        "hiking_flask_66mm",
+        "hiking_flask_56mm"
+      ],
+      "gap": 0.018569389163370587,
+      "status": "built",
+      "reference": "hiking_flask_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9852478363493312
+    },
+    {
+      "design": "hiking_flask_86mm",
+      "side": "hiking_flask_86mm",
+      "three": [
+        "hiking_flask_86mm",
+        "hiking_flask_96mm",
+        "soup_flask_66mm",
+        "hiking_flask_76mm",
+        "soup_flask_56mm"
+      ],
+      "gap": 0.01902376275637696,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "hiking_flask_96mm",
+      "side": "soup_flask_66mm",
+      "three": [
+        "hiking_flask_96mm",
+        "soup_flask_66mm",
+        "hiking_flask_86mm",
+        "soup_flask_76mm",
+        "hiking_flask_76mm"
+      ],
+      "gap": 0.021506459776638676,
+      "status": "built",
+      "reference": "hiking_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9831005959263541
+    },
+    {
+      "design": "food_flask_56mm",
+      "side": "food_flask_56mm",
+      "three": [
+        "food_flask_56mm",
+        "food_flask_66mm",
+        "hiking_flask_96mm",
+        "hiking_flask_86mm",
+        "commuter_flask_76mm"
+      ],
+      "gap": 0.032400050841414396,
+      "status": "built",
+      "reference": "food_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.987487751564031
+    },
+    {
+      "design": "food_flask_66mm",
+      "side": "food_flask_66mm",
+      "three": [
+        "food_flask_66mm",
+        "food_flask_76mm",
+        "food_flask_56mm",
+        "commuter_flask_86mm",
+        "food_flask_86mm"
+      ],
+      "gap": 0.03675886556968577,
+      "status": "built",
+      "reference": "food_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9860599684376644
+    },
+    {
+      "design": "food_flask_76mm",
+      "side": "food_flask_76mm",
+      "three": [
+        "food_flask_76mm",
+        "food_flask_86mm",
+        "food_flask_66mm",
+        "food_flask_96mm",
+        "food_flask_56mm"
+      ],
+      "gap": 0.028483706088611616,
+      "status": "built",
+      "reference": "food_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.9855493729756665
+    },
+    {
+      "design": "food_flask_86mm",
+      "side": "food_flask_86mm",
+      "three": [
+        "food_flask_86mm",
+        "food_flask_96mm",
+        "food_flask_76mm",
+        "food_flask_56mm",
+        "food_flask_66mm"
+      ],
+      "gap": 0.0187019115384105,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "food_flask_96mm",
+      "side": "food_flask_96mm",
+      "three": [
+        "food_flask_96mm",
+        "food_flask_86mm",
+        "food_flask_76mm",
+        "salsa_jar_62mm",
+        "pasta_sauce"
+      ],
+      "gap": 0.039676780931584,
+      "status": "built",
+      "reference": "food_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9873263600641984
+    },
+    {
+      "design": "soup_flask_56mm",
+      "side": "soup_flask_56mm",
+      "three": [
+        "soup_flask_56mm",
+        "soup_flask_66mm",
+        "hiking_flask_76mm",
+        "camp_flask_96mm",
+        "hiking_flask_86mm"
+      ],
+      "gap": 0.050436931267296425,
+      "status": "built",
+      "reference": "soup_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9838350708679864
+    },
+    {
+      "design": "soup_flask_66mm",
+      "side": "soup_flask_66mm",
+      "three": [
+        "soup_flask_66mm",
+        "soup_flask_76mm",
+        "soup_flask_56mm",
+        "soup_flask_86mm",
+        "hiking_flask_96mm"
+      ],
+      "gap": 0.019445836592902777,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "soup_flask_76mm",
+      "side": "soup_flask_76mm",
+      "three": [
+        "soup_flask_76mm",
+        "soup_flask_86mm",
+        "soup_flask_66mm",
+        "soup_flask_96mm",
+        "soup_flask_56mm"
+      ],
+      "gap": 0.015449334191124708,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "soup_flask_86mm",
+      "side": "soup_flask_86mm",
+      "three": [
+        "soup_flask_86mm",
+        "soup_flask_96mm",
+        "soup_flask_76mm",
+        "soup_flask_66mm",
+        "soup_flask_56mm"
+      ],
+      "gap": 0.02734095399268821,
+      "status": "built",
+      "reference": "soup_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.989345509893455
+    },
+    {
+      "design": "soup_flask_96mm",
+      "side": "soup_flask_96mm",
+      "three": [
+        "soup_flask_96mm",
+        "soup_flask_86mm",
+        "soup_flask_76mm",
+        "coffee_jar_76mm",
+        "soup_flask_66mm"
+      ],
+      "gap": 0.029564847486443724,
+      "status": "built",
+      "reference": "soup_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9865916709277882
+    },
+    {
+      "design": "commuter_flask_56mm",
+      "side": "commuter_flask_56mm",
+      "three": [
+        "commuter_flask_56mm",
+        "commuter_flask_66mm",
+        "coffee_flask_66mm",
+        "coffee_flask_56mm",
+        "grape_juice_50mm"
+      ],
+      "gap": 0.03904712396340293,
+      "status": "built",
+      "reference": "commuter_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9864088820826953
+    },
+    {
+      "design": "commuter_flask_66mm",
+      "side": "commuter_flask_66mm",
+      "three": [
+        "commuter_flask_66mm",
+        "commuter_flask_76mm",
+        "commuter_flask_56mm",
+        "coffee_flask_76mm",
+        "coffee_flask_66mm"
+      ],
+      "gap": 0.028606617114475985,
+      "status": "built",
+      "reference": "commuter_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9838205408785368
+    },
+    {
+      "design": "commuter_flask_76mm",
+      "side": "commuter_flask_76mm",
+      "three": [
+        "commuter_flask_76mm",
+        "commuter_flask_86mm",
+        "commuter_flask_66mm",
+        "commuter_flask_56mm",
+        "commuter_flask_96mm"
+      ],
+      "gap": 0.022017466532294083,
+      "status": "built",
+      "reference": "commuter_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.9842999038769625
+    },
+    {
+      "design": "commuter_flask_86mm",
+      "side": "commuter_flask_86mm",
+      "three": [
+        "commuter_flask_86mm",
+        "commuter_flask_96mm",
+        "commuter_flask_76mm",
+        "commuter_flask_66mm",
+        "coffee_flask_96mm"
+      ],
+      "gap": 0.02679765189495098,
+      "status": "built",
+      "reference": "commuter_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.9862916720298622
+    },
+    {
+      "design": "commuter_flask_96mm",
+      "side": "commuter_flask_96mm",
+      "three": [
+        "commuter_flask_96mm",
+        "commuter_flask_86mm",
+        "commuter_flask_76mm",
+        "coffee_flask_96mm",
+        "commuter_flask_66mm"
+      ],
+      "gap": 0.02416940052510308,
+      "status": "built",
+      "reference": "commuter_flask_96mm",
+      "selection": "appearance",
+      "iou": 0.9858242203321183
+    },
+    {
+      "design": "coffee_flask_56mm",
+      "side": "coffee_flask_56mm",
+      "three": [
+        "coffee_flask_56mm",
+        "coffee_flask_66mm",
+        "thermal_carafe_76mm",
+        "tea_flask_66mm",
+        "thermal_carafe_66mm"
+      ],
+      "gap": 0.05068929978926706,
+      "status": "built",
+      "reference": "coffee_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9839577622093614
+    },
+    {
+      "design": "coffee_flask_66mm",
+      "side": "coffee_flask_66mm",
+      "three": [
+        "coffee_flask_66mm",
+        "coffee_flask_76mm",
+        "coffee_flask_56mm",
+        "thermal_carafe_86mm",
+        "coffee_flask_86mm"
+      ],
+      "gap": 0.02341922652374573,
+      "status": "built",
+      "reference": "coffee_flask_66mm",
+      "selection": "appearance",
+      "iou": 0.9848484848484849
+    },
+    {
+      "design": "coffee_flask_76mm",
+      "side": "coffee_flask_76mm",
+      "three": [
+        "coffee_flask_76mm",
+        "coffee_flask_86mm",
+        "coffee_flask_66mm",
+        "coffee_flask_56mm",
+        "coffee_flask_96mm"
+      ],
+      "gap": 0.028243652247520346,
+      "status": "built",
+      "reference": "coffee_flask_76mm",
+      "selection": "appearance",
+      "iou": 0.9848897889243711
+    },
+    {
+      "design": "coffee_flask_86mm",
+      "side": "coffee_flask_86mm",
+      "three": [
+        "coffee_flask_86mm",
+        "coffee_flask_96mm",
+        "coffee_flask_76mm",
+        "coffee_flask_66mm",
+        "coffee_flask_56mm"
+      ],
+      "gap": 0.02172740533538975,
+      "status": "built",
+      "reference": "coffee_flask_86mm",
+      "selection": "appearance",
+      "iou": 0.985175949016348
+    },
+    {
+      "design": "coffee_flask_96mm",
+      "side": "coffee_flask_96mm",
+      "three": [
+        "coffee_flask_96mm",
+        "coffee_flask_86mm",
+        "coffee_flask_76mm",
+        "coffee_flask_66mm",
+        "coffee_flask_56mm"
+      ],
+      "gap": 0.009211223905249644,
+      "status": "built",
+      "reference": "coffee_flask_96mm",
+      "selection": "shape_substitute",
+      "iou": 0.98752
+    },
+    {
+      "design": "vacuum_flask_56mm",
+      "side": "vacuum_flask_56mm",
+      "three": [
+        "vacuum_flask_56mm",
+        "vacuum_flask_66mm",
+        "thermal_carafe_56mm",
+        "dish_soap_50mm",
+        "vacuum_flask_76mm"
+      ],
+      "gap": 0.02569892106033078,
+      "status": "built",
+      "reference": "vacuum_flask_56mm",
+      "selection": "appearance",
+      "iou": 0.9842983316977428
+    },
+    {
+      "design": "vacuum_flask_66mm",
+      "side": "vacuum_flask_66mm",
+      "three": [
+        "vacuum_flask_66mm",
+        "thermal_carafe_56mm",
+        "vacuum_flask_76mm",
+        "vacuum_flask_56mm",
+        "dish_soap_50mm"
+      ],
+      "gap": 0.0014553205812272152,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "vacuum_flask_76mm",
+      "side": "vacuum_flask_76mm",
+      "three": [
+        "vacuum_flask_76mm",
+        "thermal_carafe_66mm",
+        "thermal_carafe_56mm",
+        "vacuum_flask_66mm",
+        "vacuum_flask_86mm"
+      ],
+      "gap": 0.001959081509462224,
+      "status": "built",
+      "reference": "vacuum_flask_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9876334287945847
+    },
+    {
+      "design": "vacuum_flask_86mm",
+      "side": "vacuum_flask_86mm",
+      "three": [
+        "vacuum_flask_86mm",
+        "thermal_carafe_66mm",
+        "thermal_carafe_56mm",
+        "vacuum_flask_96mm",
+        "vacuum_flask_76mm"
+      ],
+      "gap": 0.0012619000019293836,
+      "status": "built",
+      "reference": "thermal_carafe_66mm",
+      "selection": "shape_substitute",
+      "iou": 0.9866801978942027
+    },
+    {
+      "design": "vacuum_flask_96mm",
+      "side": "thermal_carafe_76mm",
+      "three": [
+        "thermal_carafe_76mm",
+        "thermal_carafe_66mm",
+        "vacuum_flask_96mm",
+        "thermal_carafe_86mm",
+        "thermal_carafe_56mm"
+      ],
+      "gap": 0.010534777364228032,
+      "status": "built",
+      "reference": "vacuum_flask_96mm",
+      "selection": "shape_substitute",
+      "iou": 0.9899391929242676
+    },
+    {
+      "design": "honey_jar",
+      "side": "honey_jar",
+      "three": [
+        "honey_jar",
+        "mustard_jar_62mm",
+        "marmalade_jar_62mm",
+        "nut_butter",
+        "mustard_jar_76mm"
+      ],
+      "gap": 0.0003688782942018465,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "jam_jar",
+      "side": "jam_jar",
+      "three": [
+        "jam_jar",
+        "salsa_jar_118mm",
+        "marmalade_jar_76mm",
+        "bath_salt_jar_104mm",
+        "salsa_jar_104mm"
+      ],
+      "gap": 0.016711114380687175,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "pickle_jar",
+      "side": "pickle_jar",
+      "three": [
+        "pickle_jar",
+        "relish_jar_62mm",
+        "rice_jar",
+        "coffee_jar_104mm",
+        "coffee_jar_90mm"
+      ],
+      "gap": 0.03675963847981478,
+      "status": "built",
+      "reference": "pickle_jar",
+      "selection": "appearance",
+      "iou": 0.9919639539204756
+    },
+    {
+      "design": "pasta_sauce",
+      "side": "pasta_sauce",
+      "three": [
+        "pasta_sauce",
+        "lentil_jar_104mm",
+        "salsa_jar_62mm",
+        "lentil_jar_90mm",
+        "coffee_jar_90mm"
+      ],
+      "gap": 0.013585740327679674,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "nut_butter",
+      "side": "nut_butter",
+      "three": [
+        "nut_butter",
+        "chickpea_tin_88mm",
+        "chickpea_tin_100mm",
+        "bath_salt_jar_90mm",
+        "sugar_jar"
+      ],
+      "gap": 0.028820571948533602,
+      "status": "built",
+      "reference": "nut_butter",
+      "selection": "appearance",
+      "iou": 0.9948717948717949
+    },
+    {
+      "design": "salt_jar",
+      "side": "salt_jar",
+      "three": [
+        "salt_jar",
+        "sardine_tin_112mm",
+        "mint_tin_76mm",
+        "sardine_tin_100mm",
+        "flour_jar"
+      ],
+      "gap": 0.04442096496755632,
+      "status": "built",
+      "reference": "salt_jar",
+      "selection": "appearance",
+      "iou": 0.9905428091773922
+    },
+    {
+      "design": "spice_jar",
+      "side": "spice_jar",
+      "three": [
+        "spice_jar",
+        "lentil_jar_76mm",
+        "coffee_jar_62mm",
+        "coffee_jar_76mm",
+        "lentil_jar_90mm"
+      ],
+      "gap": 0.01767522427665502,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "flour_jar",
+      "side": "flour_jar",
+      "three": [
+        "flour_jar",
+        "sardine_tin_88mm",
+        "sardine_tin_100mm",
+        "sardine_tin_112mm",
+        "coconut_tin_88mm"
+      ],
+      "gap": 0.02568667969595717,
+      "status": "built",
+      "reference": "flour_jar",
+      "selection": "appearance",
+      "iou": 0.9941740918437286
+    },
+    {
+      "design": "rice_jar",
+      "side": "coffee_jar_104mm",
+      "three": [
+        "rice_jar",
+        "coffee_jar_104mm",
+        "coffee_jar_118mm",
+        "coffee_jar_90mm",
+        "chickpea_tin_64mm"
+      ],
+      "gap": 0.0005405255838494272,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "sugar_jar",
+      "side": "sugar_jar",
+      "three": [
+        "sugar_jar",
+        "sardine_tin_88mm",
+        "sardine_tin_100mm",
+        "sardine_tin_76mm",
+        "coconut_tin_88mm"
+      ],
+      "gap": 0.029866710902613613,
+      "status": "built",
+      "reference": "sugar_jar",
+      "selection": "appearance",
+      "iou": 0.9935111448194497
+    },
+    {
+      "design": "relish_jar_62mm",
+      "side": "relish_jar_62mm",
+      "three": [
+        "relish_jar_62mm",
+        "coffee_jar_118mm",
+        "pickle_jar",
+        "relish_jar_76mm",
+        "cookie_jar_104mm"
+      ],
+      "gap": 0.040901703337234196,
+      "status": "built",
+      "reference": "relish_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.9925995636736964
+    },
+    {
+      "design": "relish_jar_76mm",
+      "side": "relish_jar_76mm",
+      "three": [
+        "relish_jar_76mm",
+        "relish_jar_90mm",
+        "relish_jar_62mm",
+        "nut_butter",
+        "sugar_jar"
+      ],
+      "gap": 0.030520405161816422,
+      "status": "built",
+      "reference": "relish_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9927286463005808
+    },
+    {
+      "design": "relish_jar_90mm",
+      "side": "relish_jar_90mm",
+      "three": [
+        "relish_jar_90mm",
+        "relish_jar_104mm",
+        "relish_jar_76mm",
+        "relish_jar_118mm",
+        "pesto_jar_62mm"
+      ],
+      "gap": 0.020645177490631106,
+      "status": "built",
+      "reference": "relish_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.991784410223845
+    },
+    {
+      "design": "relish_jar_104mm",
+      "side": "relish_jar_104mm",
+      "three": [
+        "relish_jar_104mm",
+        "relish_jar_118mm",
+        "relish_jar_90mm",
+        "mustard_jar_76mm",
+        "pesto_jar_76mm"
+      ],
+      "gap": 0.015599569823324888,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "relish_jar_118mm",
+      "side": "relish_jar_118mm",
+      "three": [
+        "relish_jar_118mm",
+        "relish_jar_104mm",
+        "relish_jar_90mm",
+        "pesto_jar_76mm",
+        "mustard_jar_90mm"
+      ],
+      "gap": 0.015667750521535573,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "marmalade_jar_62mm",
+      "side": "marmalade_jar_62mm",
+      "three": [
+        "marmalade_jar_62mm",
+        "mustard_jar_62mm",
+        "nut_butter",
+        "honey_jar",
+        "salsa_jar_104mm"
+      ],
+      "gap": 0.017944325908815673,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "marmalade_jar_76mm",
+      "side": "marmalade_jar_76mm",
+      "three": [
+        "marmalade_jar_76mm",
+        "mustard_jar_76mm",
+        "marmalade_jar_90mm",
+        "jam_jar",
+        "mustard_jar_90mm"
+      ],
+      "gap": 0.008146654958445021,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "marmalade_jar_90mm",
+      "side": "marmalade_jar_90mm",
+      "three": [
+        "marmalade_jar_90mm",
+        "mustard_jar_90mm",
+        "marmalade_jar_104mm",
+        "marmalade_jar_76mm",
+        "mustard_jar_76mm"
+      ],
+      "gap": 0.015084477402112606,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "marmalade_jar_104mm",
+      "side": "marmalade_jar_104mm",
+      "three": [
+        "marmalade_jar_104mm",
+        "mustard_jar_104mm",
+        "marmalade_jar_118mm",
+        "mustard_jar_118mm",
+        "mustard_jar_90mm"
+      ],
+      "gap": 0.01390966964430107,
+      "status": "built",
+      "reference": "marmalade_jar_104mm",
+      "selection": "shape_substitute",
+      "iou": 0.9944039299098552
+    },
+    {
+      "design": "marmalade_jar_118mm",
+      "side": "marmalade_jar_118mm",
+      "three": [
+        "marmalade_jar_118mm",
+        "mustard_jar_118mm",
+        "marmalade_jar_104mm",
+        "mustard_jar_104mm",
+        "mustard_jar_90mm"
+      ],
+      "gap": 0.01612411263206015,
+      "status": "built",
+      "reference": "mustard_jar_104mm",
+      "selection": "shape_substitute",
+      "iou": 0.979468754010009
+    },
+    {
+      "design": "pesto_jar_62mm",
+      "side": "pesto_jar_62mm",
+      "three": [
+        "pesto_jar_62mm",
+        "relish_jar_90mm",
+        "pesto_jar_76mm",
+        "relish_jar_104mm",
+        "bath_salt_jar_104mm"
+      ],
+      "gap": 0.054727581598878694,
+      "status": "built",
+      "reference": "pesto_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.993088052204525
+    },
+    {
+      "design": "pesto_jar_76mm",
+      "side": "pesto_jar_76mm",
+      "three": [
+        "pesto_jar_76mm",
+        "pesto_jar_90mm",
+        "relish_jar_118mm",
+        "pesto_jar_104mm",
+        "pesto_jar_62mm"
+      ],
+      "gap": 0.034722199682601707,
+      "status": "built",
+      "reference": "pesto_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9942064835307902
+    },
+    {
+      "design": "pesto_jar_90mm",
+      "side": "pesto_jar_90mm",
+      "three": [
+        "pesto_jar_90mm",
+        "pesto_jar_104mm",
+        "pesto_jar_76mm",
+        "pesto_jar_118mm",
+        "mustard_jar_104mm"
+      ],
+      "gap": 0.020950650346457822,
+      "status": "built",
+      "reference": "pesto_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9940905535760841
+    },
+    {
+      "design": "pesto_jar_104mm",
+      "side": "pesto_jar_104mm",
+      "three": [
+        "pesto_jar_104mm",
+        "pesto_jar_90mm",
+        "pesto_jar_118mm",
+        "mustard_jar_118mm",
+        "cream_jar_62mm"
+      ],
+      "gap": 0.015534731152642478,
+      "status": "built",
+      "reference": "mustard_jar_104mm",
+      "selection": "shape_substitute",
+      "iou": 0.9812341059893017
+    },
+    {
+      "design": "pesto_jar_118mm",
+      "side": "pesto_jar_118mm",
+      "three": [
+        "pesto_jar_118mm",
+        "pesto_jar_104mm",
+        "pesto_jar_90mm",
+        "mint_tin_100mm",
+        "mint_tin_112mm"
+      ],
+      "gap": 0.022154263543406882,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salsa_jar_62mm",
+      "side": "salsa_jar_62mm",
+      "three": [
+        "salsa_jar_62mm",
+        "pasta_sauce",
+        "lentil_jar_104mm",
+        "salsa_jar_76mm",
+        "coffee_jar_90mm"
+      ],
+      "gap": 0.033567852356394035,
+      "status": "built",
+      "reference": "salsa_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.9882080752294947
+    },
+    {
+      "design": "salsa_jar_76mm",
+      "side": "salsa_jar_76mm",
+      "three": [
+        "salsa_jar_76mm",
+        "salsa_jar_90mm",
+        "coffee_jar_118mm",
+        "lentil_jar_118mm",
+        "salsa_jar_62mm"
+      ],
+      "gap": 0.039062123208282507,
+      "status": "built",
+      "reference": "salsa_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9916047593163012
+    },
+    {
+      "design": "salsa_jar_90mm",
+      "side": "salsa_jar_90mm",
+      "three": [
+        "salsa_jar_90mm",
+        "salsa_jar_104mm",
+        "salsa_jar_118mm",
+        "salsa_jar_76mm",
+        "marmalade_jar_62mm"
+      ],
+      "gap": 0.02941508370321666,
+      "status": "built",
+      "reference": "salsa_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9926742941805909
+    },
+    {
+      "design": "salsa_jar_104mm",
+      "side": "salsa_jar_104mm",
+      "three": [
+        "salsa_jar_104mm",
+        "salsa_jar_118mm",
+        "salsa_jar_90mm",
+        "jam_jar",
+        "honey_jar"
+      ],
+      "gap": 0.0264547219514345,
+      "status": "built",
+      "reference": "salsa_jar_104mm",
+      "selection": "appearance",
+      "iou": 0.9922959072007004
+    },
+    {
+      "design": "salsa_jar_118mm",
+      "side": "salsa_jar_118mm",
+      "three": [
+        "salsa_jar_118mm",
+        "jam_jar",
+        "salsa_jar_104mm",
+        "relish_jar_90mm",
+        "mustard_jar_62mm"
+      ],
+      "gap": 0.024026537131248915,
+      "status": "built",
+      "reference": "salsa_jar_118mm",
+      "selection": "appearance",
+      "iou": 0.9920301851923151
+    },
+    {
+      "design": "mustard_jar_62mm",
+      "side": "mustard_jar_62mm",
+      "three": [
+        "mustard_jar_62mm",
+        "honey_jar",
+        "marmalade_jar_62mm",
+        "nut_butter",
+        "salsa_jar_104mm"
+      ],
+      "gap": 0.007512383083655427,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "mustard_jar_76mm",
+      "side": "mustard_jar_76mm",
+      "three": [
+        "mustard_jar_76mm",
+        "mustard_jar_90mm",
+        "relish_jar_104mm",
+        "marmalade_jar_76mm",
+        "relish_jar_118mm"
+      ],
+      "gap": 0.03480168209814993,
+      "status": "built",
+      "reference": "mustard_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.993200997642557
+    },
+    {
+      "design": "mustard_jar_90mm",
+      "side": "mustard_jar_90mm",
+      "three": [
+        "mustard_jar_90mm",
+        "mustard_jar_104mm",
+        "mustard_jar_76mm",
+        "marmalade_jar_90mm",
+        "relish_jar_118mm"
+      ],
+      "gap": 0.030599355975980846,
+      "status": "built",
+      "reference": "mustard_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9936046826730258
+    },
+    {
+      "design": "mustard_jar_104mm",
+      "side": "mustard_jar_104mm",
+      "three": [
+        "mustard_jar_104mm",
+        "mustard_jar_90mm",
+        "mustard_jar_118mm",
+        "marmalade_jar_104mm",
+        "marmalade_jar_118mm"
+      ],
+      "gap": 0.016451017926065625,
+      "status": "built",
+      "reference": "mustard_jar_104mm",
+      "selection": "shape_substitute",
+      "iou": 0.9934353858502465
+    },
+    {
+      "design": "mustard_jar_118mm",
+      "side": "mustard_jar_118mm",
+      "three": [
+        "mustard_jar_118mm",
+        "mustard_jar_104mm",
+        "marmalade_jar_118mm",
+        "mustard_jar_90mm",
+        "marmalade_jar_104mm"
+      ],
+      "gap": 0.01718106063119773,
+      "status": "built",
+      "reference": "mustard_jar_104mm",
+      "selection": "shape_substitute",
+      "iou": 0.9707986424786972
+    },
+    {
+      "design": "coffee_jar_62mm",
+      "side": "coffee_jar_62mm",
+      "three": [
+        "coffee_jar_62mm",
+        "coffee_jar_76mm",
+        "spice_jar",
+        "lentil_jar_76mm",
+        "lentil_jar_62mm"
+      ],
+      "gap": 0.06267590665073997,
+      "status": "built",
+      "reference": "coffee_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.9917499603363478
+    },
+    {
+      "design": "coffee_jar_76mm",
+      "side": "coffee_jar_76mm",
+      "three": [
+        "coffee_jar_76mm",
+        "coffee_jar_90mm",
+        "lentil_jar_90mm",
+        "coffee_jar_62mm",
+        "lentil_jar_76mm"
+      ],
+      "gap": 0.04461015237802568,
+      "status": "built",
+      "reference": "coffee_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9917631758221341
+    },
+    {
+      "design": "coffee_jar_90mm",
+      "side": "coffee_jar_90mm",
+      "three": [
+        "coffee_jar_90mm",
+        "rice_jar",
+        "coffee_jar_104mm",
+        "coffee_jar_76mm",
+        "lentil_jar_104mm"
+      ],
+      "gap": 0.027351694206979693,
+      "status": "built",
+      "reference": "coffee_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.99283931865032
+    },
+    {
+      "design": "coffee_jar_104mm",
+      "side": "coffee_jar_104mm",
+      "three": [
+        "coffee_jar_104mm",
+        "rice_jar",
+        "coffee_jar_118mm",
+        "coffee_jar_90mm",
+        "lentil_jar_118mm"
+      ],
+      "gap": 0.0009507110750256453,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "coffee_jar_118mm",
+      "side": "coffee_jar_118mm",
+      "three": [
+        "coffee_jar_118mm",
+        "coffee_jar_104mm",
+        "rice_jar",
+        "relish_jar_62mm",
+        "chickpea_tin_76mm"
+      ],
+      "gap": 0.03304864655087747,
+      "status": "built",
+      "reference": "coffee_jar_118mm",
+      "selection": "appearance",
+      "iou": 0.9919326241134752
+    },
+    {
+      "design": "lentil_jar_62mm",
+      "side": "lentil_jar_62mm",
+      "three": [
+        "lentil_jar_62mm",
+        "lentil_jar_76mm",
+        "coffee_jar_62mm",
+        "spice_jar",
+        "thermal_carafe_86mm"
+      ],
+      "gap": 0.06282112149608188,
+      "status": "built",
+      "reference": "lentil_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.991138009294283
+    },
+    {
+      "design": "lentil_jar_76mm",
+      "side": "lentil_jar_76mm",
+      "three": [
+        "lentil_jar_76mm",
+        "spice_jar",
+        "lentil_jar_90mm",
+        "coffee_jar_76mm",
+        "coffee_jar_62mm"
+      ],
+      "gap": 0.035126449866932474,
+      "status": "built",
+      "reference": "lentil_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9914004180352344
+    },
+    {
+      "design": "lentil_jar_90mm",
+      "side": "lentil_jar_90mm",
+      "three": [
+        "lentil_jar_90mm",
+        "lentil_jar_104mm",
+        "pasta_sauce",
+        "coffee_jar_76mm",
+        "lentil_jar_76mm"
+      ],
+      "gap": 0.032962418424391626,
+      "status": "built",
+      "reference": "lentil_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9923291125939159
+    },
+    {
+      "design": "lentil_jar_104mm",
+      "side": "lentil_jar_104mm",
+      "three": [
+        "lentil_jar_104mm",
+        "lentil_jar_118mm",
+        "pasta_sauce",
+        "salsa_jar_62mm",
+        "lentil_jar_90mm"
+      ],
+      "gap": 0.027202555845212695,
+      "status": "built",
+      "reference": "lentil_jar_104mm",
+      "selection": "appearance",
+      "iou": 0.9929259186480645
+    },
+    {
+      "design": "lentil_jar_118mm",
+      "side": "lentil_jar_118mm",
+      "three": [
+        "lentil_jar_118mm",
+        "lentil_jar_104mm",
+        "coffee_jar_104mm",
+        "rice_jar",
+        "salsa_jar_76mm"
+      ],
+      "gap": 0.03576206682226324,
+      "status": "built",
+      "reference": "lentil_jar_118mm",
+      "selection": "appearance",
+      "iou": 0.9937011416680727
+    },
+    {
+      "design": "cookie_jar_62mm",
+      "side": "cookie_jar_62mm",
+      "three": [
+        "cookie_jar_62mm",
+        "cookie_jar_76mm",
+        "biscuit_tin",
+        "lentil_jar_76mm",
+        "coffee_jar_76mm"
+      ],
+      "gap": 0.05711347477575357,
+      "status": "built",
+      "reference": "cookie_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.9904043303534815
+    },
+    {
+      "design": "cookie_jar_76mm",
+      "side": "cookie_jar_76mm",
+      "three": [
+        "cookie_jar_76mm",
+        "cookie_jar_90mm",
+        "cookie_jar_62mm",
+        "lentil_jar_104mm",
+        "biscuit_tin"
+      ],
+      "gap": 0.04855148451204261,
+      "status": "built",
+      "reference": "cookie_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9913417695578667
+    },
+    {
+      "design": "cookie_jar_90mm",
+      "side": "cookie_jar_90mm",
+      "three": [
+        "cookie_jar_90mm",
+        "cookie_jar_104mm",
+        "cookie_jar_76mm",
+        "bath_salt_jar_62mm",
+        "coffee_jar_104mm"
+      ],
+      "gap": 0.04132169923669249,
+      "status": "built",
+      "reference": "cookie_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9928682348881348
+    },
+    {
+      "design": "cookie_jar_104mm",
+      "side": "cookie_jar_104mm",
+      "three": [
+        "cookie_jar_104mm",
+        "cookie_jar_118mm",
+        "cookie_jar_90mm",
+        "tuna_tin",
+        "bath_salt_jar_76mm"
+      ],
+      "gap": 0.026556744316426517,
+      "status": "built",
+      "reference": "cookie_jar_104mm",
+      "selection": "appearance",
+      "iou": 0.9934472503654418
+    },
+    {
+      "design": "cookie_jar_118mm",
+      "side": "cookie_jar_118mm",
+      "three": [
+        "cookie_jar_118mm",
+        "cookie_jar_104mm",
+        "bath_salt_jar_76mm",
+        "sugar_jar",
+        "paint_tin_64mm"
+      ],
+      "gap": 0.022067116346567328,
+      "status": "built",
+      "reference": "cookie_jar_118mm",
+      "selection": "appearance",
+      "iou": 0.9941635171984883
+    },
+    {
+      "design": "bath_salt_jar_62mm",
+      "side": "bath_salt_jar_62mm",
+      "three": [
+        "bath_salt_jar_62mm",
+        "lentil_jar_118mm",
+        "bath_salt_jar_76mm",
+        "coffee_jar_104mm",
+        "cookie_jar_90mm"
+      ],
+      "gap": 0.04989530367487183,
+      "status": "built",
+      "reference": "bath_salt_jar_62mm",
+      "selection": "appearance",
+      "iou": 0.9939325647915402
+    },
+    {
+      "design": "bath_salt_jar_76mm",
+      "side": "bath_salt_jar_76mm",
+      "three": [
+        "bath_salt_jar_76mm",
+        "bath_salt_jar_90mm",
+        "cookie_jar_118mm",
+        "bath_salt_jar_62mm",
+        "bath_salt_jar_104mm"
+      ],
+      "gap": 0.037701802309163535,
+      "status": "built",
+      "reference": "bath_salt_jar_76mm",
+      "selection": "appearance",
+      "iou": 0.9934670175120225
+    },
+    {
+      "design": "bath_salt_jar_90mm",
+      "side": "bath_salt_jar_90mm",
+      "three": [
+        "bath_salt_jar_90mm",
+        "bath_salt_jar_104mm",
+        "bath_salt_jar_76mm",
+        "nut_butter",
+        "bath_salt_jar_118mm"
+      ],
+      "gap": 0.026609705988737464,
+      "status": "built",
+      "reference": "bath_salt_jar_90mm",
+      "selection": "appearance",
+      "iou": 0.9949833518312986
+    },
+    {
+      "design": "bath_salt_jar_104mm",
+      "side": "bath_salt_jar_104mm",
+      "three": [
+        "bath_salt_jar_104mm",
+        "bath_salt_jar_118mm",
+        "bath_salt_jar_90mm",
+        "coffee_tin",
+        "jam_jar"
+      ],
+      "gap": 0.032499260064337454,
+      "status": "built",
+      "reference": "bath_salt_jar_104mm",
+      "selection": "appearance",
+      "iou": 0.9934931363082994
+    },
+    {
+      "design": "bath_salt_jar_118mm",
+      "side": "bath_salt_jar_118mm",
+      "three": [
+        "bath_salt_jar_118mm",
+        "bath_salt_jar_104mm",
+        "coffee_tin",
+        "bath_salt_jar_90mm",
+        "relish_jar_104mm"
+      ],
+      "gap": 0.010836161686902712,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cream_jar_62mm",
+      "side": "cream_jar_62mm",
+      "three": [
+        "cream_jar_62mm",
+        "sardine_tin_76mm",
+        "sardine_tin_64mm",
+        "cream_jar_76mm",
+        "sardine_tin_88mm"
+      ],
+      "gap": 0.04682293287595107,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cream_jar_76mm",
+      "side": "cream_jar_76mm",
+      "three": [
+        "cream_jar_76mm",
+        "cream_jar_90mm",
+        "cream_jar_104mm",
+        "sardine_tin_88mm",
+        "sardine_tin_64mm"
+      ],
+      "gap": 0.025186428294238228,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cream_jar_90mm",
+      "side": "cream_jar_90mm",
+      "three": [
+        "cream_jar_90mm",
+        "cream_jar_104mm",
+        "sardine_tin_64mm",
+        "cream_jar_76mm",
+        "cream_jar_118mm"
+      ],
+      "gap": 0.011310520393961965,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cream_jar_104mm",
+      "side": "cream_jar_104mm",
+      "three": [
+        "cream_jar_118mm",
+        "sardine_tin_64mm",
+        "cream_jar_104mm",
+        "cream_jar_90mm",
+        "sardine_tin_76mm"
+      ],
+      "gap": 0.0007375694537669064,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cream_jar_118mm",
+      "side": "cream_jar_118mm",
+      "three": [
+        "cream_jar_118mm",
+        "cream_jar_104mm",
+        "sardine_tin_64mm",
+        "sardine_tin_88mm",
+        "cream_jar_90mm"
+      ],
+      "gap": 0.032456203285886165,
+      "status": "built",
+      "reference": "cream_jar_118mm",
+      "selection": "appearance",
+      "iou": 0.9883697342619514
+    },
+    {
+      "design": "soup_tin",
+      "side": "soup_tin",
+      "three": [
+        "soup_tin",
+        "chili_tin_88mm",
+        "tomato_paste",
+        "chili_tin_100mm",
+        "chili_tin_112mm"
+      ],
+      "gap": 0.010502885800653172,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "corn_tin",
+      "side": "corn_tin",
+      "three": [
+        "peach_tin_112mm",
+        "corn_tin",
+        "peach_tin_100mm",
+        "chickpea_tin_112mm",
+        "peach_tin_88mm"
+      ],
+      "gap": 0.000811414338561689,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "tuna_tin",
+      "side": "tuna_tin",
+      "three": [
+        "tuna_tin",
+        "sardine_tin_100mm",
+        "sardine_tin_112mm",
+        "sardine_tin_88mm",
+        "sardine_tin_64mm"
+      ],
+      "gap": 0.01656209432192557,
+      "status": "built",
+      "reference": "tuna_tin",
+      "selection": "shape_substitute",
+      "iou": 0.9957356076759062
+    },
+    {
+      "design": "beans_tin",
+      "side": "beans_tin",
+      "three": [
+        "beans_tin",
+        "tomato_paste",
+        "chili_tin_76mm",
+        "chili_tin_88mm",
+        "soup_tin"
+      ],
+      "gap": 0.03402477669321702,
+      "status": "built",
+      "reference": "beans_tin",
+      "selection": "appearance",
+      "iou": 0.993485342019544
+    },
+    {
+      "design": "tomato_paste",
+      "side": "tomato_paste",
+      "three": [
+        "chili_tin_88mm",
+        "tomato_paste",
+        "soup_tin",
+        "chili_tin_76mm",
+        "chili_tin_100mm"
+      ],
+      "gap": 0.0014989255625360576,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "tea_tin",
+      "side": "tea_tin",
+      "three": [
+        "tea_tin",
+        "paint_tin_64mm",
+        "flour_jar",
+        "coconut_tin_76mm",
+        "chickpea_tin_76mm"
+      ],
+      "gap": 0.0843812459265354,
+      "status": "built",
+      "reference": "tea_tin",
+      "selection": "appearance",
+      "iou": 0.9931239546552686
+    },
+    {
+      "design": "coffee_tin",
+      "side": "coffee_tin",
+      "three": [
+        "coffee_tin",
+        "bath_salt_jar_118mm",
+        "bath_salt_jar_104mm",
+        "chickpea_tin_112mm",
+        "coconut_tin_112mm"
+      ],
+      "gap": 0.05669763569060382,
+      "status": "built",
+      "reference": "coffee_tin",
+      "selection": "appearance",
+      "iou": 0.9952886487844714
+    },
+    {
+      "design": "biscuit_tin",
+      "side": "biscuit_tin",
+      "three": [
+        "biscuit_tin",
+        "tuna_tin",
+        "mint_tin_88mm",
+        "mint_tin_76mm",
+        "mint_tin_100mm"
+      ],
+      "gap": 0.01667262715852247,
+      "status": "built",
+      "reference": "biscuit_tin",
+      "selection": "shape_substitute",
+      "iou": 0.9957398130251273
+    },
+    {
+      "design": "cocoa_tin",
+      "side": "cocoa_tin",
+      "three": [
+        "cocoa_tin",
+        "chili_tin_112mm",
+        "peach_tin_100mm",
+        "chickpea_tin_112mm",
+        "chili_tin_100mm"
+      ],
+      "gap": 0.0444702859645969,
+      "status": "built",
+      "reference": "cocoa_tin",
+      "selection": "appearance",
+      "iou": 0.9954020206909069
+    },
+    {
+      "design": "pet_food_tin",
+      "side": "pet_food_tin",
+      "three": [
+        "pet_food_tin",
+        "matcha_tin_112mm",
+        "matcha_tin_100mm",
+        "matcha_tin_88mm",
+        "salmon_tin_76mm"
+      ],
+      "gap": 0.02046549308979606,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "peach_tin_64mm",
+      "side": "peach_tin_64mm",
+      "three": [
+        "peach_tin_64mm",
+        "peach_tin_76mm",
+        "fruit_tin_100mm",
+        "chickpea_tin_64mm",
+        "chickpea_tin_76mm"
+      ],
+      "gap": 0.03867791009273647,
+      "status": "built",
+      "reference": "peach_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9932524734031544
+    },
+    {
+      "design": "peach_tin_76mm",
+      "side": "peach_tin_76mm",
+      "three": [
+        "peach_tin_76mm",
+        "peach_tin_88mm",
+        "peach_tin_64mm",
+        "chickpea_tin_88mm",
+        "peach_tin_100mm"
+      ],
+      "gap": 0.030317202392050824,
+      "status": "built",
+      "reference": "peach_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9939858264700249
+    },
+    {
+      "design": "peach_tin_88mm",
+      "side": "peach_tin_88mm",
+      "three": [
+        "peach_tin_88mm",
+        "peach_tin_100mm",
+        "peach_tin_76mm",
+        "peach_tin_112mm",
+        "corn_tin"
+      ],
+      "gap": 0.027418092308754027,
+      "status": "built",
+      "reference": "peach_tin_88mm",
+      "selection": "appearance",
+      "iou": 0.995329117562518
+    },
+    {
+      "design": "peach_tin_100mm",
+      "side": "peach_tin_100mm",
+      "three": [
+        "peach_tin_100mm",
+        "peach_tin_112mm",
+        "corn_tin",
+        "peach_tin_88mm",
+        "chickpea_tin_112mm"
+      ],
+      "gap": 0.02355306378806632,
+      "status": "built",
+      "reference": "peach_tin_100mm",
+      "selection": "appearance",
+      "iou": 0.9952350698856417
+    },
+    {
+      "design": "peach_tin_112mm",
+      "side": "corn_tin",
+      "three": [
+        "corn_tin",
+        "peach_tin_112mm",
+        "peach_tin_100mm",
+        "chickpea_tin_112mm",
+        "peach_tin_88mm"
+      ],
+      "gap": 0.0010523494221481577,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "chickpea_tin_64mm",
+      "side": "chickpea_tin_64mm",
+      "three": [
+        "chickpea_tin_64mm",
+        "chickpea_tin_76mm",
+        "coffee_jar_104mm",
+        "chickpea_tin_88mm",
+        "rice_jar"
+      ],
+      "gap": 0.05068758261847994,
+      "status": "built",
+      "reference": "chickpea_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9944263817928471
+    },
+    {
+      "design": "chickpea_tin_76mm",
+      "side": "chickpea_tin_76mm",
+      "three": [
+        "chickpea_tin_76mm",
+        "chickpea_tin_88mm",
+        "chickpea_tin_64mm",
+        "chickpea_tin_100mm",
+        "coffee_jar_118mm"
+      ],
+      "gap": 0.033562499303792626,
+      "status": "built",
+      "reference": "chickpea_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9946559509507437
+    },
+    {
+      "design": "chickpea_tin_88mm",
+      "side": "chickpea_tin_88mm",
+      "three": [
+        "chickpea_tin_88mm",
+        "chickpea_tin_100mm",
+        "chickpea_tin_76mm",
+        "chickpea_tin_112mm",
+        "nut_butter"
+      ],
+      "gap": 0.02336479474835107,
+      "status": "built",
+      "reference": "chickpea_tin_88mm",
+      "selection": "appearance",
+      "iou": 0.9938531945441493
+    },
+    {
+      "design": "chickpea_tin_100mm",
+      "side": "chickpea_tin_100mm",
+      "three": [
+        "chickpea_tin_100mm",
+        "chickpea_tin_112mm",
+        "chickpea_tin_88mm",
+        "chickpea_tin_76mm",
+        "peach_tin_88mm"
+      ],
+      "gap": 0.013493342323762647,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "chickpea_tin_112mm",
+      "side": "chickpea_tin_112mm",
+      "three": [
+        "chickpea_tin_112mm",
+        "chickpea_tin_100mm",
+        "chickpea_tin_88mm",
+        "peach_tin_100mm",
+        "peach_tin_112mm"
+      ],
+      "gap": 0.015264319029586249,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "sardine_tin_64mm",
+      "side": "sardine_tin_76mm",
+      "three": [
+        "sardine_tin_64mm",
+        "sardine_tin_76mm",
+        "sardine_tin_88mm",
+        "sardine_tin_100mm",
+        "sardine_tin_112mm"
+      ],
+      "gap": 0.007963766342333756,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "sardine_tin_76mm",
+      "side": "sardine_tin_76mm",
+      "three": [
+        "sardine_tin_76mm",
+        "sardine_tin_64mm",
+        "sardine_tin_100mm",
+        "sardine_tin_88mm",
+        "sardine_tin_112mm"
+      ],
+      "gap": 0.0017494432027105322,
+      "status": "built",
+      "reference": "sardine_tin_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9951733049559136
+    },
+    {
+      "design": "sardine_tin_88mm",
+      "side": "sardine_tin_88mm",
+      "three": [
+        "sardine_tin_76mm",
+        "sardine_tin_100mm",
+        "sardine_tin_112mm",
+        "sardine_tin_88mm",
+        "sardine_tin_64mm"
+      ],
+      "gap": 0.005348066187374267,
+      "status": "built",
+      "reference": "sardine_tin_88mm",
+      "selection": "shape_substitute",
+      "iou": 0.9931771784678199
+    },
+    {
+      "design": "sardine_tin_100mm",
+      "side": "sardine_tin_100mm",
+      "three": [
+        "sardine_tin_100mm",
+        "sardine_tin_88mm",
+        "sardine_tin_112mm",
+        "sardine_tin_76mm",
+        "mint_tin_64mm"
+      ],
+      "gap": 0.007574482355640733,
+      "status": "built",
+      "reference": "sardine_tin_100mm",
+      "selection": "shape_substitute",
+      "iou": 0.9954793746468261
+    },
+    {
+      "design": "sardine_tin_112mm",
+      "side": "sardine_tin_88mm",
+      "three": [
+        "sardine_tin_88mm",
+        "sardine_tin_100mm",
+        "sardine_tin_64mm",
+        "sardine_tin_76mm",
+        "sardine_tin_112mm"
+      ],
+      "gap": 2.828763330819939e-05,
+      "status": "built",
+      "reference": "sardine_tin_100mm",
+      "selection": "shape_substitute",
+      "iou": 0.9868880741858961
+    },
+    {
+      "design": "salmon_tin_64mm",
+      "side": "salmon_tin_64mm",
+      "three": [
+        "salmon_tin_64mm",
+        "salmon_tin_76mm",
+        "salmon_tin_88mm",
+        "salmon_tin_100mm",
+        "salmon_tin_112mm"
+      ],
+      "gap": 0.025881374095790832,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salmon_tin_76mm",
+      "side": "salmon_tin_76mm",
+      "three": [
+        "salmon_tin_76mm",
+        "salmon_tin_88mm",
+        "salmon_tin_100mm",
+        "salmon_tin_64mm",
+        "salmon_tin_112mm"
+      ],
+      "gap": 0.01720727464280636,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salmon_tin_88mm",
+      "side": "salmon_tin_88mm",
+      "three": [
+        "salmon_tin_100mm",
+        "salmon_tin_88mm",
+        "salmon_tin_112mm",
+        "salmon_tin_76mm",
+        "salmon_tin_64mm"
+      ],
+      "gap": 0.0025399911658897656,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salmon_tin_100mm",
+      "side": "salmon_tin_100mm",
+      "three": [
+        "salmon_tin_100mm",
+        "salmon_tin_112mm",
+        "salmon_tin_88mm",
+        "sardine_tin_64mm",
+        "salmon_tin_76mm"
+      ],
+      "gap": 0.019016465625291024,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "salmon_tin_112mm",
+      "side": "salmon_tin_112mm",
+      "three": [
+        "salmon_tin_112mm",
+        "salmon_tin_100mm",
+        "salmon_tin_88mm",
+        "sardine_tin_64mm",
+        "sardine_tin_76mm"
+      ],
+      "gap": 0.03154453092683085,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "chili_tin_64mm",
+      "side": "chili_tin_64mm",
+      "three": [
+        "chili_tin_64mm",
+        "chili_tin_76mm",
+        "tomato_paste",
+        "fruit_tin_88mm",
+        "fruit_tin_76mm"
+      ],
+      "gap": 0.03846443650726816,
+      "status": "built",
+      "reference": "chili_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9914781435840844
+    },
+    {
+      "design": "chili_tin_76mm",
+      "side": "chili_tin_76mm",
+      "three": [
+        "chili_tin_76mm",
+        "tomato_paste",
+        "soup_tin",
+        "chili_tin_88mm",
+        "beans_tin"
+      ],
+      "gap": 0.021380508775571405,
+      "status": "built",
+      "reference": "chili_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.993277048155097
+    },
+    {
+      "design": "chili_tin_88mm",
+      "side": "chili_tin_88mm",
+      "three": [
+        "chili_tin_88mm",
+        "tomato_paste",
+        "soup_tin",
+        "chili_tin_100mm",
+        "chili_tin_76mm"
+      ],
+      "gap": 0.0049032761263823055,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "chili_tin_100mm",
+      "side": "chili_tin_100mm",
+      "three": [
+        "chili_tin_100mm",
+        "soup_tin",
+        "chili_tin_112mm",
+        "chili_tin_88mm",
+        "tomato_paste"
+      ],
+      "gap": 0.01523719871672502,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "chili_tin_112mm",
+      "side": "chili_tin_112mm",
+      "three": [
+        "chili_tin_112mm",
+        "chili_tin_100mm",
+        "soup_tin",
+        "chili_tin_88mm",
+        "cocoa_tin"
+      ],
+      "gap": 0.01860315227476339,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "coconut_tin_64mm",
+      "side": "coconut_tin_64mm",
+      "three": [
+        "coconut_tin_64mm",
+        "coconut_tin_76mm",
+        "coconut_tin_88mm",
+        "bath_salt_jar_62mm",
+        "sardine_tin_100mm"
+      ],
+      "gap": 0.04729826978596918,
+      "status": "built",
+      "reference": "coconut_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9937464197059385
+    },
+    {
+      "design": "coconut_tin_76mm",
+      "side": "coconut_tin_76mm",
+      "three": [
+        "coconut_tin_76mm",
+        "coconut_tin_88mm",
+        "coconut_tin_100mm",
+        "coconut_tin_64mm",
+        "sugar_jar"
+      ],
+      "gap": 0.02433362734259159,
+      "status": "built",
+      "reference": "coconut_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9937288056858828
+    },
+    {
+      "design": "coconut_tin_88mm",
+      "side": "coconut_tin_88mm",
+      "three": [
+        "coconut_tin_88mm",
+        "coconut_tin_100mm",
+        "coconut_tin_76mm",
+        "coconut_tin_112mm",
+        "sugar_jar"
+      ],
+      "gap": 0.024413152519821235,
+      "status": "built",
+      "reference": "coconut_tin_88mm",
+      "selection": "appearance",
+      "iou": 0.9936035550767573
+    },
+    {
+      "design": "coconut_tin_100mm",
+      "side": "coconut_tin_100mm",
+      "three": [
+        "coconut_tin_100mm",
+        "coconut_tin_112mm",
+        "coconut_tin_88mm",
+        "sugar_jar",
+        "coconut_tin_76mm"
+      ],
+      "gap": 0.013896591971361394,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "coconut_tin_112mm",
+      "side": "coconut_tin_112mm",
+      "three": [
+        "coconut_tin_112mm",
+        "coconut_tin_100mm",
+        "sardine_tin_112mm",
+        "coconut_tin_88mm",
+        "sugar_jar"
+      ],
+      "gap": 0.019808316139788396,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "mint_tin_64mm",
+      "side": "mint_tin_88mm",
+      "three": [
+        "mint_tin_88mm",
+        "mint_tin_100mm",
+        "sardine_tin_88mm",
+        "mint_tin_76mm",
+        "mint_tin_112mm"
+      ],
+      "gap": 0.009648807133518567,
+      "status": "built",
+      "reference": "mint_tin_64mm",
+      "selection": "shape_substitute",
+      "iou": 0.9933062657741688
+    },
+    {
+      "design": "mint_tin_76mm",
+      "side": "mint_tin_64mm",
+      "three": [
+        "sardine_tin_112mm",
+        "sardine_tin_100mm",
+        "mint_tin_64mm",
+        "sardine_tin_88mm",
+        "mint_tin_112mm"
+      ],
+      "gap": 0.0025744529401360294,
+      "status": "built",
+      "reference": "mint_tin_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9953322441903111
+    },
+    {
+      "design": "mint_tin_88mm",
+      "side": "mint_tin_76mm",
+      "three": [
+        "mint_tin_76mm",
+        "mint_tin_64mm",
+        "sardine_tin_112mm",
+        "sardine_tin_100mm",
+        "mint_tin_88mm"
+      ],
+      "gap": 0.00447038362517449,
+      "status": "built",
+      "reference": "mint_tin_76mm",
+      "selection": "shape_substitute",
+      "iou": 0.9874293543414968
+    },
+    {
+      "design": "mint_tin_100mm",
+      "side": "mint_tin_88mm",
+      "three": [
+        "mint_tin_76mm",
+        "mint_tin_100mm",
+        "mint_tin_112mm",
+        "mint_tin_88mm",
+        "mint_tin_64mm"
+      ],
+      "gap": 0.0003115050891420168,
+      "status": "built",
+      "reference": "mint_tin_88mm",
+      "selection": "shape_substitute",
+      "iou": 0.9896028090656208
+    },
+    {
+      "design": "mint_tin_112mm",
+      "side": "mint_tin_112mm",
+      "three": [
+        "mint_tin_112mm",
+        "mint_tin_100mm",
+        "mint_tin_64mm",
+        "mint_tin_88mm",
+        "sardine_tin_100mm"
+      ],
+      "gap": 0.016006625382073314,
+      "status": "built",
+      "reference": "mint_tin_100mm",
+      "selection": "shape_substitute",
+      "iou": 0.9898862835865956
+    },
+    {
+      "design": "fruit_tin_64mm",
+      "side": "fruit_tin_64mm",
+      "three": [
+        "fruit_tin_64mm",
+        "fruit_tin_76mm",
+        "fruit_tin_88mm",
+        "lentil_jar_90mm",
+        "lentil_jar_76mm"
+      ],
+      "gap": 0.0429527286396959,
+      "status": "built",
+      "reference": "fruit_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.993901171252339
+    },
+    {
+      "design": "fruit_tin_76mm",
+      "side": "fruit_tin_76mm",
+      "three": [
+        "fruit_tin_76mm",
+        "fruit_tin_88mm",
+        "fruit_tin_100mm",
+        "fruit_tin_64mm",
+        "chili_tin_64mm"
+      ],
+      "gap": 0.04410552153850411,
+      "status": "built",
+      "reference": "fruit_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9926930528646554
+    },
+    {
+      "design": "fruit_tin_88mm",
+      "side": "fruit_tin_88mm",
+      "three": [
+        "fruit_tin_88mm",
+        "fruit_tin_100mm",
+        "beans_tin",
+        "fruit_tin_76mm",
+        "chili_tin_76mm"
+      ],
+      "gap": 0.030706371035186475,
+      "status": "built",
+      "reference": "fruit_tin_88mm",
+      "selection": "appearance",
+      "iou": 0.9929588014981273
+    },
+    {
+      "design": "fruit_tin_100mm",
+      "side": "peach_tin_64mm",
+      "three": [
+        "fruit_tin_100mm",
+        "fruit_tin_112mm",
+        "peach_tin_64mm",
+        "beans_tin",
+        "fruit_tin_88mm"
+      ],
+      "gap": 0.014309044002648097,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "fruit_tin_112mm",
+      "side": "fruit_tin_112mm",
+      "three": [
+        "fruit_tin_112mm",
+        "fruit_tin_100mm",
+        "peach_tin_76mm",
+        "beans_tin",
+        "chickpea_tin_76mm"
+      ],
+      "gap": 0.01947804637578565,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "matcha_tin_64mm",
+      "side": "matcha_tin_64mm",
+      "three": [
+        "matcha_tin_64mm",
+        "matcha_tin_76mm",
+        "matcha_tin_88mm",
+        "chickpea_tin_100mm",
+        "coconut_tin_100mm"
+      ],
+      "gap": 0.030690665060940092,
+      "status": "built",
+      "reference": "matcha_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9956709956709957
+    },
+    {
+      "design": "matcha_tin_76mm",
+      "side": "matcha_tin_76mm",
+      "three": [
+        "matcha_tin_76mm",
+        "matcha_tin_88mm",
+        "matcha_tin_64mm",
+        "matcha_tin_100mm",
+        "matcha_tin_112mm"
+      ],
+      "gap": 0.027161553994097032,
+      "status": "built",
+      "reference": "matcha_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9958322272365278
+    },
+    {
+      "design": "matcha_tin_88mm",
+      "side": "matcha_tin_88mm",
+      "three": [
+        "matcha_tin_88mm",
+        "matcha_tin_100mm",
+        "matcha_tin_76mm",
+        "matcha_tin_112mm",
+        "matcha_tin_64mm"
+      ],
+      "gap": 0.02586559110379616,
+      "status": "built",
+      "reference": "matcha_tin_88mm",
+      "selection": "appearance",
+      "iou": 0.995929656108125
+    },
+    {
+      "design": "matcha_tin_100mm",
+      "side": "matcha_tin_100mm",
+      "three": [
+        "matcha_tin_100mm",
+        "matcha_tin_112mm",
+        "matcha_tin_88mm",
+        "matcha_tin_76mm",
+        "pet_food_tin"
+      ],
+      "gap": 0.01894594428131524,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "matcha_tin_112mm",
+      "side": "matcha_tin_112mm",
+      "three": [
+        "matcha_tin_112mm",
+        "matcha_tin_100mm",
+        "pet_food_tin",
+        "matcha_tin_88mm",
+        "matcha_tin_76mm"
+      ],
+      "gap": 0.019197269928248994,
+      "status": "built",
+      "reference": "matcha_tin_100mm",
+      "selection": "shape_substitute",
+      "iou": 0.9718438042148971
+    },
+    {
+      "design": "paint_tin_64mm",
+      "side": "paint_tin_64mm",
+      "three": [
+        "paint_tin_64mm",
+        "paint_tin_76mm",
+        "tea_tin",
+        "paint_tin_88mm",
+        "cookie_jar_118mm"
+      ],
+      "gap": 0.044216192211797845,
+      "status": "built",
+      "reference": "paint_tin_64mm",
+      "selection": "appearance",
+      "iou": 0.9938973415816753
+    },
+    {
+      "design": "paint_tin_76mm",
+      "side": "paint_tin_76mm",
+      "three": [
+        "paint_tin_76mm",
+        "paint_tin_88mm",
+        "paint_tin_64mm",
+        "paint_tin_100mm",
+        "paint_tin_112mm"
+      ],
+      "gap": 0.02912356997502563,
+      "status": "built",
+      "reference": "paint_tin_76mm",
+      "selection": "appearance",
+      "iou": 0.9945916287819407
+    },
+    {
+      "design": "paint_tin_88mm",
+      "side": "paint_tin_88mm",
+      "three": [
+        "paint_tin_88mm",
+        "paint_tin_100mm",
+        "paint_tin_76mm",
+        "paint_tin_112mm",
+        "paint_tin_64mm"
+      ],
+      "gap": 0.017304711578741916,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "paint_tin_100mm",
+      "side": "paint_tin_100mm",
+      "three": [
+        "paint_tin_100mm",
+        "paint_tin_112mm",
+        "paint_tin_88mm",
+        "paint_tin_76mm",
+        "tuna_tin"
+      ],
+      "gap": 0.020496852217687267,
+      "status": "built",
+      "reference": "paint_tin_100mm",
+      "selection": "appearance",
+      "iou": 0.9943389550654559
+    },
+    {
+      "design": "paint_tin_112mm",
+      "side": "paint_tin_112mm",
+      "three": [
+        "paint_tin_112mm",
+        "paint_tin_100mm",
+        "paint_tin_88mm",
+        "paint_tin_76mm",
+        "tuna_tin"
+      ],
+      "gap": 0.019303391806285153,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "whole_milk",
+      "side": "cookie_jar_62mm",
+      "three": [
+        "thermal_carafe_96mm",
+        "sports_flask_76mm",
+        "thermal_carafe_86mm",
+        "sports_flask_96mm",
+        "thermal_carafe_76mm"
+      ],
+      "gap": 0.002201901802988848,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cereal",
+      "side": "peach_tin_76mm",
+      "three": [
+        "mustard_jar_62mm",
+        "honey_jar",
+        "sardine_tin_88mm",
+        "peach_tin_100mm",
+        "sardine_tin_76mm"
+      ],
+      "gap": 0.0002888289314512127,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cordless_drill",
+      "side": "coffee_flask_96mm",
+      "three": [
+        "coffee_flask_66mm",
+        "thermal_carafe_76mm",
+        "commuter_flask_56mm",
+        "coffee_flask_56mm",
+        "thermal_carafe_86mm"
+      ],
+      "gap": 0.00981635873749609,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "cup",
+      "side": "paint_tin_76mm",
+      "three": [
+        "paint_tin_76mm",
+        "paint_tin_88mm",
+        "pesto_jar_62mm",
+        "matcha_tin_64mm",
+        "tea_tin"
+      ],
+      "gap": 0.01038382066848953,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "bowl",
+      "side": "tea_flask_76mm",
+      "three": [
+        "biscuit_tin",
+        "tea_tin",
+        "mint_tin_112mm",
+        "mint_tin_100mm",
+        "tuna_tin"
+      ],
+      "gap": 0.01270401841461033,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    },
+    {
+      "design": "tumbler",
+      "side": "tea_tin",
+      "three": [
+        "tea_tin",
+        "tea_flask_96mm",
+        "paint_tin_64mm",
+        "coffee_flask_86mm",
+        "tea_flask_86mm"
+      ],
+      "gap": 0.057684827924941895,
+      "status": "review",
+      "reference": null,
+      "selection": null,
+      "iou": null
+    }
+  ]
+}

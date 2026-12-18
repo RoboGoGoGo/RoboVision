@@ -1,0 +1,87 @@
+# From images to editable objects
+
+![Products viewed first in a camera, then from a different perspective](twins.webp)
+
+The first column starts from RoboGraphics renders. The other three use real RGB or RGB-D. A preselected category narrows the search for the steel bottle and can. The displayed text on the two packages is supplied by the example. The score measures how much the projected model and foreground overlap in the input views. Glare, brand printing and lighting can differ.
+
+## Choose an input
+
+From the repository root install `python -m pip install -e '.[camera,mesh]'`. Matching and building run on CPU with the pinned RoboAssets designs. Use a new destination each time.
+
+| Input | What to supply |
+| --- | --- |
+| Isolated round product | One to 32 photos with transparent or plain backgrounds, or `--mask` followed by one white-on-black mask per photo. Include a broadside view and at least one higher angle. |
+| Ordinary video of a bottle or can | A first-frame mask at the original resolution. Keep the whole product visible, move slowly around it and vary the elevation. |
+| Closed rectangular package | Use `--longest` or `--size` with a photo or orbit video. An existing `robovision box` directory also works. Save the original with `--record` to refit the color regions and compare projections. |
+| Calibrated scan | Give a recording directory and `--select` with the track name. Include measured camera motion, reliable poses and stationary object masks. Block decomposition also requires aligned metric depth. |
+
+```bash
+robovision twin bottle.mp4 --mask first.png --family bottles --height 0.256 \
+  --label "milk bottle" --mark MILK --preview -o runs/from-video
+robovision twin runs/recording --select object_004 --family tins \
+  --label "tuna can" --mark TUNA --preview -o runs/can
+robovision twin runs/recording --select object_002 --method blocks \
+  --limit 6 --mass 0.32 --preview -o runs/assembly
+robovision asset runs/from-video runs/can runs/assembly -o runs/library
+```
+
+The numbers and track IDs in these commands are examples. For unknown objects start without a hint. Use `--family bottles`, `flasks`, `jars`, `tins` or `pantry_boxes` when the category is known. The free-form `--label` is kept as the object label and influences ranking. The optional `--mark` prints only the text you enter on a compatible panel. There is no OCR. Use `--reference milk_bottle` to check a particular design. The reference still needs to fit. Use `--method library` to reject procedural replacements.
+
+For a ranked list only, pass image paths or `rv.isolate(photo, mask)` objects to `rv.rank_products`.
+
+```python
+from pathlib import Path
+import robovision as rv
+
+photos = sorted(Path("examples/images/twin").glob("view-*.png"))
+for choice in rv.rank_products(photos, limit=3):
+    print(choice["reference"], choice["profile_iou"], choice["color_agreement"])
+result = rv.export_twin(photos, "runs/three-views", preview=True)
+if result["status"] == "built":
+    node = rv.Node.from_scan("runs/three-views")
+    print(node.label, node.place.asset.name, result["scale_source"])
+```
+
+## What the fit establishes
+
+- The round product index projects the native profiles of 230 closed designs from several elevations. The matcher compares the silhouette width and the color distribution along both image axes, in both directions. Measured height or diameter and an optional label can help separate lookalikes. The scores rank compatibility and have no probability interpretation.
+- A pinhole fit checks the projected parts against each mask. With ambiguous colors, three or more views spanning different apparent aspect ratios can support a **shape substitute**. The shortlist includes scores for the individual projections. A steep photo by itself can hide the difference between designs. An open vessel can look like a sealed can.
+- The video tracker estimates motion on foreground pixels. It adjusts the projected boundary to nearby color edges and selects up to ten complete views. `tracking.keyframes` records the original frame numbers. The 640-pixel working resolution, skipped clipped frames and any early tracking failure are recorded. A stable fit over this prefix makes no claim about later motion.
+- Calibrated tracks use multi-view tangents to estimate the dimensions, position and axis of a can, including sideways cans. For boxes the library search compares the three measured dimensions with 60 rigid pantry packages. Excessive stretching causes rejection. The new package frame has width, thickness and height along X, Y and Z. Its pose includes the change of frame.
+- With measured depth, the fallback removes free space and uses the largest connected object supported across views. It partitions the occupied cells into up to eight non-overlapping boxes by default. The final alignment preserves shared faces. This is a rigid approximation. Thin handles, concavities and articulated parts need additional evidence.
+- `--palette auto` uses the library palette for confident photo matches. For recorded objects and multi-view substitutes it samples visible parts while keeping reflective metal finishes. `observed` uses the per-part measurements more broadly. `library` keeps catalog colors where present. A supported color change across a package face or can wrap becomes a separate printed region. No source pixels are used as a texture. `--preview` additionally saves a masked source image.
+
+### Read the output
+
+`twin.json` reports **built** or **review**. A review directory has no usable geometry. An accepted directory contains the self-contained Z-up physical `model.ggg`, a co-registered Y-up `model.glb` with sharp edges and material maps, and `scan.json` with checksums, poses, per-view scores and physical assumptions. `robovision asset` preserves the design digest, observation label and warnings in the library. An inferred product identity is always unverified.
+
+A single unscaled view inherits catalog dimensions. In ordinary product photos or video, poses are independent fits, with axial heading unobserved. These poses are unsuitable as a camera trajectory or a robot action stream. Measure the dimensions in metres, mass in kilograms and friction before relying on a contact-sensitive result. Weight estimates inherit an effective density or a volume-scaled catalog prior. The bottle's visual model includes the shoulder, neck and cap. Its standard GGG collider is a closed 24-sided cylinder and overestimates the neck. Use it for body contact only. Neither the cap nor the liquid is simulated.
+
+### Reproduce the checks
+
+Install the optional `render` and `physics` dependencies too. The first command below builds a small offline catalog from the bundled examples. Add `--captures` with a YCB-Video `real_capture.py` output to include the RGB-D examples. Add `--video` with the original 1920 by 1080 uCO3D clip 70-1164-44120 to track it from its first mask.
+
+```bash
+python examples/build_twins.py runs/examples --steps 200
+python examples/evaluate_products.py runs/products.json --seed 4217
+python examples/evaluate_twins.py build/ycb14 build/real/ycbv_test_bop19.zip \
+  build/real/ycbv_models.zip runs/paired
+```
+
+**Library renders.** In the [230-product check](twin-products.json), the side view ranked 219 original designs first. Three views ranked 217 first and 228 in the first five. The export gate accepted 146 appearance matches, all with the original design. Of 30 additional shape substitutes, 20 used the original design. The other 54 products and all six out-of-group examples went to review. The test varied angle, lighting and exposure and supplied camera intrinsics. The source designs were in the search index. Real photos can differ much more.
+
+**Real bottle.** Five separately masked frames from the uCO3D clip with `--family flasks` gave a 95.6% median input IoU using `thermal_carafe_56mm`. Tracking from the first mask alone selected `vacuum_flask_66mm` on ten earlier frames. The camera fits and similar projections cannot determine which dimensions are correct. The three milk-bottle views in the figure are a separate synthetic test with known intrinsics. The 99.1% comparison there is a projection check.
+
+**Real RGB-D.** The [paired evaluation](twin-tracks.json) uses the same recorded masks and depth for both methods. It matches earlier reconstructed tracks to closed products or drills at their first input frame with at least 50% visible overlap. The new solver receives the recording and track ID. It receives no ground truth class, pose or size. Every fifth view starting at index two is withheld from both methods. The scorer transfers the original estimated pose into each reserved camera. It makes no alignment adjustment to improve the scores. Each score is a median over tracks, after taking the median over views for that track.
+
+Of 35 eligible tracks, 23 produced assets and 12 went to review. On those same 23 objects, the new GLBs improved full-silhouette overlap on 16. All 345 reserved projections are included. This is a development comparison. The examples and earlier runs informed the acceptance thresholds.
+
+| Median on accepted tracks | Earlier mesh | Clean model |
+| --- | ---: | ---: |
+| Full silhouette IoU | 87.1% | 87.4% |
+| Visible mask IoU with the complete projection | 87.9% | 87.3% |
+| Sampled surface F1 within 10 mm | 92.9% | 92.7% |
+| Absolute error in maximum span | 4.1% | 3.8% |
+| Visual triangles | 30,758 | 72 |
+
+This mostly simplified geometry. The outcome for a particular object can be worse, especially with curved objects represented by blocks. Look at the per-track results. A good silhouette from one direction can hide placement, surface and depth errors. Source details and attribution are in [NOTICE](../NOTICE).

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import action, movie, scene_cli, sweep, video
+from . import action, movie, scene_cli, sweep, twin, video
 from .box_source import export_box
 from .convert import fit, revolve
 from .demonstration import export_demonstration
@@ -129,6 +129,7 @@ def main(argv=None):
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    twin.register_cli(commands)
     box = commands.add_parser(
         "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
     )
@@ -564,6 +565,9 @@ def main(argv=None):
                     indent=2,
                 )
             )
+            return
+        if command == "twin":
+            print(json.dumps(twin.export_twin(output=output, **options), indent=2))
             return
         if command == "box":
             print(json.dumps(export_box(output=output, **options), indent=2))

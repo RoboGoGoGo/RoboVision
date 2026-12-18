@@ -69,6 +69,35 @@ def _observation_evidence(kind, scene, node):
     if scan:
         result["mass_source"] = scan.get("physics", {}).get("assumption", "estimated")
     fusion = scan.get("fusion", {})
+    if "twin" in fusion:
+        twin = fusion["twin"]
+        for key in (
+            "geometry",
+            "shape",
+            "selection",
+            "reference",
+            "reference_sha256",
+            "source_scan_sha256",
+            "original_recording",
+            "original_track",
+            "original_label",
+            "identity_verified",
+            "collision",
+            "mass_source",
+            "friction_source",
+            "palette",
+            "pose_source",
+            "intrinsics_source",
+        ):
+            if key in twin:
+                result[key] = twin[key]
+        for key in ("mask_iou", "source_box_iou", "visible_fraction", "median_depth_error_m"):
+            if key in twin["metrics"]:
+                result[key] = twin["metrics"][key]
+        for key in ("source_recording", "source_track", "source_label"):
+            if key in fusion:
+                result[key] = fusion[key]
+        warnings.extend(twin["warnings"])
     if "box" in fusion:
         faces = scan["texture"].get("observed_faces", [])
         mass = scan["mass_kg"]
@@ -157,6 +186,8 @@ def export_assets(recordings, output, *, select=None, graph=None, reviews=(), pa
     def collect(root):
         for source in recordings:
             path = Path(source)
+            if (path / "twin.json").is_file() and not (path / "scan.json").is_file():
+                raise ValueError("A twin awaiting review has no asset to export")
             if (path / "scan.json").is_file() and not (path / "recording.json").exists():
                 if graph is not None:
                     raise ValueError("Graph annotations require a recording")
