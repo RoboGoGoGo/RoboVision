@@ -1,0 +1,811 @@
+{
+  "schema": "robovision/rgb-dial-evaluation/1",
+  "runs": [
+    {
+      "split": "development",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 0,
+      "rgb_noise": 0,
+      "depth_noise_m": 0,
+      "seed": 452,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 3,
+        "predicted": 3,
+        "correct": 3
+      },
+      "cases": [
+        {
+          "case": "rotary_dimmer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.8665,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0213039,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0006155901530605295,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "cooling_fan",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.578,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0329937,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0003014684857204299,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "gas_hob",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "valve",
+              "inferred": "dial_00",
+              "iou": 0.7963,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0243701,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.00014553096939337208,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 0,
+      "rgb_noise": 0,
+      "depth_noise_m": 0,
+      "seed": 509,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 2,
+        "predicted": 2,
+        "correct": 2
+      },
+      "cases": [
+        {
+          "case": "stand_mixer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.7788,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0231114,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0005778604964515121,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "bench_supply",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.7537,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0151878,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0005275261901906367,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "development",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 452,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 3,
+        "predicted": 3,
+        "correct": 3
+      },
+      "cases": [
+        {
+          "case": "rotary_dimmer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.8781,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.021117,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0005751383301972773,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "cooling_fan",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.6474,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0533519,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0005843480174569487,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "gas_hob",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "valve",
+              "inferred": "dial_00",
+              "iou": 0.7597,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0644296,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.00031766805513673373,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 509,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 2,
+        "predicted": 2,
+        "correct": 2
+      },
+      "cases": [
+        {
+          "case": "stand_mixer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.9169,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0436099,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0010348495539020048,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "bench_supply",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.7517,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0220892,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0004410968853416901,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "development",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 867,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 3,
+        "predicted": 3,
+        "correct": 3
+      },
+      "cases": [
+        {
+          "case": "rotary_dimmer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.8592,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0256359,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0006023584947846172,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "cooling_fan",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.578,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.0607034,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.000455723806870733,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "gas_hob",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "valve",
+              "inferred": "dial_00",
+              "iou": 0.7923,
+              "unit": "rad",
+              "travel": 3.589448,
+              "rmse": 0.065698,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.00027247294229111374,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer",
+      "suite": "rotary",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 867,
+      "validate_stops": true,
+      "dropout": 0,
+      "totals": {
+        "observed": 2,
+        "predicted": 2,
+        "correct": 2
+      },
+      "cases": [
+        {
+          "case": "stand_mixer",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.9169,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0474165,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0010669241967464062,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "bench_supply",
+          "observed": 1,
+          "predicted": 1,
+          "correct": 1,
+          "matches": [
+            {
+              "source": "dial",
+              "inferred": "dial_00",
+              "iou": 0.7507,
+              "unit": "rad",
+              "travel": 2.861588,
+              "rmse": 0.0225912,
+              "missing": 0,
+              "frames": 60,
+              "axis_distance_m": 0.0004256926519069743,
+              "passed": true
+            }
+          ],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "control"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "unmoved",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "development",
+      "suite": "panels",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 452,
+      "validate_stops": false,
+      "dropout": 0,
+      "totals": {
+        "observed": 0,
+        "predicted": 0,
+        "correct": 0
+      },
+      "cases": [
+        {
+          "case": "drawers",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "drawer_0",
+            "drawer_1"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "keys",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "press_key_0_0",
+            "press_key_3_10",
+            "press_space"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "keypad",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [
+            "press_key_0",
+            "press_key_11"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "cabinet",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "door"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "still",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer",
+      "suite": "panels",
+      "sensor": "rgb_dials",
+      "jpeg_quality": 60,
+      "rgb_noise": 2.0,
+      "depth_noise_m": 0,
+      "seed": 509,
+      "validate_stops": false,
+      "dropout": 0,
+      "totals": {
+        "observed": 0,
+        "predicted": 0,
+        "correct": 0
+      },
+      "cases": [
+        {
+          "case": "three",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "drawer_1",
+            "drawer_2",
+            "drawer_0"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "typing",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "press_key_3_11",
+            "press_key_0_2",
+            "press_key_0_1"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "timer",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "press_key_6",
+            "press_key_8",
+            "press_key_1"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "cupboard",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim",
+            "no_consistent_arc_and_rim"
+          ],
+          "unscored_inputs": [
+            "door"
+          ],
+          "unmatched_predictions": 0
+        },
+        {
+          "case": "still_keys",
+          "observed": 0,
+          "predicted": 0,
+          "correct": 0,
+          "matches": [],
+          "rejected": [],
+          "unscored_inputs": [],
+          "unmatched_predictions": 0
+        }
+      ]
+    }
+  ]
+}

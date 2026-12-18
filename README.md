@@ -1439,6 +1439,21 @@ In Python use `rv.discover_dials(node, images, face="-y", face_pixels=corners)` 
 
 **What this establishes.** The visible trajectory constrains the angle, axis and radius. A physical cap is a simulation assumption. A rotating graphic on a display can look similar. The cap sits at the scan front. Its default thickness is 60% of median fitted radius capped at 20% of housing depth. Pass `--cap-depth-m 0.008` for a known 8 mm thickness. The `rgb_prior` report records the choice. Use a shallow face angle to reduce parallax. Small or obscured pointers and video compression can hide motion. This mode makes no inference about push travel or hidden circuitry.
 
+**How well did it work?** The [rendered evaluation](docs/rgb-dials.json) used a dimmer, fan, hob valve, mixer and bench supply. For each, the detector received color frames, camera calibration and the rigid envelope. The [scorer](examples/evaluate_parts.py) used reference labels and joint coordinates after prediction. It counted only rotary controls. A separate button moved in each active clip.
+
+| Rendered inputs | Dials passing | Angle RMS error per dial | Reference mask IoU |
+| --- | ---: | ---: | ---: |
+| Original RGB | 5 / 5 | 0.87° to 1.89° | 0.578 to 0.867 |
+| RGB with noise and JPEG quality 60, two seeds | 10 / 10 | 1.21° to 3.76° | 0.578 to 0.917 |
+
+Each accepted trace had all 60 samples and reached both simulated stops. The evaluator required IoU of at least 0.5, a matching direction, at least 90% coverage and RMS error no greater than 10% of demonstrated travel. Ten additional clips with drawers, keys, doors or still objects produced no dials. These trials repeat the same five designs. The fan test illustrates the risk of inferring collider size from angle quality. Its clean angular error was 1.89° even though the cap overlapped the reference by only 0.578 IoU. Real appliance footage remains unverified.
+
+```bash
+# Run both development and transfer. Omit the last two options for clean RGB.
+python examples/evaluate_parts.py --rgb-dials --suite rotary --split transfer --validate --jpeg 60 --rgb-noise 2
+# Use --seed 867 for the second noise draw. Use --suite panels for distractors.
+```
+
 ### Discover independent controls in one recording
 
 Start with the object at rest. Move its controls through separate cycles with intermediate positions. A stationary RGB-D camera can distinguish parts that have different displacement histories, including controls that touch in the starting image. Cover the full face of the object and keep some of the surrounding housing still. Use the `camera` extra for a video file and `physics` for the optional stop checks.

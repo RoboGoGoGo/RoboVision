@@ -1,4 +1,4 @@
-"""Render independently authored mechanisms and score recovery from RGB-D alone."""
+"""Render independently authored mechanisms and score recovery from RGB-D or color alone."""
 
 import argparse
 import json
@@ -167,6 +167,8 @@ def score(case, result, truth, expected, grid):
                 "unit": "m" if a.pivot is None else "rad",
                 "travel": round(float(max(truth[ref])), 6),
                 "rmse": round(rmse, 7),
+                "missing": int((~np.isfinite(q)).sum()),
+                "frames": int(len(q)),
                 "axis_distance_m": pivot_error,
                 "passed": valid,
             }
@@ -181,7 +183,33 @@ def score(case, result, truth, expected, grid):
     }
 
 
-def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=False):
+def _rgb(frame, rng, noise, quality):
+    """Corrupt the sensor image before rectification and temporal inference."""
+    if noise:
+        frame = np.clip(frame + rng.normal(0, noise, frame.shape), 0, 255).astype(np.uint8)
+    if quality:
+        import cv2
+
+        ok, encoded = cv2.imencode(".jpg", frame[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, quality])
+        if not ok:
+            raise RuntimeError("JPEG encoding failed")
+        frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR)[:, :, ::-1]
+    return frame
+
+
+def evaluate(
+    case,
+    renderer,
+    split,
+    noise,
+    output=None,
+    *,
+    seed=None,
+    validate=False,
+    rgb_dials=False,
+    jpeg=0,
+    rgb_noise=0,
+):
     camera, pose, node = setup(case, 0.055 if split == "development" else -0.22)
     count, truth = trajectory(case, split)
     vis = ra.Visuals([ra.Place("unit", case.model)])
@@ -197,6 +225,9 @@ def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=F
             frame = renderer.render(vis.scene, camera)
             if not i:
                 first.append((frame.instance.copy(), frame.depth.copy()))
+            if rgb_dials:
+                yield _rgb(frame.rgb, rng, rgb_noise, jpeg)
+                continue
             depth = frame.depth
             if noise:
                 depth = depth + rng.normal(0, noise, depth.shape)
@@ -204,7 +235,12 @@ def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=F
             yield frame.rgb, depth
 
     calibration = {"intrinsics": K, "world_from_camera": pose, "face": case.face, "resolution": 240}
-    result = rv.discover_parts(node, frames(), **calibration, tolerance_m=max(0.00025, noise * 3))
+    if rgb_dials:
+        result = rv.discover_dials(node, frames(), **calibration)
+    else:
+        result = rv.discover_parts(
+            node, frames(), **calibration, tolerance_m=max(0.00025, noise * 3)
+        )
     if output:
         result.save(output / case.name, validate=validate)
     elif validate and result.node:
@@ -213,6 +249,10 @@ def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=F
             rv.exercise(model, j.name)
     # Reference instance IDs and drive positions are used only after prediction.
     labels, depth = first[0]
+    excluded = []
+    if rgb_dials:
+        excluded = [k for k in truth if k not in ("dial", "valve")]
+        truth = {k: q for k, q in truth.items() if k not in excluded}
     identifiers = np.zeros((*labels.shape, 3), np.uint8)
     for i, name in enumerate(truth):
         key = f"unit.{name}"
@@ -224,20 +264,56 @@ def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=F
         identifiers[np.isin(labels, group), 0] = i + 1
     target = FaceCapture.sample(node.place.asset, [(identifiers, depth)] * 5, **calibration)
     expected = {name: target.colors[0, :, :, 0] == i + 1 for i, name in enumerate(truth)}
-    return score(case, result, truth, expected, target.face)
+    row = score(case, result, truth, expected, target.face)
+    if rgb_dials:
+        row["unscored_inputs"] = excluded
+        row["unmatched_predictions"] = row["predicted"] - len(row["matches"])
+    return row
 
 
-def run(split, noise, output=None, *, seed=None, validate=False, suite="panels"):
+def run(
+    split,
+    noise,
+    output=None,
+    *,
+    seed=None,
+    validate=False,
+    suite="panels",
+    rgb_dials=False,
+    jpeg=0,
+    rgb_noise=0,
+):
+    if rgb_dials and noise:
+        raise ValueError("Depth noise is not applicable to RGB-only dials")
+    if not (0 <= jpeg <= 100 and 0 <= rgb_noise < np.inf) or (
+        (jpeg or rgb_noise) and not rgb_dials
+    ):
+        raise ValueError(
+            "Use --rgb-dials with optional --jpeg 1 to 100 and nonnegative --rgb-noise"
+        )
     if not 0 <= noise < np.inf:
         raise ValueError("Use finite nonnegative depth noise in metres")
     renderer = rg.Renderer(WIDTH, HEIGHT, shadow_size=512)
     rows = [
-        evaluate(case, renderer, split, noise, output, seed=seed, validate=validate)
+        evaluate(
+            case,
+            renderer,
+            split,
+            noise,
+            output,
+            seed=seed,
+            validate=validate,
+            rgb_dials=rgb_dials,
+            jpeg=jpeg,
+            rgb_noise=rgb_noise,
+        )
         for case in fixtures(split, suite)
     ]
     return {
         "split": split,
         "suite": suite,
+        "sensor": "rgb_dials" if rgb_dials else "rgbd",
+        **({"jpeg_quality": jpeg, "rgb_noise": rgb_noise} if rgb_dials else {}),
         "depth_noise_m": noise,
         "seed": seed if seed is not None else (452 if split == "development" else 509),
         "validate_stops": validate,
@@ -256,6 +332,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "--validate", action="store_true", help="Exercise every predicted joint in RoboPhysics"
     )
+    parser.add_argument(
+        "--rgb-dials",
+        action="store_true",
+        help="Score only dials. Other moving controls are distractors",
+    )
+    parser.add_argument(
+        "--jpeg",
+        type=int,
+        default=0,
+        help="Compress each color frame at this JPEG quality before inference",
+    )
+    parser.add_argument(
+        "--rgb-noise", type=float, default=0, help="Standard deviation in 8-bit color levels"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = run(
@@ -265,5 +355,8 @@ if __name__ == "__main__":
         seed=args.seed,
         validate=args.validate,
         suite=args.suite,
+        rgb_dials=args.rgb_dials,
+        jpeg=args.jpeg,
+        rgb_noise=args.rgb_noise,
     )
     print(json.dumps(report, indent=2))
