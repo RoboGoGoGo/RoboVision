@@ -2,12 +2,14 @@
 
 import json
 import struct
+from collections import defaultdict
 from io import BytesIO
 
 import numpy as np
 from PIL import Image
 
 from .face_capture import Face
+from .part_boxes import _partition
 from .response import Response, normalized_inputs
 
 
@@ -49,10 +51,50 @@ def _cylinder(size, axis):
         yield points.reshape(-1, 3), np.tile(sign * n, (len(a) * 3, 1)), 2 * axis + int(sign > 0)
 
 
-def _surface(part):
+def _neighbors(parts):
+    """Index the opposing sides of visible boxes on each rigid link."""
+    adjacent = defaultdict(list)
+    for part in parts:
+        if part.round_axis or not part.visible or not part.collision:
+            continue
+        bounds = np.asarray([part.center - part.half, part.center + part.half])
+        for axis in range(3):
+            sides = [(axis + 1) % 3, (axis + 2) % 3]
+            for end in (0, 1):
+                key = (part.link, 2 * axis + (1 - end), round(float(bounds[end, axis]), 8))
+                adjacent[key].append(bounds[:, sides])
+    return adjacent
+
+
+def _surface(part, adjacent):
+    """Do not rasterize hidden walls between two touching pieces of one link.
+
+    Retain the socket and control sides even when they touch at rest. Their
+    links may move apart later, exposing those areas.
+    """
     if part.round_axis:
-        return _cylinder(part.size, "xyz".index(part.round_axis))
-    return _box(part.size)
+        yield from _cylinder(part.size, "xyz".index(part.round_axis))
+        return
+    for points, normals, side in _box(part.size):
+        axis = side // 2
+        plane = part.center[axis] + points[0, axis]
+        key = (part.link, side, round(float(plane), 8))
+        cuts = adjacent.get(key) if adjacent and part.collision else None
+        if not cuts:
+            yield points, normals, side
+            continue
+        sides = [(axis + 1) % 3, (axis + 2) % 3]
+        boxes = [np.array([-part.half[sides], part.half[sides]])]
+        for cut in cuts:
+            region = cut - np.asarray(part.center)[sides]
+            boxes = [piece for box in boxes for piece in _partition(box, region)[0]]
+            if not boxes:
+                break
+        if boxes:
+            faces = np.tile(points, (len(boxes), 1, 1))
+            bounds = np.asarray(boxes)
+            faces[:, :, sides] = np.where(points[:, sides] < 0, bounds[:, 0:1], bounds[:, 1:2])
+            yield faces.reshape(-1, 3), np.tile(normals, (len(boxes), 1)), side
 
 
 def _chunk(tag, payload, pad):
@@ -183,26 +225,33 @@ class _Preview:
         attributes = {"POSITION": self.array(points, limits=True), "NORMAL": self.array(normals)}
         return {"attributes": attributes, "material": material}
 
-    def part(self, part, parent, pivot):
-        surfaces = list(_surface(part))
+    def part(self, part, parent, pivot, adjacent=None):
         primitives = []
+        plain = []
+        textured = None
         if self.atlas is not None:
             face, spec, material = self.atlas
             if on_front(part, face, spec):
-                side = 2 * face.normal + int(face.sign > 0)
-                points, normals, _ = surfaces.pop(side)
+                textured = 2 * face.normal + int(face.sign > 0)
+        for points, normals, side in _surface(part, adjacent):
+            if textured is not None and side == textured:
                 front = self.primitive(points, normals, material)
                 front["attributes"]["TEXCOORD_0"] = self.array(
                     surface_uv(face, points + part.center)
                 )
                 primitives.append(front)
-        points, normals, _ = zip(*surfaces, strict=True)
-        primitives.append(
-            self.primitive(np.vstack(points), np.vstack(normals), self.material(part.finish))
-        )
-        mesh = self.add("meshes", {"primitives": primitives})
+            else:
+                plain.append((points, normals))
+        if plain:
+            points, normals = zip(*plain, strict=True)
+            primitives.append(
+                self.primitive(np.vstack(points), np.vstack(normals), self.material(part.finish))
+            )
+        kwargs = {}
+        if primitives:
+            kwargs["mesh"] = self.add("meshes", {"primitives": primitives})
         return self.node(
-            parent, part.name, mesh=mesh, translation=(np.asarray(part.center) - pivot).tolist()
+            parent, part.name, translation=(np.asarray(part.center) - pivot).tolist(), **kwargs
         )
 
     def finish(self):
@@ -276,8 +325,9 @@ def preview_glb(discovery, *, fps=30):
     groups = {"fixed": (0, np.zeros(3))}
     for joint in model.joints:
         groups[joint.name] = _motion(out, joint, spec["controls"][joint.name]["positions"])
+    adjacent = _neighbors(model.parts)
     for part in model.parts:
         if part.visible:
-            out.part(part, *groups[part.link])
+            out.part(part, *groups[part.link], adjacent=adjacent)
     _outputs(out, model, spec, face)
     return out.finish()

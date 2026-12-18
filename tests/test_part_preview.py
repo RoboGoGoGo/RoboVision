@@ -178,3 +178,34 @@ def test_surface_tracks_physics_and_checks_digest(tmp_path):
     (tmp_path / "surface/preview.glb").write_bytes(b"changed")
     with pytest.raises(ValueError, match="Checksum"):
         rv.PartSkin.load(tmp_path / "surface")
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+def test_preview_excludes_only_shared_link_walls(axis):
+    from dataclasses import replace
+
+    from robovision.part_preview import _neighbors, _surface
+
+    large = ra.Part("large", (0, 0, 0), (1, 1, 1), ra.Finish((132, 155, 161)), "fixed")
+    pos = np.zeros(3)
+    pos[axis] = 0.75
+    small = replace(large, name="small", size=(0.5, 0.5, 0.5), center=tuple(pos))
+
+    def areas(parts):
+        faces = _neighbors(parts)
+        result = []
+        for part in parts:
+            area = 0
+            for points, normals, _ in _surface(part, faces):
+                a, b, c = points.reshape(-1, 3, 3).transpose(1, 0, 2)
+                crossed = np.cross(b - a, c - a)
+                signed = (crossed * normals[::3]).sum(axis=1) / 2
+                assert np.all(signed > 0)
+                area += signed.sum()
+            result.append(area)
+        return result
+
+    np.testing.assert_allclose(areas([large, small]), [5.75, 1.25])
+    np.testing.assert_allclose(areas([large, replace(small, link="button", mass=0.1)]), [6, 1.5])
+    np.testing.assert_allclose(areas([large, replace(small, collision=False)]), [6, 1.5])
+    np.testing.assert_allclose(areas([large, replace(small, center=tuple(pos * 1.01))]), [6, 1.5])

@@ -12,13 +12,13 @@ def check_fields(doc, required, optional=()):
 
 
 def _partition(box, region):
-    """Clip one box, leaving up to six disjoint slabs outside the cut."""
+    """Clip one rectangle or box into disjoint pieces outside the cut."""
     lo, hi = box.copy()
     a, b = np.maximum(lo, region[0]), np.minimum(hi, region[1])
     if np.any(b - a < 1e-8):
         return [box], None
     pieces = []
-    for k in range(3):
+    for k in range(len(lo)):
         if a[k] - lo[k] > 1e-8:
             slab = np.array([lo, hi])
             slab[1, k] = lo[k] = a[k]
