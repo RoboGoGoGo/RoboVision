@@ -328,10 +328,8 @@ def sequence():
     return [{"a": float(x), "b": float(y), "d": float(z)} for x, y, z in zip(a, b, d, strict=True)]
 
 
-def evaluate(device):
-    inputs, outputs = mapping(device)
-    joints = {j.name: j for j in device.place.asset.joints}
-    device.reset()
+def observed_gain():
+    """Indicator intensity from the fixed RGB camera on the new action sequence."""
     reference = Reference(console())
     renderer = rg.Renderer(WIDTH, HEIGHT, shadow_size=512)
     camera = rg.Camera(
@@ -341,14 +339,31 @@ def evaluate(device):
     # dial position and normalized pixel intensity can be different.
     x, z, _ = LIGHTS["gain"]
     u, v, _ = K @ np.array([(x - POSE[0, 3]) / 0.404, (POSE[2, 3] - z) / 0.404, 1])
-    pixels, estimated = [], []
-    errors = {k: [] for k in LIGHTS}
+    pixels = []
     for action in sequence():
-        expected = reference.set(action)
+        reference.set(action)
         image = renderer.rgb(reference.visuals.scene, camera)
         pixels.append(
             np.median(image[int(v) - 3 : int(v) + 4, int(u) - 8 : int(u) + 9], axis=(0, 1))
         )
+    delta = np.subtract(pixels, pixels[0])
+    contrast = delta[np.argmax(np.linalg.norm(delta, axis=1))]
+    if np.linalg.norm(contrast) < 50:
+        raise RuntimeError("Could not see the reference dial indicator")
+    observed = delta @ contrast / (contrast @ contrast)
+    return observed
+
+
+def evaluate(device):
+    inputs, outputs = mapping(device)
+    joints = {j.name: j for j in device.place.asset.joints}
+    device.reset()
+    observed = observed_gain()
+    estimated = []
+    errors = {k: [] for k in LIGHTS}
+    reference = Logic()
+    for action in sequence():
+        expected = reference.update(**action)
         values = device.sample(
             {link: joints[link].travel * action[name] for name, link in inputs.items()}
         )
@@ -358,11 +373,6 @@ def evaluate(device):
     result = {
         k: {"mae": float(np.mean(err)), "max": float(np.max(err))} for k, err in errors.items()
     }
-    delta = np.subtract(pixels, pixels[0])
-    contrast = delta[np.argmax(np.linalg.norm(delta, axis=1))]
-    if np.linalg.norm(contrast) < 50:
-        raise RuntimeError("Could not see the reference dial indicator")
-    observed = delta @ contrast / (contrast @ contrast)
     brightness_mae = float(np.mean(abs(observed - estimated)))
     if any(row["max"] > 0.01 for k, row in result.items() if k != "gain") or brightness_mae > 0.12:
         raise RuntimeError("A learned response failed on new actions")

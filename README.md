@@ -12,6 +12,10 @@
 
 **Try a working device locally.** With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
 
+![Observed and reconstructed panels responding to a new overlapping sequence of button presses and knob turns](docs/learned-panel.webp)
+
+*Both views use RoboGraphics. The left panel follows its authored logic. On the right, RoboVision uses rules fitted from the earlier RGB-D recording. The light percentages compare measured and predicted visible brightness on a common scale. The lower traces show commanded joint fractions.*
+
 ## Explore the results in RoboVision Studio
 
 **Run `make run` from the repository root and open [localhost:3020](http://127.0.0.1:3020).** The first launch installs the locked JavaScript dependencies with npm. Use Node.js 22.13 or newer, Git and Make. The examples run locally without a Python environment, a GPU for inference, model weights or a dataset download.
@@ -1468,6 +1472,7 @@ To test rotary controls, add `--suite rotary` to each evaluation command and use
 ```bash
 python examples/learn_panel.py build/panel
 python examples/learn_panel.py build/noisy-panel --noise 0.001
+python examples/panel_preview.py build/panel/discovery build/videos
 ```
 
 A reference panel has two buttons, a knob and four lights. The estimator receives the RGB-D frames, calibration and a blank box with the assembly dimensions. Logged touch points check the results after motion discovery. The first 136 frames select the output rules. The next 136 check them. A separate 144-frame test includes overlapping presses and partial turns. A final RoboPhysics test applies forces only to a simulated Cartesian probe.
@@ -1480,6 +1485,10 @@ A reference panel has two buttons, a knob and four lights. The estimator receive
 | Dial travel error | 0.027 rad | 0.029 rad |
 | Probe stroke on the 7 mm button | 7.000 mm | 7.028 mm |
 | Simulated switch current during contact and after release | 0.100 A, 0 A | 0.100 A, 0 A |
+
+![Half-speed simulated contact test showing the press, spring return and current through the switched load](docs/panel-contact.webp)
+
+*The orange tip moves under robot control. No direct joint effort is supplied to the switch. The replay shows 1.2 seconds of simulated contact at half speed.*
 
 These are controlled synthetic results. Display brightness is nonlinear. On the new sequence, comparing the learned visible level directly to the mechanical dial fraction gives a larger mean absolute difference of 0.081. The model predicts what is visible. It cannot infer the electrical transfer function from the images.
 
