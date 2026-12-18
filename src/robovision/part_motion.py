@@ -19,6 +19,8 @@ class PartMotion:
     coverage: float
     pivot: tuple | None = None
     estimator: str = "depth_translation"
+    dial: dict | None = None
+    outline_iou: float | None = None
 
     @property
     def travel(self):
