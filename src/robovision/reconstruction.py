@@ -114,6 +114,9 @@ class Scan:
     finish: str
     fusion: dict | None = None
 
+    def _bake(self, texture, compact, stats):
+        return bake(self, stats=stats, patches=texture == "patches", compact=compact)
+
     def _encode(self, texture, compact=True):
         from .materials import properties
 
@@ -121,9 +124,7 @@ class Scan:
             raise ValueError("Choose True, False, 'local' or 'patches' for texture")
         texture_info = {}
         mesh, coverage = (
-            bake(self, stats=texture_info, patches=texture == "patches", compact=compact)
-            if texture
-            else (self.mesh.copy(), 0.0)
+            self._bake(texture, compact, texture_info) if texture else (self.mesh.copy(), 0.0)
         )
         mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
         glb = mesh.export(file_type="glb")
@@ -301,14 +302,19 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish, met
             raise SurfaceError("Undefined surface normal at this resolution")
         corrected[missing] = gradient / length
         mesh.vertex_normals = corrected
+    volume = float(grid.sum() * step.prod())
+    asset = _proxy(extent, volume, _blocks(grid), views, finish, mass, density, friction)
+    return Scan(mesh, asset, origin, size, volume, views, finish)
+
+
+def _proxy(extent, volume, blocks, views, finish, mass, density, friction):
+    """One mass envelope and the disjoint boxes used for display or compound contact."""
     color = _base_color(views)
     if finish not in FINISHES:
         raise ValueError("Unknown finish preset")
     preset = finish
     finish = ra.Finish(color, *FINISHES[preset])
-    weight, material = physical(
-        float(grid.sum() * step.prod()), preset, mass=mass, density=density, friction=friction
-    )
+    weight, material = physical(volume, preset, mass=mass, density=density, friction=friction)
     proxy = ra.Part(
         "envelope",
         (0, 0, extent[2] / 2),
@@ -322,7 +328,7 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish, met
         visible=False,
     )
     parts = [proxy]
-    for i, (a, b) in enumerate(_blocks(grid)):
+    for i, (a, b) in enumerate(blocks):
         center = ((a + b) / 2 - [0.5, 0.5, 0]) * extent
         parts.append(
             ra.Part(
@@ -334,8 +340,7 @@ def _surface(grid, views, size, resolution, mass, density, friction, finish, met
                 collision=False,
             )
         )
-    asset = ra.Asset("scan", tuple(parts), compound=len(parts) > 2)
-    return Scan(mesh, asset, origin, size, float(grid.sum() * step.prod()), views, preset)
+    return ra.Asset("scan", tuple(parts), compound=len(parts) > 2)
 
 
 def from_manifest(path):

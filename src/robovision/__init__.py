@@ -1,6 +1,7 @@
 """Image-guided RoboAssets construction."""
 
 from .action import record_actions
+from .box import fit_box
 from .camera import Camera, calibrate, estimate_intrinsics
 from .capture import capture
 from .convert import Conversion, fit, revolve
@@ -46,6 +47,7 @@ from .validation import refine, validate
 from .video import Keyframe, keyframes
 
 __all__ = [
+    "fit_box",
     "Device",
     "Response",
     "fit_response",

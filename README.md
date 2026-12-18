@@ -8,6 +8,8 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
+**Have a photo of a box?** [Rebuild a rectangular package](#rebuild-a-box-from-one-photo) with straight edges, a separate texture for each visible face and one matching collision box.
+
 **Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
 
 **Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
@@ -15,6 +17,37 @@
 ![Observed and reconstructed panels responding to a new overlapping sequence of button presses and knob turns](docs/learned-panel.webp)
 
 *Both views use RoboGraphics. The left panel follows its authored logic. On the right, RoboVision uses rules fitted from the earlier RGB-D recording. The light percentages compare measured and predicted visible brightness on a common scale. The lower traces show commanded joint fractions.*
+
+## Rebuild a box from one photo
+
+![Input sugar box, second photograph and the reloaded GLB projected into the second camera](docs/box.png)
+
+From the repository root, install the camera and mesh extras. The included example uses one YCB-Video photo, a saved detector mask, calibrated intrinsics and a 176 mm longest edge. It runs on CPU without downloading weights.
+
+```bash
+python -m pip install -e '.[camera,mesh]'
+robovision box examples/images/box/sugar.png --mask examples/images/box/mask.png \
+  --intrinsics 1066.778 1067.487 312.9869 241.3109 --longest 0.176 \
+  --preview -o runs/sugar-box
+```
+
+**For your own package**, photograph the whole closed box from above and to one side. Keep the horizon nearly level and show the top and two sides. Use a plain background, a transparent PNG or a white-on-black mask. Keep small print in focus. Use the actual camera calibration if available. Otherwise the command estimates it and records the method in `scan.json`.
+
+```bash
+robovision box my-box.jpg --longest 0.24 --mass 0.42 --preview -o runs/my-box
+```
+
+Replace the example length in metres and mass in kilograms. A single view cannot determine absolute scale. For accurate contact dimensions, replace `--longest 0.24` with measured `--size 0.24 0.16 0.08` in X, Y, Z order with Z vertical. This also works for a front view that hides the depth. Set `--friction` and `--finish` if known. The default paperboard mass and friction estimates can be far off for filled packages.
+
+The fit projects eight corners onto the silhouette, then checks nearby color edges for coarse masks. Each visible plane gets its own perspective correction. Hidden faces use the median foreground color. Small print on a foreshortened side can still be blurry. Use this for rigid cuboids. An open box needs a different collision model.
+
+Open the scan in **Studio → Library** or load `robovision.Node.from_scan("runs/sugar-box")`. Keep `model.glb` (textured visual), `model.ggg` (physical asset) and `scan.json` together. The optional preview saves source pixels. Use a new output directory for each scan.
+
+**Real photo check.** This example fitted 87.3 × 176 × 36.2 mm, with the middle dimension supplied. The saved GLB reached **86.9% median silhouette IoU** in the other 74 cameras of YCB-Video scene 49. The [evaluation](examples/evaluate_box.py) uses the recorded camera motion without realigning the box to the other masks. The comparison above shows frame 521. This measures one object's projected shape and placement. It does not establish that its dimensions or mass are exact.
+
+```bash
+python examples/evaluate_box.py runs/sugar-box /path/to/ycbv_test_bop19.zip --preview comparison.png
+```
 
 ## Explore the results in RoboVision Studio
 

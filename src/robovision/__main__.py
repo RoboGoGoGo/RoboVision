@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from . import action, movie, scene_cli, sweep, video
+from .box import fit_box
 from .convert import fit, revolve
 from .demonstration import export_demonstration
 from .depth import DepthFrame
@@ -27,7 +28,7 @@ from .retrack import retrack
 from .scene import Scene
 from .search import Matcher
 from .segment import Segmenter
-from .texture import texture_options
+from .texture import FINISHES, texture_options
 from .validation import validate
 
 
@@ -128,6 +129,28 @@ def main(argv=None):
         prog="robovision", description="Build 3D scenes and GGG assets from RGB and RGB-D images."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    box = commands.add_parser("box", help="Rebuild a closed rectangular box from one photo")
+    box.add_argument("image", type=Path)
+    box.add_argument("--mask", type=Path, help="White foreground on black")
+    box.add_argument("--intrinsics", nargs=4, type=float, metavar=("FX", "FY", "CX", "CY"))
+    scale = box.add_mutually_exclusive_group(required=True)
+    scale.add_argument(
+        "--longest", type=float, help="Longest edge in metres, requires three visible faces"
+    )
+    scale.add_argument(
+        "--size",
+        type=float,
+        nargs=3,
+        metavar=("X", "Y", "Z"),
+        help="Measured dimensions in metres, Z vertical",
+    )
+    box.add_argument("--mass", type=float, help="Mass in kg")
+    box.add_argument("--friction", type=float)
+    box.add_argument("--finish", choices=FINISHES, default="paperboard")
+    box.add_argument(
+        "--preview", action="store_true", help="Include masked photo and reloaded model comparison"
+    )
+    box.add_argument("-o", "--output", required=True, type=Path)
     sweep.register_cli(commands)
     register_discovery(commands)
     asset = commands.add_parser(
@@ -524,6 +547,10 @@ def main(argv=None):
                     indent=2,
                 )
             )
+            return
+        if command == "box":
+            preview = options.pop("preview")
+            print(json.dumps(fit_box(**options).save(output, preview=preview), indent=2))
             return
         if command == "reconstruct":
             print(
