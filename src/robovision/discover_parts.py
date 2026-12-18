@@ -144,6 +144,7 @@ def discover_parts(
         report["controls"][name] = {
             "kind": row["kind"],
             "travel": motion.travel,
+            "estimator": motion.estimator,
             "unit": "m" if motion.pivot is None else "rad",
             "center_uv": center,
             **row["fit"],

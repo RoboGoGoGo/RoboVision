@@ -1422,7 +1422,7 @@ Use `--capture` with a JSON document containing `depth` (an ordered list of path
 * `parts.json` uses `robovision/parts/2`. Each control has a local footprint made of disjoint rectangles in the two remaining axes, in XYZ order. `positions` gives a trajectory from rest. Missing samples are `null` and break event continuity. Controls can be reviewed and edited before exporting. `model.ggg` contains the assembled simulation model without the image sequence.
 * For hinged panels the detector fits changing surface planes to a shared edge pivot. It estimates the grip from raised geometry near the far edge when visible. Inspect `hinge.axis`, `hinge.pivot_m`, `hinge.surface_m` and optional `hinge.grip_bounds_m`. Positions and travel are in radians for hinges and metres for slides and pushes. Use `--hollow` only if you want to assume an empty compartment behind a hinged door. The fit needs intermediate views, an axis parallel to a face edge and a clear view of the closed front.
 * The scan supplies an initial box, orientation and average density. Surface motion supplies travel and the visible footprint. Hidden thickness, grip geometry, masses and losses are estimates. Add `mass_kg` per control to override the density estimate. `--tray` assumes a hollow tray with a pull behind each qualifying long slide. Simple push controls have a physical stroke and socket. A press alone does not establish a return spring, electrical function or downstream effect.
-* `--tolerance-m` defaults to 0.001. Detected motion must span at least four tolerances. Millimetre-scale key travel requires sufficiently precise depth and a smaller tolerance. A missing detection can mean inadequate resolution. Two disconnected regions moving together throughout the clip supply no evidence of independent operation and are withheld.
+* `--tolerance-m` defaults to 0.001. Set it for your depth noise. A direct translation fit requires a stroke of at least four tolerances. For smaller movements, the `pooled_depth` estimator searches for coherent changes across neighboring pixels and frames, then measures the motion again on the original depth samples. It needs at least seven frames, a patch of 24 or more cells and intermediate positions. A missing detection can mean inadequate resolution. Two disconnected regions moving together throughout the clip supply no evidence of independent operation and are withheld.
 
 ```python
 import robovision as rv
@@ -1435,6 +1435,25 @@ result.save("build/proposal", validate=True)
 ```
 
 The [rendered control evaluation](examples/evaluate_parts.py) passes only a rigid box, calibrated frames and a selected face to the detector. Reference labels and joint coordinates are used for scoring afterwards. A match requires at least 50% footprint intersection over union, the correct mechanism type and direction, at least 90% temporal coverage, and RMS position error at most 10% of the demonstrated travel. The `transfer` split changes geometry, active controls, stroke lengths and viewpoint.
+
+With the `render` and `physics` extras, reproduce a test using synthetic depth noise and 2% random pixel loss. The script sets the fitting tolerance to three standard deviations with a 0.25 mm minimum.
+
+```bash
+python examples/evaluate_parts.py --noise 0.001 --validate --output build/dev
+python examples/evaluate_parts.py --split transfer --noise 0.001 --validate --output build/transfer
+```
+
+These local trials used two or three drawers, keyboard keys, microwave buttons, a hinged storage door and two stationary scenes. Counts are joint matches passing all criteria, including angle or position error. The denominator counts actuated joints, excluding the stationary scenes.
+
+| Depth standard deviation | Random seed | Development | Transfer |
+|---|---|---:|---:|
+| Clean | Default | 8/8 | 10/10 |
+| 0.25 mm | 1967 | 8/8 | 10/10 |
+| 1 mm | Default | 8/8 | 10/10 |
+| 1 mm | 2026 | 8/8 | 9/10 |
+| 1.5 mm | 701 | 5/8 | 4/10 |
+
+At 1 mm with the default seeds, all 18 proposed joints reached both stops in an unloaded RoboPhysics check. At 1.5 mm the small keys were unreliable. The default seeds are 452 and 509. Use `--seed` to override them. This small controlled test uses known camera poses, dimensions and fixed lighting. Real recordings add occlusions, sensor bias and registration errors.
 
 ### Discover a moving panel from video
 

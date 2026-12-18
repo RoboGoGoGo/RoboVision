@@ -75,3 +75,38 @@ def test_missing_frame_breaks_events():
     motions, _ = depth_motions(sample)
     assert np.isnan(motions[0].positions[4])
     assert [e["direction"] for e in motions[0].events()] == ["back"]
+
+
+@pytest.mark.parametrize("sigma", [0.00025, 0.0005, 0.001])
+def test_noisy_short_strokes(sigma):
+    first = -np.tile(CYCLE, 2) * 0.002
+    second = np.r_[np.zeros_like(CYCLE), np.roll(CYCLE, 4)] * -0.002
+    neighbor = (slice(44, 54), slice(18, 28))
+    capture = scene((SWITCH, first), (neighbor, second), noise=sigma)
+    rng = np.random.default_rng(8)
+    capture.heights[rng.random(capture.heights.shape) < 0.02] = np.nan
+    found, rejected = depth_motions(capture, tolerance=3 * sigma)
+    assert len(found) == 2 and not rejected
+    for motion, ref, region in zip(
+        sorted(found, key=lambda m: np.nonzero(m.mask)[1].mean()),
+        (-first, -second),
+        (SWITCH, neighbor),
+        strict=True,
+    ):
+        assert motion.kind == "push"
+        assert motion.estimator == "pooled_depth"
+        assert np.sqrt(np.mean((motion.positions - ref) ** 2)) < 0.00025
+        assert motion.mask[region].sum() > 70
+        assert motion.mask.sum() < 124
+
+
+def test_noisy_surface_and_common_motion():
+    for seed in range(7):
+        field = scene((TOP, np.tile(CYCLE, 2) * 0.0))
+        field.heights[:] = np.random.default_rng(seed).normal(0, 0.0006, field.heights.shape)
+        assert depth_motions(field, tolerance=0.0018)[0] == []
+    field = scene(((slice(None), slice(None)), CYCLE * 0.0016), noise=0.0005)
+    assert depth_motions(field, tolerance=0.0015)[0] == []
+    # An abrupt return to a surface can smear into a stroke after pooling.
+    field = scene((SWITCH, np.r_[np.zeros(9), np.ones(8) * 0.002, np.zeros(9)]), noise=0.0005)
+    assert depth_motions(field, tolerance=0.0015)[0] == []

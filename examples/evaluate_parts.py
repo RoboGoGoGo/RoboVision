@@ -158,11 +158,13 @@ def score(case, result, truth, expected, grid):
     }
 
 
-def evaluate(case, renderer, split, noise, output=None):
+def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=False):
     camera, pose, node = setup(case, 0.055 if split == "development" else -0.22)
     count, truth = trajectory(case, split)
     vis = ra.Visuals([ra.Place("unit", case.model)])
-    rng = np.random.default_rng(452 if split == "development" else 509)
+    rng = np.random.default_rng(
+        seed if seed is not None else (452 if split == "development" else 509)
+    )
     first = []
 
     def frames():
@@ -181,7 +183,11 @@ def evaluate(case, renderer, split, noise, output=None):
     calibration = {"intrinsics": K, "world_from_camera": pose, "face": case.face, "resolution": 240}
     result = rv.discover_parts(node, frames(), **calibration, tolerance_m=max(0.00025, noise * 3))
     if output:
-        result.save(output / case.name)
+        result.save(output / case.name, validate=validate)
+    elif validate and result.node:
+        model = result.node.place.asset
+        for j in model.joints:
+            rv.exercise(model, j.name)
     # Reference instance IDs and drive positions are used only after prediction.
     labels, depth = first[0]
     identifiers = np.zeros((*labels.shape, 3), np.uint8)
@@ -198,12 +204,19 @@ def evaluate(case, renderer, split, noise, output=None):
     return score(case, result, truth, expected, target.face)
 
 
-def run(split, noise, output=None):
+def run(split, noise, output=None, *, seed=None, validate=False):
+    if not 0 <= noise < np.inf:
+        raise ValueError("Use finite nonnegative depth noise in metres")
     renderer = rg.Renderer(WIDTH, HEIGHT, shadow_size=512)
-    rows = [evaluate(case, renderer, split, noise, output) for case in fixtures(split)]
+    rows = [
+        evaluate(case, renderer, split, noise, output, seed=seed, validate=validate)
+        for case in fixtures(split)
+    ]
     return {
         "split": split,
         "depth_noise_m": noise,
+        "seed": seed if seed is not None else (452 if split == "development" else 509),
+        "validate_stops": validate,
         "dropout": 0.02 if noise else 0,
         "totals": {k: sum(row[k] for row in rows) for k in ("observed", "predicted", "correct")},
         "cases": rows,
@@ -214,7 +227,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("development", "transfer"), default="development")
     parser.add_argument("--noise", type=float, default=0)
+    parser.add_argument("--seed", type=int, help="Override the noise seed for repeat trials")
+    parser.add_argument(
+        "--validate", action="store_true", help="Exercise every predicted joint in RoboPhysics"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    report = run(args.split, args.noise, args.output)
+    report = run(args.split, args.noise, args.output, seed=args.seed, validate=args.validate)
     print(json.dumps(report, indent=2))

@@ -4,10 +4,9 @@ from dataclasses import dataclass
 from itertools import combinations
 
 import numpy as np
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
 
 from .part_hinge import hinge
+from .part_stroke import components, short_strokes
 
 
 @dataclass(frozen=True)
@@ -19,6 +18,7 @@ class PartMotion:
     residual_m: float
     coverage: float
     pivot: tuple | None = None
+    estimator: str = "depth_translation"
 
     @property
     def travel(self):
@@ -39,49 +39,6 @@ class PartMotion:
                         "direction": "out" if high else "back",
                     }
                 start = (i, high)
-
-
-def _components(active, delta, peak, tolerance):
-    """Link neighboring cells only when both follow the same stroke, including pauses."""
-    ids = np.full(active.shape, -1, np.int32)
-    ids[active] = np.arange(np.count_nonzero(active))
-    if not active.any():
-        return
-    src, dst = [], []
-    for ax in (0, 1):
-        first, second = (slice(None, -1), slice(None)), (slice(1, None), slice(None))
-        if ax:
-            first, second = first[::-1], second[::-1]
-        selected = active[first] & active[second]
-        v, u = np.nonzero(selected)
-        vv, uu = v + (ax == 0), u + (ax == 1)
-        # Compare tracks in bounded chunks rather than materializing an N by N affinity.
-        for i in range(0, len(u), 4096):
-            f = slice(i, i + 4096)
-            a, b = (v[f], u[f]), (vv[f], uu[f])
-            limit = 2 * tolerance + 0.12 * np.maximum(peak[a], peak[b])
-            diff = abs(delta[:, a[0], a[1]] - delta[:, b[0], b[1]])
-            valid = np.isfinite(diff)
-            count = valid.sum(axis=0)
-            agree = ((diff > limit) & valid).sum(axis=0) <= 0.05 * count
-            keep = (count >= max(3, 0.5 * len(delta))) & agree
-            src.append(ids[a][keep])
-            dst.append(ids[b][keep])
-    if not src:
-        return
-    src, dst = np.concatenate(src), np.concatenate(dst)
-    n = int(active.sum())
-    graph = coo_matrix((np.ones(len(src), np.uint8), (src, dst)), shape=(n, n))
-    _, labels = connected_components(graph, directed=False)
-    support = np.bincount(labels)
-    for k in np.argsort(-support, kind="stable")[:64]:
-        if support[k] < 20:
-            break
-        mask = np.zeros_like(active)
-        mask[active] = labels == k
-        rows, cols = np.nonzero(mask)
-        if min(np.ptp(rows), np.ptp(cols)) >= 3:
-            yield mask
 
 
 def _profile(series, tolerance):
@@ -168,7 +125,7 @@ def depth_motions(capture, *, tolerance=0.001):
     active = valid & (peak >= 3 * tolerance)
     candidates = []
     rejected = []
-    for mask in _components(active, delta, peak, tolerance):
+    for mask in components(active, delta, peak, tolerance):
         values = delta[:, mask]
         sign = 1 if np.nanmax(values) >= -np.nanmin(values) else -1
         try:
@@ -178,6 +135,21 @@ def depth_motions(capture, *, tolerance=0.001):
             if tilt is None:
                 rejected.append(_rejection(mask, str(exc)))
                 continue
-            motion = PartMotion("hinge", *tilt)
+            motion = PartMotion("hinge", *tilt, estimator="depth_planes")
         candidates.append(motion)
+    reserved = np.zeros_like(valid)
+    for motion in candidates:
+        reserved |= motion.mask
+    for mask, q, sign, rms, coverage in short_strokes(capture, delta, valid, reserved, tolerance):
+        candidates.append(
+            PartMotion(
+                "slide" if sign > 0 else "push",
+                mask,
+                q,
+                tuple(sign * capture.face.outward),
+                rms,
+                coverage,
+                estimator="pooled_depth",
+            )
+        )
     return independent(candidates, rejected), rejected
