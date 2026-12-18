@@ -7,6 +7,8 @@ from .response import Response, _activations, fit_response, normalized_inputs, v
 
 
 def _stable(capture, excluded, tolerance, stop):
+    if capture.heights is None:
+        return ~ndimage.binary_dilation(excluded, iterations=2)
     h = capture.heights[:stop]
     seen = np.isfinite(h)
     support = seen.sum(axis=0)
@@ -26,8 +28,12 @@ def _exposure(capture, stable):
     rows, cols = rows[::step], cols[::step]
     first = capture.colors[0, rows, cols].astype(np.float32)
     result = []
-    for h, image in zip(capture.heights, capture.colors, strict=True):
-        valid = np.isfinite(h[rows, cols])
+    for i, image in enumerate(capture.colors):
+        valid = (
+            np.isfinite(capture.heights[i, rows, cols])
+            if capture.heights is not None
+            else np.ones(len(rows), bool)
+        )
         if valid.mean() < 0.5:
             return None
         shift = image[rows, cols] - first
@@ -41,7 +47,10 @@ def _patches(capture, stable, exposure, stop):
     first = capture.colors[0].astype(np.float32)
     for i in range(1, stop):
         delta = capture.colors[i] - first - exposure[i]
-        counts += (np.max(abs(delta), axis=2) > 38) & np.isfinite(capture.heights[i])
+        changed = np.max(abs(delta), axis=2) > 38
+        if capture.heights is not None:
+            changed &= np.isfinite(capture.heights[i])
+        counts += changed
     labels, total = ndimage.label(stable & (counts >= 3))
     if not total:
         return
@@ -62,9 +71,12 @@ def _colors(capture, mask, exposure, stop, tolerance):
     rows, cols = np.nonzero(mask)
     stride = max(1, len(rows) // 1024)
     rows, cols = rows[::stride], cols[::stride]
-    h = capture.heights[:, rows, cols]
     colors = capture.colors[:, rows, cols].astype(np.float32) - exposure[:, None]
-    seen = abs(h - h[0]) <= 2 * tolerance
+    if capture.heights is not None:
+        h = capture.heights[:, rows, cols]
+        seen = abs(h - h[0]) <= 2 * tolerance
+    else:
+        seen = np.ones(colors.shape[:2], bool)
     if np.min(seen.mean(axis=1)) < 0.7:
         return None
     colors[~seen] = np.nan
@@ -107,7 +119,7 @@ def _verify(history, levels, stop, protocol):
 
 def indicators(capture, controls, excluded, *, tolerance, protocol=None):
     """Describe repeatable effects. Unlogged movies supply predictive associations."""
-    n = len(capture.heights)
+    n = len(capture.colors if capture.heights is None else capture.heights)
     result = {"outputs": {}, "rejected": [], "evidence": "observation"}
     history = normalized_inputs(controls)
     if protocol is not None:

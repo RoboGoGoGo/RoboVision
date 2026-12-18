@@ -8,8 +8,9 @@ from .part_motion import PartMotion
 
 def _regions(capture, tolerance):
     heights, colors = capture.heights, capture.colors
-    valid = np.isfinite(heights)
-    support = valid.mean(axis=0) >= 0.8
+    valid = np.isfinite(heights) if heights is not None else None
+    support = valid.mean(axis=0) >= 0.8 if valid is not None else np.ones(capture.face.shape, bool)
+    where = True if valid is None else valid
     if colors is not None:
         # Keep chromatic motion separate from brightness and depth. Resampling
         # an oblique view can make static, high-contrast edges flicker together.
@@ -17,19 +18,22 @@ def _regions(capture, tolerance):
         bright = np.zeros(support.shape, bool)
         for k in range(3):
             channel = colors[..., k]
-            a = np.min(channel, axis=0, initial=255, where=valid)
-            b = np.max(channel, axis=0, initial=0, where=valid)
+            a = np.min(channel, axis=0, initial=255, where=where)
+            b = np.max(channel, axis=0, initial=0, where=where)
             bright |= (b.astype(np.int16) - a) > 44
             if k < 2:
                 diff = np.subtract(channel, colors[..., k + 1], dtype=np.int16)
-                low = np.min(diff, axis=0, initial=255, where=valid)
-                high = np.max(diff, axis=0, initial=-255, where=valid)
-                chroma |= (high - low) > 56
+                low = np.min(diff, axis=0, initial=255, where=where)
+                high = np.max(diff, axis=0, initial=-255, where=where)
+                # Compressed RGB often loses color resolution on small indices.
+                chroma |= (high - low) > (56 if heights is not None else 32)
                 del diff
         yield from _patches(chroma, support)
         yield from _patches(bright, support)
-    low = np.min(heights, axis=0, initial=np.inf, where=valid)
-    high = np.max(heights, axis=0, initial=-np.inf, where=valid)
+    if heights is None:
+        return
+    low = np.min(heights, axis=0, initial=np.inf, where=where)
+    high = np.max(heights, axis=0, initial=-np.inf, where=where)
     yield from _patches((high - low) > 3 * tolerance, support)
 
 
@@ -88,17 +92,20 @@ def _cap(capture, region, tolerance):
 
 def _signals(colors, depths, tolerance):
     """Candidate contrasts for colored, printed and embossed indices."""
-    valid = np.isfinite(depths)
+    valid = np.isfinite(depths) if depths is not None else None
     if colors is not None:
         for pixels in (colors - colors.mean(axis=2, keepdims=True), colors):
-            background = np.median(pixels[valid], axis=0)
+            background = np.median(
+                pixels[valid] if valid is not None else pixels.reshape(-1, 3), axis=0
+            )
             contrast = np.linalg.norm(pixels - background, axis=2)
             yield contrast, 36.0, "rgb_index"
-    yield depths - np.nanmedian(depths), 2 * tolerance, "depth_index"
+    if depths is not None:
+        yield depths - np.nanmedian(depths), 2 * tolerance, "depth_index"
 
 
-def _track(z, signal, valid, radius, pitch, threshold):
-    """Fit a common-radius arc. Missing markers leave gaps in the trace."""
+def pointer_weights(signal, valid, threshold):
+    """Isolate one distinct marker, rejecting partial and oversized observations."""
     high = np.percentile(signal[valid], 98.5)
     if high < threshold:
         return None
@@ -112,6 +119,18 @@ def _track(z, signal, valid, radius, pitch, threshold):
     )
     if not seen[0] or seen.mean() < 0.8:
         return None
+    return points, weights, total, seen
+
+
+def _track(z, signal, valid, radius, pitch, threshold):
+    """Fit a common-radius arc. Missing markers leave gaps in the trace."""
+    observation = pointer_weights(signal, valid, threshold)
+    if observation is None:
+        return None
+    return track_arc(z, radius, pitch, *observation)
+
+
+def track_arc(z, radius, pitch, points, weights, total, seen):
     centers = (weights @ z) / np.maximum(total, 1e-12)
     orbit = np.median(abs(centers[seen]))
     if not 0.23 * radius < orbit < 0.93 * radius:
@@ -135,7 +154,7 @@ def _track(z, signal, valid, radius, pitch, threshold):
         return None
     if ((angle > 0.15 * travel) & (angle < 0.85 * travel)).sum() < 3:
         return None
-    q = np.full(len(signal), np.nan)
+    q = np.full(len(seen), np.nan)
     q[seen] = angle.clip(0)
     cost = rms / orbit + 0.5 * (1 - seen.mean())
     return cost, q, sign, centers[0], rms, points[0]

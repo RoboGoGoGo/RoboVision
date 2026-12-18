@@ -153,7 +153,6 @@ def discover_parts(
     source = node.place.asset
     if source.joints or source.behavior or node.role not in ("object", "container"):
         raise ValueError("Choose a rigid scan before fitting mechanisms")
-    texture = None
     if appearance:
         from itertools import chain
 
@@ -173,6 +172,45 @@ def discover_parts(
         resolution=resolution,
     )
     candidates, rejected = face_motions(sequence, tolerance=tolerance_m)
+    result = _assemble(
+        node,
+        sequence,
+        candidates,
+        rejected,
+        tolerance_m=tolerance_m,
+        tray=tray,
+        hollow=hollow,
+        trials=trials,
+        signal=signal,
+    )
+    if result.node is not None and appearance:
+        texture = rest_texture(
+            source,
+            rest,
+            intrinsics=intrinsics,
+            world_from_camera=world_from_camera,
+            face=sequence.face.name,
+            tolerance_m=tolerance_m,
+        )
+        return PartDiscovery(result.node, result.plan, result.report, texture)
+    return result
+
+
+def _assemble(
+    node,
+    sequence,
+    candidates,
+    rejected,
+    *,
+    tolerance_m,
+    tray=False,
+    hollow=False,
+    trials=None,
+    signal=False,
+    panel_m=None,
+):
+    """Compile either sensor path through the same geometry and response checks."""
+    source = node.place.asset
     controls = {}
     spec = {"asset_sha256": _digest(node.record), "face": sequence.face.name, "controls": controls}
     plan = {"schema": "robovision/parts/2", "objects": {node.name: spec}}
@@ -183,7 +221,7 @@ def discover_parts(
         "face": sequence.face.name,
         "face_grid_hw": list(sequence.face.shape),
         "bounds_m": source.bounds.tolist(),
-        "frames": len(sequence.heights),
+        "frames": len(sequence.colors if sequence.heights is None else sequence.heights),
         "tolerance_m": tolerance_m,
         "tray_prior": tray,
         "hollow_prior": hollow,
@@ -191,6 +229,9 @@ def discover_parts(
         "controls": {},
         "events": [],
     }
+    if panel_m is not None:
+        spec["panel_m"] = panel_m
+        report["panel_m"] = panel_m
     excluded = np.zeros(sequence.face.shape, bool)
     accepted = {}
     ordered = sorted(candidates, key=lambda c: tuple(reversed(_indices(c.mask))))
@@ -224,7 +265,7 @@ def discover_parts(
         for event in motion.events():
             report["events"].append({**event, "joint": name})
         bound = placed
-    panel = _panel(sequence, accepted, tolerance_m)
+    panel = _panel(sequence, accepted, tolerance_m) if sequence.heights is not None else None
     if panel is not None and sum(p.visible for p in source.parts) == 1:
         level, offsets, support = panel
         fitted = {
@@ -263,16 +304,7 @@ def discover_parts(
         (bound,) = bind_parts([node], plan)
     report["events"].sort(key=lambda e: (e["start_frame"], e["joint"]))
     report["status"] = "review" if controls else "no_controls"
-    if controls and appearance:
-        texture = rest_texture(
-            source,
-            rest,
-            intrinsics=intrinsics,
-            world_from_camera=world_from_camera,
-            face=sequence.face.name,
-            tolerance_m=tolerance_m,
-        )
-    return PartDiscovery(bound if controls else None, plan if controls else None, report, texture)
+    return PartDiscovery(bound if controls else None, plan if controls else None, report)
 
 
 def _manifest_frames(path, doc):
@@ -299,13 +331,68 @@ def _manifest_frames(path, doc):
             frames.close()
 
 
-def _recorded_frames(take):
+def _recorded_frames(take, *, rgb_only=False):
     for row in take.data["frames"]:
-        if "depth_m" not in row:
+        if not rgb_only and "depth_m" not in row:
             raise ValueError("Use aligned depth throughout the capture")
         rgb = np.asarray(Image.open(BytesIO(take.read(row["rgb"]))).convert("RGB"))
+        if rgb_only:
+            yield rgb
+            continue
         depth = np.load(BytesIO(take.read(row["depth_m"])), allow_pickle=False)
         yield rgb, depth
+
+
+def _read_capture(node, path, options, dials):
+    doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+    if not isinstance(doc, dict):
+        raise ValueError("Use an object capture manifest")
+    if dials:
+        from .mechanism import _crop
+        from .rgb_dial import discover_dials
+        from .rgb_panel import _clock
+
+        if not isinstance(doc.get("video"), str) or "plane" in doc:
+            raise ValueError("Use RGB video with a face calibration for dials")
+        if doc.get("face") is not None:
+            if options.get("face") not in (None, doc["face"]):
+                raise ValueError("Selected face disagrees with capture")
+            options["face"] = doc["face"]
+        timing = []
+        images = decode(path.parent / doc["video"], timing=timing)
+        try:
+            frames = _crop(images, doc["crop_xywh"]) if "crop_xywh" in doc else images
+            result = discover_dials(
+                node,
+                frames,
+                intrinsics=doc.get("intrinsics"),
+                world_from_camera=doc.get("world_from_camera"),
+                face_pixels=doc.get("face_pixels"),
+                **options,
+            )
+        finally:
+            images.close()
+        _clock(result.report, timing)
+        return result
+    if "plane" in doc:
+        from .rgb_panel import rgb_opening
+
+        return rgb_opening(node, path, doc, **options)
+    if not {"intrinsics", "world_from_camera"} <= doc.keys():
+        raise ValueError(
+            "Provide intrinsics and world_from_camera in the scan frame, or plane and face_pixels for RGB"
+        )
+    frames = _manifest_frames(path, doc)
+    try:
+        return discover_parts(
+            node,
+            frames,
+            intrinsics=doc["intrinsics"],
+            world_from_camera=doc["world_from_camera"],
+            **options,
+        )
+    finally:
+        frames.close()
 
 
 def discover_source(
@@ -318,6 +405,8 @@ def discover_source(
     trials=None,
     preview=False,
     fps=30,
+    rgb_dials=False,
+    cap_depth_m=None,
     **options,
 ):
     root = Path(source)
@@ -335,21 +424,18 @@ def discover_source(
     node = selected[0]
     if options.get("tolerance_m") is None:
         options.pop("tolerance_m", None)
-    result = None
+    if options.get("resolution") is None:
+        options.pop("resolution", None)
+    if rgb_dials:
+        if "tolerance_m" in options or any(
+            options.pop(k, False) for k in ("signal", "tray", "hollow")
+        ):
+            raise ValueError("The RGB dial mode accepts no stroke or signal priors")
+        options["cap_depth_m"] = cap_depth_m
+    elif cap_depth_m is not None:
+        raise ValueError("Use --cap-depth-m with --rgb-dials")
     if capture is not None:
-        path = Path(capture)
-        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
-        if isinstance(doc, dict) and "plane" in doc:
-            from .rgb_panel import rgb_opening
-
-            result = rgb_opening(node, path, doc, **options)
-        elif isinstance(doc, dict) and {"intrinsics", "world_from_camera"} <= doc.keys():
-            k, pose = doc["intrinsics"], doc["world_from_camera"]
-            frames = _manifest_frames(path, doc)
-        else:
-            raise ValueError(
-                "Provide intrinsics and world_from_camera in the scan frame, or plane and face_pixels for RGB"
-            )
+        result = _read_capture(node, Path(capture), options, rgb_dials)
     else:
         if take is None:
             raise ValueError("Supply --capture for a standalone scan")
@@ -362,13 +448,14 @@ def discover_source(
         if any(row.get("world_from_camera") != rows[0]["world_from_camera"] for row in rows):
             raise ValueError("Camera moved during discovery")
         pose = np.linalg.inv(node.place.root) @ np.asarray(rows[0]["world_from_camera"])
-        frames = _recorded_frames(take)
-    if result is None:
+        from .rgb_dial import discover_dials
+
+        recover = discover_dials if rgb_dials else discover_parts
+        frames = _recorded_frames(take, rgb_only=rgb_dials)
         try:
-            result = discover_parts(node, frames, intrinsics=k, world_from_camera=pose, **options)
+            result = recover(node, frames, intrinsics=k, world_from_camera=pose, **options)
         finally:
             frames.close()
-    if capture is None:
         result.report.update(
             recording=take.id,
             frame_indices=[r["frame"] for r in rows],
@@ -386,18 +473,19 @@ def discover_source(
             "events",
             "rejected",
             "responses",
+            "rgb_prior",
+            "opening",
         )
+        if k in report
     }
 
 
 def register_cli(commands):
     command = commands.add_parser(
-        "discover", help="Discover controls from calibrated depth or an RGB opening"
+        "discover", help="Discover controls from calibrated RGB-D or RGB video"
     )
     command.add_argument("source", type=Path, help="Scan directory or a fixed-camera recording")
-    command.add_argument(
-        "--capture", type=Path, help="Calibrated depth sequence or RGB opening manifest"
-    )
+    command.add_argument("--capture", type=Path, help="Calibrated RGB-D or RGB sequence manifest")
     command.add_argument(
         "--trials",
         type=Path,
@@ -419,6 +507,12 @@ def register_cli(commands):
         action="store_true",
         help="Embed the visible face from the initial RGB frame in preview.glb",
     )
+    command.add_argument(
+        "--rgb-dials", action="store_true", help="Fit marked rotary caps using RGB only"
+    )
+    command.add_argument(
+        "--cap-depth-m", type=float, help="Supply the simulation cap thickness for RGB dials"
+    )
     command.add_argument("--select", help="Rigid track name")
     command.add_argument(
         "--face", help="Face normal, e.g. --face=-y. Default is the largest visible face"
@@ -426,7 +520,9 @@ def register_cli(commands):
     command.add_argument(
         "--tolerance-m", type=float, help="Override the metric fit tolerance (depth default 0.001)"
     )
-    command.add_argument("--resolution", type=int, default=192, help="Maximum grid edge in cells")
+    command.add_argument(
+        "--resolution", type=int, help="Maximum grid edge in cells (192, or 256 for RGB dials)"
+    )
     command.add_argument(
         "--tray", action="store_true", help="Assume long sliding fronts carry an open tray"
     )

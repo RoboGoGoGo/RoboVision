@@ -33,6 +33,7 @@ from .recording import Recording
 from .registration import Frame, Registration, register
 from .response import Response, fit_response
 from .retrack import retrack
+from .rgb_dial import discover_dials
 from .rgb_panel import panel_from_stroke
 from .scene import Node, Scene
 from .search import Match, Matcher, MultiViewMatch
@@ -51,6 +52,7 @@ __all__ = [
     "PartSkin",
     "PartDiscovery",
     "discover_parts",
+    "discover_dials",
     "panel_from_stroke",
     "functionalize",
     "SceneGraph",

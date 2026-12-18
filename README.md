@@ -8,7 +8,7 @@
 | [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
 | [Prepare VLA data](#build-a-vision-language-action-episode) | `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Timed RGB, instructions, object tracks and optional synchronized robot commands |
 
-**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
+**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
 
 **Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
 
@@ -1415,6 +1415,29 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 ## Make a rigid scan interactive
 
 A scan tells you where surfaces are. Film the control moving to measure its path. Use a reviewed model for effects that cannot be read from a surface, such as a microwave stopping when its door opens.
+
+### Recover dials without depth
+
+For marked knobs, use a **fixed RGB camera**, a rigid scan with credible dimensions and a fully visible panel. Start at rest. Turn one knob at a time through a substantial arc with intermediate positions and include returns. A moving pointer and a visible circular edge are required. No marker color or dial bounding box is needed.
+
+```json
+{
+  "video": "panel.mp4",
+  "face": "-y",
+  "face_pixels": [[120, 90], [560, 85], [553, 350], [118, 358]]
+}
+```
+
+Save this example as `panel.json` beside the clip and replace the pixel pairs with the housing corners. For a −Y front, go clockwise from the top left. A camera calibration with `intrinsics` and `world_from_camera` in scan coordinates can replace `face_pixels`. The metric scale comes from the scan.
+
+```bash
+robovision discover build/scan --capture panel.json --rgb-dials --validate --preview -o runs/dials
+robovision asset build/scan --parts runs/dials/parts.json -o build/rotary-library
+```
+
+In Python use `rv.discover_dials(node, images, face="-y", face_pixels=corners)` with RGB uint8 images. The estimator rectifies the panel, finds changing patches and fits the marker path to a circle. It checks the radius against the visible rim, tracks clockwise or counterclockwise rotation and rejects indistinguishable motions. Missing angles remain null. Repeated turns can support an [indicator rule](#learn-a-visible-response).
+
+**What this establishes.** The visible trajectory constrains the angle, axis and radius. A physical cap is a simulation assumption. A rotating graphic on a display can look similar. The cap sits at the scan front. Its default thickness is 60% of median fitted radius capped at 20% of housing depth. Pass `--cap-depth-m 0.008` for a known 8 mm thickness. The `rgb_prior` report records the choice. Use a shallow face angle to reduce parallax. Small or obscured pointers and video compression can hide motion. This mode makes no inference about push travel or hidden circuitry.
 
 ### Discover independent controls in one recording
 
