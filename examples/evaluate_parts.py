@@ -26,7 +26,18 @@ class Case:
     face: str = "-y"
 
 
-def fixtures(split):
+def fixtures(split, suite="panels"):
+    if suite == "rotary":
+        names = (
+            ("rotary_dimmer", "cooling_fan", "gas_hob")
+            if split == "development"
+            else ("stand_mixer", "bench_supply")
+        )
+        for_dial = [
+            Case(name, ra.reference(name), ("control", "valve" if name == "gas_hob" else "dial"))
+            for name in names
+        ]
+        return [*for_dial, Case("unmoved", ra.reference(names[0]), ())]
     if split == "development":
         return [
             Case("drawers", ra.storage(drawers=2), ("drawer_0", "drawer_1")),
@@ -93,16 +104,20 @@ def setup(case, oblique):
 def trajectory(case, split):
     drives = {j.name: j for j in case.model.joints}
     count = max(len(case.commands), 1)
-    t = np.arange(16 + 12 * (count - 1))
+    rotary = any(key in case.commands for key in ("dial", "valve"))
+    interval = 28 if rotary else 12
+    t = np.arange(4 + interval * count)
     profiles = {}
     for i, name in enumerate(case.commands):
         joint = drives[name]
         travel = joint.travel
         if joint.pivot is not None:
-            travel = min(travel, 1.04)
+            travel = min(travel, (3.6 if split == "development" else 2.87) if rotary else 1.04)
         elif travel > 0.015:
             travel *= 0.81 if split == "development" else 0.93
-        profiles[name] = travel * np.sin(np.pi * np.clip((t - 12 * i - 1) / 13, 0, 1)) ** 2
+        profiles[name] = (
+            travel * np.sin(np.pi * np.clip((t - interval * i - 1) / (interval + 1), 0, 1)) ** 2
+        )
     return len(t), profiles
 
 
@@ -120,6 +135,10 @@ def score(case, result, truth, expected, grid):
         mask = np.zeros(grid.shape, bool)
         for (left, bottom), (right, top) in item["footprint_m"]:
             mask |= (x >= left) & (x < right) & (y >= bottom) & (y < top)
+        if item["kind"] == "dial":
+            cap = item["dial"]
+            center = np.asarray(cap["center_m"])[grid.side]
+            mask = np.hypot(x - center[0], y - center[1]) <= cap["radius_m"]
         for row, ref in enumerate(row_names):
             source = expected[ref]
             scores[row, col] = (mask & source).sum() / max((mask | source).sum(), 1)
@@ -135,6 +154,9 @@ def score(case, result, truth, expected, grid):
         error = q - truth[ref]
         same_kind = (a.pivot is None) == (b.pivot is None)
         compatible = same_kind and float(np.dot(a.axis, b.axis)) > 0.98
+        pivot_error = None
+        if a.pivot is not None and b.pivot is not None:
+            pivot_error = float(np.linalg.norm(np.cross(np.subtract(a.pivot, b.pivot), a.axis)))
         rmse = float(np.sqrt(np.nanmean(error**2)))
         valid = bool(compatible and np.isfinite(q).mean() >= 0.9 and rmse <= 0.1 * max(truth[ref]))
         matches.append(
@@ -145,6 +167,7 @@ def score(case, result, truth, expected, grid):
                 "unit": "m" if a.pivot is None else "rad",
                 "travel": round(float(max(truth[ref])), 6),
                 "rmse": round(rmse, 7),
+                "axis_distance_m": pivot_error,
                 "passed": valid,
             }
         )
@@ -204,16 +227,17 @@ def evaluate(case, renderer, split, noise, output=None, *, seed=None, validate=F
     return score(case, result, truth, expected, target.face)
 
 
-def run(split, noise, output=None, *, seed=None, validate=False):
+def run(split, noise, output=None, *, seed=None, validate=False, suite="panels"):
     if not 0 <= noise < np.inf:
         raise ValueError("Use finite nonnegative depth noise in metres")
     renderer = rg.Renderer(WIDTH, HEIGHT, shadow_size=512)
     rows = [
         evaluate(case, renderer, split, noise, output, seed=seed, validate=validate)
-        for case in fixtures(split)
+        for case in fixtures(split, suite)
     ]
     return {
         "split": split,
+        "suite": suite,
         "depth_noise_m": noise,
         "seed": seed if seed is not None else (452 if split == "development" else 509),
         "validate_stops": validate,
@@ -225,6 +249,7 @@ def run(split, noise, output=None, *, seed=None, validate=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=("panels", "rotary"), default="panels")
     parser.add_argument("--split", choices=("development", "transfer"), default="development")
     parser.add_argument("--noise", type=float, default=0)
     parser.add_argument("--seed", type=int, help="Override the noise seed for repeat trials")
@@ -233,5 +258,12 @@ if __name__ == "__main__":
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    report = run(args.split, args.noise, args.output, seed=args.seed, validate=args.validate)
+    report = run(
+        args.split,
+        args.noise,
+        args.output,
+        seed=args.seed,
+        validate=args.validate,
+        suite=args.suite,
+    )
     print(json.dumps(report, indent=2))

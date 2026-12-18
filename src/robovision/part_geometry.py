@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import roboassets as ra
 
+from .dial_geometry import dial_boxes, dial_link
 from .face_capture import Face
 from .panel_discovery import _tray_voids
 from .part_boxes import check_fields, check_sweep, cut, pieces, source_boxes
@@ -59,9 +60,11 @@ def footprint(face, mask):
 
 
 def _check_control(data, face):
-    check_fields(data, ("kind", "footprint_m", "positions", "fit"), ("mass_kg", "rgb", "hinge"))
-    if data["kind"] not in ("slide", "push", "tray", "hinge") or ("hinge" in data) != (
-        data["kind"] == "hinge"
+    check_fields(
+        data, ("kind", "footprint_m", "positions", "fit"), ("mass_kg", "rgb", "hinge", "dial")
+    )
+    if data["kind"] not in ("slide", "push", "tray", "hinge", "dial") or any(
+        (key in data) != (data["kind"] == key) for key in ("dial", "hinge")
     ):
         raise ValueError("Unknown control geometry")
     fit = data["fit"]
@@ -130,6 +133,9 @@ def _remove(boxes, face, regions, travel, data, occupied):
     if kind == "hinge":
         envelope, solids = _door_boxes(face, regions, travel, data["hinge"])
         segments = [(solids[0], envelope)]
+    elif kind == "dial":
+        envelope, solids = dial_boxes(face, regions, travel, data["dial"])
+        segments = [(solids[0], envelope)]
     else:
         segments = _extrude(face, regions, travel, kind)
     for shape, envelope in segments:
@@ -138,6 +144,10 @@ def _remove(boxes, face, regions, travel, data, occupied):
             raise ValueError("Overlapping control footprints")
         occupied.append(envelope)
         boxes, section = cut(boxes, envelope)
+        if kind == "dial":
+            finish = max(section, key=lambda s: np.prod(s[0][1] - s[0][0]))[1]
+            moving.extend((b, finish) for b in solids)
+            continue
         if kind == "hinge":
             for solid in solids:
                 _, group = cut(section, solid)
@@ -172,6 +182,8 @@ def _link(name, data, face, group, material, travel):
         group = [(b, replace(f, rgb=tuple(color))) for b, f in group]
     parts = list(pieces(group, name, mass, material))
     kind = data["kind"]
+    if kind == "dial":
+        return dial_link(name, face, travel, data["dial"], parts)
     push = kind == "push"
     axis = -face.outward if push else face.outward
 
@@ -231,7 +243,7 @@ def compile_controls(source, spec):
         observed[name] = {
             "kind": data["kind"],
             "fit": data["fit"],
-            "moving_boxes": len(moving),
+            "moving_boxes": sum(p.collision for p in moving),
             "mass_kg": sum(p.mass for p in moving),
             "mass_source": mass_source,
             "samples": sum(v is not None for v in data["positions"]),

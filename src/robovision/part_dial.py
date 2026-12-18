@@ -10,14 +10,30 @@ def _regions(capture, tolerance):
     heights, colors = capture.heights, capture.colors
     valid = np.isfinite(heights)
     support = valid.mean(axis=0) >= 0.8
-    low = np.min(heights, axis=0, initial=np.inf, where=valid)
-    high = np.max(heights, axis=0, initial=-np.inf, where=valid)
-    changed = (high - low) > 3 * tolerance
     if colors is not None:
-        for channel in colors.transpose(3, 0, 1, 2):
+        # Keep chromatic motion separate from brightness and depth. Resampling
+        # an oblique view can make static, high-contrast edges flicker together.
+        chroma = np.zeros(support.shape, bool)
+        bright = np.zeros(support.shape, bool)
+        for k in range(3):
+            channel = colors[..., k]
             a = np.min(channel, axis=0, initial=255, where=valid)
             b = np.max(channel, axis=0, initial=0, where=valid)
-            changed |= (b.astype(np.int16) - a) > 44
+            bright |= (b.astype(np.int16) - a) > 44
+            if k < 2:
+                diff = np.subtract(channel, colors[..., k + 1], dtype=np.int16)
+                low = np.min(diff, axis=0, initial=255, where=valid)
+                high = np.max(diff, axis=0, initial=-255, where=valid)
+                chroma |= (high - low) > 56
+                del diff
+        yield from _patches(chroma, support)
+        yield from _patches(bright, support)
+    low = np.min(heights, axis=0, initial=np.inf, where=valid)
+    high = np.max(heights, axis=0, initial=-np.inf, where=valid)
+    yield from _patches((high - low) > 3 * tolerance, support)
+
+
+def _patches(changed, support):
     changed &= support
     labels, count = ndimage.label(ndimage.binary_dilation(changed))
     if count:
@@ -131,6 +147,8 @@ def dial_motions(capture, *, tolerance):
     a, b = face.side
     occupied = np.zeros(face.shape, bool)
     for region in _regions(capture, tolerance):
+        if np.count_nonzero(region & occupied) > 0.5 * region.sum():
+            continue
         cap = _cap(capture, region, tolerance)
         if cap is None:
             continue

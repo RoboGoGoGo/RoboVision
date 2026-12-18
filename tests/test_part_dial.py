@@ -83,3 +83,118 @@ def test_hidden_index_is_unknown():
 def test_unobservable_or_confound(mode):
     capture, _, _ = rotary(mode=mode)
     assert list(dial_motions(capture, tolerance=0.001)) == []
+
+
+def dial_plan():
+    import roboassets as ra
+
+    from robovision.discover_parts import _entry
+    from robovision.part_geometry import compile_controls
+
+    cap, _, _ = rotary()
+    face = cap.face
+    shell = ra.Part(
+        "body",
+        tuple(face.bounds.mean(axis=0)),
+        tuple(face.span),
+        ra.Finish((100, 110, 120)),
+        "body",
+        mass=2,
+    )
+    model = ra.Asset("scan", (shell,))
+    motion = next(dial_motions(cap, tolerance=0.001))
+    spec = {
+        "face": face.name,
+        "asset_sha256": "f" * 64,
+        "controls": {"spin": _entry(cap, motion, tray=False, hollow=False)},
+    }
+    return model, spec, compile_controls
+
+
+def test_assemble_dial():
+    import roboassets as ra
+
+    import robovision as rv
+
+    model, spec, compile_controls = dial_plan()
+    asset, report = compile_controls(model, spec)
+    assert report["motion"]["spin"]["moving_boxes"] == 9
+    asset = ra.ggg.loads(ra.ggg.dumps(asset, inline=True))
+    joint = asset.joints[0]
+    cap, marker = [p for p in asset.parts if p.visible and p.link == "spin"]
+    assert cap.round_axis == "y"
+    assert marker.finish.rgb == (26, 204, 192)
+    np.testing.assert_allclose(
+        joint.handle, cap.center + np.asarray(asset.sites[0].offset) * cap.half
+    )
+    assert "turn" in asset.sites[0].actions
+    assert np.linalg.norm(np.subtract(joint.handle, joint.pivot)) == pytest.approx(
+        0.014, abs=0.0005
+    )
+    pytest.importorskip("robophysics")
+    stats = rv.exercise(asset, "spin")
+    assert stats["opened"] == pytest.approx(joint.travel)
+    assert stats["closed"] == pytest.approx(0)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("axis", [1, 0, 0]),
+        ("center_m", [0, 0, 1]),
+        ("index_m", [0.4, 1.0]),
+        ("radius_m", 0.1),
+        ("thickness_m", -0.11),
+        ("index_rgb", [0, 256, 4]),
+    ],
+)
+def test_invalid_dial_parameters(key, value):
+    model, spec, compile_controls = dial_plan()
+    spec["controls"]["spin"]["dial"][key] = value
+    with pytest.raises(ValueError, match="dial|Dial"):
+        compile_controls(model, spec)
+
+
+def test_marker_against_flickering_edges():
+    capture, q, _ = rotary()
+    rows, cols = np.indices(capture.face.shape)
+    # Alternating brightness in the background makes one connected region
+    # in a raw change mask. The pointer has its own chromatic signature.
+    flicker = (cols >= 65) & (abs(rows - 76) < 3)
+    colors = capture.colors.astype(int)
+    colors[::2, flicker] += 65
+    noisy = FaceCapture(capture.face, capture.heights, colors.clip(0, 255).astype(np.uint8))
+    (motion,) = dial_motions(noisy, tolerance=0.001)
+    np.testing.assert_allclose(motion.positions, q, atol=0.06)
+
+
+def test_discover_dial_and_button(tmp_path):
+    import json
+
+    import roboassets as ra
+
+    import robovision as rv
+    from robovision.parts import bind_parts
+
+    capture, q, _ = rotary(sign=-1)
+    model, _, _ = dial_plan()
+    node = rv.Node("controller", "object", ra.ggg.dumps(model, inline=True), (0, 0, 0))
+    act = np.roll(q, 12) * 0.001
+    act[:12] = 0
+    capture.heights[:, 72:95, 128:152] = -act[:, None, None]
+    samples = zip(capture.colors, 1 - capture.heights, strict=True)
+    result = rv.discover_parts(
+        node,
+        samples,
+        intrinsics=[[980, 0, 89.5], [0, 980, 89.5], [0, 0, 1]],
+        world_from_camera=[[1, 0, 0, 0], [0, 0, 1, -1.09], [0, -1, 0, 0.09], [0, 0, 0, 1]],
+        tolerance_m=0.0004,
+    )
+    assert {r["kind"] for r in result.report["controls"].values()} == {"dial", "push"}
+    result.save(tmp_path / "discovery")
+    doc = json.loads((tmp_path / "discovery/parts.json").read_bytes())
+    (compiled,) = bind_parts([node], doc)
+    assert compiled.record == result.node.record
+    joint = next(j for j in compiled.place.asset.joints if j.pivot)
+    assert joint.axis == (0, 1, 0)
+    assert joint.travel == pytest.approx(q.max(), abs=0.08)

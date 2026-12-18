@@ -10,9 +10,10 @@ from PIL import Image
 
 from .face_capture import FaceCapture
 from .mechanism import exercise
+from .part_dial import dial_motions
 from .part_geometry import footprint
 from .part_hinge import hinge_details
-from .part_motion import depth_motions
+from .part_motion import depth_motions, independent
 from .parts import _unique, bind_parts
 from .recording import Recording, _digest, encode, publish
 from .scene import Node
@@ -50,7 +51,13 @@ def _entry(sequence, motion, *, tray, hollow):
     kind = motion.kind
     if tray and kind == "slide" and motion.travel >= 0.15 * face.span[face.normal]:
         kind = "tray"
-    rectangles, iou = footprint(face, motion.mask)
+    if kind == "dial":
+        origin = np.array(motion.dial["center_m"])[face.side]
+        r = motion.dial["radius_m"]
+        rectangles = [[(origin - r).tolist(), (origin + r).tolist()]]
+        iou = motion.outline_iou
+    else:
+        rectangles, iou = footprint(face, motion.mask)
     if kind == "tray" and iou < 0.9:
         raise ValueError("Tray prior requires a rectangular moving front")
     row = {
@@ -64,6 +71,8 @@ def _entry(sequence, motion, *, tray, hollow):
             "cells": int(motion.mask.sum()),
         },
     }
+    if kind == "dial":
+        row["dial"] = motion.dial
     if kind == "hinge":
         row["hinge"] = hinge_details(sequence, motion, hollow=hollow)
     if sequence.colors is not None:
@@ -105,6 +114,9 @@ def discover_parts(
         resolution=resolution,
     )
     candidates, rejected = depth_motions(sequence, tolerance=tolerance_m)
+    dials = list(dial_motions(sequence, tolerance=tolerance_m))
+    if dials:
+        candidates = independent([*candidates, *dials], rejected)
     controls = {}
     spec = {"asset_sha256": _digest(node.record), "face": sequence.face.name, "controls": controls}
     plan = {"schema": "robovision/parts/2", "objects": {node.name: spec}}

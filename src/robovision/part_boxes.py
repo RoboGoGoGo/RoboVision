@@ -82,8 +82,8 @@ def blocked(moving, frame, centers, half):
 def check_sweep(asset):
     """Test every moving box against all other links at rest, including the base."""
     for joint in asset.joints:
-        obstacles = [p for p in asset.parts if p.link != joint.name]
-        moving = [p for p in asset.parts if p.link == joint.name]
+        obstacles = [p for p in asset.parts if p.link != joint.name and p.collision]
+        moving = [p for p in asset.parts if p.link == joint.name and p.collision]
         centers = np.array([p.center for p in obstacles])
         half = np.array([p.half for p in obstacles])
         for q in np.linspace(0, joint.travel, 65)[1:]:
