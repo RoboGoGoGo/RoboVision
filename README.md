@@ -10,7 +10,7 @@
 
 **Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use a [single moving panel clip](#discover-a-moving-panel-from-video) when only RGB is available. Watch the [drawer contact test](docs/discovered-tray.webp).
 
-**Try a working device locally.** With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
+**Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
 
 ![Observed and reconstructed panels responding to a new overlapping sequence of button presses and knob turns](docs/learned-panel.webp)
 
@@ -28,6 +28,14 @@
 | [Runs](http://127.0.0.1:3020/?view=runs) | Check evaluator progress, failed objects, median overlap across frames and per-scan scores. Select **Needs review** to see the lowest-scoring objects first. |
 | [Scenes](http://127.0.0.1:3020/?view=scenes) | Choose a recording and method. Select a placed object in 3D, inspect its pose and dimensions, then check its support relationships and the corresponding regions of the source frames. |
 | [Episodes](http://127.0.0.1:3020/?view=episodes) | Scrub observations and recorded commands together, switch cameras, inspect individual action or state channels, and count training windows for a chosen horizon. Episodes with missing instructions remain viewable and contribute zero language-conditioned windows. |
+| [Controls](http://127.0.0.1:3020/?view=controls) | Replay a mechanism discovery, compare observed and predicted indicators, try new combinations and download the asset, plan or report. |
+
+**Press the controls yourself.** Open **Controls → Try controls** in the included synthetic recording. Press Button 1, then release it. The green light follows the press. The pink light stays on. Button 2 clears the pink light and toggles the yellow one. Turn the dial halfway to dim the blue light. These are rules learned from the recording. The browser applies them to the chosen positions. It does not simulate contact forces.
+
+![Studio showing a button press, a set/reset indicator and a replay plot with observed and predicted levels](docs/studio-controls.png)
+
+**Review your own mechanism.** Write a [discovery](#discover-independent-controls-in-one-recording) under `runs/`. Select **Replay** to compare motion and brightness. The shaded region contains observations withheld from fitting the rule. **Collision** shows the shapes used for contact. Open the sections under **Evidence** below the plot for travel, axis, rejected candidates and held-out errors. An export with no accepted joints still shows the rejection report.
+
 
 ![Full local reconstruction of a flashlight with estimated scale and mass, geometric statistics and four held-out test projections](docs/studio-detail.png)
 
@@ -50,7 +58,7 @@ Restart Studio after changing folders. It checks for new exports every eight sec
 | --- | --- | --- |
 | ![Comparing RGB and calibrated evaluation results](docs/studio-runs.png) | ![Selecting an object in a tabletop recording](docs/studio-scene.png) | ![Drawer transfer with recorded robot controls](docs/studio-episode.png) |
 
-The checkout includes **52 object sweeps in both RGB modes**, two tabletop scenes and one simulated drawer episode. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
+The checkout includes **52 object sweeps in both RGB modes**, two tabletop scenes, a simulated drawer episode and an interactive panel with three controls and four indicators. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
 
 
 **Compare both RGB pipelines.** In **Runs**, select **Refined RGB** and sort by **Largest gain** or **Largest drop**. Open a result and select **Compare**. The muffin below shows why the foreground matters. The original scan followed the towel. Rechecking image edges and camera geometry raised median silhouette overlap from 7.9% to 91.1%. The bottom still extends below the visible wrapper. Dimensions and mass are estimates.

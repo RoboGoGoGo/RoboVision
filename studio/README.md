@@ -1,6 +1,6 @@
 # RoboVision Studio
 
-Browse local scan exports, monitor reconstruction runs, check scene placements and replay robot observations in a Next.js application. The local server never starts a reconstruction, downloads a dataset or changes a result. The separate LeRobot indexer writes preview metadata only when you explicitly run it.
+Browse local scan exports, monitor reconstruction runs, check scene placements test recovered controls and replay robot observations in a Next.js application. The local server never starts a reconstruction, downloads a dataset or changes a result. The separate LeRobot indexer writes preview metadata only when you explicitly run it.
 
 ![RoboVision Studio library](../docs/studio-library.png)
 
@@ -33,9 +33,22 @@ Only point Studio at trusted result directories. The server binds to the loopbac
 | `progress.json`, `scores.json` | [evaluate_uco3d.py](../examples/evaluate_uco3d.py) publishes progress before each clip and final scores after the run. The monitor checks visible tabs every eight seconds. **No update** means more than two minutes have elapsed since the last progress report. A large clip may still be in progress. |
 | `scene.json`, `assets/` | Load each placed object in its Z-up coordinate system. `recording.json` adds timed RGB frames, boxes and masks. `validation.json` adds the reported placement checks. An absent report is shown as unchecked. |
 | `episode.json`, `steps.jsonl`, `observations/` | Play the recorded timestamps. State and action vectors remain optional. Studio checks the step checksum, shape, ordering and terminal observation before displaying actions. |
+| `discovery.json` with optional `parts.json`, `model.ggg` and `preview.glb` | Review independent motion, simulated travel checks and learned responses. Studio reads the fixed filenames and checks the referenced file digests. |
 | LeRobot v3 folder with `.robovision/index.json` | Seek directly into local camera shards. Switch cameras at the same observation and inspect the recorded vectors. |
 
-The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes and episodes. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
+The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes, episodes and controls. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
+
+### Inspect moving parts
+
+Open [Controls](http://127.0.0.1:3020/?view=controls). The bundled synthetic panel works without Python or a model download. For a local result, run [discovery](../README.md#discover-independent-controls-in-one-recording) with an output under `runs/`. A `discovery.json` alone is enough for a recording with no accepted controls.
+
+- **Replay** moves the links using their measured coordinates. Choose a joint or indicator and drag the frame slider. Arrow keys step by one frame. A gap hides that link. If source timestamps are unavailable, Studio uses the preview frame rate or 30 fps.
+- **Travel** is normalized by the measured stroke. **Observed** is normalized indicator brightness. **Predicted** is the selected rule’s output with the learned delay and memory. The shaded area is held out. Select the split badge to jump there.
+- **Try controls** starts at rest. Click the 3D part, use the named buttons, or move the position slider. Each change holds that pose through the delay. A second press can have a different outcome from the first. **Reset all** clears memory. Positions are set directly without a dynamics engine.
+- **Collision** shows the native proxies. Orange marks the selected joint. For the regular view, `--appearance` adds source colors to the GLB. A result without a GLB uses the native parts. Keep previews with captured pixels private when appropriate.
+- **Evidence** distinguishes logged interventions from observations. Check the reported fit and held-out errors separately. **Stops verified** means that an unloaded simulation reached both travel limits. Contact, force and behavior on a physical device need their own tests.
+
+![Reviewing a control recording and its responses](../docs/studio-controls.png)
 
 ### Review predicted names
 

@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Settings, ViewerHandle } from "./geometry";
 import type { Matrix, Triple } from "../types";
 
-function free(scene: T.Object3D) {
+export function free(scene: T.Object3D) {
   const materials = new Set<T.Material>();
   const geometries = new Set<T.BufferGeometry>();
   const maps = new Set<T.Texture>();
@@ -31,7 +31,7 @@ function free(scene: T.Object3D) {
   for (const geometry of geometries) geometry.dispose();
 }
 
-async function loadModel(path: string, signal: AbortSignal) {
+export async function loadModel(path: string, signal: AbortSignal) {
   const res = await fetch(path, { signal });
   if (!res.ok) throw new Error("Cannot read local GLB");
   const buffer = await res.arrayBuffer();

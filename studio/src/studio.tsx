@@ -7,6 +7,7 @@ import { Empty, home, href, type Nav, type Params } from "./ui/shared";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
 import { Scenes } from "./ui/scenes";
+import { Controls } from "./ui/controls";
 import { Episodes } from "./ui/episodes";
 
 const STORAGE = "robovision.studio.saved.1";
@@ -15,6 +16,7 @@ const views = {
   runs: "Runs",
   scenes: "Scenes",
   episodes: "Episodes",
+  controls: "Controls",
 };
 const selection = (view: string): keyof typeof views =>
   Object.hasOwn(views, view) ? (view as keyof typeof views) : "library";
@@ -129,13 +131,16 @@ export function Studio() {
   const showSaved = view === "library" && query.saved === "1";
   const count = data?.scans.filter((s) => saved.includes(s.id)).length ?? 0;
   const active = data?.runs.filter((r) => r.state === "running").length ?? 0;
-  const detail = query.scan || query.scene || query.episode;
+  const detail = query.scan || query.scene || query.episode || query.control;
   useEffect(() => {
     if (!data) return;
     const item = detail
-      ? [...data.scans, ...data.episodes, ...data.scenes].find(
-          (i) => i.id === detail,
-        )
+      ? [
+          ...data.scans,
+          ...data.episodes,
+          ...data.scenes,
+          ...data.discoveries,
+        ].find((i) => i.id === detail)
       : undefined;
     document.title =
       (item?.name ?? (showSaved ? "Saved" : views[view])) +
@@ -146,6 +151,7 @@ export function Studio() {
     runs: Runs,
     scenes: Scenes,
     episodes: Episodes,
+    controls: Controls,
   }[view];
   const status = offline ? "Offline" : live ? "Live" : "Paused";
   return (

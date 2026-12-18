@@ -383,6 +383,79 @@ try {
   await act("Source frames");
   await one(".frame-strip button:nth-child(2)").click();
   await check("recording");
+  if (catalog.discoveries[0]?.example) {
+    await link("Controls").click();
+    await one('.control-viewport[data-render="ready"]').waitFor();
+    const controlCanvas = one(".control-viewport canvas");
+    const viewHash = async () => digest(await controlCanvas.screenshot());
+    const rest = await viewHash();
+    await act("Next stop");
+    const motion = page.getByLabel("Recording frame", { exact: true });
+    assert.equal(await motion.inputValue(), "6");
+    assert.notEqual(rest, await viewHash());
+    await page.mouse.move(0, 0);
+    await check("controls");
+    await act("Collision");
+    const physical = await viewHash();
+    assert.notEqual(physical, rest);
+    await act("Model");
+    await act("Next frame");
+    assert.equal(await motion.inputValue(), "7");
+    await act("Previous frame");
+    await act("Play recording");
+    await page.waitForFunction(
+      () => Number(document.querySelector(".motion-plot input").value) > 8,
+    );
+    await act("Pause recording");
+    await motion.focus();
+    await page.keyboard.press("End");
+    assert.equal(await motion.inputValue(), "271");
+    await act("Try controls");
+    const lampStates = () =>
+      page.locator(".control-response b").allTextContents();
+    assert.deepEqual(await lampStates(), ["Off", "0%", "Off", "Off"]);
+    const rect = await controlCanvas.boundingBox();
+    // Use the visible button itself to check picking in addition to the accessible controls.
+    await controlCanvas.click({
+      position: { x: rect.width * 0.32, y: rect.height * 0.57 },
+    });
+    await button("Release Button 1").waitFor();
+    assert.deepEqual(await lampStates(), ["On", "0%", "On", "Off"]);
+    await act("Release Button 1");
+    assert.deepEqual(await lampStates(), ["Off", "0%", "On", "Off"]);
+    await act("Press Button 2");
+    await act("Turn Dial");
+    assert.deepEqual(await lampStates(), ["Off", "100%", "Off", "On"]);
+    const dial = page.getByLabel("Dial position", { exact: true });
+    await dial.focus();
+    await page.keyboard.press("PageDown");
+    assert.ok(parseInt((await lampStates())[1]) < 100);
+    await check("try-controls");
+    await act("Reset all");
+    assert.deepEqual(await lampStates(), ["Off", "0%", "Off", "Off"]);
+    await act("Replay");
+    await one(".control-evidence summary").click();
+    await page.getByText("Simulated current", { exact: true }).waitFor();
+    await check("control-evidence", false);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      one('.control-files a[download="model.ggg"]').click(),
+    ]);
+    assert.equal(
+      digest(readFileSync(await download.path())),
+      digest(readFileSync("samples/controls/model.ggg")),
+    );
+    await page.setViewportSize({ width: 375, height: 845 });
+    await check("mobile-controls");
+    await act("Try controls");
+    await act("Press Button 2");
+    await check("mobile-interactive");
+    for (const width of [320, 768, 860, 1024]) {
+      await page.setViewportSize({ width, height: 830 });
+      await check("controls-" + width, false);
+    }
+    await page.setViewportSize({ width: 1440, height: 1075 });
+  }
   await link("Episodes").click();
   await one(".clip-card").waitFor();
   await check("episodes");
@@ -443,6 +516,11 @@ try {
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await act("Play episode");
+  // A pending React update can leave the old Play button mounted for a tick.
+  await page.waitForFunction(() => {
+    const input = document.querySelector(".transport input");
+    return input.value === input.max;
+  });
   await button("Play episode").waitFor();
   assert.equal(Number(await slider.inputValue()), ep.stepCount - 1);
   await page.setViewportSize({ width: 390, height: 844 });

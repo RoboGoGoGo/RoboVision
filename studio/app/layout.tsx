@@ -11,12 +11,13 @@ import "./library.css";
 import "./inspector.css";
 import "./monitor.css";
 import "./recordings.css";
+import "./controls.css";
 
 export const metadata: Metadata = {
   title: "RoboVision Studio",
   icons: { icon: "/vision.svg" },
   description:
-    "Inspect local object scans, reconstruction runs, tabletop scenes and robot episodes.",
+    "Inspect local object scans, reconstruction runs, tabletop scenes, robot episodes and controls.",
   robots: { index: false, follow: false },
 };
 export default function Layout({ children }: { children: ReactNode }) {
