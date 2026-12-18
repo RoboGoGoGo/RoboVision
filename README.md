@@ -27,7 +27,9 @@ robovision twin examples/images/box/sugar.png --mask examples/images/box/mask.pn
 robovision asset runs/bottle runs/flask runs/carton -o runs/products
 ```
 
-**Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result contains only the ranked candidates and reason. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
+**Working with clutter?** Install the optional `vision` extra. Replace `--mask examples/images/box/mask.png` above with `--find "sugar box"` or `--at 330 213`. For a video try `robovision twin bottle.mp4 --find "water bottle" --family flasks --preview -o runs/steel`. [Select an object by text or a point](docs/twins.md#select-an-object-in-clutter).
+
+**Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result explains why the fit failed and lists available candidates. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
 
 The first example uses three **renders** of a library milk bottle. The other examples use real footage. See [how to work with video, compare candidates and check the results](docs/twins.md). For the calibrated comparison above, the example builder uses a different focal length for each milk-bottle render.
 

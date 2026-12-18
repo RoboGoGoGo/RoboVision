@@ -42,6 +42,32 @@ if result["status"] == "built":
     print(node.label, node.place.asset.name, result["scale_source"])
 ```
 
+## Select an object in clutter
+
+The optional `vision` extra provides text and point selection. Without `--find` or `--at`, the command runs without the extra models. On first use the models can download their pinned checkpoints. For offline operation pass `--sam-dir` with a local SlimSAM-uniform-77 directory and, for text, `--detector-dir` with a local grounding-dino-tiny directory.
+
+```bash
+python -m pip install -e '.[vision,camera,mesh]'
+robovision twin examples/images/box/sugar.png --find "sugar box" \
+  --longest 0.176 --intrinsics 1066.778 1067.487 312.9869 241.3109 \
+  --label "sugar box" --mark SUGAR --preview -o runs/found
+robovision twin examples/images/box/sugar.png --at 330 213 \
+  --longest 0.176 --intrinsics 1066.778 1067.487 312.9869 241.3109 \
+  --label "sugar box" --mark SUGAR --preview -o runs/clicked
+robovision twin rgb_video.mp4 --find "water bottle" --family flasks \
+  --label "steel bottle" --preview -o runs/found-flask
+```
+
+The phrase locates the object in each photo or the first frame of a video. If two instances match, combine `--find` and `--at X Y` to choose one. Coordinates are original pixels from the upper left. A point alone asks SlimSAM for nested parts, refines the masks using their bounding boxes and favors a high-scoring whole object. A click works with a single photo or video. If the image already contains a clean cutout at the same location and extent, its boundary can restore missing label pixels.
+
+Inspect `mask-00.png` and the `detection` entries in `twin.json`. Each selected mask has a checksum and can be reused with `--mask`. Multiple similarly scored detections, a clipped target, a missing instance or a weak shape fit can produce a review. The prompt does not certify the design. Keep the product label, physical dimensions and printed text separate.
+
+The two sugar box commands above achieved 87.2% and 86.7% median silhouette IoU across the other 74 YCB-Video cameras in scene 49 using `examples/evaluate_box.py`. Both use the supplied calibration and 176 mm length. The flask command on uCO3D 70-1164-44120 selected `vacuum_flask_66mm`. Comparing the saved GLB to the dataset masks on its ten fitted RGB views gave 92.2% median IoU. These masks were separate from the detections. This last comparison checks the input views only.
+
+```bash
+python examples/evaluate_product_masks.py runs/found-flask mask_video.mkv
+```
+
 ## What the fit establishes
 
 - The round product index projects the native profiles of 230 closed designs from several elevations. The matcher compares the silhouette width and the color distribution along both image axes, in both directions. Measured height or diameter and an optional label can help separate lookalikes. The scores rank compatibility and have no probability interpretation.

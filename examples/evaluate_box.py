@@ -63,7 +63,9 @@ def evaluate(directory, archive, preview, *, video_split=False, select=None):
     if "sweep" in fusion:
         sweep = fusion["sweep"]
         index = sweep["video_frames"][sweep["retained"][0]]
-    if (select or "sweep" in fusion) and not video_split:
+    # A still-image twin also records its sole camera as a one-element sweep.
+    still = "twin" in fusion and fusion.get("sweep", {}).get("video_frames") == [0]
+    if (select or "sweep" in fusion and not still) and not video_split:
         raise ValueError("Use --video-split and reconstruct from the 60-frame training clip only")
     held = keys[2::5] if video_split else keys[1:]
     inputs = [k for k in keys if k not in held]

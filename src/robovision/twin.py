@@ -15,9 +15,10 @@ from .box_views import _camera_poses
 from .camera import estimate_intrinsics
 from .image import Subject, _read
 from .preview import save_pair
+from .product_detection import VIDEO, locate
 from .product_pose import photo_pose, registered_pose
 from .product_video import product_views
-from .reconstruction import View
+from .reconstruction import SurfaceError, View
 from .recording import Recording, _digest, encode, publish
 from .registration import Frame
 from .scene import Node
@@ -43,6 +44,19 @@ def register_cli(commands):
     parser.add_argument(
         "--mask", type=Path, nargs="+", help="One mask per photo or the first video frame"
     )
+    parser.add_argument(
+        "--find", help="Find one product by description using Grounding DINO and SAM"
+    )
+    parser.add_argument(
+        "--at",
+        type=int,
+        nargs=2,
+        metavar=("X", "Y"),
+        help="Point inside the product in the photo or first video frame",
+    )
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--detector-dir", type=Path, help="Local Grounding DINO model")
+    parser.add_argument("--sam-dir", type=Path, help="Local SlimSAM model")
     parser.add_argument("--intrinsics", type=float, nargs=4, metavar=("FX", "FY", "CX", "CY"))
     parser.add_argument("--select", help="Name of the stationary track in a recording")
     parser.add_argument(
@@ -87,14 +101,7 @@ class Review(ValueError):
 def _inputs(paths, masks, intrinsics):
     if masks and len(masks) != len(paths):
         raise ValueError("Use one mask per image or a single first-frame mask for video")
-    if len(paths) == 1 and paths[0].suffix.lower() in {
-        ".avi",
-        ".mp4",
-        ".mov",
-        ".mkv",
-        ".webm",
-        ".m4v",
-    }:
+    if len(paths) == 1 and paths[0].suffix.lower() in VIDEO:
         if not masks:
             raise ValueError("Supply the first video frame's foreground mask")
         return product_views(paths[0], masks[0], intrinsics)
@@ -529,6 +536,11 @@ def export_twin(
     output,
     *,
     mask=None,
+    find=None,
+    at=None,
+    device="cpu",
+    detector_dir=None,
+    sam_dir=None,
     intrinsics=None,
     label=None,
     select=None,
@@ -581,6 +593,11 @@ def export_twin(
         mask = [mask]
     options = {"mass": mass, "friction": friction}
     path = paths[0]
+    detect = find is not None or at is not None
+    if detect and (mask or any(p.is_dir() for p in paths)):
+        raise ValueError("Use --find or --at with unmasked photos or one video")
+    if not detect and (detector_dir is not None or sam_dir is not None or device != "cpu"):
+        raise ValueError("Detector options require --find or --at")
     meta = {
         "requested_reference": reference,
         "requested_label": label,
@@ -599,6 +616,19 @@ def export_twin(
         raise ValueError("Use --select only with a recording")
     with publish(output) as root, TemporaryDirectory() as temp:
         try:
+            if detect:
+                mask, report = locate(
+                    paths,
+                    root,
+                    find=find,
+                    at=at,
+                    detector_dir=detector_dir,
+                    sam_dir=sam_dir,
+                    device=device,
+                )
+                meta["detection"] = report
+                if "reason" in report:
+                    raise Review(report["reason"])
             if longest is not None or size is not None:
                 if (
                     len(paths) != 1
@@ -703,13 +733,13 @@ def export_twin(
             if mark is not None:
                 result = replace(result, asset=paint(result.asset, mark))
             response = _save(root, result, track, label, preview, meta, palette)
-        except Review as review:
+        except (Review, SurfaceError) as review:
             meta.pop("intrinsics", None)
             response = {
                 "schema": "robovision/twin/1",
                 "status": "review",
                 "reason": str(review),
-                "candidates": review.candidates,
+                "candidates": review.candidates if isinstance(review, Review) else [],
                 **meta,
             }
         (root / "twin.json").write_text(json.dumps(response, indent=2, allow_nan=False) + "\n")

@@ -163,14 +163,14 @@ def _fit(frame, longest, size):
     )
 
 
-def _faces(size, pose, k):
+def _faces(size, pose, k, *, min_cosine=0.25):
     """Project only outward-facing quads. Reject grazing faces for texturing."""
     cv = _cv()
     eye = -pose[:3, 3] @ pose[:3, :3]
     for vertices, normals, i in _box(size):
         quad = vertices[[0, 1, 2, 4]] + [0, 0, size[2] / 2]
         direction = eye - quad.mean(0)
-        if direction @ normals[0] < 0.25 * np.linalg.norm(direction):
+        if direction @ normals[0] < min_cosine * np.linalg.norm(direction):
             continue
         uv = _project(quad @ pose[:3, :3].T + pose[:3, 3], k).astype(np.float32)
         area = cv.contourArea(uv)
@@ -312,7 +312,9 @@ def fit_box(
     pose = np.eye(4)
     pose[:3, :3] = rot
     pose[:3, 3] = center - rot[:, 2] * dims[2] / 2
-    faces = list(_faces(dims, pose, k))
+    # A resolved narrow face can constrain the dimensions even when it is
+    # too oblique to provide a legible texture. Keep the texture gate stricter.
+    faces = list(_faces(dims, pose, k, min_cosine=0.18))
     if not faces:
         raise SurfaceError("No resolved box face")
     if size is None and (
