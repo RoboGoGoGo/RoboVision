@@ -8,6 +8,7 @@ import roboassets as ra
 
 from .materials import bulk_density
 from .proposals import physical
+from .round_contact import moments
 from .twin_geometry import Shape, transform
 
 
@@ -53,9 +54,9 @@ def proxy_moments(asset):
     """Integrate the actual polygon or union of box contacts at uniform density."""
     proxy = _mass(asset)
     if asset.radial:
-        n = asset.radial.sides
-        r, h = proxy.size
-        return float(n * np.sin(2 * np.pi / n) / 2 * r * r * h), proxy.center
+        volume, center = moments(asset.radial)
+        x, y, z = proxy.center
+        return volume, (x, y, z - proxy.size[1] / 2 + center)
     if not asset.compound:
         return float(np.prod(proxy.size)), proxy.center
     parts = [p for p in asset.parts if p.visible]

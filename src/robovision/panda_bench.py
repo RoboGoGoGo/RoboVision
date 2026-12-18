@@ -6,7 +6,62 @@ import numpy as np
 
 from .appearance import project_base_color
 from .preview import _mesh
+from .round_contact import AXIS_RADIUS
 from .scene import Node
+
+
+@dataclass(frozen=True)
+class ClosureGrasp:
+    """Top access to a fixed cap with room for the finger pads and the palm."""
+
+    part: str
+    height: float
+    diameter: float
+    force: float
+    half_period: float
+
+    @classmethod
+    def plan(cls, asset, solid, proxy):
+        radius, height = proxy.size
+        cap = next(
+            (p for p in asset.parts if p.visible and p.name in {"cap", "stopper", "lid"}), None
+        )
+        if (
+            cap is None
+            or len(cap.size) != 2
+            or not np.allclose(cap.center[:2], 0)
+            or any(inner != AXIS_RADIUS for _, _, inner in asset.radial.sections)
+        ):
+            raise ValueError("A top grasp requires a fixed closure on a profiled product")
+        if not 0.115 < height <= 0.275 or radius > 0.075:
+            raise ValueError("Profiled product exceeds the upright workcell clearance")
+        bottom, top = cap.center[2] - cap.half[2], cap.center[2] + cap.half[2]
+        if top - bottom < 0.014:
+            raise ValueError("Fixed closure is too short for pad contact")
+        pick = float(np.clip(height - 0.016, bottom + 0.007, top - 0.007))
+        levels, widths, _ = np.asarray(asset.radial.sections).T
+        band = np.r_[pick - 0.006, pick + 0.006, levels[abs(levels - pick) < 0.006]]
+        pad = np.interp(band, levels, widths)
+        upper = widths[levels > pick]
+        if (
+            height - pick > 0.032
+            or np.max(np.abs(pad - cap.size[0])) > 0.001
+            or upper.max() > pad.min() + 0.001
+            or max(pad.max(), upper.max()) * 2 >= 0.076
+        ):
+            raise ValueError("No clear route to the cap inside the Panda's 80 mm opening")
+        arm = pick - solid.center[2]
+        if arm <= 0:
+            raise ValueError("The closure must be above the center of mass")
+        # The full payload swings below the grasp. Use the transverse
+        # inertia per kg and the parallel-axis theorem for its period.
+        half_period = np.pi * np.sqrt((max(solid.inertia) + arm**2) / (9.81 * arm))
+        # RoboPhysics combines pad and object friction by geometric mean.
+        mu = np.sqrt(0.8 * proxy.friction)
+        if mu <= 0 or proxy.mass * 9.81 >= 2 * 20 * mu:
+            raise ValueError("The requested mass exceeds the static friction budget")
+        force = np.clip(proxy.mass * 9.81 / mu, 8, 19)
+        return cls(cap.name, pick, float(2 * cap.size[0]), float(force), float(half_period))
 
 
 @dataclass(frozen=True)
@@ -18,6 +73,7 @@ class Payload:
     size: np.ndarray
     mass: float
     friction: float
+    closure: ClosureGrasp | None = None
 
     @classmethod
     def load(cls, path):
@@ -31,6 +87,7 @@ class Payload:
             raise ValueError("Use a checksummed rigid box or sealed cylindrical product scan")
         proxy = proxies[0]
         pose, solid = body_frame(asset)
+        closure = None
         if solid is None and len(proxy.size) == 3:
             # Long axis along the table, narrow axis between the fingers.
             axes = np.argsort(proxy.size, kind="stable")[[2, 0, 1]]
@@ -47,23 +104,27 @@ class Payload:
             pose[:3, :3] = rotation.T
         elif solid is not None and asset.radial and not asset.attachments:
             radius, height = proxy.size
-            if asset.radial.sections != ((height, radius, 0),) or asset.radial.foot != radius:
+            if len(asset.radial.sections) > 1:
+                closure = ClosureGrasp.plan(asset, solid, proxy)
+            elif asset.radial.sections != ((height, radius, 0),) or asset.radial.foot != radius:
                 raise ValueError("This grasp requires a closed cylindrical collision envelope")
             size = np.array([2 * radius, 2 * radius, height])
         else:
             raise ValueError("Expected one box or closed cylindrical collider")
-        if size[1] >= 0.08:
+        if not closure and size[1] >= 0.08:
             raise ValueError(f"{size[1] * 1000:.1f} mm payload exceeds the Panda's 80 mm opening")
-        if size[0] > 0.32 or size[2] > 0.115:
+        if size[0] > 0.32 or (not closure and size[2] > 0.115):
             raise ValueError("Payload exceeds the transfer workcell clearance")
         mesh = _mesh(node.visual)
         if not np.allclose(mesh.bounds, asset.bounds, atol=0.002):
             raise ValueError("Visual and physical asset bounds disagree")
         mesh.apply_transform(np.linalg.inv(pose))
-        return cls(node, mesh, solid, np.linalg.inv(pose), size, proxy.mass, proxy.friction)
+        return cls(
+            node, mesh, solid, np.linalg.inv(pose), size, proxy.mass, proxy.friction, closure
+        )
 
     def description(self):
-        return {
+        data = {
             "label": self.node.label,
             "files": self.node.evidence["scan"]["sha256"],
             "body_from_asset": self.body_from_asset.tolist(),
@@ -72,6 +133,51 @@ class Payload:
             "mass_kg": self.mass,
             "friction": self.friction,
         }
+        if self.closure:
+            data.update(
+                collision="radial_profile",
+                center_height_m=float(self.solid.center[2]),
+                grasp={
+                    "part": self.closure.part,
+                    "height_m": self.closure.height,
+                    "diameter_m": self.closure.diameter,
+                    "force_N_per_finger": self.closure.force,
+                    "swing_half_period_s": self.closure.half_period,
+                },
+            )
+        return data
+
+    def workcell(self):
+        from roboscenario import panda_physics as pp
+
+        if self.closure:
+            return {**pp.WORKCELL, "table_center": [0.35, 0.0, 0.175]}
+        return pp.WORKCELL
+
+    def robot(self):
+        from roboscenario import panda_physics as pp
+
+        cell = self.workcell()
+        env = pp._robot(pp.PAD_MODEL, 20, cell)
+        if self.closure:
+            env.floor = cell["table_center"][2] + cell["table_half"][2]
+        return env
+
+    def measure(self, trace, scene, goal, floor):
+        from roboscenario import panda_physics as pp
+
+        if not self.closure:
+            return pp.measure(trace, scene, goal, floor)
+        # The standard transfer scorer expects the center of mass at half
+        # height. Use the actual resting center, keeping the mesh unscaled.
+        expected = [*scene["half_extents"][:2], float(self.solid.center[2])]
+        result = pp.measure(trace, {**scene, "half_extents": expected}, goal, floor)
+        up = trace["rotation"][-6:] @ self.body_from_asset[:3, 2]
+        tilt = float(np.degrees(np.arccos(np.clip(up[:, 2].min(), -1, 1))))
+        clear = float(trace["tcp"][-6:, 2].min() - floor - self.size[2])
+        result.update(final_tilt_deg=tilt, release_clearance_m=clear)
+        result["success"] = bool(result["success"] and tilt < 2 and clear > 0.02)
+        return result
 
     def reset(self, env, layout):
         scene = {
@@ -100,12 +206,6 @@ def views(size):
 
     front = View("front", "world", (0.58, -0.49, 0.79), (0.315, 0, 0.4), (0.0, 0.0, 1.0), 38)
     return front, panda_views(size)[1]
-
-
-def robot():
-    from roboscenario import panda_physics as pp
-
-    return pp._robot(pp.PAD_MODEL, 20, pp.WORKCELL)
 
 
 class ProductRig:

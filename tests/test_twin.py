@@ -44,12 +44,19 @@ def test_blind_product_retrieval_native_roundtrip(tmp_path):
     assert result["reference"] == "milk_bottle"
     assert result["selection"] == "appearance"
     assert result["identity_verified"] is False
-    assert {"catalog_scale", "cylindrical_contact_at_neck"} <= set(result["warnings"])
+    assert {"catalog_scale", "radial_axis_clearance", "fixed_closure"} <= set(result["warnings"])
     assert result["label"] == "product" and result["scale_source"] == "catalog"
     assert min(result["metrics"]["per_view_iou"]) > 0.975
     node = rv.Node.from_scan(target)
     asset = node.place.asset
     assert asset.radial and asset.name == "milk_bottle"
+    assert result["collision"] == "radial_profile"
+    assert result["radial"]["sections_m"] == [list(s) for s in asset.radial.sections]
+    assert asset.radial.capacity < 3e-9
+    z, radius, _ = np.asarray(asset.radial.sections).T
+    np.testing.assert_allclose(
+        np.interp([0.08, 0.219, 0.25], z, radius), [0.043, 0.024, 0.027], atol=0.0005
+    )
     assert {p.name for p in asset.parts if p.visible} >= {"cap", "label", "body", "seal"}
     mesh = _mesh(node.visual)
     np.testing.assert_allclose(mesh.bounds, asset.bounds, atol=1e-6)
@@ -123,8 +130,32 @@ def test_scale_contact_print_and_cli(tmp_path, capsys):
         if p.name in result["metrics"]["observed_srgb"]:
             assert list(p.finish.rgb) == result["metrics"]["observed_srgb"][p.name]
     report = node.evidence["scan"]
-    assert report["volume_m3"] == pytest.approx(0.24 * np.pi * 0.0405**2, rel=0.02)
-    assert report["physics"]["center_of_mass_m"] == [0, 0, 0.12]
+    assert 0.75 < report["volume_m3"] / (0.24 * np.pi * 0.0405**2) < 0.9
+    assert report["physics"]["center_of_mass_m"][2] < 0.11
+
+
+def test_profile_collider_and_mass_from_reloaded_asset(tmp_path):
+    pytest.importorskip("robophysics")
+    from roboassets.solids import body_frame
+
+    out = tmp_path / "bottle"
+    rv.export_twin(VIEWS, out, intrinsics=CAMERAS)
+    node = rv.Node.from_scan(out)
+    report = node.evidence["scan"]
+    frame, solid = body_frame(node.place.asset)
+    assert solid.volume == pytest.approx(report["volume_m3"], rel=1e-8)
+    np.testing.assert_allclose(frame[:3, 3], report["physics"]["center_of_mass_m"], atol=1e-9)
+
+    # The same probe clears the neck, intersects the body and touches the cap.
+    def distance(x, z):
+        point = (np.array([x, 0, z]) - frame[:3, 3]) @ frame[:3, :3]
+        return solid.distance(point)[0]
+
+    assert distance(0.032, 0.216) > 0.005
+    assert distance(0.032, 0.09) <= 0
+    assert abs(distance(0.027, 0.248)) < 0.0001
+    scene = rv.Scene(rv.Camera((500, 500, 223, 223), (0, -1, 0), 0.7), (node,))
+    assert rv.validate(scene, steps=100)["ok"]
 
 
 def test_real_flask_is_a_shape_donor(tmp_path):

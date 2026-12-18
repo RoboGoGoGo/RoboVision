@@ -81,7 +81,9 @@ python examples/evaluate_product_masks.py runs/found-flask mask_video.mkv
 
 `twin.json` reports **built** or **review**. A review directory has no usable geometry. An accepted directory contains the self-contained Z-up physical `model.ggg`, a co-registered Y-up `model.glb` with sharp edges and material maps, and `scan.json` with checksums, poses, per-view scores and physical assumptions. `robovision asset` preserves the design digest, observation label and warnings in the library. An inferred product identity is always unverified.
 
-A single unscaled view inherits catalog dimensions. In ordinary product photos or video, poses are independent fits, with axial heading unobserved. These poses are unsuitable as a camera trajectory or a robot action stream. Measure the dimensions in metres, mass in kilograms and friction before relying on a contact-sensitive result. Weight estimates inherit an effective density or a volume-scaled catalog prior. The bottle's visual model includes the shoulder, neck and cap. Its standard GGG collider is a closed 24-sided cylinder and overestimates the neck. Use it for body contact only. Neither the cap nor the liquid is simulated.
+A single unscaled view inherits catalog dimensions. In ordinary product photos or video, poses are independent fits, with axial heading unobserved. These poses are unsuitable as a camera trajectory or a robot action stream. Measure the dimensions in metres, mass in kilograms and friction before relying on a contact-sensitive result. Weight estimates inherit an effective density or a volume-scaled catalog prior.
+
+**Physical contact.** Bottles, flasks and jars use a 24-sided radial GGG solid with up to 16 bands, following the outside of the body, shoulder, neck and fixed closure. The `radial` report gives each section's height, outer radius and inner radius in metres. The native format requires positive inner radii in multi-level walls. The collider therefore has a 0.1 mm diameter recess along its axis above the solid base. Its volume is subtracted when computing mass properties. Avoid using these models for fluid simulation, fine probes, cap removal or validating a closure's strength. The cap and contents are rigidly attached. Tins retain the simpler closed cylinder.
 
 ### Reproduce the checks
 
@@ -90,6 +92,7 @@ Install the optional `render` and `physics` dependencies too. The first command 
 ```bash
 python examples/build_twins.py runs/examples --steps 200
 python examples/evaluate_products.py runs/products.json --seed 4217
+python examples/evaluate_contacts.py runs/contacts.json --workers 4
 python examples/evaluate_twins.py build/ycb14 build/real/ycbv_test_bop19.zip \
   build/real/ycbv_models.zip runs/paired
 python examples/evaluate_orbits.py build/real/ycbv_test_bop19.zip \
@@ -97,6 +100,8 @@ python examples/evaluate_orbits.py build/real/ycbv_test_bop19.zip \
 ```
 
 **Library renders.** In the [230-product check](twin-products.json), the side view ranked 219 original designs first. Three views ranked 217 first and 228 in the first five. The export gate accepted 146 appearance matches, all with the original design. Of 30 additional shape substitutes, 20 used the original design. The other 54 products and all six out-of-group examples went to review. The test varied angle, lighting and exposure and supplied camera intrinsics. The source designs were in the search index. Real photos can differ much more.
+
+**Collision geometry.** The [native solid check](twin-contacts.json) reloads all 230 GGG assets, compares the reported center and volume with RoboPhysics and measures the gap from the visible outer surface at 1,001 heights and 17 angles within a polygon sector. All 170 profiled products improved over a full-width cylinder. Their median per-object mean radial error fell from 2.49 to 0.26 mm. The milk bottle's 95th-percentile error fell from 18.68 to 0.48 mm. This measures agreement with the design. Camera calibration, design selection and physical properties remain independent sources of error.
 
 **Real bottle.** Five separately masked frames from the uCO3D clip with `--family flasks` gave a 95.6% median input IoU using `thermal_carafe_56mm`. Tracking from the first mask alone selected `vacuum_flask_66mm` on ten earlier frames. The camera fits and similar projections cannot determine which dimensions are correct. The three milk-bottle views in the figure are a separate synthetic test with known intrinsics. The 99.1% comparison there is a projection check.
 

@@ -7,13 +7,50 @@ from pathlib import Path
 
 import numpy as np
 
-from .panda_bench import Payload, ProductRig, robot, views
+from .panda_bench import Payload, ProductRig, views
 from .recording import _digest, encode, publish
 
 GENERATOR = "robovision/panda/1"
 
 
-def _commands(scene, row, obs, floor):
+def _closure_path(start, pick, target, closure, weak):
+    """Split the lateral move in two to reduce swing of a top-grasped object."""
+    from roboscenario.panda_physics import CONTROL_HZ
+    from roboscenario.panda_scene import segment
+
+    grip = 0.01 if weak else closure.force
+    above = pick + [0, 0, 0.063]
+    across = target + [0, 0, 0.063]
+    release = target + [0, 0, 0.0004]
+    # Two equal, overlapping smooth steps, half a swing period apart.
+    # Keep timing independent of the measured motion and the outcome.
+    steps = 24
+    delay = closure.half_period * CONTROL_HZ
+    if not 0 < delay < steps / 2:
+        raise ValueError("Payload swing period exceeds the lateral transfer window")
+    u = np.arange(1, steps + 1) - np.array([[0], [delay]])
+    u = np.clip(u / (steps - delay), 0, 1)
+    fraction = (u**2 * (3 - 2 * u)).mean(axis=0)
+    lateral = above + fraction[:, None] * (across - above)
+    return np.concatenate(
+        [
+            segment(start, pick, steps=10, grip=-6),
+            segment(pick, pick, steps=4, grip=-6),
+            segment(pick, pick, steps=9, grip=grip),
+            segment(pick, above, steps=8, grip=grip),
+            segment(above, above, steps=2, grip=grip),
+            np.column_stack([lateral, np.full(steps, grip)]),
+            segment(across, across, steps=2, grip=grip),
+            segment(across, release, steps=8, grip=grip),
+            segment(release, release, steps=6, grip=grip),
+            segment(release, release, steps=6, grip=-7),
+            segment(release, across, steps=9, grip=-7),
+            segment(across, across, steps=4, grip=-7),
+        ]
+    )
+
+
+def _commands(scene, row, obs, floor, closure):
     from roboscenario import panda_physics as pp
     from roboscenario.panda_scene import _sample
 
@@ -22,8 +59,13 @@ def _commands(scene, row, obs, floor):
     pick = obs["object"].copy()
     # Leave space between the palm and the top. Use the same approach,
     # clearance, timing and lateral bend across the counterfactual actions.
-    pick[2] += max(0, scene["half_extents"][2] - 0.033)
+    if closure:
+        pick[2] = floor + closure.height
+    else:
+        pick[2] += max(0, scene["half_extents"][2] - 0.033)
     target = np.r_[scene["targets"][row["goal"]], pick[2]]
+    if closure:
+        return _closure_path(obs["tcp"], pick, target, closure, row["control"])
     return _sample(obs["tcp"], pick, target, 3, 0.01 if row["control"] else 9.0)
 
 
@@ -41,14 +83,14 @@ def _layout(job, *, root, size):
 
     layout, entries, previous = job
     payload = Payload.load(root / "payload")
-    env = robot()
+    env = payload.robot()
     rows = {}
     for key, identity in entries.items():
         expected = previous.get(key)
         scene, initial = payload.reset(env, layout)
-        actions = _commands(scene, identity, initial, env.floor)
+        actions = _commands(scene, identity, initial, env.floor, payload.closure)
         trace = pp.execute(env, None, actions)
-        measured = pp.measure(trace, scene, identity["goal"], env.floor)
+        measured = payload.measure(trace, scene, identity["goal"], env.floor)
         streams = _capture(ProductRig(env, scene["targets"], payload, size), trace)
         view_start = _view_start({k: v[0] for k, v in streams.items()})
         start = pp.start_hash(
@@ -97,9 +139,11 @@ def _metadata(payload, schedule, size):
         "simulation": {
             "source": "RoboPhysics",
             "physics_hz": 20 * pp.CONTROL_HZ,
-            "workcell": pp.WORKCELL,
+            "workcell": payload.workcell(),
             "pads": pp.PAD_MODEL,
-            "teacher": "RoboScenario smooth pick and place, path seed 3",
+            "teacher": "Fixed closure with two half-period lateral steps"
+            if payload.closure
+            else "RoboScenario smooth pick and place, path seed 3",
             "weak_control_N": 0.01,
         },
         "cameras": [v.description(size) for v in views(size)],

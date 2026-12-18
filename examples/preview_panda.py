@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 from roboscenario import panda_physics as pp
 from roboscenario import vla
 
-from robovision.panda_bench import ProductRig, robot
+from robovision.panda_bench import ProductRig
 from robovision.panda_data import load_panda
 
 
@@ -37,9 +37,9 @@ def preview(path, key, output, rollout=None):
         trace = vla._archive(path, "physics", key, row["sha256"])
     cases = pp.plan(doc["schedule"]["seed"], **doc["schedule"]["layouts"])
     case = next(c for c in cases if c["id"] == row["case"])
-    env = robot()
+    env = payload.robot()
     scene, _ = payload.reset(env, case["layout"])
-    result = pp.measure(trace, scene, row["goal"], env.floor)
+    result = payload.measure(trace, scene, row["goal"], env.floor)
     rig = ProductRig(env, scene["targets"], payload, 352)
     lift = 1000 * (trace["object"][:, 2] - trace["object"][0, 2])
     grip = trace["forces"][:, :2].min(1)

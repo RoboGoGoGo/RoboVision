@@ -91,11 +91,11 @@ def _profiles(subject):
         yield Profile(profile.width[::-1], profile.rgb[::-1], profile.fill)
 
 
-def _rings(asset):
+def _rings(asset, count=192):
     """Sample the outermost actual product part at each height including cap and label."""
     lo, hi = asset.bounds
     height = hi[2] - lo[2]
-    z = lo[2] + (np.arange(192) + 0.5) * height / 192
+    z = lo[2] + (np.arange(count) + 0.5) * height / count
     radii = np.zeros_like(z)
     colors = np.zeros((len(z), 3))
     for p in asset.parts:

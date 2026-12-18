@@ -19,10 +19,49 @@ IMAGES = Path(__file__).resolve().parents[1] / "examples" / "images"
 
 
 def test_metric_grasp_checks(tmp_path):
+    from roboscenario import panda_physics as pp
+
+    from robovision.panda_data import _commands
+
     result = tmp_path / "milk"
     rv.export_twin(sorted((IMAGES / "twin").glob("view-*.png")), result)
+    payload = Payload.load(result)
+    assert payload.size == pytest.approx([0.086, 0.086, 0.256])
+    assert payload.mass == pytest.approx(1.1)
+    assert payload.closure.diameter == pytest.approx(0.054, abs=0.0001)
+    assert payload.description()["grasp"]["part"] == "cap"
+    env = payload.robot()
+    scene, start = payload.reset(env, pp.layout(51))
+    assert env.floor == pytest.approx(0.2)
+    assert start["object"][2] == pytest.approx(env.floor + payload.solid.center[2])
+    poses = {"control": False, "goal": "blue"}
+    strong, weak = (
+        _commands(scene, {**poses, "control": control}, start, env.floor, payload.closure)
+        for control in (False, True)
+    )
+    np.testing.assert_array_equal(strong[:, :3], weak[:, :3])
+    assert 10 < strong[:, 3].max() <= 20 and weak[:, 3].max() == 0.01
+    trace = pp.execute(env, None, strong)
+    scores = payload.measure(trace, scene, "blue", env.floor)
+    assert scores["success"] and scores["supported_frames"] > 10
+    assert scores["nonpad_contact_N"] < 0.05
+    assert scores["final_tilt_deg"] < 2 and scores["release_clearance_m"] > 0.02
+    # A wide unslotted box still exceeds the 80 mm opening.
+    box = IMAGES / "box"
+    oversized = tmp_path / "wide"
+    rv.export_box(
+        box / "sugar.png",
+        oversized,
+        mask=box / "mask.png",
+        longest=0.45,
+        intrinsics=(1066.778, 1067.487, 312.9869, 241.3109),
+    )
     with pytest.raises(ValueError, match="80 mm"):
-        rv.export_panda(result, tmp_path / "data")
+        rv.export_panda(oversized, tmp_path / "data")
+    heavy = tmp_path / "heavy"
+    rv.export_twin(sorted((IMAGES / "twin").glob("view-*.png")), heavy, mass=4)
+    with pytest.raises(ValueError, match="friction"):
+        rv.export_panda(heavy, tmp_path / "data")
     assert not (tmp_path / "data").exists()
 
 

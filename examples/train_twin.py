@@ -12,7 +12,7 @@ from roboscenario import panda_physics as pp
 from roboscenario import vla
 from roboscenario.panda_vla import _view_start
 
-from robovision.panda_bench import Payload, ProductRig, robot
+from robovision.panda_bench import Payload, ProductRig
 from robovision.panda_data import load_panda
 from robovision.recording import encode, publish
 
@@ -22,8 +22,8 @@ def rollout(job):
     factory = path_bc.Factory(checkpoint)
     if factory.sha256 != digest:
         raise ValueError("Changed policy checkpoint")
-    env = robot()
     payload = Payload.load(source / "payload")
+    env = payload.robot()
     scene, initial = payload.reset(env, layout)
     rig = ProductRig(env, scene["targets"], payload, size)
     frame = rig.capture(initial)
@@ -34,7 +34,7 @@ def rollout(job):
     inputs["rgb"] = {v.name: frame["rgb"][i] for i, v in enumerate(rig.rig.views)}
     actions = factory()(inputs)
     trace = pp.execute(env, None, actions)
-    result = pp.measure(trace, scene, row["goal"], env.floor)
+    result = payload.measure(trace, scene, row["goal"], env.floor)
     file = folder / (key + ".npz")
     np.savez_compressed(file, **trace)
     return key, {"goal": row["goal"], "sha256": pp.digest(file), **result}

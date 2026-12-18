@@ -19,7 +19,23 @@ robovision panda-audit runs/panda-carton --workers 4
 python examples/preview_panda.py runs/panda-carton layout-51-blue -o runs/transfer.webp
 ```
 
-Choose a checksummed `box` or `twin` directory with one closed box or short sealed cylinder. The bench places the longest box dimension along the table and grips across the narrowest. Cylinders stay upright and use the actual GGG radial collision solid. Objects at least 80 mm across the grasp, above 115 mm in the starting pose or longer than 320 mm exceed this setup. For example, the stock 86 mm milk bottle needs a different grasp or gripper. The exporter preserves the dimensions and rejects it here. Inspect `scan.json` for inferred scale, mass, friction, colors and hidden surfaces. Use measurements when available. This example assumes a lightweight box and a dry contact coefficient.
+Choose a checksummed `box` or `twin` directory. The standard bench places a box's longest dimension along the table and grips across the narrowest. Short cylinders stay upright and use the GGG radial solid. Objects at least 80 mm across the grasp, above 115 mm in the starting pose or longer than 320 mm exceed this setup. Inspect `scan.json` for inferred scale, mass, friction, colors and hidden surfaces. Use measurements when available. The carton example assumes a lightweight box and a dry contact coefficient.
+
+## Grasp a bottle by its fixed cap
+
+The example uses three rendered milk bottle images and camera calibration from the [example builder](../examples/build_twins.py). It leaves the body at 86 mm diameter and grips the 54 mm cap. The rigid cap, uniform density, 1.1 kg mass and friction are modeling assumptions. The simulation cannot establish whether an actual cap would hold the load.
+
+```bash
+python examples/build_twins.py runs/products --steps 200
+robovision panda runs/products/milk --seed 6600 --train 36 --development 6 --test 12 \
+  --workers 8 -o runs/panda-milk
+robovision panda-audit runs/panda-milk --workers 8
+python examples/preview_panda.py runs/panda-milk layout-6600-blue -o runs/lift.webp
+```
+
+For [profiled bottles](twins.md#read-the-output) above 115 mm and up to 275 mm, the simulator lowers the support surface to 200 mm above the Panda base. It keeps the same camera mounts. The grasp planner checks for a fixed, accessible cap or stopper, pad clearance, a clear descent through the 80 mm opening and sufficient static friction. It leaves 4 mm of opening margin. Older full-cylinder exports have no neck clearance. Rebuild them with `twin` to use this grasp.
+
+To reduce swing, the controller splits the sideways move into two overlapping smooth steps separated by half the estimated swing period. It uses the native solid's center of mass and inertia about the grasp. Check `payload.grasp` in the manifest. The scorer uses the resting center height of that solid and additionally requires the bottle to finish within 2° of upright with the tool center more than 20 mm above the cap.
 
 ## What is recorded
 

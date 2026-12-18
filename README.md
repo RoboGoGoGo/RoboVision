@@ -35,7 +35,7 @@ The first example uses three **renders** of a library milk bottle. The other exa
 
 ## Collect simulated robot actions
 
-Use a rebuilt package to collect new front and wrist RGB, language, robot state and controls. A Panda grasps the saved collider in RoboPhysics. The cameras show its GLB. The source photo or video supplies the object. Each action comes from the simulated controller.
+Use a rebuilt package to collect new front and wrist RGB, language, robot state and controls. A Panda grasps the saved collider in RoboPhysics. The cameras show its GLB. The source photo or video supplies the object. Each action comes from the simulated controller. [A bottle wider than the gripper](docs/panda.md#grasp-a-bottle-by-its-fixed-cap) can be lifted by its fixed cap when the shoulder and neck allow the fingers to clear it.
 
 ```bash
 python -m pip install -e '.[panda]'  # Python 3.11 or 3.12

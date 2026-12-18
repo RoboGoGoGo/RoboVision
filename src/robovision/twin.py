@@ -21,6 +21,7 @@ from .product_video import product_views
 from .reconstruction import SurfaceError, View
 from .recording import Recording, _digest, encode, publish
 from .registration import Frame
+from .round_contact import fit_contact
 from .scene import Node
 from .twin_assets import (
     catalog_asset,
@@ -404,6 +405,7 @@ def _save(root, result, track, label, preview, metadata, palette):
         asset = replace(asset, name=f"adapted_{result.shape.kind}")
     if colors:
         asset = recolor(asset, colors, result.metrics.get("bands"), keep_metal=palette == "auto")
+    asset = fit_contact(asset)
     proxy = next(p for p in asset.parts if p.collision)
     volume, center = proxy_moments(asset)
     model = skin(asset)
@@ -414,8 +416,9 @@ def _save(root, result, track, label, preview, metadata, palette):
     warnings = []
     if track.scale_source == "catalog":
         warnings.append("catalog_scale")
-    if asset.radial and any(p.profile for p in asset.parts):
-        warnings.append("cylindrical_contact_at_neck")
+    profiled = asset.radial is not None and len(asset.radial.sections) > 1
+    if profiled:
+        warnings.extend(["fixed_closure", "radial_axis_clearance"])
     if asset.radial:
         warnings.append("assumed_closed")
     if result.shape.kind == "blocks":
@@ -444,6 +447,8 @@ def _save(root, result, track, label, preview, metadata, palette):
         "candidates": result.candidates,
         "collision": "compound_boxes"
         if asset.compound
+        else "radial_profile"
+        if profiled
         else "cylinder_envelope"
         if asset.radial
         else "box",
@@ -456,6 +461,12 @@ def _save(root, result, track, label, preview, metadata, palette):
         "warnings": warnings,
         "identity_verified": False,
     }
+    if asset.radial:
+        meta["radial"] = {
+            "sides": asset.radial.sides,
+            "foot_m": asset.radial.foot,
+            "sections_m": [list(s) for s in asset.radial.sections],
+        }
     fusion = {
         "twin": meta,
         "object_label": label,
