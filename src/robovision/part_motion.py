@@ -111,7 +111,7 @@ def independent(candidates, rejected):
     return [c for i, c in enumerate(candidates) if i not in ambiguous]
 
 
-def depth_motions(capture, *, tolerance=0.001):
+def _depth_candidates(capture, tolerance):
     """Locate multiple strokes from a rest frame, retaining complete return cycles."""
     if not 0 < tolerance < np.inf:
         raise ValueError("Set a positive finite tolerance in metres")
@@ -154,4 +154,55 @@ def depth_motions(capture, *, tolerance=0.001):
                 estimator="pooled_depth",
             )
         )
+    return candidates, rejected
+
+
+def depth_motions(capture, *, tolerance=0.001):
+    """Return independent translations and hinges, without analyzing dial indices."""
+    candidates, rejected = _depth_candidates(capture, tolerance)
+    return independent(candidates, rejected), rejected
+
+
+def _part_of_dial(candidate, dial):
+    """An embossed index can look like an inward stroke as it rotates away."""
+    if candidate.kind not in ("push", "slide") or candidate.mask.sum() > 0.3 * dial.mask.sum():
+        return False
+    if (candidate.mask & dial.mask).sum() < 0.9 * candidate.mask.sum():
+        return False
+    active = candidate.positions >= 0.5 * candidate.travel
+    # Preserve conflicting evidence when the index has not turned. The
+    # compiler cannot currently represent stacked rotation and translation.
+    rest = (dial.positions < min(0.075, dial.travel * 0.05)) & np.isfinite(candidate.positions)
+    return (
+        rest.sum() >= 3
+        and not (active & rest).any()
+        and np.all(np.isfinite(dial.positions[active]))
+    )
+
+
+def face_motions(capture, *, tolerance):
+    """Resolve alternative interpretations before deciding which parts are independent."""
+    from .part_dial import dial_motions
+
+    motions, rejected = _depth_candidates(capture, tolerance)
+    dials = list(dial_motions(capture, tolerance=tolerance))
+    candidates = []
+    conflicts = set()
+    for motion in motions:
+        if any(_part_of_dial(motion, d) for d in dials):
+            rejected.append(_rejection(motion.mask, "moving_dial_index"))
+        elif stacked := [
+            i
+            for i, d in enumerate(dials)
+            if (motion.mask & d.mask).sum() > 0.5 * min(motion.mask.sum(), d.mask.sum())
+        ]:
+            rejected.append(_rejection(motion.mask, "unsupported_compound_control"))
+            conflicts.update(stacked)
+        else:
+            candidates.append(motion)
+    for i, dial in enumerate(dials):
+        if i in conflicts:
+            rejected.append(_rejection(dial.mask, "unsupported_compound_control"))
+        else:
+            candidates.append(dial)
     return independent(candidates, rejected), rejected

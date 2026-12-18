@@ -11,10 +11,9 @@ from PIL import Image
 from .face_capture import FaceCapture
 from .indicators import indicators, response_plan, signal_driver
 from .mechanism import exercise
-from .part_dial import dial_motions
 from .part_geometry import footprint
 from .part_hinge import hinge_details
-from .part_motion import depth_motions, independent
+from .part_motion import face_motions
 from .parts import _unique, bind_parts
 from .recording import Recording, _digest, encode, publish
 from .scene import Node
@@ -144,10 +143,7 @@ def discover_parts(
         face=face,
         resolution=resolution,
     )
-    candidates, rejected = depth_motions(sequence, tolerance=tolerance_m)
-    dials = list(dial_motions(sequence, tolerance=tolerance_m))
-    if dials:
-        candidates = independent([*candidates, *dials], rejected)
+    candidates, rejected = face_motions(sequence, tolerance=tolerance_m)
     controls = {}
     spec = {"asset_sha256": _digest(node.record), "face": sequence.face.name, "controls": controls}
     plan = {"schema": "robovision/parts/2", "objects": {node.name: spec}}

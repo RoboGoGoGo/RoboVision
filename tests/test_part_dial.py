@@ -198,3 +198,16 @@ def test_discover_dial_and_button(tmp_path):
     joint = next(j for j in compiled.place.asset.joints if j.pivot)
     assert joint.axis == (0, 1, 0)
     assert joint.travel == pytest.approx(q.max(), abs=0.08)
+
+
+def test_raised_pointer_not_a_second_control():
+    from robovision.part_motion import PartMotion, _part_of_dial
+
+    cap, angles, _ = rotary(raised=True)
+    (dial,) = dial_motions(cap, tolerance=0.00025)
+    pointer = cap.heights[0] > -0.001
+    stroke = np.where(angles > 0.25, 0.003, 0.0)
+    motion = PartMotion("push", pointer, stroke, (0, 1, 0), 0.0001, 1.0)
+    assert _part_of_dial(motion, dial)
+    stroke[-1] = 0.003
+    assert not _part_of_dial(motion, dial)
