@@ -1410,7 +1410,7 @@ Start with the object at rest. Move its controls through separate cycles with in
 
 ```bash
 # A fixed-camera RGB-D recording with the rigid object in its starting layout
-robovision discover build/take --select cabinet --tray --validate -o build/controls
+robovision discover build/take --select cabinet --tray --validate --preview -o build/controls
 robovision asset build/take --parts build/controls/parts.json -o build/library
 robovision scenario build/take --parts build/controls/parts.json -o build/interactive-room
 
@@ -1421,6 +1421,7 @@ robovision discover build/scan --capture capture.json --face=-y -o build/face
 Use `--capture` with a JSON document containing `depth` (an ordered list of paths to aligned axial depth arrays in metres, one `.npy` per frame), `intrinsics` (3×3) and `world_from_camera` (4×4 camera-to-scan transform). Optional `video` supplies matching RGB frames. For an existing action recording without `--capture`, the camera pose is transformed from world coordinates into the selected object's local frame. With either source, the largest fully visible face is used by default. Use `--face=-y`, `--face=+z` or another signed local axis to select a different one.
 
 * `discovery.json` records the status, fitted controls, rejected motion candidates and stop transitions. Frame numbers in the events index the analyzed sequence. A recording also supplies the original frame indices and timestamps. If nothing qualifies, this report is the only output.
+* `--preview` adds an animated, self-contained `preview.glb` with the same link pivots and strokes. It uses recorded timestamps or a playback rate of `--fps 30` for untimed frames. A link with missing samples stays at rest in the animation. The report lists these links under `preview.static_joints`. Binary indicators light up and proportional signals use a bar. Use the GGG and response data for simulation.
 * `parts.json` uses `robovision/parts/2`. Each control has a local footprint made of disjoint rectangles in the two remaining axes, in XYZ order. `positions` gives a trajectory from rest. Missing samples are `null` and break event continuity. Controls can be reviewed and edited before exporting. `model.ggg` contains the assembled simulation model without the image sequence.
 * For hinged panels the detector fits changing surface planes to a shared edge pivot. It estimates the grip from raised geometry near the far edge when visible. Inspect `hinge.axis`, `hinge.pivot_m`, `hinge.surface_m` and optional `hinge.grip_bounds_m`. Positions and travel are in radians for hinges and metres for slides and pushes. Use `--hollow` only if you want to assume an empty compartment behind a hinged door. The fit needs intermediate views, an axis parallel to a face edge and a clear view of the closed front.
 * A dial needs a raised circular cap with an observable rotating index. An RGB camera can see a printed index. Depth alone can detect a raised one. The detector checks the cap rim and tracks a constant-radius arc through intermediate positions. Use a sweep between 0.45 radians and one revolution. `dial.center_m` is the center of the cap surface. `dial.index_m` is the starting offset from that center in the two face axes. The rectangular footprint encloses the circle. The GGG uses a round visual cap and nine inscribed collision boxes with a turn site. A featureless knob can rotate without observable motion.
@@ -1435,7 +1436,7 @@ node = rv.Node.from_scan("build/scan")
 # frames yields (RGB uint8 array or None, axial depth in metres) pairs.
 result = rv.discover_parts(node, frames, intrinsics=K, world_from_camera=pose)
 print(result.report["events"])
-result.save("build/proposal", validate=True)
+result.save("build/proposal", validate=True, preview=True, fps=25)
 ```
 
 The [rendered control evaluation](examples/evaluate_parts.py) passes only a rigid box, calibrated frames and a selected face to the detector. Reference labels and joint coordinates are used for scoring afterwards. A match requires at least 50% footprint intersection over union, the correct mechanism type and direction, at least 90% temporal coverage, and RMS position error at most 10% of the demonstrated travel. The `transfer` split changes geometry, active controls, stroke lengths and viewpoint.
@@ -1481,7 +1482,7 @@ A reference panel has two buttons, a knob and four lights. The estimator receive
 
 These are controlled synthetic results. Display brightness is nonlinear. On the new sequence, comparing the learned visible level directly to the mechanical dial fraction gives a larger mean absolute difference of 0.081. The model predicts what is visible. It cannot infer the electrical transfer function from the images.
 
-The default experiment saves the discovery bundle, trial log and evaluation only. Add `--save-capture` to retain the frames and verify matching RoboAssets and scenario exports. That option uses about 202 MiB here. Reprocess the retained recording with `robovision discover build/panel/take --trials build/panel/trials.json --resolution 216 --signal --validate -o build/recheck`.
+The default experiment saves the discovery bundle including an animated GLB, the trial log and the evaluation. Add `--save-capture` to retain the frames and verify matching RoboAssets and scenario exports. That option uses about 202 MiB here. Reprocess the retained recording with `robovision discover build/panel/take --trials build/panel/trials.json --resolution 216 --signal --validate -o build/recheck`.
 
 ### Learn a visible response
 

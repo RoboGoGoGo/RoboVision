@@ -14,6 +14,7 @@ from .mechanism import exercise
 from .part_geometry import footprint
 from .part_hinge import hinge_details
 from .part_motion import face_motions
+from .part_preview import preview_glb
 from .parts import _unique, bind_parts
 from .recording import Recording, _digest, encode, publish
 from .scene import Node
@@ -28,7 +29,7 @@ class PartDiscovery:
     plan: dict | None
     report: dict
 
-    def save(self, output, *, validate=False):
+    def save(self, output, *, validate=False, preview=False, fps=30):
         report = self.report.copy()
         with publish(output) as root:
             if self.node is not None:
@@ -39,6 +40,20 @@ class PartDiscovery:
                     "parts.json": _digest(payload),
                     "model.ggg": _digest(self.node.record),
                 }
+                if preview:
+                    mesh = preview_glb(self, fps=fps)
+                    (root / "preview.glb").write_bytes(mesh)
+                    report["sha256"]["preview.glb"] = _digest(mesh)
+                    report["preview"] = {
+                        "timing": "recorded" if "time_s" in report else "playback_rate",
+                        "static_joints": [
+                            k
+                            for k, row in self.plan["objects"][self.node.name]["controls"].items()
+                            if None in row["positions"]
+                        ],
+                    }
+                    if "time_s" not in report:
+                        report["preview"]["fps"] = fps
                 if validate:
                     model = self.node.place.asset
                     report["validation"] = {j.name: exercise(model, j.name) for j in model.joints}
@@ -271,7 +286,16 @@ def _recorded_frames(take):
 
 
 def discover_source(
-    source, output, *, select=None, capture=None, validate=False, trials=None, **options
+    source,
+    output,
+    *,
+    select=None,
+    capture=None,
+    validate=False,
+    trials=None,
+    preview=False,
+    fps=30,
+    **options,
 ):
     root = Path(source)
     if trials is not None:
@@ -316,7 +340,7 @@ def discover_source(
             frame_indices=[r["frame"] for r in rows],
             time_s=[r["time_s"] for r in rows],
         )
-    report = result.save(output, validate=validate)
+    report = result.save(output, validate=validate, preview=preview, fps=fps)
     return {
         k: report[k]
         for k in (
@@ -347,6 +371,12 @@ def register_cli(commands):
         "--signal",
         action="store_true",
         help="Add a standard spring and switch circuit to one verified momentary push",
+    )
+    command.add_argument(
+        "--preview", action="store_true", help="Save a self-contained animated preview.glb"
+    )
+    command.add_argument(
+        "--fps", type=float, default=30, help="Preview rate for untimed captures (default 30)"
     )
     command.add_argument("--select", help="Rigid track name")
     command.add_argument(

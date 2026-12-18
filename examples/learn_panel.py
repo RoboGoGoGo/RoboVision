@@ -397,7 +397,7 @@ def run(destination, *, noise=0.0, save_capture=False):
             trials=trials,
             signal=True,
         )
-        info = result.save(output, validate=True)
+        info = result.save(output, validate=True, preview=True, fps=FPS)
         (root / "trials.json").write_text(json.dumps(trials, indent=2) + "\n")
         device = rv.Device.load(output, source_fps=FPS)
         summary = {
