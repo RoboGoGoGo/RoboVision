@@ -167,6 +167,17 @@ def transfer(motion, template, link, *, tolerance_m=0.005, colors=None):
     }
 
 
+def _gravity_limit(parts, joint):
+    """Maximum opposing load under default gravity, in N or N m."""
+    axis = np.asarray(joint.axis)
+    moving = [part for part in parts if part.collision and part.link == joint.name]
+    gravity = np.array([0, 0, -9.81])
+    if joint.pivot is None:
+        return float(abs(axis @ gravity) * sum(p.mass for p in moving))
+    moment = sum(p.mass * np.subtract(p.center, joint.pivot) for p in moving)
+    return float(np.linalg.norm(np.cross(moment, axis)) * np.linalg.norm(np.cross(axis, gravity)))
+
+
 def exercise(asset, link):
     """Check both stops in an unloaded simulation, with bounded effort."""
     joint = _joint(asset, link)
@@ -176,6 +187,7 @@ def exercise(asset, link):
     effort = joint.resistance + joint.travel * (
         2 * joint.damping + 4 * _inertia(asset.parts, joint)
     )
+    effort += _gravity_limit(asset.parts, joint)
     reached = []
     for sign, target in ((1, joint.travel), (-1, 0)):
         q = world.step({action: sign * effort}, steps=240)[position]

@@ -11,6 +11,7 @@ from PIL import Image
 from .face_capture import FaceCapture
 from .mechanism import exercise
 from .part_geometry import footprint
+from .part_hinge import hinge_details
 from .part_motion import depth_motions
 from .parts import _unique, bind_parts
 from .recording import Recording, _digest, encode, publish
@@ -44,7 +45,7 @@ class PartDiscovery:
         return report
 
 
-def _entry(sequence, motion, *, tray):
+def _entry(sequence, motion, *, tray, hollow):
     face = sequence.face
     kind = motion.kind
     if tray and kind == "slide" and motion.travel >= 0.15 * face.span[face.normal]:
@@ -63,6 +64,8 @@ def _entry(sequence, motion, *, tray):
             "cells": int(motion.mask.sum()),
         },
     }
+    if kind == "hinge":
+        row["hinge"] = hinge_details(sequence, motion, hollow=hollow)
     if sequence.colors is not None:
         row["rgb"] = np.median(sequence.colors[0, motion.mask], axis=0).astype(int).tolist()
     return row
@@ -83,6 +86,7 @@ def discover_parts(
     resolution=192,
     tolerance_m=0.001,
     tray=False,
+    hollow=False,
 ):
     """Recover independent controls from (RGB or None, metric depth) pairs starting at rest.
 
@@ -114,6 +118,7 @@ def discover_parts(
         "frames": len(sequence.heights),
         "tolerance_m": tolerance_m,
         "tray_prior": tray,
+        "hollow_prior": hollow,
         "rejected": rejected,
         "controls": {},
         "events": [],
@@ -124,7 +129,7 @@ def discover_parts(
         try:
             if len(controls) >= 16:
                 raise ValueError("At most 16 controls per fixture")
-            row = _entry(sequence, motion, tray=tray)
+            row = _entry(sequence, motion, tray=tray, hollow=hollow)
             name = f"{row['kind']}_{len(controls):02d}"
             # Check conflicts against the whole accepted set. Reject impossible fits
             # without discarding unrelated controls from the same capture.
@@ -250,5 +255,10 @@ def register_cli(commands):
     )
     command.add_argument(
         "--validate", action="store_true", help="Exercise each joint in RoboPhysics"
+    )
+    command.add_argument(
+        "--hollow",
+        action="store_true",
+        help="Assume an empty storage compartment behind each hinged panel",
     )
     command.add_argument("-o", "--output", type=Path, required=True)

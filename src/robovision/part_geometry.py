@@ -59,8 +59,10 @@ def footprint(face, mask):
 
 
 def _check_control(data, face):
-    check_fields(data, ("kind", "footprint_m", "positions", "fit"), ("mass_kg", "rgb"))
-    if data["kind"] not in ("slide", "push", "tray"):
+    check_fields(data, ("kind", "footprint_m", "positions", "fit"), ("mass_kg", "rgb", "hinge"))
+    if data["kind"] not in ("slide", "push", "tray", "hinge") or ("hinge" in data) != (
+        data["kind"] == "hinge"
+    ):
         raise ValueError("Unknown control geometry")
     fit = data["fit"]
     check_fields(fit, ("residual_m", "coverage", "outline_iou", "cells"))
@@ -122,14 +124,25 @@ def _extrude(face, regions, travel, kind):
         yield box, envelope
 
 
-def _remove(boxes, face, regions, travel, kind, occupied):
+def _remove(boxes, face, regions, travel, data, occupied):
+    kind = data["kind"]
     moving = []
-    for shape, envelope in _extrude(face, regions, travel, kind):
+    if kind == "hinge":
+        envelope, solids = _door_boxes(face, regions, travel, data["hinge"])
+        segments = [(solids[0], envelope)]
+    else:
+        segments = _extrude(face, regions, travel, kind)
+    for shape, envelope in segments:
         a, b = envelope
         if any(np.all(np.minimum(hi, b) - np.maximum(lo, a) > 1e-8) for lo, hi in occupied):
             raise ValueError("Overlapping control footprints")
         occupied.append(envelope)
         boxes, section = cut(boxes, envelope)
+        if kind == "hinge":
+            for solid in solids:
+                _, group = cut(section, solid)
+                moving.extend(group)
+            continue
         if kind == "push":
             _, section = cut(section, shape)
         if kind == "tray":
@@ -169,9 +182,21 @@ def _link(name, data, face, group, material, travel):
     candidates = [p for p in parts if surface(p) >= front - 1e-7]
     host = max(candidates, key=lambda p: np.prod(p.half[face.side]))
     offset = face.outward if kind != "tray" else np.zeros(3)
-    handle = np.array(host.center) + offset * host.half
     actions = ("press",) if push else ("grasp", "pull", "push")
-    joint = ra.Joint(name, tuple(axis), travel, tuple(handle))
+    pivot = None
+    if kind == "hinge":
+        detail = data["hinge"]
+        axis = np.asarray(detail["axis"])
+        pivot = tuple(detail["pivot_m"])
+        actions = ("grasp", "pull", "close")
+        if "grip_bounds_m" in detail:
+            offset = np.zeros(3)
+        else:
+            offset = face.outward + 0.8 * np.cross(face.outward, axis)
+    handle = np.array(host.center) + offset * host.half
+    joint = ra.Joint(
+        name, tuple(axis), travel, tuple(handle), pivot=pivot, damping=0.35 if pivot else 2.0
+    )
     site = ra.Site(name, host.name, actions, tuple(offset))
     return parts, joint, site
 
@@ -194,7 +219,7 @@ def compile_controls(source, spec):
     for name, data in sorted(controls.items()):
         travel, regions = _check_control(data, face)
         lengths.add(len(data["positions"]))
-        boxes, group = _remove(boxes, face, regions, travel, data["kind"], occupied)
+        boxes, group = _remove(boxes, face, regions, travel, data, occupied)
         moving, joint, site = _link(name, data, face, group, material, travel)
         if len(parts) + len(moving) + len(boxes) > 256:
             raise ValueError("Simplify the footprints to at most 256 boxes")
@@ -224,3 +249,76 @@ def compile_controls(source, spec):
         "motion": observed,
         "self_clearance_samples": 64,
     }
+
+
+def _door_boxes(face, regions, travel, detail):
+    """Carve a rectangular leaf, the hinge and latch reveals and an optional interior."""
+    check_fields(detail, ("axis", "pivot_m", "surface_m", "hollow"), ("grip_bounds_m",))
+    if len(regions) != 1 or type(detail["hollow"]) is not bool or travel > np.pi / 2:
+        raise ValueError("Use one rectangular door with at most a quarter turn")
+    axis = np.asarray(detail["axis"], float)
+    pivot = np.asarray(detail["pivot_m"], float)
+    n = face.normal
+    front = int(face.sign > 0)
+    surface = detail["surface_m"]
+    if (
+        axis.shape != (3,)
+        or pivot.shape != (3,)
+        or not np.isfinite([axis, pivot]).all()
+        or axis[n] != 0
+        or not np.array_equal(np.sort(abs(axis)), [0, 0, 1])
+        or type(surface) not in (float, int)
+        or not np.isfinite(surface)
+        or not face.bounds[0, n] - 1e-7 <= surface <= face.bounds[1, n] + 1e-7
+    ):
+        raise ValueError("Invalid hinge axis, pivot or surface")
+    direction = np.cross(face.outward, axis)
+    k = int(np.argmax(abs(direction)))
+    near = int(direction[k] < 0)
+    shape = face.bounds.copy()
+    shape[:, face.side] = regions[0]
+    width = np.ptp(shape[:, k])
+    if abs(pivot[k] - shape[near, k]) > 0.12 * width:
+        raise ValueError("Hinge pivot must lie on a panel edge")
+    shape[near, k] = np.clip(pivot[k], *face.bounds[:, k])
+    rise = face.sign * (surface - pivot[n])
+    thickness = max(0.045 * width, rise + 0.008 * width)
+    shape[front, n] = surface
+    shape[1 - front, n] = surface - face.sign * thickness
+    if thickness > 0.35 * face.span[n] or abs(rise) > 0.2 * width or np.ptp(shape[:, n]) < 0.0001:
+        raise ValueError("Hinge offset exceeds the available depth")
+    envelope = shape.copy()
+    envelope[front, n] = face.front
+    envelope[1 - front, n] = shape[1 - front, n] - face.sign * 0.0005
+    if detail["hollow"]:
+        envelope[1 - front, n] = face.front - face.sign * face.span[n] * 0.94
+    if np.any(envelope[0] < face.bounds[0] - 1e-7) or np.any(envelope[1] > face.bounds[1] + 1e-7):
+        raise ValueError("Door or cavity extends behind the housing")
+    # Clearance inside the housing is bounded by the corner radius at each end.
+    width = abs(shape[1 - near, k] - pivot[k])
+    envelope[near, k] -= direction[k] * (max(rise, 0) + 0.0005)
+    envelope[1 - near, k] += direction[k] * (np.hypot(width, thickness - rise) - width + 0.0005)
+    solids = [shape]
+    if "grip_bounds_m" in detail:
+        grip = np.asarray(detail["grip_bounds_m"], float)
+        if (
+            grip.shape != (2, 3)
+            or not np.isfinite(grip).all()
+            or np.any(grip[0] >= grip[1])
+            or np.any(grip[0] < np.minimum(shape[0], envelope[0]) - 1e-7)
+            or np.any(grip[1] > np.maximum(shape[1], envelope[1]) + 1e-7)
+            or face.sign * (grip[1 - front, n] - surface) <= 0
+            or np.any(grip[0, face.side] < shape[0, face.side])
+            or np.any(grip[1, face.side] > shape[1, face.side])
+        ):
+            raise ValueError("Grip must be above the moving front")
+        solids.append(grip)
+        # Two inferred mounts between the measured grip and panel.
+        long = face.side[int(np.argmax(np.ptp(grip[:, face.side], axis=0)))]
+        for end in (0, 1):
+            mount = grip.copy()
+            mount[front, n] = grip[1 - front, n]
+            mount[1 - front, n] = surface
+            mount[1 - end, long] = grip[end, long] + (1 - 2 * end) * 0.15 * np.ptp(grip[:, long])
+            solids.append(mount)
+    return envelope, solids

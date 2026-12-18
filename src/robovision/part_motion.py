@@ -7,6 +7,8 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from .part_hinge import hinge
+
 
 @dataclass(frozen=True)
 class PartMotion:
@@ -172,7 +174,10 @@ def depth_motions(capture, *, tolerance=0.001):
         try:
             motion = _translate(capture.face, delta, mask, sign, tolerance)
         except ValueError as exc:
-            rejected.append(_rejection(mask, str(exc)))
-            continue
+            tilt = hinge(capture, mask, tolerance) if sign > 0 else None
+            if tilt is None:
+                rejected.append(_rejection(mask, str(exc)))
+                continue
+            motion = PartMotion("hinge", *tilt)
         candidates.append(motion)
     return independent(candidates, rejected), rejected
