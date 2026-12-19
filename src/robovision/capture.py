@@ -4,7 +4,7 @@ import numpy as np
 import roboassets as ra
 from scipy import ndimage
 
-from .camera import calibrate, estimate_intrinsics
+from .camera import MissingSupport, calibrate, estimate_intrinsics
 from .decision import classify
 from .image import _read
 from .monocular import IndoorDepth, estimate_depth
@@ -363,18 +363,37 @@ def capture(
             if (band & np.isfinite(depth) & (np.asarray(depth) > 0)).sum() >= 128:
                 plane_mask = band
                 plane_source = "adjacent_background"
-    camera, depth, evidence = calibrate(
-        frame,
-        depth,
-        intrinsics=intrinsics,
-        up=up,
-        height=height,
-        plane_mask=plane_mask,
-        monocular=predicted,
-        anchors=anchors,
-        distances=distances,
-        allow_unanchored=allow_unanchored and not tabletop and plane_source != "supplied",
-    )
+
+    def fit_camera(mask):
+        return calibrate(
+            frame,
+            depth,
+            intrinsics=intrinsics,
+            up=up,
+            height=height,
+            plane_mask=mask,
+            monocular=predicted,
+            anchors=anchors,
+            distances=distances,
+            allow_unanchored=allow_unanchored and not tabletop and plane_source != "supplied",
+        )
+
+    try:
+        camera, depth, evidence = fit_camera(plane_mask)
+    except MissingSupport:
+        if plane_source != "lower_background":
+            raise
+        from .kitchen import floor_candidates
+
+        floor = floor_candidates(
+            depth,
+            plane_mask,
+            intrinsics if intrinsics is not None else estimate_intrinsics(frame)[0],
+        )
+        if floor.sum() < 128:
+            raise
+        camera, depth, evidence = fit_camera(floor)
+        plane_source = "horizontal_lower_background"
     if intrinsic_source:
         evidence["intrinsics"] = intrinsic_source
     if predicted:

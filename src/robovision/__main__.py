@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import action, movie, scene_cli, sweep, twin, video
+from . import action, kitchen_worker, movie, scene_cli, sweep, twin, video
 from .box_source import export_box
 from .convert import fit, revolve
 from .demonstration import export_demonstration
@@ -293,6 +293,7 @@ def main(argv=None):
         help="Fit a known moving panel from its posed RGB-D mask",
     )
     scene_cli.register(commands)
+    kitchen_worker.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
     action.register_cli(commands)
@@ -516,6 +517,9 @@ def main(argv=None):
             else:
                 image = render(Scene.load(directory), **options)
             image.save(output, quality=92)
+            return
+        if command == "kitchen":
+            kitchen_worker.run(output=output, **options)
             return
         if command == "scene":
             print(json.dumps(scene_cli.run(output=output, **options), indent=2))

@@ -740,3 +740,38 @@ test("kitchen scenes pair masks with native designs, preview GLBs and unplaced d
   write(join(root, "studio-models.json"), { [asset]: "../escape" });
   assert.equal(snapshot().catalog.scenes.length, 0);
 });
+
+test("kitchen versions group by source frame and retain separate timings", (t) => {
+  const { root } = temp(t);
+  for (const name of ["fast", "full", "different"]) {
+    const dir = join(root, name);
+    mkdirSync(dir);
+    write(join(dir, "scene.json"), {
+      schema: "robovision/scene/1",
+      evidence: { placement: "kitchen", pipeline: name },
+      objects: [],
+    });
+    write(join(dir, "recording.json"), {
+      frames: [{ rgb: "frames/0.png" }],
+      sha256: {
+        "frames/0.png": hash(
+          Buffer.from(name === "different" ? "other" : "same"),
+        ),
+      },
+    });
+    if (name === "fast") write(join(dir, "timing.json"), { seconds: 1.65 });
+  }
+  const { catalog } = buildSnapshot({
+    ...config,
+    roots: [root],
+    examples: false,
+  });
+  const fast = catalog.scenes.find((s) => s.name === "Fast");
+  const full = catalog.scenes.find((s) => s.name === "Full");
+  const other = catalog.scenes.find((s) => s.name === "Different");
+  assert.equal(fast.mode, "Fast");
+  assert.equal(fast.kitchen.seconds, 1.65);
+  assert.equal(full.kitchen.seconds, undefined);
+  assert.equal(fast.recording, full.recording);
+  assert.notEqual(fast.recording, other.recording);
+});

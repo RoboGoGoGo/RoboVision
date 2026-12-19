@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import roboassets as ra
 
+from .camera import _points
 from .capture import _measure, _proxy, _table
 from .catalog import catalog_model
 from .grounded import suppress
@@ -51,6 +52,25 @@ FLOOR = {"refrigerator", "oven", "dishwasher", "chair", "stool", "kitchen trash 
 COUNTERS = {"kitchen island", "countertop", "dining table", "table"}
 STRUCTURE = COUNTERS | {"cabinet", "kitchen shelf"}
 APPLIANCES = {"refrigerator", "oven", "dishwasher", "microwave"}
+
+
+def floor_candidates(depth, mask, intrinsics):
+    """Reject walls and clutter in a failed floor fit using local depth normals."""
+    d = np.asarray(depth, dtype=float)
+    v, u = np.nonzero(mask & np.isfinite(d) & (d > 0))
+    rad = max(1, round(min(d.shape) * 0.01))
+    inside = (v >= rad) & (v < len(d) - rad) & (u >= rad) & (u < d.shape[1] - rad)
+    v, u = v[inside], u[inside]
+
+    def sample(x, y):
+        return _points(x, y, d[y, x], intrinsics)
+
+    normals = np.cross(
+        sample(u + rad, v) - sample(u - rad, v), sample(u, v + rad) - sample(u, v - rad)
+    )
+    result = np.zeros_like(mask, bool)
+    result[v, u] = abs(normals[:, 1]) > 0.8 * np.linalg.norm(normals, axis=1)
+    return result
 
 
 def recover_fixtures(model, image, objects, threshold):
@@ -123,6 +143,10 @@ def _duplicate(a, b):
         return False
     labels = {a.label, b.label}
     island = labels == {"kitchen island", "dining table"}
+    if labels == {"kitchen island", "countertop"}:
+        # A worktop can be detected independently from the island beneath it.
+        # Keep separate counters behind the island even if they overlap in 2D.
+        island = np.linalg.norm(a.xy - b.xy) < 0.5 and abs(a.high - b.high) < 0.2
     if not (island or labels <= {"chair", "stool"} or a.label == b.label):
         return False
     x, y, r, t = a.item.box
@@ -214,8 +238,7 @@ def _fixtures(observations, yaw):
     fixtures = [o for o in observations if o.label in STRUCTURE and not o.item.reference]
     upper = [o for o in fixtures if o.label == "cabinet" and o.low > 0.65]
     back = np.median([(o.xy @ axes)[1] + 0.32 for o in upper]) if upper else None
-    counters = [o.high for o in fixtures if o.label == "countertop"]
-    worktop = np.median(counters) if counters else None
+    counters = [o for o in fixtures if o.label == "countertop" and o.high > 0.2]
     nodes, surfaces = [], []
     intervals = []
     for o in fixtures:
@@ -228,13 +251,6 @@ def _fixtures(observations, yaw):
             if o.low > 0.65 and abs(back - y - 0.32) > 0.75:
                 o.info["review"] = "no_nearby_wall"
                 continue
-            for left, right, low, high in intervals:
-                if min(high, o.high) - max(low, o.low) > 0.05:
-                    if x - w / 2 < right <= x:
-                        x, w = (x + w / 2 + right) / 2, x + w / 2 - right
-                    elif x <= left < x + w / 2:
-                        x, w = (x - w / 2 + left) / 2, left - x + w / 2
-            intervals.append((x - w / 2, x + w / 2, o.low, o.high))
             d = 0.32 if o.low > 0.65 else 0.60
             if o.low > 0.65:
                 base, h = o.low, max(0.12, o.height)
@@ -255,10 +271,40 @@ def _fixtures(observations, yaw):
                     for z in sorted([0.02, *bottoms]):
                         if not levels or z - levels[-1] > 0.11:
                             levels.append(z)
-            elif worktop is not None and abs(worktop - h) < 0.25:
-                h = max(0.08, worktop - 0.04)
-            y = back - d / 2 if back is not None and abs(back - y - d) < 0.75 else y + d / 2
+            # A base cupboard and the slab above it share a contact plane.
+            # Use the nearest local worktop rather than averaging separate runs.
+            tops = [
+                (top.xy @ axes, top.high)
+                for top in counters
+                if o.low <= 0.65
+                and abs(top.high - h) < 0.25
+                and abs((top.xy @ axes)[0] - x) < (w + top.width) / 2
+                and abs((top.xy @ axes)[1] - y) < 0.8
+            ]
+            if tops:
+                center, level = min(tops, key=lambda pair: np.linalg.norm(pair[0] - [x, y]))
+                h = level - 0.04
+                y = back - d / 2 if back is not None and abs(back - center[1]) < 1 else center[1]
+            else:
+                y = back - d / 2 if back is not None and abs(back - y - d) < 0.75 else y + d / 2
+            for left, right, low, high, depth, thickness in intervals:
+                if abs(y - depth) >= (d + thickness) / 2:
+                    continue
+                if min(high, base + h) - max(low, base) > 0.003:
+                    if left < x < right:
+                        o.info["review"] = "overlapping_cabinet"
+                        break
+                    if x - w / 2 < right <= x:
+                        x, w = (x + w / 2 + right) / 2, x + w / 2 - right
+                    elif x <= left < x + w / 2:
+                        x, w = (x - w / 2 + left) / 2, left - x + w / 2
+            if "review" in o.info:
+                continue
+            intervals.append((x - w / 2, x + w / 2, base, base + h, y, d))
         elif o.label in ("countertop", "kitchen shelf"):
+            if o.high <= 0.2:
+                o.info["review"] = "coincident_with_ground"
+                continue
             d = 0.64 if o.label == "countertop" else 0.28
             if o.label == "kitchen shelf" and back is not None and abs(back - y) > 1:
                 o.info["review"] = "no_nearby_wall"
@@ -427,10 +473,16 @@ def assemble(camera, depth, rgb, items, names, evidence, matcher):
             if str(exc) not in {"insufficient_depth", "insufficient_depth_inliers"}:
                 raise
             evidence["skipped"].append({"name": name, "label": item.label, "reason": str(exc)})
+
+    def priority(o):
+        # Prefer a complete cabinet over a single door at similar confidence.
+        score = o.item.score
+        if o.label == "cabinet":
+            score += 0.02 * np.log(o.width)
+        return o.label == "kitchen island", score
+
     kept = []
-    for o in sorted(
-        observations, key=lambda a: (a.label == "kitchen island", a.item.score), reverse=True
-    ):
+    for o in sorted(observations, key=priority, reverse=True):
         duplicate = next((other for other in kept if _duplicate(o, other)), None)
         if duplicate:
             evidence["skipped"].append(

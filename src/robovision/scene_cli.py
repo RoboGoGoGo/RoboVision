@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
@@ -182,7 +183,7 @@ def run(
         raise ValueError("Use --index with --kitchen")
     check_fixtures = False
     if kitchen:
-        from .kitchen import LABELS, recover_fixtures, write_previews
+        from .kitchen import LABELS, recover_fixtures
         from .search import Matcher
 
         if clip or (clip_dir and not index):
@@ -273,9 +274,16 @@ def run(
     if budget is not None:
         scene = refine(scene, limit=budget, joint=joint)
     report = validate(scene, steps=steps)
+    return save_result(output, scene, report, image, objects, record=record, depth=depth)
+
+
+def save_result(output, scene, report, image, objects, *, record, depth=None, started=None):
+    """Publish the same editable scene, validation and evidence from either entry point."""
     with publish(output) as root:
         manifest = scene._write(root)
-        if kitchen:
+        if scene.evidence.get("placement") == "kitchen":
+            from .kitchen import write_previews
+
             write_previews(root, scene)
         (root / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         if record:
@@ -294,6 +302,10 @@ def run(
             writer.finish(
                 entities=entities_for(scene, tracks),
                 calibration={"intrinsics": scene.camera.intrinsics},
+            )
+        if started is not None:
+            (root / "timing.json").write_text(
+                json.dumps({"seconds": perf_counter() - started}) + "\n"
             )
     return {
         "objects": len(scene.nodes),

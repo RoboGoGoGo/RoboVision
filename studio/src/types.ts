@@ -182,6 +182,7 @@ export type ScanDetails = {
 };
 export type Scene = {
   kitchen?: {
+    seconds?: number;
     detections: number;
     placed: number;
     catalog: number;

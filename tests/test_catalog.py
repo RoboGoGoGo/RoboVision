@@ -148,3 +148,17 @@ def test_cli_filters_and_clip_fusion(index, tmp_path, capsys, monkeypatch):
     matcher = rv.Matcher(index=index, clip_dir=tmp_path)
     assert matcher.rank(source)[0].name == "mustard_squeeze_bottle"
     assert matcher.rank(cutout("white"))[0].azimuth == 37
+
+
+def test_filtered_search_keeps_original_ids_sizes_and_views(index):
+    matcher = rv.Matcher(index=index)
+    _, ketchup = matcher.names
+    size = matcher.metadata[ketchup]["size_m"]
+    views = [cutout("blue"), cutout("yellow")]
+    expected = next(m for m in matcher.rank_views(views, size_m=size) if m.name == ketchup)
+    [match] = matcher.rank_views(views, size_m=size, candidates=[ketchup])
+    assert match.name == ketchup
+    assert match.score == pytest.approx(expected.score)
+    assert [(v.name, v.azimuth) for v in match.views] == [
+        (v.name, v.azimuth) for v in expected.views
+    ]

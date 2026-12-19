@@ -133,3 +133,133 @@ def test_fixed_faucet_is_supported_at_mount_not_spout():
     assert "overhang" in [
         issue["kind"] for issue in rv.validate(rv.Scene(camera, (top, off)))["issues"]
     ]
+
+
+def test_worker_stream_keeps_models_and_continues_after_error(tmp_path, monkeypatch, capsys):
+    from io import StringIO
+
+    from robovision import kitchen_worker
+
+    calls = []
+
+    class Worker:
+        def __init__(self, **options):
+            calls.append("load")
+
+        def warm_physics(self):
+            calls.append("warm")
+
+        def process(self, image, output, *, steps):
+            calls.append((image.name, output, steps))
+            if image.name == "bad.png":
+                raise ValueError("No support")
+            return {"output": str(output)}
+
+    monkeypatch.setattr(kitchen_worker, "KitchenWorker", Worker)
+    monkeypatch.setattr(kitchen_worker.sys, "stdin", StringIO("bad.png\nok.png\n"))
+    with pytest.raises(SystemExit) as result:
+        kitchen_worker.run(["-"], tmp_path, device="cuda", steps=100, threads=1)
+    assert result.value.code == 1
+    assert calls == [
+        "load",
+        "warm",
+        ("bad.png", tmp_path / "bad", 100),
+        ("ok.png", tmp_path / "ok", 100),
+    ]
+    load, bad, ok = map(json.loads, capsys.readouterr().out.splitlines())
+    assert (
+        "load_seconds" in load
+        and bad["error"] == "No support"
+        and ok["output"] == str(tmp_path / "ok")
+    )
+
+
+def test_worker_uses_new_masks_and_records_time(tmp_path, monkeypatch):
+    pytest.importorskip("trimesh")
+    from robovision import kitchen_worker
+
+    rgb, depth, items = example()
+    calls = []
+
+    def detector(frame, *, threshold):
+        calls.append(frame.getpixel((0, 0)))
+        return items
+
+    def capture(frame, **options):
+        return rv.capture(frame, intrinsics=K, up=UP, height=1, **options)
+
+    monkeypatch.setattr(kitchen_worker, "capture", capture)
+    monkeypatch.setattr(kitchen_worker, "Segmenter", lambda *args, **kw: detector)
+    monkeypatch.setattr(kitchen_worker, "IndoorDepth", lambda **kw: lambda frame: depth)
+    monkeypatch.setattr(detector, "model", None, raising=False)
+    monkeypatch.setattr(kitchen_worker, "_compact", lambda model: None)
+    worker = kitchen_worker.KitchenWorker()
+    for i in (0, 1):
+        rgb[0, 0] = i
+        output = tmp_path / str(i)
+        result = worker.process(rgb, output, steps=0)
+        assert result["steps"] == 0 and result["placed"] == 4
+        assert rv.Scene.load(output).evidence["pipeline"] == "fast"
+        assert json.loads((output / "timing.json").read_text())["seconds"] > 0
+        with pytest.raises(ValueError, match="new scene"):
+            worker.process(rgb, output)
+    assert calls == [(0, 0, 0), (1, 1, 1)]
+
+
+def test_island_top_and_interpenetrating_cabinets_are_not_placed_twice():
+    rgb, depth, items = example()
+    mask = np.zeros_like(depth, bool)
+    mask[98:180, 90:225] = True
+    shelves = np.zeros_like(mask)
+    shelves[5:36, 50:130] = True
+    nested = np.zeros_like(mask)
+    nested[6:35, 100:155] = True
+    scene = rv.capture(
+        rgb,
+        depth=depth,
+        intrinsics=K,
+        up=UP,
+        height=1.2,
+        kitchen=True,
+        instances=[
+            items[0],
+            rv.Instance("kitchen island", 0.9, mask),
+            rv.Instance("cabinet", 0.9, shelves),
+            rv.Instance("cabinet", 0.8, nested),
+        ],
+    )
+    assert {row["reason"] for row in scene.evidence["skipped"]} == {
+        "duplicate",
+        "overlapping_cabinet",
+    }
+
+
+def test_floor_fallback_ignores_wall_and_respects_mask():
+    from robovision.kitchen import floor_candidates
+
+    y, x = np.indices((100, 140))
+    # A front-facing wall with a horizontal floor in the lower rows.
+    d = np.where(y < 60, 3.0, 100 / np.maximum(1, y - 20))
+    region = x > 20
+    floor = floor_candidates(d, region, (100, 100, 70, 20))
+    assert not floor[:59].any()
+    assert not floor[~region].any()
+    assert floor[65:95, 25:125].all()
+
+
+def test_cabinets_support_nearby_worktops_at_different_heights():
+    rgb, depth, _ = example()
+    items = []
+    for x, y in [(10, 80), (140, 100)]:
+        for label, first, last in [("countertop", y, y + 5), ("cabinet", y + 5, 180)]:
+            mask = np.zeros_like(depth, bool)
+            mask[first:last, x : x + 80] = True
+            items.append(rv.Instance(label, 0.95, mask))
+    scene = rv.capture(
+        rgb, kitchen=True, instances=items, depth=depth, intrinsics=K, up=UP, height=1
+    )
+    assert rv.validate(scene)["ok"]
+    bounds = {node.name: box(node.place) for node in scene.nodes}
+    assert bounds["object_001"].top == pytest.approx(bounds["object_000"].bottom)
+    assert bounds["object_003"].top == pytest.approx(bounds["object_002"].bottom)
+    assert bounds["object_001"].top - bounds["object_003"].top == pytest.approx(0.2)

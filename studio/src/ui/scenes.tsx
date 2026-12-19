@@ -105,7 +105,11 @@ function Gallery({
         {items.map((s) => (
           <button className="scene-option" key={s.id} onClick={() => open(s)}>
             <Box size={16} />
-            <b>{label(s.mode)}</b>
+            <b>
+              {label(s.mode)}
+              {s.kitchen?.seconds != null &&
+                " · " + s.kitchen.seconds.toFixed(2) + " s"}
+            </b>
             <span>
               {s.kitchen
                 ? s.kitchen.placed + " / " + s.kitchen.detections + " placed"
@@ -275,6 +279,9 @@ function Assembly({
   const skipped = s.kitchen ? (d.skipped ?? []) : [];
   const pending = skipped.find((o) => o.name === q.object);
   const detections = [...d.objects, ...skipped];
+  const versions = s.kitchen
+    ? props.data.scenes.filter((v) => v.recording === s.recording && v.kitchen)
+    : [];
   const select = (name: string) =>
     go({ object: name === q.object ? null : name }, { replace: true });
   const asset = useMemo<Asset>(
@@ -301,6 +308,12 @@ function Assembly({
             <i />
             {s.kitchen ? (
               <>
+                {s.kitchen.seconds != null && (
+                  <>
+                    {s.kitchen.seconds.toFixed(2)} s processing
+                    <i />
+                  </>
+                )}
                 {s.kitchen.detections} detections
                 <i />
                 {s.kitchen.placed} placed
@@ -404,6 +417,21 @@ function Assembly({
             "inspector-panel scene-panel" + (s.kitchen ? " kitchen-panel" : "")
           }
         >
+          {versions.length > 1 && (
+            <div className="kitchen-versions">
+              {versions.map((v) => (
+                <button
+                  key={v.id}
+                  aria-pressed={v.id === s.id}
+                  onClick={() =>
+                    go({ scene: v.id, object: null }, { replace: true })
+                  }
+                >
+                  {label(v.mode)} · {v.kitchen?.placed} placed
+                </button>
+              ))}
+            </div>
+          )}
           {s.kitchen && current && !source && (
             <section className="paired-source">
               <h2>Source photo</h2>
@@ -547,12 +575,21 @@ export function Scenes(props: PageProps) {
   const matches = data.scenes.filter(
     (s) =>
       (!q.filter || q.filter === status(s)) &&
-      [s.name, label(s.mode), ...s.issues]
+      [s.name, label(s.mode), s.kitchen ? "kitchen" : "", ...s.issues]
         .join(" ")
         .toLowerCase()
         .includes(term),
   );
-  matches.sort((a, b) => Number(!!b.kitchen) - Number(!!a.kitchen));
+  // Show kitchens with a full/fast comparison first.
+  const recordings = new Map<string, number>();
+  for (const s of matches) {
+    if (s.kitchen)
+      recordings.set(s.recording, (recordings.get(s.recording) ?? 0) + 1);
+  }
+  matches.sort(
+    (a, b) =>
+      (recordings.get(b.recording) ?? 0) - (recordings.get(a.recording) ?? 0),
+  );
   for (const s of matches) {
     const key = s.recording;
     const group = groups.get(key) ?? [];

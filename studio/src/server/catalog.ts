@@ -430,14 +430,24 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         objects,
       };
     });
+  const photo =
+    kitchen && frames.length === 1
+      ? str(doc(take.sha256)[str(doc(rows(take.frames)[0]).rgb)])
+      : "";
+  const seconds = kitchen
+    ? num(lookup(root, dir, "timing.json").seconds)
+    : null;
   const mode = kitchen
-    ? "Kitchen"
+    ? evidence.pipeline === "fast"
+      ? "Fast"
+      : "Full"
     : label.startsWith("video-")
       ? pretty(label.slice(6))
       : pretty(str(evidence.scale_source, "scene"));
   const scene: Scene = {
     kitchen: kitchen
       ? {
+          ...(seconds !== null && seconds >= 0 ? { seconds } : {}),
           detections: num(evidence.detections) ?? 0,
           placed: assets.filter((a) => doc(a.evidence).geometry !== "inferred")
             .length,
@@ -447,7 +457,9 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         }
       : undefined,
     id: key,
-    recording: id("recording" + recording),
+    recording: /^[a-f0-9]{64}$/.test(photo)
+      ? id("kitchen" + photo)
+      : id("recording" + recording),
     name,
     mode,
     ok: typeof validation.ok === "boolean" ? validation.ok : null,

@@ -665,6 +665,22 @@ The hybrid detector combines Mask R-CNN, Grounding DINO and SlimSAM. A second pr
 - The CLI keeps every returned detection in `recording.json` with the photo and masks. **Unplaced detections** shows duplicates, missing depth and uncertain support. The optional inferred back wall is excluded from placement counts. The ratio of placements to detections cannot measure missed objects.
 - Load the result with `rv.Scene.load("runs/kitchen-ranked")`. Keep the native GGG files under `assets/` with `scene.json`. Studio uses `studio-models.json` to look up closed-pose GLB previews. The layout and short physics checks in `validation.json` test contact and drift. Review scale, occlusions and clearances before attempting robot interactions.
 
+#### Keep the kitchen models loaded
+
+For multiple photos, start one worker. It loads the detector, segmenter, depth estimator and optional catalog once. Each input gets its own folder named after the source stem. Use distinct stems and a fresh output parent for a repeat run.
+
+```bash
+robovision kitchen galley.jpg island.jpg -o runs/fast \
+  --index runs/catalog-clip.npz --detector-dir build/models/grounding-dino-tiny \
+  --sam-dir build/models/SlimSAM-uniform-77 --depth-dir build/models/depth
+```
+
+For a long-running process, replace the photo arguments with `-` and write one local photo path per line to stdin. The first JSON line reports model loading and physics initialization. Each subsequent line gives the result or error for one input. The worker continues after a failed photo and exits with a nonzero status at EOF if any input failed. In Python, reuse `robovision.kitchen_worker.KitchenWorker`, call `warm_physics()` once for simulation, then `process(image, output)` with a new destination per call.
+
+**Fast** uses one Grounding DINO pass at a 400 px short edge, a 448 px SlimSAM grid and the original indoor depth model. The index ranks compatible designs by appearance and size. Add `--clip-dir` for CLIP. **Full** (`--full`) restores the hybrid detector, original resolution and fixture recovery. Both modes default to 100 physics steps. Open [Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) in Studio to switch between results with the same source image.
+
+In one local CPU run with eight PyTorch threads, eight COCO kitchen photos took 1.32–2.73 seconds each after initialization (median 1.96 seconds). The timings include loading each image, inference, placement, validation and writing the scene and previews. They exclude worker startup and browser rendering. The images helped tune the preset. Larger images, busier scenes and different hardware can change latency. On COCO validation photos 407614 and 575970, Fast matched 17 of 42 annotated objects and Full matched 24, using one-to-one same-class boxes at IoU ≥ 0.5. Check small items and fixtures in Full before using the scene for robot tasks.
+
 ### Textured meshes for unknown objects
 
 Install `.[mesh,vision,camera,render]` to run the full workflow below. With aligned sensor depth and supplied masks, reconstruction itself only needs `.[mesh]`. Use a fresh output directory.

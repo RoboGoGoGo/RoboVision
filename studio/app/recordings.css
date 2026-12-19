@@ -845,3 +845,22 @@
 .search-actions:has(.match-link + .match-link) {
   flex-wrap: wrap;
 }
+.kitchen-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 16px;
+  grid-column: 1 / -1;
+}
+.kitchen-versions button {
+  flex: 1 1 auto;
+  padding: 9px 5px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 550;
+}
+.kitchen-versions button[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--tint);
+}

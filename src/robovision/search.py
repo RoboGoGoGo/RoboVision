@@ -163,20 +163,25 @@ class Matcher:
             subset = np.arange(len(self.names))
         subjects = list(subjects)
         if not subjects:
-            return subset, np.empty((0, len(self.names), len(self.views)))
+            return subset, np.empty((0, len(subset), len(self.views)))
         if self.catalog:
             rows = [catalog.features(s) for s in subjects]
             query = catalog.embedding(*map(np.stack, zip(*rows, strict=True)))
-            scores = query @ self.features.T
-            scores = scores.reshape(len(subjects), len(self.names), len(self.views))
+            # A photo can have dozens of narrow, class-specific searches. Gather
+            # just those views instead of scanning every design for every object.
+            features = self.features
+            if len(subset) != len(self.names):
+                features = features.reshape(len(self.names), len(self.views), -1)[subset]
+                features = features.reshape(-1, query.shape[1])
+            scores = (query @ features.T).reshape(len(subjects), len(subset), len(self.views))
             if self.clip is not None:
                 vectors = self.clip.encode_images(subjects).cpu().numpy()
-                semantic = vectors @ self.text.T
+                semantic = vectors @ self.text[subset].T
                 # Text applies to the design, independently of the camera.
                 scores = 0.25 * scores + 0.75 * semantic[:, :, None]
             if size is not None:
                 # Compare unordered edges so a package lying on its side still matches.
-                error = np.log(self.sizes) - np.log(np.sort(size))
+                error = np.log(self.sizes[subset]) - np.log(np.sort(size))
                 weight = 0.25 if self.clip is not None else 0.5
                 scores *= np.exp(-weight * np.sqrt(np.mean(error**2, axis=1)))[None, :, None]
             return subset, scores
@@ -185,17 +190,18 @@ class Matcher:
         scores = 0.8 * (_unit(masks) @ self.masks.T) + 0.2 * (_unit(contrast) @ self.contrast.T)
         if self.net is not None:
             scores = 0.35 * scores + 0.65 * (self.net(squares) @ self.features.T)
-        return subset, scores.reshape(len(squares), len(self.names), len(self.views))
+        scores = scores.reshape(len(squares), len(self.names), len(self.views))
+        return subset, scores[:, subset, :] if len(subset) != len(self.names) else scores
 
     def _rank(self, scores, subset, limit):
         # Pick a camera separately per design and observation before fusing.
         best = scores.max(axis=2)
         means = best.mean(axis=0)
-        order = subset[np.argsort(-means[subset], kind="stable")[:limit]]
+        order = np.argsort(-means, kind="stable")[:limit]
         results = []
         for i in order:
             observations = tuple(
-                Match(self.names[i], float(best[j, i]), *self.views[row[i].argmax()])
+                Match(self.names[subset[i]], float(best[j, i]), *self.views[row[i].argmax()])
                 for j, row in enumerate(scores)
             )
             first = observations[0]
