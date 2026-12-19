@@ -44,6 +44,8 @@ The index looks up to five levels below each configured folder. Point directly a
 
 Library opens the current product release when a configured root contains a matching `products.json`. Each object in that file identifies one fit by `scan_sha256`, the digest of its exact `scan.json`. Entries appear in file order. Optional `display_name` and `overview_sha256` fields supply the card name and a verified `overview.png`. The comparison view continues to use the camera-aligned preview. Point Studio at the extracted asset pack root to use its product list.
 
+The optional `roboassets_version` identifies the design release in the inspector. A product can point to an earlier fit through `previous.scan_sha256`. When that scan is also present, its episodes remain available under **earlier fit**. Episode playback opens the exact model used for the recording.
+
 Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. To inspect an older benchmark, choose **More tools → Runs**, select the run and click **Open library**. Saved scans keep their own cross-run view.
 
 ### Follow an asset into VLA data

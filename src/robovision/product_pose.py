@@ -3,6 +3,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 
+from .bottle import turned_parts
 from .box import _project, _rotation
 from .box_views import _contour
 from .registration import _cv
@@ -11,11 +12,7 @@ from .twin_geometry import tangent_planes, transform
 
 def _rings(asset):
     circles = []
-    for part in asset.parts:
-        if not part.visible:
-            continue
-        if len(part.size) != 2 or not np.allclose(part.center[:2], 0, atol=1e-6):
-            raise ValueError("Expected a centered round product")
+    for part in turned_parts(asset):
         radius, height = part.size
         profile = part.profile or ((radius, -height / 2), (radius, height / 2))
         circles.extend((r, z + part.center[2]) for r, z in profile if r > 0)
@@ -44,9 +41,7 @@ def _mask(asset, pose, k, shape):
     """Union projected solids. Consecutive bands preserve the shoulder and neck."""
     cv = _cv()
     mask = np.zeros(shape, np.uint8)
-    for part in asset.parts:
-        if not part.visible:
-            continue
+    for part in turned_parts(asset):
         r, h = part.size
         profile = part.profile or ((r, -h / 2), (r, h / 2))
         rings = np.array([(a, b + part.center[2]) for a, b in profile if a])

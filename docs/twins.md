@@ -2,7 +2,7 @@
 
 ![Products viewed first in a camera, then from a different perspective](twins.webp)
 
-The first column starts from RoboGraphics renders. The other three use real RGB or RGB-D. A preselected category narrows the search for the steel bottle and can. The displayed text on the two packages is supplied by the example. The score measures how much the projected model and foreground overlap in the input views. Glare, brand printing and lighting can differ.
+The examples use RoboAssets 0.21.0. The first column starts from RoboGraphics renders. The other three use real RGB or RGB-D. A preselected category narrows the search for the steel bottle and can. The displayed text on the two packages is supplied by the example. The score measures how much the projected model and foreground overlap in the input views. Glare, brand printing and lighting can differ.
 
 ## Choose an input
 
@@ -85,18 +85,18 @@ For offline camera inference pass `--pose-dir` with the pinned DA3 Base director
 
 For a substitute flask, the fitter also checks whether the observed shell and grips have similar colors. At least two side views must agree on a taper. If the new profile improves median mask IoU by at least one percentage point and fits every view, it replaces the rings and reshapes the shoulder and stopper. `profile_fit` records which views supported the change. An explicit `--reference` preserves the design. With the automatic palette, `retained_metal_finishes` distinguishes a catalog material from the measured colors. The body of the example reflects the red cloth.
 
-The [comparison on one real clip](twin-orbit.json) uses no supplied intrinsic calibration, dimensions, masks, family or model ID for the orbit. Ten tracked views from frames 0 through 306 led to `thermal_carafe_56mm`. Its 56 mm diameter, 207 mm height and 187 g mass come from the catalog. The visual and contact model both use the fitted 33.5 mm stopper. It remains a single rigid object. Check the size, contact coefficient and mass on the real object before depending on them.
+The [comparison on one real clip](twin-orbit.json) uses no supplied intrinsic calibration, dimensions, masks, family or model ID for the orbit. Ten tracked views from frames 0 through 306 led to `thermal_carafe_56mm`. Its 56 mm diameter, 207 mm height and 187 g mass come from the catalog. The visual and contact model both use the fitted 33.6 mm stopper. It remains a single rigid object. Check the size, contact coefficient and mass on the real object before depending on them.
 
 | Check | Earlier RGB mesh | Fitted bottle |
 | --- | ---: | ---: |
 | RGB inputs | 16 across the clip | 10 near the start |
-| Visual triangles | 5,904 | 2,304 |
-| Median silhouette IoU on 24 other views | 61.2% | 92.6% |
-| Lowest IoU on these views | 53.9% | 89.8% |
-| Cloud points within 5% of the cloud diagonal of the mesh | 69.9% | 94.6% |
-| Mesh samples within the same distance of the cloud | 84.6% | 99.1% |
+| Visual triangles | 5,904 | 3,264 |
+| Median silhouette IoU on 24 other views | 61.2% | 92.1% |
+| Lowest IoU on these views | 53.9% | 89.5% |
+| Cloud points within 5% of the cloud diagonal of the mesh | 69.9% | 94.9% |
+| Mesh samples within the same distance of the cloud | 84.6% | 99.0% |
 
-The two workflows use different inputs. During scoring, one similarity transform aligns each method's input cameras to the dataset cameras. The evaluator never moves the mesh to improve agreement with an object mask or cloud. It excludes the earlier scan inputs, four standard checks and fourteen development views. On the identical ten tracked masks, independent photo fits selected a dish-soap bottle and had a maximum axis error of 23.7° versus 2.7° with the joint fit, assuming the real bottle stands upright. These tests cover a development clip. They do not establish product identity, metric scale or performance on other objects.
+The two workflows use different inputs. During scoring, one similarity transform aligns each method's input cameras to the dataset cameras. The evaluator never moves the mesh to improve agreement with an object mask or cloud. It excludes the earlier scan inputs, four standard checks and fourteen development views. On the identical ten tracked masks, independent photo fits selected a dish-soap bottle and had a maximum axis error of 23.7° versus 2.6° with the joint fit, assuming the real bottle stands upright. These tests cover a development clip. They do not establish product identity, metric scale or performance on other objects.
 
 To repeat the comparison, use the [uCO3D data and earlier RGB scan](../README.md#how-well-does-an-object-sweep-reconstruct-the-shape) and install the `render` extra. The evaluator can also check a new orbit alone by omitting `--baseline`, `--independent` and `--comparison`.
 
@@ -112,8 +112,9 @@ python examples/evaluate_product_orbit.py build/hub/uco3d runs/orbit \
 - The round product index projects the native profiles of 230 closed designs from several elevations. The matcher compares the silhouette width and the color distribution along both image axes, in both directions. Measured height or diameter and an optional label can help separate lookalikes. The scores rank compatibility and have no probability interpretation.
 - A pinhole fit checks the projected parts against each mask. With ambiguous colors, three or more views spanning different apparent aspect ratios can support a **shape substitute**. The shortlist includes scores for the individual projections. A steep photo by itself can hide the difference between designs. An open vessel can look like a sealed can.
 - The video tracker estimates motion on foreground pixels. It adjusts the projected boundary to nearby color edges and selects up to ten complete views. `tracking.keyframes` records the original frame numbers. The 640-pixel working resolution, skipped clipped frames and any early tracking failure are recorded. A stable fit over this prefix makes no claim about later motion.
-- Calibrated tracks use multi-view tangents to estimate the dimensions, position and axis of a can, including sideways cans. For boxes the library search compares the three measured dimensions with 60 rigid pantry packages. Excessive stretching causes rejection. The new package frame has width, thickness and height along X, Y and Z. Its pose includes the change of frame.
+- Calibrated tracks use multi-view tangents to estimate the dimensions, position and axis of a can, including sideways cans. When a tin fails the depth check, the fitter also tests the opposite end against the recorded views. An accepted flip is recorded as `metrics.inverted_tin`. For boxes the library search compares the three measured dimensions with 60 rigid pantry packages. Excessive stretching causes rejection. The new package frame has width, thickness and height along X, Y and Z. Its pose includes the change of frame.
 - With measured depth, the fallback removes free space and uses the largest connected object supported across views. It partitions the occupied cells into up to eight non-overlapping boxes by default. The final alignment preserves shared faces. This is a rigid approximation. Thin handles, concavities and articulated parts need additional evidence.
+- The fitter removes stock product lettering before applying any `--mark` text. The exported mesh keeps beveled edges, rolled rims and lid hardware. The silhouette search uses the centered profile and the final fit checks the full visual geometry.
 - `--palette auto` uses the library palette for confident photo matches. For recorded objects and multi-view substitutes it samples visible parts while keeping reflective metal finishes. `observed` uses the per-part measurements more broadly. `library` keeps catalog colors where present. A supported color change across a package face or can wrap becomes a separate printed region. No source pixels are used as a texture. `--preview` additionally saves a masked source image.
 
 ### Read the output
@@ -130,7 +131,7 @@ Install the optional `render` and `physics` dependencies too. The first command 
 
 ```bash
 python examples/build_twins.py runs/examples --steps 200
-python examples/evaluate_products.py runs/products.json --seed 4217
+python examples/evaluate_products.py runs/product-evaluation.json --seed 4217
 python examples/evaluate_contacts.py runs/contacts.json --workers 4
 python examples/evaluate_twins.py build/ycb14 build/real/ycbv_test_bop19.zip \
   build/real/ycbv_models.zip runs/paired
@@ -138,11 +139,11 @@ python examples/evaluate_orbits.py build/real/ycbv_test_bop19.zip \
   build/real/ycbv_models.zip runs/orbits.json --workers 4
 ```
 
-**Library renders.** In the [230-product check](twin-products.json), the side view ranked 219 original designs first. Three views ranked 217 first and 228 in the first five. The export gate accepted 146 appearance matches, all with the original design. Of 30 additional shape substitutes, 20 used the original design. The other 54 products and all six out-of-group examples went to review. The test varied angle, lighting and exposure and supplied camera intrinsics. The source designs were in the search index. Real photos can differ much more.
+**Library renders.** The original product retrieval, contact and track evaluations below used RoboAssets 0.19. In the [230-product check](twin-products.json), the side view ranked 219 original designs first. Three views ranked 217 first and 228 in the first five. The export gate accepted 146 appearance matches, all with the original design. Of 30 additional shape substitutes, 20 used the original design. The other 54 products and all six out-of-group examples went to review. The test varied angle, lighting and exposure and supplied camera intrinsics. The source designs were in the search index. Real photos can differ much more.
 
 **Collision geometry.** The [native solid check](twin-contacts.json) reloads all 230 GGG assets, compares the reported center and volume with RoboPhysics and measures the gap from the visible outer surface at 1,001 heights and 17 angles within a polygon sector. All 170 profiled products improved over a full-width cylinder. Their median per-object mean radial error fell from 2.49 to 0.26 mm. The milk bottle's 95th-percentile error fell from 18.68 to 0.48 mm. This measures agreement with the design. Camera calibration, design selection and physical properties remain independent sources of error.
 
-**Real bottle.** Five separately masked frames from the uCO3D clip with `--family flasks` gave a 95.6% median input IoU using `thermal_carafe_56mm`. Tracking from the first mask alone selected `vacuum_flask_66mm` on ten earlier frames. The camera fits and similar projections cannot determine which dimensions are correct. The three milk-bottle views in the figure are a separate synthetic test with known intrinsics. The 99.1% comparison there is a projection check.
+**Real bottle.** Five separately masked frames from the uCO3D clip with `--family flasks` gave a 94.7% median input IoU with RoboAssets 0.21 using `thermal_carafe_56mm`. Tracking from the first mask alone selected `vacuum_flask_66mm` on ten earlier frames. The camera fits and similar projections cannot determine which dimensions are correct. The three milk-bottle views in the figure are a separate synthetic test with known intrinsics. The 98.0% comparison there is a projection check.
 
 **RGB box video.** The [orbit evaluation](box-orbits.json) uses cracker, sugar and gelatin boxes. It withholds every fifth camera starting at index two. From the remaining 60 frames it tests the full clip and four overlapping 24-frame windows spaced 12 frames apart, keeping cases with at least 95% of the initial box visible. Each solver gets that first mask, RGB, camera intrinsics and the rounded longest side of the object's oriented bounds. Only the scorer uses annotated poses to transfer the reloaded GLB to the 15 reserved cameras. The baseline fits the tracked masks and edges. The second solver can keep an earlier track after tracking loss and checks an independent first-view fit against foreground features triangulated in the RGB sequence. In 12 paired clips the median surface F1 within 10 mm rose from 31.1% to 91.2%. Depth placement dominates this measure. The clips overlap and the development set informed the checks. Nine of 23 clips still failed, including all three eligible cracker box clips.
 

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -159,6 +165,74 @@ test("Library opens the release, keeps explicit and saved runs and falls back to
   assert.equal(changed.scans[0].overview, undefined);
   assert.ok(changed.episodes.every((e) => !e.scanId));
   assert.equal(librarySelection(changed).group.name, "Fitted products");
+});
+
+test("updating a product keeps demonstrations on the exact earlier fit", (t) => {
+  const { root, path, record } = fixture(t, true);
+  const old = join(root, "old");
+  mkdirSync(old);
+  const ggg = record(bottle);
+  const scan = (version) =>
+    JSON.stringify({
+      schema: "robovision/scan/1",
+      fusion: { twin: { selection: "appearance", reference: "milk_bottle" } },
+      sha256: { "model.glb": hash(version), "model.ggg": ggg },
+    });
+  for (const [dir, version] of [
+    [old, "0.19"],
+    [join(root, "milk"), "0.21"],
+  ]) {
+    writeFileSync(join(dir, "model.glb"), version);
+    if (dir === old) copyFileSync(path("model.ggg"), join(dir, "model.ggg"));
+    writeFileSync(join(dir, "scan.json"), scan(version));
+  }
+  writeFileSync(
+    join(root, "products.json"),
+    JSON.stringify({
+      milk: {
+        display_name: "Milk bottle",
+        scan_sha256: hash(scan("0.21")),
+        roboassets_version: "0.21",
+        previous: {
+          scan_sha256: hash(scan("0.19")),
+          roboassets_version: "0.19",
+        },
+      },
+    }),
+  );
+  const index = join(root, "episodes", ".robovision");
+  mkdirSync(index, { recursive: true });
+  writeFileSync(
+    join(index, "index.json"),
+    JSON.stringify({
+      schema: "robovision/studio-episodes/1",
+      fps: 25,
+      episodes: [
+        {
+          index: 0,
+          scan_sha256: hash(scan("0.19")),
+          steps: 25,
+          streams: [
+            { file: "videos/front/chunk-000/file-000.mp4", start: 0, stop: 1 },
+          ],
+        },
+      ],
+    }),
+  );
+  const load = () => buildSnapshot({ roots: [root], examples: false }).catalog;
+  const catalog = load();
+  const [updated] = librarySelection(catalog).scans;
+  assert.equal(librarySelection(catalog).scans.length, 1);
+  assert.equal(updated.assetVersion, "0.21");
+  assert.equal(updated.episodeCount, undefined);
+  const prior = catalog.scans.find((s) => s.id === updated.previousId);
+  assert.equal(prior.assetVersion, "0.19");
+  assert.equal(prior.episodeCount, 1);
+  assert.equal(catalog.episodes[0].scanId, prior.id);
+  writeFileSync(join(old, "scan.json"), scan("another"));
+  const changed = load();
+  assert.equal(changed.episodes[0].scanId, undefined);
+  assert.equal(librarySelection(changed).scans[0].previousId, undefined);
 });
 
 test("product checks stay attached to the evaluated scan and later frames", (t) => {

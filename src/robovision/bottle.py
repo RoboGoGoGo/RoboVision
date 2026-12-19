@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -91,6 +92,17 @@ def _profiles(subject):
         yield Profile(profile.width[::-1], profile.rgb[::-1], profile.fill)
 
 
+def turned_parts(asset):
+    """Exclude small lid fittings from the radial approximation, keeping them in the mesh."""
+    for p in asset.parts:
+        if not p.visible:
+            continue
+        if len(p.size) == 2 and np.allclose(p.center[:2], 0, atol=1e-6):
+            yield p
+        elif p.name not in {"tab", "tongue", "slide", "slot", "hinge"}:
+            raise ValueError("Only centered revolved products are supported")
+
+
 def _rings(asset, count=192):
     """Sample the outermost actual product part at each height including cap and label."""
     lo, hi = asset.bounds
@@ -98,18 +110,19 @@ def _rings(asset, count=192):
     z = lo[2] + (np.arange(count) + 0.5) * height / count
     radii = np.zeros_like(z)
     colors = np.zeros((len(z), 3))
-    for p in asset.parts:
-        if not p.visible:
-            continue
-        if len(p.size) != 2 or not np.allclose(p.center[:2], 0, atol=1e-6):
-            raise ValueError("Only centered revolved products are supported")
+    for p in turned_parts(asset):
         local = z - p.center[2]
         r, h = p.size
         if p.profile:
-            rs, zs = np.asarray(p.profile).T
-            if np.diff(zs).min() < -1e-8:
-                raise ValueError("Expected a closed product profile")
-            extent = np.interp(local, zs, rs, left=0, right=0)
+            # Rolled rims double back on themselves. At each height take
+            # the outermost intersection, not the inner wall of the recess.
+            extent = np.zeros_like(local)
+            for (r0, z0), (r1, z1) in pairwise(p.profile):
+                if z0 == z1:
+                    continue
+                t = (local - z0) / (z1 - z0)
+                hit = (t >= 0) & (t <= 1)
+                extent[hit] = np.maximum(extent[hit], r0 + t[hit] * (r1 - r0))
         else:
             extent = np.where(abs(local) <= h / 2, r, 0.0)
         take = extent > radii

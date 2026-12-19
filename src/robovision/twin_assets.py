@@ -123,8 +123,6 @@ def catalog_asset(reference, size, *, mass=None, friction=None):
     original = ra.load(reference)
     if not original.movable or original.joints or original.behavior or original.attachments:
         raise ValueError("Use a rigid, movable catalog model")
-    if original.markings:
-        raise ValueError("Use an unmarked design to avoid copying unrelated product identifiers")
     proxy = _mass(original)
     dims = np.ptp(original.bounds, axis=0)
     origin = original.bounds.mean(0)
@@ -187,7 +185,8 @@ def catalog_asset(reference, size, *, mass=None, friction=None):
                 **options,
             )
         )
-    model = replace(original, parts=tuple(parts))
+    # Only user-supplied markings belong on a fit, never the donor's stock label.
+    model = replace(original, parts=tuple(parts), markings=())
     if len(proxy.size) == 2:
         r = size[0] / 2
         model = replace(model, radial=ra.Radial(r, ((size[2], r, 0),), sides=24))

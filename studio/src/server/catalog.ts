@@ -104,7 +104,13 @@ type Config = {
 };
 type ProductList = Map<
   string,
-  { order: number; name: string; overview: string }
+  {
+    order?: number;
+    name: string;
+    overview: string;
+    previous?: string;
+    version?: string;
+  }
 >;
 type Entry = {
   key: string;
@@ -902,15 +908,29 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     if (isFile(join(root, "products.json"))) {
       try {
         const collection: ProductList = new Map();
-        for (const item of Object.values(
-          lookup(root, root, "products.json"),
-        ).map(doc)) {
+        const products = Object.values(lookup(root, root, "products.json")).map(
+          doc,
+        );
+        for (const item of products) {
           const digest = str(item.scan_sha256);
           if (/^[0-9a-f]{64}$/.test(digest) && !collection.has(digest))
             collection.set(digest, {
               order: collection.size,
               name: str(item.display_name),
               overview: str(item.overview_sha256),
+              version: str(item.roboassets_version),
+              previous: str(doc(item.previous).scan_sha256),
+            });
+        }
+        // Preserve the fit that generated a dataset without putting it in the current release.
+        for (const item of products) {
+          const prior = doc(item.previous);
+          const digest = str(prior.scan_sha256);
+          if (/^[0-9a-f]{64}$/.test(digest) && !collection.has(digest))
+            collection.set(digest, {
+              name: str(item.display_name) + " · earlier fit",
+              overview: str(prior.overview_sha256),
+              version: str(prior.roboassets_version),
             });
         }
         if (collection.size) collections.set(root, collection);
@@ -978,6 +998,8 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     }
   }
   const preferred = new Map<string, Entry>();
+  const released = new Map<string, Scan>();
+  const revisions = new Map<Scan, string>();
   for (const batch of batches.values()) {
     for (const entry of batch.scans) {
       const digest = manifestDigests.get(entry.report);
@@ -1145,6 +1167,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         run: run.id,
         name: listed?.name || name,
         productOrder: listed?.order,
+        assetVersion: listed?.version || undefined,
         overview:
           listed && /^[a-f0-9]{64}$/.test(listed.overview) && isFile(overview)
             ? store.files(root, overview, listed.overview)
@@ -1198,6 +1221,8 @@ export function buildSnapshot(config: Config = {}): Snapshot {
             : undefined,
       };
       catalog.scans.push(item);
+      if (listed && digest) released.set(digest, item);
+      if (listed?.previous) revisions.set(item, listed.previous);
       // A fitted variant can share a label with a different training asset.
       const linked = listed && digest ? episodesByScan.get(digest) : undefined;
       if (linked) {
@@ -1238,6 +1263,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         ),
       );
     }
+  }
+  for (const [scan, digest] of revisions) {
+    const earlier = released.get(digest);
+    if (earlier && earlier !== scan && earlier.productOrder === undefined)
+      scan.previousId = earlier.id;
   }
   catalog.runs.sort(
     (a, b) =>

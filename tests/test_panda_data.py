@@ -28,7 +28,7 @@ def test_metric_grasp_checks(tmp_path):
     payload = Payload.load(result)
     assert payload.size == pytest.approx([0.086, 0.086, 0.256])
     assert payload.mass == pytest.approx(1.1)
-    assert payload.closure.diameter == pytest.approx(0.054, abs=0.0001)
+    assert payload.closure.diameter == pytest.approx(0.053246, abs=0.0001)
     assert payload.description()["grasp"]["part"] == "cap"
     env = payload.robot()
     scene, start = payload.reset(env, pp.layout(51))

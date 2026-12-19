@@ -54,9 +54,13 @@ def test_blind_product_retrieval_native_roundtrip(tmp_path):
     assert result["radial"]["sections_m"] == [list(s) for s in asset.radial.sections]
     assert asset.radial.capacity < 3e-9
     z, radius, _ = np.asarray(asset.radial.sections).T
+    # The rolled lip sits above the shoulder and below the seal in RoboAssets 0.21.
     np.testing.assert_allclose(
-        np.interp([0.08, 0.219, 0.25], z, radius), [0.043, 0.024, 0.027], atol=0.0005
+        np.interp([0.08, 0.216, 0.221, 0.25], z, radius),
+        [0.043, 0.029504, 0.024, 0.026623],
+        atol=0.0005,
     )
+    assert ra.load("milk_bottle").markings and not asset.markings
     assert {p.name for p in asset.parts if p.visible} >= {"cap", "label", "body", "seal"}
     mesh = _mesh(node.visual)
     np.testing.assert_allclose(mesh.bounds, asset.bounds, atol=1e-6)
@@ -66,7 +70,9 @@ def test_blind_product_retrieval_native_roundtrip(tmp_path):
     assert np.max(np.linalg.norm(v[v[:, 2] < 0.15, :2], axis=1)) == pytest.approx(0.043)
     assert mesh.visual.material.baseColorTexture.size == (64, 8)
     pbr = np.asarray(mesh.visual.material.metallicRoughnessTexture)
-    assert np.ptp(pbr[:, :, 2]) > 120
+    for i, part in enumerate(p for p in asset.parts if p.visible):
+        expected = np.rint(np.array([part.finish.roughness, part.finish.metal]) * 255)
+        np.testing.assert_array_equal(pbr[4, 8 * i + 4, 1:3], expected)
     assert np.isfinite(mesh.vertex_normals).all()
     assert ra.ggg.dumps(ra.load("milk_bottle"), inline=True) == stock
     report = node.evidence["scan"]
@@ -151,9 +157,9 @@ def test_profile_collider_and_mass_from_reloaded_asset(tmp_path):
         point = (np.array([x, 0, z]) - frame[:3, 3]) @ frame[:3, :3]
         return solid.distance(point)[0]
 
-    assert distance(0.032, 0.216) > 0.005
+    assert distance(0.032, 0.216) == pytest.approx(0.032 - 0.029504, abs=0.0001)
     assert distance(0.032, 0.09) <= 0
-    assert abs(distance(0.027, 0.248)) < 0.0001
+    assert abs(distance(0.026623, 0.248)) < 0.0001
     scene = rv.Scene(rv.Camera((500, 500, 223, 223), (0, -1, 0), 0.7), (node,))
     assert rv.validate(scene, steps=100)["ok"]
 
@@ -370,11 +376,14 @@ def test_calibrated_solids(tmp_path, shape):
         assert report["physics"]["center_of_mass_m"][2] < 0.06
     elif shape == "package":
         assert result["reference"] and not physical.compound
+        assert [mark.text for mark in physical.markings] == ["CRACKERS"]
         assert node.label == "cracker box"
         np.testing.assert_allclose(result["size_m"], [0.14, 0.06, 0.2], atol=0.002)
     else:
         assert result["reference"] == "soup_tin"
         assert physical.radial and physical.markings[0].text == "SOUP"
+        assert {"rim", "lid", "tab", "tongue"} <= {p.name for p in physical.parts}
+        assert result["collision"] == "cylinder_envelope"
         np.testing.assert_allclose(result["size_m"], [0.076, 0.076, 0.111], atol=0.002)
     np.testing.assert_allclose(_mesh(node.visual).bounds, physical.bounds, atol=1e-6)
     if shape == "elbow":

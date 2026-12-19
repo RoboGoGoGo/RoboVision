@@ -2,28 +2,29 @@
 
 import numpy as np
 from PIL import Image
-from roboassets.scene import _profile_mesh
+from roboassets.surfaces import housing, revolved
 
 from .appearance import _hit_pixels
 from .part_preview import _box, _cylinder
 
 
 def geometry(part):
-    if part.profile:
-        yield from _revolve(part.profile)
-    elif len(part.size) == 2:
-        yield from _cylinder(2 * part.half, 2)
+    if part.profile or (len(part.size) == 2 and not part.bevel):
+        # Use the same ring count and phase as beveled stock and labels.
+        # A coarser cylinder can cut through the underlying wrap between vertices.
+        r, h = part.size
+        profile = part.profile or ((0, -h / 2), (r, -h / 2), (r, h / 2), (0, h / 2))
+        vertices, faces, normals = revolved(profile)
+        yield vertices[faces.ravel()], normals[faces.ravel()], None
+    elif part.bevel and not part.round_axis:
+        kind = "cylinder" if len(part.size) == 2 else "box"
+        mesh = housing(kind, part.size, "z", part.bevel)
+        ids = mesh.faces.ravel()
+        yield mesh.vertices[ids], mesh.vertex_normals[ids], None
     elif part.round_axis:
         yield from _cylinder(part.size, "xyz".index(part.round_axis))
     else:
         yield from _box(part.size)
-
-
-def _revolve(profile):
-    """Match the native shoulder normals and the sharp boundaries at rims and bases."""
-    vertices, faces, normals = _profile_mesh(profile, 48)
-    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
-    yield vertices[faces.ravel()], normals[faces.ravel()], None
 
 
 def skin(asset):

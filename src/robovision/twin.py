@@ -374,12 +374,26 @@ def _round_track(track, *, family, label, reference, method, options):
         original = ra.load(name)
         try:
             # A thin inset lid must not enlarge a can's physical dimensions.
-            if any(e.name == name for e in ra.search(family="tins", motion="free")):
+            tin = any(e.name == name for e in ra.search(family="tins", motion="free"))
+            if tin:
                 size, pose = initial.size, initial.world_from_asset
             else:
                 size, pose = registered_pose(original, track, initial)
             model = catalog_asset(name, size, **options)
             metrics = measure(model, pose, track)
+            # A cylinder's outline cannot tell a recessed lid from its base.
+            # Check the other end against depth before falling back to a plain can.
+            if (
+                tin
+                and metrics.get("median_depth_error_m") is not None
+                and not _quality(metrics, 0.89, size)
+            ):
+                inverted = pose.copy()
+                inverted[:3, 3] += size[2] * pose[:3, 2]
+                inverted[:3, 1:3] *= -1
+                other = measure(model, inverted, track)
+                if other.get("median_depth_error_m") is not None and _quality(other, 0.89, size):
+                    pose, metrics = inverted, {**other, "inverted_tin": True}
         except ValueError as error:
             if reference:
                 raise Review(str(error), choices) from error
@@ -461,7 +475,12 @@ def _save(root, result, track, label, preview, metadata, palette):
         asset = replace(asset, name=f"adapted_{result.shape.kind}")
     if colors:
         asset = recolor(asset, colors, result.metrics.get("bands"))
-    asset = fit_contact(asset)
+    # Rolled can rims and pull tabs are visual details on a sealed cylinder,
+    # not a tapered neck or a graspable closure.
+    if not result.reference or not any(
+        e.name == result.reference for e in ra.search(family="tins", motion="free")
+    ):
+        asset = fit_contact(asset)
     proxy = next(p for p in asset.parts if p.collision)
     volume, center = proxy_moments(asset)
     model = skin(asset)

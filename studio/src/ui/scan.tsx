@@ -871,9 +871,10 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
 export function ScanInspector(props: Props) {
   const { scan: s, neighbors, query, go, data } = props;
   const datasets = new Map<string, number>();
-  if (s.productOrder !== undefined)
+  const trainingId = s.episodeCount ? s.id : s.previousId;
+  if (trainingId)
     for (const ep of data.episodes)
-      if (ep.scanId === s.id)
+      if (ep.scanId === trainingId)
         datasets.set(ep.source, (datasets.get(ep.source) ?? 0) + 1);
   const { data: d, error, retry } = useDetails<ScanDetails>(s.id, s.updated);
   const [downloads, setDownloads] = useState(false);
@@ -972,6 +973,12 @@ export function ScanInspector(props: Props) {
             {s.product ?? s.category}
             <i />
             {s.product ? pretty(s.source) + " scale" : run?.name}
+            {s.assetVersion && (
+              <>
+                <i />
+                RoboAssets {s.assetVersion}
+              </>
+            )}
             {s.preview && (
               <>
                 <i />
@@ -1099,12 +1106,13 @@ export function ScanInspector(props: Props) {
               className="panel-link"
               onClick={() =>
                 go(
-                  { view: "episodes", dataset, asset: s.id },
+                  { view: "episodes", dataset, asset: trainingId },
                   { reset: true, top: true },
                 )
               }
             >
               <Video size={17} /> View {plural(count, "VLA episode")}
+              {trainingId !== s.id && " · earlier fit"}
               {datasets.size > 1 && " · " + pretty(dataset)}
               <ArrowUpRight size={16} />
             </button>

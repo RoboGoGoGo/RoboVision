@@ -135,7 +135,8 @@ def _taper(asset, shape, track, colors):
     """Specialize a ribbed flask when several views show an uninterrupted tapered wall."""
     parts = {p.name: p for p in asset.parts if p.visible}
     grips = [k for k in parts if k.startswith("grip_")]
-    if set(parts) != {"shell", "seal", "stopper", "top", *grips} or not grips:
+    # Newer flask designs model the base and the stopper rim separately.
+    if set(parts) - {"foot", "rim"} != {"shell", "seal", "stopper", "top", *grips} or not grips:
         return None
     if "shell" not in colors or any(k not in colors for k in grips):
         return None
@@ -185,7 +186,7 @@ def _taper(asset, shape, track, colors):
         "side_views": indices,
         "median_grip_contrast": float(np.median(contrast)),
         "stopper_diameter_m": float(2 * cap * radius),
-        "removed_parts": [*grips, "top"],
+        "removed_parts": [k for k in parts if k not in {"shell", "seal", "stopper"}],
     }
     return model, detail
 

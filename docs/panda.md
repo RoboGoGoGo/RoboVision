@@ -23,7 +23,9 @@ Choose a checksummed `box` or `twin` directory. The standard bench places a box'
 
 ## Grasp a bottle by its fixed cap
 
-The example uses three rendered milk bottle images and camera calibration from the [example builder](../examples/build_twins.py). It leaves the body at 86 mm diameter and grips the 54 mm cap. The rigid cap, uniform density, 1.1 kg mass and friction are modeling assumptions. The simulation cannot establish whether an actual cap would hold the load.
+The original demonstrations use RoboAssets 0.19. The updated 0.21 model has a 53.25 mm cap and a separate neck lip. Record new episodes to train on the updated geometry.
+
+The original example uses three rendered milk bottle images and camera calibration from the [example builder](../examples/build_twins.py). It leaves the body at 86 mm diameter and grips the 54 mm cap. The rigid cap, uniform density, 1.1 kg mass and friction are modeling assumptions. The simulation cannot establish whether an actual cap would hold the load.
 
 ```bash
 python examples/build_twins.py runs/products --steps 200

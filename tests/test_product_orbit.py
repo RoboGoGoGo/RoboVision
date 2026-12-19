@@ -115,6 +115,16 @@ def test_flask_refinement_preserves_visible_grip_contrast():
     original = ra.load("thermal_carafe_56mm")
     size = np.ptp(original.bounds, axis=0)
     asset = catalog_asset(original.name, size)
+    # The new stock finish is uniform. Give this fixture contrasting grips.
+    asset = replace(
+        asset,
+        parts=tuple(
+            replace(p, finish=replace(p.finish, rgb=(12, 24, 36)))
+            if p.name.startswith("grip_")
+            else p
+            for p in asset.parts
+        ),
+    )
     frames, cameras = orbit(asset)
     track = Track(
         "", "object", "bottle", frames, tuple(range(6)), np.linalg.inv(cameras), "catalog"

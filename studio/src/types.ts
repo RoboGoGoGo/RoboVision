@@ -31,6 +31,8 @@ export type Scan = {
   suggestions?: string[];
   product?: string;
   productOrder?: number;
+  assetVersion?: string;
+  previousId?: string;
   episodeCount?: number;
   overview?: string;
   sequence?: string;

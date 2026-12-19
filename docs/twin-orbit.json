@@ -16,175 +16,175 @@
     306
   ],
   "joint": {
-    "upright_error_deg": 2.0253,
+    "upright_error_deg": 1.953,
     "axis_error_deg": [
-      2.431,
-      1.971,
-      2.461,
-      1.876,
-      2.132,
-      2.144,
-      1.682,
-      1.306,
-      2.723,
-      2.699
+      2.303,
+      1.847,
+      2.344,
+      1.867,
+      2.119,
+      2.124,
+      1.67,
+      1.265,
+      2.629,
+      2.623
     ],
-    "median_axis_error_deg": 2.138,
-    "max_axis_error_deg": 2.723,
-    "glb_sha256": "7d31b75e3748319c406cc947604266e30d69e0a72c2f670cc013db00b81f3a62",
+    "median_axis_error_deg": 2.122,
+    "max_axis_error_deg": 2.629,
+    "glb_sha256": "ba2a4b1231648af702fd47d9d54c74ad1a0ffe28692cc7cda0b323f18718edd1",
     "input_views": 10,
-    "triangles": 2304,
+    "triangles": 3264,
     "median_camera_error_deg": 0.9698,
-    "median_iou": 0.92595,
-    "minimum_iou": 0.89778,
-    "cloud_median_distance": 0.01141,
-    "cloud_within_5pct": 0.94628,
-    "surface_p90_distance": 0.01593,
-    "surface_within_5pct": 0.99149,
+    "median_iou": 0.92058,
+    "minimum_iou": 0.89491,
+    "cloud_median_distance": 0.01149,
+    "cloud_within_5pct": 0.94858,
+    "surface_p90_distance": 0.01605,
+    "surface_within_5pct": 0.99017,
     "targets": [
       {
         "frame": 317,
-        "iou": 0.90352,
-        "overlap_pixels": 13704,
-        "rgb_mae": 73.9093
+        "iou": 0.89735,
+        "overlap_pixels": 13605,
+        "rgb_mae": 76.3979
       },
       {
         "frame": 364,
-        "iou": 0.91636,
-        "overlap_pixels": 18344,
-        "rgb_mae": 80.1877
+        "iou": 0.91076,
+        "overlap_pixels": 18229,
+        "rgb_mae": 81.2225
       },
       {
         "frame": 411,
-        "iou": 0.92588,
-        "overlap_pixels": 25520,
-        "rgb_mae": 82.8565
+        "iou": 0.92034,
+        "overlap_pixels": 25354,
+        "rgb_mae": 82.9887
       },
       {
         "frame": 452,
-        "iou": 0.94023,
-        "overlap_pixels": 28458,
-        "rgb_mae": 80.977
+        "iou": 0.93506,
+        "overlap_pixels": 28302,
+        "rgb_mae": 79.8032
       },
       {
         "frame": 499,
-        "iou": 0.93572,
-        "overlap_pixels": 21141,
-        "rgb_mae": 80.8732
+        "iou": 0.92977,
+        "overlap_pixels": 20961,
+        "rgb_mae": 80.7013
       },
       {
         "frame": 546,
-        "iou": 0.92601,
-        "overlap_pixels": 12231,
-        "rgb_mae": 78.0865
+        "iou": 0.91998,
+        "overlap_pixels": 12117,
+        "rgb_mae": 79.6046
       },
       {
         "frame": 587,
-        "iou": 0.92638,
-        "overlap_pixels": 12876,
-        "rgb_mae": 89.2368
+        "iou": 0.91918,
+        "overlap_pixels": 12746,
+        "rgb_mae": 89.6769
       },
       {
         "frame": 621,
-        "iou": 0.94655,
-        "overlap_pixels": 15996,
-        "rgb_mae": 92.7841
+        "iou": 0.94245,
+        "overlap_pixels": 15840,
+        "rgb_mae": 93.0312
       },
       {
         "frame": 675,
-        "iou": 0.97113,
-        "overlap_pixels": 20336,
-        "rgb_mae": 85.5628
+        "iou": 0.97286,
+        "overlap_pixels": 20222,
+        "rgb_mae": 83.9123
       },
       {
         "frame": 722,
-        "iou": 0.97773,
-        "overlap_pixels": 21626,
-        "rgb_mae": 99.5518
+        "iou": 0.97624,
+        "overlap_pixels": 21520,
+        "rgb_mae": 98.173
       },
       {
         "frame": 755,
-        "iou": 0.95746,
-        "overlap_pixels": 23683,
-        "rgb_mae": 119.4165
+        "iou": 0.9588,
+        "overlap_pixels": 23583,
+        "rgb_mae": 118.1678
       },
       {
         "frame": 809,
-        "iou": 0.95293,
-        "overlap_pixels": 16094,
-        "rgb_mae": 107.2696
+        "iou": 0.95097,
+        "overlap_pixels": 16010,
+        "rgb_mae": 105.1322
       },
       {
         "frame": 843,
-        "iou": 0.9403,
-        "overlap_pixels": 14707,
-        "rgb_mae": 94.0922
+        "iou": 0.9392,
+        "overlap_pixels": 14640,
+        "rgb_mae": 92.0252
       },
       {
         "frame": 904,
-        "iou": 0.92403,
-        "overlap_pixels": 11970,
-        "rgb_mae": 68.0832
+        "iou": 0.92083,
+        "overlap_pixels": 11870,
+        "rgb_mae": 68.9314
       },
       {
         "frame": 938,
-        "iou": 0.91968,
-        "overlap_pixels": 15864,
-        "rgb_mae": 58.3598
+        "iou": 0.91498,
+        "overlap_pixels": 15730,
+        "rgb_mae": 58.835
       },
       {
         "frame": 978,
-        "iou": 0.92187,
-        "overlap_pixels": 18736,
-        "rgb_mae": 84.6004
+        "iou": 0.91683,
+        "overlap_pixels": 18623,
+        "rgb_mae": 83.336
       },
       {
         "frame": 1032,
-        "iou": 0.9176,
-        "overlap_pixels": 18536,
-        "rgb_mae": 93.595
+        "iou": 0.91706,
+        "overlap_pixels": 18465,
+        "rgb_mae": 92.4292
       },
       {
         "frame": 1066,
-        "iou": 0.89778,
-        "overlap_pixels": 16967,
-        "rgb_mae": 95.6977
+        "iou": 0.89704,
+        "overlap_pixels": 16885,
+        "rgb_mae": 94.2384
       },
       {
         "frame": 1113,
-        "iou": 0.91687,
-        "overlap_pixels": 14533,
-        "rgb_mae": 84.2951
+        "iou": 0.91086,
+        "overlap_pixels": 14469,
+        "rgb_mae": 82.6229
       },
       {
         "frame": 1154,
-        "iou": 0.9016,
-        "overlap_pixels": 11192,
-        "rgb_mae": 73.4168
+        "iou": 0.89491,
+        "overlap_pixels": 11123,
+        "rgb_mae": 74.4529
       },
       {
         "frame": 1201,
-        "iou": 0.90875,
-        "overlap_pixels": 12170,
-        "rgb_mae": 59.4767
+        "iou": 0.9043,
+        "overlap_pixels": 12105,
+        "rgb_mae": 60.9302
       },
       {
         "frame": 1242,
-        "iou": 0.92357,
-        "overlap_pixels": 16435,
-        "rgb_mae": 63.2021
+        "iou": 0.92368,
+        "overlap_pixels": 16397,
+        "rgb_mae": 63.0518
       },
       {
         "frame": 1296,
-        "iou": 0.93956,
-        "overlap_pixels": 16997,
-        "rgb_mae": 58.6835
+        "iou": 0.93835,
+        "overlap_pixels": 16922,
+        "rgb_mae": 58.1212
       },
       {
         "frame": 1329,
-        "iou": 0.9518,
-        "overlap_pixels": 18190,
-        "rgb_mae": 75.0705
+        "iou": 0.94843,
+        "overlap_pixels": 18135,
+        "rgb_mae": 74.0421
       }
     ]
   },
