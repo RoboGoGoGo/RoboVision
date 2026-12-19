@@ -328,14 +328,6 @@ export type Catalog = {
   warnings: string[];
   revision: string;
 };
-export type Selection =
-  | "library"
-  | "matches"
-  | "runs"
-  | "scenes"
-  | "episodes"
-  | "controls"
-  | "camera";
 export const modeNames: Record<Mode, string> = {
   rgb: "RGB video",
   refined: "Refined RGB",

@@ -209,10 +209,28 @@ try {
     }
     await page.goto(origin + "/?run=" + benchmark.id);
   }
+  // Navigation must be complete even while the catalog request is pending.
+  const catalogGate = Promise.withResolvers();
+  await page.route(
+    "**/api/catalog",
+    async (route) => {
+      await catalogGate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto(origin);
+  const nav = page
+    .getByRole("navigation", { name: "Studio" })
+    .getByRole("link");
+  const expectedLinks = ["Library", "Matches", "VLA data"];
+  assert.deepEqual(await nav.allTextContents(), expectedLinks);
+  catalogGate.resolve();
+  await one(".scan-card").waitFor();
+  assert.deepEqual(await nav.allTextContents(), expectedLinks);
+  await link("Matches").click();
   if (catalog.matches?.length) {
     const report = catalog.matches[0];
-    await link("Matches").click();
     await one(".match-tile").waitFor();
     assert.equal(
       await page.locator(".match-tile").count(),
@@ -239,8 +257,10 @@ try {
       assert.equal(await page.locator(".match-projection").count(), 0);
     }
     await act("All matches");
-    await link("Library").click();
+  } else {
+    await page.getByText("No match report available").waitFor();
   }
+  await link("Library").click();
   await openBenchmark();
   await one('a[title="Inspect Flashlight"]').waitFor();
   await check("library");

@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { percent, quality, type Catalog, type Selection } from "../types";
+import { percent, quality, type Catalog } from "../types";
 
 export type Params = Record<string, string>;
 export type Patch = Record<
@@ -43,9 +43,6 @@ export function href(query: Params, patch: Patch, reset = false) {
     else q.set(k, v === true ? "1" : String(v));
   }
   return "/" + (q.size ? "?" + q : "");
-}
-export function home(view: Selection): Patch {
-  return { view: view === "library" ? null : view };
 }
 export function plural(n: number, one: string, many = one + "s") {
   return n.toLocaleString("en-US") + " " + (n === 1 ? one : many);

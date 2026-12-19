@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bookmark, RefreshCw } from "lucide-react";
 import { type Catalog } from "./types";
-import { Choice, Empty, home, href, type Nav, type Params } from "./ui/shared";
+import { Choice, Empty, href, type Nav, type Params } from "./ui/shared";
 import { Matches } from "./ui/matches";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
@@ -13,17 +13,52 @@ import { Controls } from "./ui/controls";
 import { Episodes } from "./ui/episodes";
 
 const STORAGE = "robovision.studio.saved.1";
-const views = {
-  library: "Library",
-  matches: "Matches",
-  runs: "Runs",
-  scenes: "Scenes",
-  camera: "Live camera",
-  episodes: "VLA data",
-  controls: "Controls",
-};
-const selection = (view: string): keyof typeof views =>
-  Object.hasOwn(views, view) ? (view as keyof typeof views) : "library";
+const primaryViews = [
+  { key: "library", label: "Library", Panel: Library },
+  { key: "matches", label: "Matches", Panel: Matches },
+  { key: "episodes", label: "VLA data", Panel: Episodes },
+] as const;
+const tools = [
+  { key: "camera", label: "Live camera", Panel: CameraDemo },
+  { key: "runs", label: "Runs", Panel: Runs },
+  { key: "scenes", label: "Scenes", Panel: Scenes },
+  { key: "controls", label: "Controls", Panel: Controls },
+] as const;
+const views = [...primaryViews, ...tools];
+const toolOptions = tools.map(({ key, label }): [string, string] => [
+  key,
+  label,
+]);
+const home = (key: string) => ({ view: key === "library" ? null : key });
+
+function Navigation({ active, go }: { active?: string; go: Nav }) {
+  const open = (key: string) => go(home(key), { reset: true, top: true });
+  return (
+    <nav aria-label="Studio">
+      {primaryViews.map(({ key, label }) => (
+        <a
+          key={key}
+          href={href({}, home(key))}
+          aria-current={key === active ? "page" : undefined}
+          onClick={(e) => {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            open(key);
+          }}
+        >
+          {label}
+        </a>
+      ))}
+      <Choice
+        label="More tools"
+        value={active ?? ""}
+        options={toolOptions}
+        onChange={open}
+      />
+    </nav>
+  );
+}
+
 const params = () => Object.fromEntries(new URLSearchParams(location.search));
 
 function useCatalog() {
@@ -131,11 +166,9 @@ export function Studio() {
       setWarning(true);
     }
   };
-  const view = selection(query.view);
-  const showSaved = view === "library" && query.saved === "1";
+  const view = views.find(({ key }) => key === query.view) ?? primaryViews[0];
+  const showSaved = view.key === "library" && query.saved === "1";
   const count = data?.scans.filter((s) => saved.includes(s.id)).length ?? 0;
-  const primary =
-    view === "library" || view === "matches" || view === "episodes";
   const detail = query.scan || query.scene || query.episode || query.control;
   useEffect(() => {
     if (!data) return;
@@ -148,18 +181,10 @@ export function Studio() {
         ].find((i) => i.id === detail)
       : undefined;
     document.title =
-      (item?.name ?? (showSaved ? "Saved" : views[view])) +
+      (item?.name ?? (showSaved ? "Saved" : view.label)) +
       " · RoboVision Studio";
   }, [data, view, detail, showSaved]);
-  const Panel = {
-    library: Library,
-    matches: Matches,
-    runs: Runs,
-    scenes: Scenes,
-    camera: CameraDemo,
-    episodes: Episodes,
-    controls: Controls,
-  }[view];
+  const { Panel } = view;
   const status = offline ? "Offline" : live ? "Live" : "Paused";
   return (
     <>
@@ -181,40 +206,7 @@ export function Studio() {
             <img src="/vision.svg" width="34" height="34" alt="" />
             RoboVision
           </a>
-          <nav aria-label="Studio">
-            {(["library", "matches", "episodes"] as const)
-              .filter(
-                (key) =>
-                  key !== "matches" ||
-                  view === "matches" ||
-                  data?.matches?.length,
-              )
-              .map((key) => (
-                <a
-                  key={key}
-                  href={href({}, home(key))}
-                  aria-current={key === view && !showSaved ? "page" : undefined}
-                  onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-                    e.preventDefault();
-                    go(home(key), { reset: true, top: true });
-                  }}
-                >
-                  {views[key]}
-                </a>
-              ))}
-            <Choice
-              label="More tools"
-              value={primary ? "" : view}
-              options={["camera", "runs", "scenes", "controls"].map((key) => [
-                key,
-                views[selection(key)],
-              ])}
-              onChange={(key) =>
-                go(home(selection(key)), { reset: true, top: true })
-              }
-            />
-          </nav>
+          <Navigation active={showSaved ? undefined : view.key} go={go} />
           <div className="bar-actions">
             <button
               className={"live " + status.toLowerCase()}
@@ -238,7 +230,7 @@ export function Studio() {
               }
             >
               <i className="dot" />
-              {view === "camera" ? "Catalog · " : ""}
+              {view.key === "camera" ? "Catalog · " : ""}
               {status}
             </button>
             <button

@@ -298,15 +298,4 @@
   .match-link {
     width: 100%;
   }
-  nav:has([href="/?view=matches"]) {
-    gap: 6px;
-  }
-  nav:has([href="/?view=matches"]) a {
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  nav:has([href="/?view=matches"]) .choice {
-    padding: 0;
-    gap: 2px;
-  }
 }
