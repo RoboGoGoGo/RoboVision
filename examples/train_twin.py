@@ -12,9 +12,82 @@ from roboscenario import panda_physics as pp
 from roboscenario import vla
 from roboscenario.panda_vla import _view_start
 
+from robovision.lerobot import LeRobotSource
 from robovision.panda_bench import Payload, ProductRig
 from robovision.panda_data import load_panda
 from robovision.recording import encode, publish
+
+
+class ExportedTraining:
+    """Check the local training split and measure video loss against every original frame."""
+
+    def __init__(self, directory, sources):
+        self.data = LeRobotSource(directory)
+        self.native = vla.TrainingSet(sources)
+        self.errors = {}
+        if not self.data.panda:
+            raise ValueError("Expected a RoboVision panda-export directory")
+        membership = self.native.summary()
+        for source, path in zip(membership["sources"], sources, strict=True):
+            source["scan_sha256"] = vla.manifest(path)["source_sha256"]
+        if membership != self.data.panda["training"] or len(self.data.episodes) != len(self.native):
+            raise ValueError("Export and native training membership differ")
+
+    def __len__(self):
+        return len(self.native)
+
+    def summary(self):
+        return self.data.panda["training"]
+
+    def __iter__(self):
+        for index, (path, key, row, count, indices) in enumerate(self.native._episodes):
+            ep = self.data.episode(index)
+            link = self.data.panda["episodes"][index]
+            if link["key"] != key or link["trajectory_sha256"] != row["trajectory_sha256"]:
+                raise ValueError("Exported trajectory order or source changed")
+            raw = vla._trajectory(path, key, row, self.native.cameras[0]["width"], count)
+            terminal, images = ep.terminal
+            states = np.concatenate([raw[k] for k in vla.PROPRIO], axis=1).astype("f4")
+            if (
+                row["instruction"] != ep.instruction
+                or not np.array_equal(ep.actions, raw["action"].astype("f4"))
+                or not np.array_equal(ep.states, states[:-1])
+                or not np.array_equal(terminal, states[-1])
+            ):
+                raise ValueError("Changed commands, instruction or state")
+            decoded = list(ep.frames())
+            rgb = {}
+            for name, j in indices.items():
+                camera = "observation.images." + name
+                if not np.array_equal(images[camera], raw["rgb"][-1, j]):
+                    raise ValueError("Changed terminal image")
+                rgb[name] = np.stack([frame[camera] for frame in decoded])
+                error = np.abs(rgb[name].astype(np.int16) - raw["rgb"][:-1, j])
+                self.errors.setdefault(name, []).extend(error.mean(axis=(1, 2, 3)))
+            q, v, tcp = np.split(ep.states.astype("f4"), [9, 18], axis=1)
+            yield {
+                "inputs": {"instruction": ep.instruction, "rgb": rgb, "q": q, "v": v, "tcp": tcp},
+                "action": ep.actions.astype("f4"),
+            }
+
+    def fit(self, root):
+        views = ("front", "wrist")
+        model = path_bc.learn(self, views)
+        checkpoint = root / "rgb_language.json"
+        checkpoint.write_bytes(encode(model))
+        return {
+            "training_episodes": len(self),
+            "views": model["views"],
+            "sha256": pp.digest(checkpoint),
+            "decoded_rgb": {
+                name: {
+                    "frames": len(errors),
+                    "mean_absolute_error": round(float(np.mean(errors)), 5),
+                    "worst_frame_mae": round(float(max(errors)), 5),
+                }
+                for name, errors in self.errors.items()
+            },
+        }
 
 
 def rollout(job):
@@ -93,10 +166,13 @@ def experiment(args, root, pool):
     vla.TrainingSet(datasets)
     for source in datasets:
         load_panda(source)
-    models = {
-        name: path_bc.fit(sources, root / (name + ".json"), views=views)
-        for name, views in (("rgb_language", ("front", "wrist")), ("language", ()))
-    }
+    if args.lerobot:
+        models = {"rgb_language": ExportedTraining(args.lerobot, sources).fit(root)}
+    else:
+        models = {
+            name: path_bc.fit(sources, root / (name + ".json"), views=views)
+            for name, views in (("rgb_language", ("front", "wrist")), ("language", ()))
+        }
     results = []
     for i, source in enumerate(datasets):
         scores = evaluate(source, args.split, root / f"dataset-{i}", models, pool)
@@ -111,6 +187,9 @@ def main():
     parser.add_argument("sources", type=Path, nargs="+", help="Panda datasets used for training")
     parser.add_argument(
         "--transfer", type=Path, nargs="+", default=[], help="Unseen product datasets"
+    )
+    parser.add_argument(
+        "--lerobot", type=Path, help="Verify and train RGB policy from panda-export"
     )
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--split", choices=("development", "test"), default="test")

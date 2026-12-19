@@ -239,7 +239,13 @@ export type EpisodeDetails = {
   times?: number[];
   commandsPerStep: number;
   controller?: string;
-  streams: { name: string; url: string; start: number; stop: number }[];
+  streams: {
+    name: string;
+    url: string;
+    start: number;
+    stop: number;
+    sheet?: string;
+  }[];
 };
 export type Baseline = { mode: Mode; scores: Record<string, number[]> };
 export type Catalog = {

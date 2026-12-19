@@ -47,6 +47,8 @@ robovision panda-audit runs/panda-carton --workers 4
 
 [Watch a learned policy move a video-derived box](docs/panda-transfer.webp) · [Read the training data and reproduce the transfer test](docs/panda.md)
 
+To use these recordings in LeRobot v3, install `.[panda-export]` in a separate Python 3.12 environment and run `robovision panda-export runs/panda-carton -o runs/carton-rgb`. The default export checks every decoded RGB frame against the original. It selects successful training demonstrations, preserves the final command and keeps the post-action image outside the training rows. See [export and verify a training set](docs/panda.md#export-and-verify-a-training-set).
+
 ## Interactive objects
 
 **Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
@@ -540,7 +542,7 @@ for camera, image in sample["images"].items():
     print(camera, image.shape)  # (180, 320, 3)
 ```
 
-[LeRobot v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) stores many episodes in shared files. The reader checks frame indices, timestamps, camera offsets, vector widths, finite values and the task label. Each window starts at one observation and ends inside the same episode. The final observation has no successor, so its command is excluded. `sample["rgb"]` selects the first view. Use `cameras=[data.cameras[0]]` to decode one stream. For uncaptioned footage, `episode.frames()` still returns the synchronized images.
+[LeRobot v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) stores many episodes in shared files. The reader checks frame indices, timestamps, camera offsets, vector widths, finite values and the task label. Each window starts at one observation and ends inside the same episode. Windows exclude a final command unless the dataset includes its successor in a verified Panda export. `sample["rgb"]` selects the first view. Use `cameras=[data.cameras[0]]` to decode one stream. For uncaptioned footage, `episode.frames()` still returns the synchronized images.
 
 The [DROID 100 audit](examples/check_droid.py) matched all 96,636 decoded camera frames to independent sequential reads and checked all 32,212 state and action rows. **46 of 100 episodes have nonempty instructions.** Those 15,898 observations yield 15,530 windows with eight actions each. The other 54 episodes require an independently verified instruction for language training. Supply one with `--instruction` or skip them. No labels are generated.
 

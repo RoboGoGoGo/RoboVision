@@ -261,28 +261,41 @@ function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
       throw new Error("Invalid episode");
     const streams = rows(row.streams)
       .map(doc)
-      .map((stream) => {
+      .map((stream, j) => {
         const name = str(stream.file);
         if (!/^videos\/[\w.-]+\/chunk-\d+\/file-\d+\.mp4$/.test(name))
           throw new Error("Unsupported video key");
         const start = num(stream.start),
           stop = num(stream.stop);
+        const digest = str(stream.sheet_sha256);
+        if (digest && !/^[0-9a-f]{64}$/.test(digest))
+          throw new Error("Invalid frame sheet digest");
+        const frames = digest ? steps - 1 : steps;
         if (
           start === null ||
           stop === null ||
           start < 0 ||
-          Math.abs((stop - start) * fps - steps) > 0.02 ||
+          Math.abs((stop - start) * fps - frames) > 0.02 ||
           Math.abs(start * fps - Math.round(start * fps)) > 0.01
         )
           throw new Error("Invalid clip offsets");
         return {
           name: str(stream.name).replace(/^observation\.images\./, ""),
           url: store.files(root, join(dir, name)),
+          sheet: digest
+            ? store.files(
+                root,
+                join(dir, ".robovision", i + "-" + j + ".webp"),
+                digest,
+              )
+            : undefined,
           start,
           stop,
         };
       });
     if (!streams.length) throw new Error("No cameras");
+    if (streams.some((s) => !!s.sheet !== !!streams[0].sheet))
+      throw new Error("Missing camera sheet");
     const key = id("lerobot" + dir + "@" + i);
     const meta: Episode = {
       id: key,
@@ -318,6 +331,10 @@ function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
         states,
         actions,
         commandsPerStep: 1,
+        times: streams[0].sheet
+          ? states.map((_, step) => step / fps)
+          : undefined,
+        controller: str(header.controller),
       };
     });
   }

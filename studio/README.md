@@ -102,6 +102,8 @@ python studio/scripts/prepare_episodes.py build/hub/droid_100
 
 Include that dataset directory in `ROBOVISION_RUNS`. The indexer writes `.robovision/` with a small thumbnail per episode, compressed state and action arrays, camera offsets and a manifest. Original videos and Parquet files stay in place. Rerun the indexer when the dataset changes.
 
+For [Panda training exports](../docs/panda.md#export-and-verify-a-training-set), the indexer also packs the 92 pre-action images and final observation into one lossless WebP per camera per episode. Studio can replay these frames even when the browser lacks a decoder for H.264 High 4:4:4. The final observation has no outgoing command.
+
 The player preserves missing instructions. A labelled episode with `N` observations, action supervision and a horizon of `H` intervals contributes `max(0, N − H)` unpadded windows. A window in the simulated drawer episode has ten commands per interval. The last observation has no next command. Displayed channel names come from the recording. Their units and controller semantics depend on the source.
 
 ## Review controls

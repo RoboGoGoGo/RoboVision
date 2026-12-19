@@ -489,6 +489,12 @@
   display: grid;
   place-items: center;
 }
+.episode-sheet {
+  position: relative;
+  width: 56.25%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
 .clip-stage > .episode-image,
 .clip-stage canvas {
   width: 100%;

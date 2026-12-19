@@ -3,10 +3,14 @@
 import argparse
 import gzip
 import json
+from hashlib import sha256
+from io import BytesIO
+from math import ceil, sqrt
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import cv2
+from PIL import Image
 
 from robovision import LeRobotSource
 
@@ -15,6 +19,19 @@ def write(path, payload):
     with NamedTemporaryFile(dir=path.parent, delete=False) as out:
         out.write(payload)
     Path(out.name).replace(path)
+
+
+def sheet(frames, key):
+    # Keep the exact RGB and the final observation accessible in browsers that
+    # cannot decode H.264 High 4:4:4. A Panda clip contains square views.
+    side = ceil(sqrt(len(frames)))
+    size = frames[0][key].shape[0]
+    image = Image.new("RGB", (size * side, size * side))
+    for i, frame in enumerate(frames):
+        image.paste(Image.fromarray(frame[key]), ((i % side) * size, (i // side) * size))
+    output = BytesIO()
+    image.save(output, "WEBP", lossless=True, method=1)
+    return output.getvalue()
 
 
 def prepare(directory):
@@ -30,10 +47,13 @@ def prepare(directory):
         "fps": source.fps,
         "episodes": [],
     }
+    if source.panda:
+        manifest["controller"] = source.panda["contract"]["controller"]
     for i in source.episodes:
         ep = source.episode(i)
         streams = []
-        for name in source.cameras:
+        frames = [*ep.frames(), ep.terminal[1]] if ep.terminal else None
+        for j, name in enumerate(source.cameras):
             prefix = f"videos/{name}/"
             path = source._shard(ep._row, name)
             start = ep._row[prefix + "from_timestamp"]
@@ -48,7 +68,11 @@ def prepare(directory):
                     "stop": stop,
                 }
             )
-        first = next(ep.frames(source.cameras[0]))[source.cameras[0]]
+            if frames:
+                data = sheet(frames, name)
+                write(dest / f"{i}-{j}.webp", data)
+                streams[-1]["sheet_sha256"] = sha256(data).hexdigest()
+        first = (frames[0] if frames else next(ep.frames(source.cameras[0])))[source.cameras[0]]
         height, width = first.shape[:2]
         small = cv2.resize(first, (240, round(240 * height / width)), interpolation=cv2.INTER_AREA)
         ok, image = cv2.imencode(
@@ -57,11 +81,15 @@ def prepare(directory):
         if not ok:
             raise ValueError("Could not encode the episode preview")
         write(dest / f"{i}.webp", image.tobytes())
-        signals = {"states": ep.states.tolist(), "actions": ep.actions[:-1].tolist()}
+        steps = ep.length + int(ep.terminal is not None)
+        states = ep.states.tolist()
+        if ep.terminal:
+            states.append(ep.terminal[0].tolist())
+        signals = {"states": states, "actions": ep.actions[: steps - 1].tolist()}
         payload = json.dumps(signals, separators=(",", ":"), allow_nan=False).encode()
         write(dest / f"{i}.json.gz", gzip.compress(payload, compresslevel=5, mtime=0))
         manifest["episodes"].append(
-            {"index": i, "instruction": ep.instruction, "steps": ep.length, "streams": streams}
+            {"index": i, "instruction": ep.instruction, "steps": steps, "streams": streams}
         )
     write(
         dest / "index.json", json.dumps(manifest, allow_nan=False, separators=(",", ":")).encode()

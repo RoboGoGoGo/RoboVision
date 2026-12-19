@@ -1,0 +1,111 @@
+{
+  "models": {
+    "rgb_language": {
+      "training_episodes": 376,
+      "views": [
+        "front",
+        "wrist"
+      ],
+      "sha256": "1f8aeb4ab93d4210a0c2dc7cbec706e347e8a8fa0e2ff2822d06544e1445e71d",
+      "decoded_rgb": {
+        "front": {
+          "frames": 34592,
+          "mean_absolute_error": 2.43075,
+          "worst_frame_mae": 3.25203
+        },
+        "wrist": {
+          "frames": 34592,
+          "mean_absolute_error": 2.57859,
+          "worst_frame_mae": 4.05143
+        }
+      }
+    }
+  },
+  "split": "test",
+  "evaluations": [
+    {
+      "label": "sugar box",
+      "manifest_sha256": "2624c3ace516407090d1a66e4527b7b31dc00a78efba45d6d81172a2b1362624",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 32,
+          "median_target_error_mm": 84.27,
+          "successful_holds": 16,
+          "hold_attempts": 16
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "jelly box",
+      "manifest_sha256": "4577034eed81543004ce0681488aefe35f79c99c17cb0706520fb204d1103de5",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 12,
+          "median_target_error_mm": 102.5,
+          "successful_holds": 6,
+          "hold_attempts": 6
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "soup can",
+      "manifest_sha256": "96a91a276c6736712ca90de19b2ddc2500bc21be25eb003fb77289b7243d8a8c",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 12,
+          "median_target_error_mm": 112.48,
+          "successful_holds": 6,
+          "hold_attempts": 6
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "product",
+      "manifest_sha256": "f8f2ba8eb1c09783273e3e18f849511d88d6ddd1dd2f44f85a5bff6e213d4943",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 24,
+          "median_target_error_mm": 104.19,
+          "successful_holds": 12,
+          "hold_attempts": 12
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "bottle",
+      "manifest_sha256": "80536562f9c3dbed7510cd17003b15c601c86f087eeb048af9aaa9192d39d16d",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 16,
+          "median_target_error_mm": 104.72,
+          "successful_holds": 8,
+          "hold_attempts": 8
+        }
+      },
+      "held_out_dataset": false
+    },
+    {
+      "label": "sugar box",
+      "manifest_sha256": "2936d69b290a2f415a9cab137ef8e2292f6821fddebca2595a73c6551fd2d1d5",
+      "score": {
+        "rgb_language": {
+          "successful_transfers": 0,
+          "transfer_attempts": 12,
+          "median_target_error_mm": 111.64,
+          "successful_holds": 6,
+          "hold_attempts": 6
+        }
+      },
+      "held_out_dataset": true
+    }
+  ]
+}

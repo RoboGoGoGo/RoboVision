@@ -177,15 +177,21 @@ function VideoClip({
 
 function ImageSequence({
   d,
+  camera,
   step,
   speed,
   playing,
   setPlaying,
   update,
-}: Pick<PlayerProps, "d" | "step" | "playing" | "setPlaying" | "update"> & {
+}: Pick<
+  PlayerProps,
+  "d" | "step" | "camera" | "playing" | "setPlaying" | "update"
+> & {
   speed: number;
 }) {
   const [failed, setFailed] = useState(false);
+  const sheet = d.streams[camera]?.sheet;
+  const side = Math.ceil(Math.sqrt(d.states.length));
   const frame = useRef(step);
   useEffect(() => {
     frame.current = step;
@@ -209,16 +215,28 @@ function ImageSequence({
   }, [d.times, speed, playing, setPlaying, update]);
   return (
     <>
-      <img
-        className="episode-image"
-        src={d.images?.[step]}
-        alt={"Observation " + step}
-        onLoad={() => setFailed(false)}
-        onError={() => {
-          setFailed(true);
-          setPlaying(false);
-        }}
-      />
+      <div className={sheet ? "episode-sheet" : "episode-image"}>
+        <img
+          style={
+            sheet
+              ? {
+                  position: "absolute",
+                  width: side * 100 + "%",
+                  maxWidth: "none",
+                  left: -(step % side) * 100 + "%",
+                  top: -Math.floor(step / side) * 100 + "%",
+                }
+              : { width: "100%", height: "100%", objectFit: "contain" }
+          }
+          src={sheet ?? d.images?.[step]}
+          alt={"Observation " + step}
+          onLoad={() => setFailed(false)}
+          onError={() => {
+            setFailed(true);
+            setPlaying(false);
+          }}
+        />
+      </div>
       {failed && (
         <span className="image-failure">Missing observation {step}</span>
       )}
@@ -287,7 +305,7 @@ export function Player(props: PlayerProps) {
         </span>
       </div>
       <div className="clip-stage">
-        {d.streams.length ? (
+        {d.streams.length && !d.streams[camera]?.sheet ? (
           <VideoClip
             {...props}
             key={camera}

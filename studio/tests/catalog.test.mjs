@@ -217,6 +217,25 @@ test("LeRobot episode joins camera offsets and omits terminal actions", (t) => {
     gzipSync(JSON.stringify({ ...values, actions: values.states })),
   );
   assert.throws(details, /Command shape/);
+  // RoboVision exports store a real successor outside the training video.
+  meta.episodes[0].streams[0].sheet_sha256 = hash("final");
+  meta.episodes[0].steps = 4;
+  write(f, meta);
+  const extra = {
+    states: [...values.states, [2]],
+    actions: [...values.actions, [1]],
+  };
+  writeFileSync(signals, gzipSync(JSON.stringify(extra)));
+  const full = buildSnapshot({ ...config, roots: [root], examples: false });
+  const item = full.catalog.episodes[0];
+  assert.equal(item.seconds, 1.5);
+  const view = full.details.get(item.id)();
+  assert.equal(view.actions.length, 3);
+  assert.equal(view.states.length, 4);
+  assert.equal(
+    full.media.get(view.streams[0].sheet.split("/").pop()).expected,
+    hash("final"),
+  );
   meta.episodes[0].streams[0].file = "../private.mp4";
   write(f, meta);
   const denied = buildSnapshot({ ...config, roots: [root], examples: false });

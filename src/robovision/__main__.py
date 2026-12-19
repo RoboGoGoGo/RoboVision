@@ -142,6 +142,17 @@ def main(argv=None):
     audit = commands.add_parser("panda-audit", help="Replay all Panda physics and cameras")
     audit.add_argument("path", type=Path)
     audit.add_argument("--workers", type=int, default=1)
+    export = commands.add_parser(
+        "panda-export", help="Export successful training demos to LeRobot v3"
+    )
+    export.add_argument("sources", type=Path, nargs="+")
+    export.add_argument(
+        "--compression",
+        choices=("rgb", "yuv420p"),
+        default="rgb",
+        help="Lossless RGB by default. YUV 4:2:0 alters the observed colors.",
+    )
+    export.add_argument("-o", "--output", type=Path, required=True)
     box = commands.add_parser(
         "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
     )
@@ -580,6 +591,11 @@ def main(argv=None):
             return
         if command == "twin":
             print(json.dumps(twin.export_twin(output=output, **options), indent=2))
+            return
+        if command == "panda-export":
+            from .panda_export import export_panda_lerobot
+
+            print(json.dumps(export_panda_lerobot(output=output, **options), indent=2))
             return
         if command in ("panda", "panda-audit"):
             from .panda_data import audit_panda, export_panda
