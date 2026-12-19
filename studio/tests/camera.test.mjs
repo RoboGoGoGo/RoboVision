@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { postCamera } from "../src/server/camera.ts";
-import { cameraStream, captureLoop } from "../src/ui/capture.ts";
+import { cameraStream, captureLoop, updates } from "../src/ui/capture.ts";
 
 test("camera accepts only bounded local JPEG requests", async () => {
   const host = "localhost:3020";
@@ -15,6 +15,7 @@ test("camera accepts only bounded local JPEG requests", async () => {
     );
   for (const [headers, status] of [
     [{ host: "outside" }, 403],
+    [{ "x-robovision-world": "invalid" }, 400],
     [{ origin: "https://elsewhere.example" }, 403],
     [{ "sec-fetch-site": "cross-site" }, 403],
     [{ "content-type": "text/plain" }, 415],
@@ -143,4 +144,127 @@ test("a stopped camera never presents a late response", async (t) => {
     captureLoop(video, session.signal, assert.fail, assert.fail, assert.fail),
     { name: "AbortError" },
   );
+});
+
+function stream(chunks) {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const s of chunks) controller.enqueue(new TextEncoder().encode(s));
+        controller.close();
+      },
+    }),
+    { headers: { "content-type": "application/x-ndjson" } },
+  );
+}
+
+test("camera stream handles split and combined records, and requires a terminal result", async () => {
+  const records = await Array.fromAsync(
+    updates(stream(['{"stage":"co', 'arse"}\n{"stage":"refined"}\n'])),
+  );
+  assert.deepEqual(
+    records.map((r) => r.stage),
+    ["coarse", "refined"],
+  );
+  await assert.rejects(
+    Array.fromAsync(updates(stream(['{"stage":"coarse"}\n']))),
+    /Incomplete/,
+  );
+  await assert.rejects(
+    Array.fromAsync(
+      updates(stream(['{"stage":"coarse"}\n{"error":"bad scene"}\n'])),
+    ),
+    /bad scene/,
+  );
+});
+
+test("each capture session pairs both stages with the same JPEG and isolates resets", async (t) => {
+  const { video, captured } = fakeVideo(t);
+  const ids = [],
+    frames = [];
+  patch(t, globalThis, "fetch", async (_, opts) => {
+    ids.push(opts.headers["X-RoboVision-World"]);
+    const sequence = ids.length;
+    video.currentTime++;
+    return stream(
+      ["coarse", "refined"].map(
+        (stage) =>
+          JSON.stringify({
+            stage,
+            sequence,
+            objects: [],
+            detections: [],
+            seconds: 1,
+          }) + "\n",
+      ),
+    );
+  });
+  for (const count of [2, 3]) {
+    const session = new AbortController();
+    await captureLoop(
+      video,
+      session.signal,
+      async () => true,
+      (f) => {
+        frames.push([f.sequence, f.source, f.stage]);
+        if (f.sequence === count && f.stage === "refined") session.abort();
+      },
+      assert.fail,
+    );
+  }
+  assert.deepEqual(captured, [0, 1, 2]);
+  assert.equal(ids[0], ids[1]);
+  assert.notEqual(ids[0], ids[2]);
+  assert.deepEqual(frames.slice(0, 2), [
+    [1, "frame-0", "coarse"],
+    [1, "frame-0", "refined"],
+  ]);
+});
+
+test("anchor and coarse layers use measured centers, extents and floor contacts", async () => {
+  const { assemble } = await import("../src/viewer/live.ts");
+  const { free } = await import("../src/viewer/renderer.ts");
+  const frame = {
+    stage: "coarse",
+    objects: [
+      {
+        name: "parent",
+        role: "support",
+        center: [2, 3, 0.5],
+        size: [2, 2, 1],
+        yaw: 0,
+        parent: "ground",
+      },
+      {
+        name: "cup",
+        role: "object",
+        center: [2, 3, 1.1],
+        size: [0.1, 0.1, 0.2],
+        yaw: 0,
+        parent: "parent",
+      },
+    ],
+  };
+  const { group, layers } = await assemble(frame, new AbortController().signal);
+  try {
+    assert.equal(layers.Coarse.children.length, 2);
+    assert.equal(layers.Refined.children.length, 0);
+    assert.equal(layers.Assets.children.length, 0);
+    assert.deepEqual(
+      layers.Coarse.getObjectByName("cup").position.toArray(),
+      [2, 3, 1.1],
+    );
+    const lines = layers.Anchors.children.filter((c) => c.isLine);
+    assert.equal(lines.length, 2);
+    assert.deepEqual(
+      Array.from(lines[0].geometry.attributes.position.array).slice(-3),
+      [2, 3, 0],
+    );
+    assert.deepEqual(
+      Array.from(lines[1].geometry.attributes.position.array).slice(-3),
+      [2, 3, 0.5],
+    );
+  } finally {
+    free(group);
+  }
 });

@@ -321,3 +321,20 @@ def test_live_preview_rejects_invalid_input_and_recovers():
     error = preview(worker, image.getvalue())
     assert error["status"] == 422
     assert "private" not in error["error"]
+
+
+def test_cabinet_anchor_allows_front_overhang_but_clears_back_and_upper_shelf():
+    from types import SimpleNamespace
+
+    from robovision.kitchen import _seat
+    from robovision.spatial import Box
+
+    bounds = Box(np.array([0, 0, 1.5]), np.array([0.5, 0.16, 0.5]), np.eye(2))
+    surfaces = [("cupboard", bounds, top, False) for top in (1.3, 1.5, 2.0)]
+    obs = SimpleNamespace(label="plate", low=1.3, info={})
+    center, z = _seat(obs, np.array([0, 0.08]), 0, surfaces, (0.315, 0.315, 0.05), {}, 0.1)
+    assert obs.info["support"] == "cupboard" and z == 1.3
+    assert center[1] + 0.315 / 2 <= 0.16 - 0.018
+    obs = SimpleNamespace(label="bottle", low=1.3, info={})
+    _seat(obs, np.array([0, 0]), 0, surfaces, (0.1, 0.1, 0.19), {}, 0.1)
+    assert "review" in obs.info

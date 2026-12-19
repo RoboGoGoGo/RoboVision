@@ -7,11 +7,30 @@ import {
   Square,
   LoaderCircle,
 } from "lucide-react";
-import type { liveViewer } from "../viewer/live";
+import type { Layer, Part, liveViewer } from "../viewer/live";
 import { cameraStream, captureLoop, type Snapshot } from "./capture";
-import { type PageProps } from "./shared";
+import { Segments, type PageProps } from "./shared";
 
-function Detections({ frame }: { frame: Snapshot }) {
+const layers = {
+  Anchors:
+    "Lines connect each object to its support. Blue marks structure, green marks objects and amber marks missed detections.",
+  Coarse:
+    "Oriented boxes show the footprint and height of each tracked object.",
+  Assets:
+    "Current frame only. Inspect the latest asset matches before stabilization.",
+  Refined:
+    "Stable supports, filtered poses and the strongest observed asset match for each track.",
+};
+const title = (part: Part) =>
+  part.label + " #" + Number(part.name.split("_").pop());
+
+function Detections({
+  frame,
+  selected,
+}: {
+  frame: Snapshot;
+  selected: string;
+}) {
   const placed = new Set(frame.objects.map((o) => o.name));
   return (
     <svg
@@ -33,8 +52,9 @@ function Detections({ frame }: { frame: Snapshot }) {
             width={right - x}
             height={bottom - y}
             fill="transparent"
-            stroke={used ? "#4ff4b7" : "#ffab5e"}
-            strokeWidth={1.6}
+            stroke={selected === name ? "#fff" : used ? "#4ff4b7" : "#ffab5e"}
+            strokeWidth={selected === name ? 3 : 1.6}
+            opacity={!selected || selected === name ? 1 : 0.3}
             strokeDasharray={used ? undefined : "4 3"}
           >
             <title>
@@ -51,6 +71,9 @@ export function CameraDemo({ data }: PageProps) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<ReturnType<typeof liveViewer> | null>(null);
+  const [layer, setLayer] = useState<Layer>("Refined");
+  const [selected, select] = useState("");
+  const stream = useRef<AbortController | null>(null);
   const session = useRef<AbortController | null>(null);
   const [phase, setPhase] = useState<"idle" | "opening" | "camera" | "sample">(
     "idle",
@@ -65,6 +88,8 @@ export function CameraDemo({ data }: PageProps) {
   function stop() {
     session.current?.abort();
     session.current = null;
+    stream.current?.abort();
+    stream.current = null;
     setPhase("idle");
     setMessage("");
   }
@@ -78,27 +103,35 @@ export function CameraDemo({ data }: PageProps) {
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", stop);
       session.current?.abort();
+      stream.current?.abort();
       viewer.current?.dispose();
       viewer.current = null;
     };
   }, []);
 
-  async function start(photo?: string) {
-    if (session.current) return;
+  useEffect(() => {
+    viewer.current?.display(layer, selected);
+  }, [layer, selected, frame?.stage]);
+
+  async function start(photo?: string, reset = false) {
+    if (session.current && !reset) return;
+    session.current?.abort();
+    select("");
     const run = new AbortController();
     session.current = run;
     const { signal } = run;
     setMessage("");
     setInspect(false);
-    setPhase(photo ? "sample" : "opening");
+    if (!reset) setPhase(photo ? "sample" : "opening");
     setFrame(undefined);
     try {
       const input = photo ? new Image() : video.current!;
       if (input instanceof HTMLImageElement) {
         input.src = photo!;
         await input.decode();
-      } else {
-        await cameraStream(input, signal);
+      } else if (!reset) {
+        stream.current = new AbortController();
+        await cameraStream(input, stream.current.signal);
         signal.throwIfAborted();
         setPhase("camera");
       }
@@ -111,7 +144,7 @@ export function CameraDemo({ data }: PageProps) {
           signal.throwIfAborted();
           try {
             viewer.current ??= liveViewer(canvas.current!);
-            await viewer.current.show(result, signal);
+            return await viewer.current.show(result, signal);
           } catch {
             throw new Error(
               "Could not display the scene. Check WebGL 2 support in your browser.",
@@ -121,6 +154,12 @@ export function CameraDemo({ data }: PageProps) {
         (next) => {
           setMessage("");
           setFrame(next);
+          select((id) =>
+            (next.sequence === 1 && next.stage === "coarse") ||
+            !next.objects.some((o) => o.name === id)
+              ? ""
+              : id,
+          );
         },
         setMessage,
       );
@@ -141,11 +180,21 @@ export function CameraDemo({ data }: PageProps) {
   }
   const byName = new Map(frame?.objects.map((o) => [o.name, o]));
   const placed = frame?.detections.filter((d) => byName.has(d.name)) ?? [];
-  const labels = new Map<string, number>();
-  for (const d of placed) {
-    const label = byName.get(d.name)?.design || d.label;
-    labels.set(label, (labels.get(label) ?? 0) + 1);
+  const sorted = [...byName.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const focused = byName.get(selected);
+  const chain = [];
+  let cursor = focused;
+  while (cursor && chain.length < byName.size) {
+    chain.unshift(title(cursor));
+    if (!byName.has(cursor.parent))
+      chain.unshift(
+        cursor.parent === "ground" ? "Floor" : "World · support unknown",
+      );
+    cursor = byName.get(cursor.parent);
   }
+  const held = frame?.objects.filter((o) => o.missed).length ?? 0;
   return (
     <div className="camera-demo">
       <div className="title-row">
@@ -155,6 +204,12 @@ export function CameraDemo({ data }: PageProps) {
             <button className="btn" onClick={() => void start(sample)}>
               <Photo size={17} />
               Try sample
+            </button>
+          )}
+          {phase === "camera" && (
+            <button className="btn" onClick={() => void start(undefined, true)}>
+              <RotateCcw size={15} />
+              Reset world
             </button>
           )}
           {active ? (
@@ -171,9 +226,18 @@ export function CameraDemo({ data }: PageProps) {
         </div>
       </div>
       <p>
-        Point at a kitchen with the floor and counters visible. Hold still while
-        the first scene loads. Frames are processed locally and aren’t saved.
+        Keep the camera fixed with the floor and counters visible. Reset the
+        world after moving the camera. Frames stay local and aren’t saved.
       </p>
+      <div className="camera-layers">
+        <Segments<Layer>
+          label="3D representation"
+          value={layer}
+          options={(Object.keys(layers) as Layer[]).map((l) => [l, l])}
+          onChange={setLayer}
+        />
+        <span>{layers[layer]}</span>
+      </div>
       <div className="camera-pair">
         <section className="panel">
           <header>
@@ -207,7 +271,7 @@ export function CameraDemo({ data }: PageProps) {
               hidden={phase === "idle" || phase === "sample"}
             />
             {still ? (
-              <Detections frame={frame} />
+              <Detections frame={frame} selected={selected} />
             ) : (
               phase !== "camera" && (
                 <div className="camera-placeholder">
@@ -236,7 +300,14 @@ export function CameraDemo({ data }: PageProps) {
         </section>
         <section className="panel">
           <header>
-            <strong>3D kitchen</strong>
+            <strong>
+              3D kitchen
+              {frame?.stage === "coarse"
+                ? active
+                  ? " · Loading assets…"
+                  : " · Boxes only"
+                : ""}
+            </strong>
             {frame && (
               <button className="quiet" onClick={() => viewer.current?.reset()}>
                 <RotateCcw size={14} />
@@ -288,20 +359,80 @@ export function CameraDemo({ data }: PageProps) {
         <section className="camera-summary">
           <h2>
             {placed.length} of {frame.detections.length} detections placed
+            {held > 0 && " · " + held + " held from earlier frames"}
           </h2>
           <p>
             {frame.seconds.toFixed(2)} s reconstruction · Estimated scale ·{" "}
-            {frame.issues.length
-              ? "Check " + frame.issues.join(", ")
-              : "Static contact checks passed"}{" "}
+            {frame.stage === "coarse"
+              ? active
+                ? "Checking contacts…"
+                : "Contact checks incomplete"
+              : frame.issues?.length
+                ? "Review stabilized scene for " +
+                  frame.issues.join(", ").replaceAll("_", " ")
+                : "Static contact checks passed"}{" "}
             · Physics simulation off
           </p>
-          <div>
-            {Array.from(labels, ([label, count]) => (
-              <span key={label}>
-                {label.replaceAll("_", " ")}
-                {count > 1 ? " × " + count : ""}
-              </span>
+          <div className="camera-inspect">
+            <label>
+              Inspect anchor
+              <select
+                value={selected}
+                onChange={(e) => {
+                  select(e.target.value);
+                  if (e.target.value) setInspect(true);
+                }}
+              >
+                <option value="">All objects</option>
+                {sorted.map((o) => (
+                  <option value={o.name} key={o.name}>
+                    {title(o)}
+                    {o.missed ? " · held" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {focused ? (
+              <div>
+                <strong>{chain.join(" → ")}</strong>
+                <div>
+                  {(layer === "Assets"
+                    ? focused.observed?.design
+                    : focused.design
+                  )?.replaceAll("_", " ") || focused.label}{" "}
+                  · Seen {focused.hits}×
+                  {focused.role !== "wall" &&
+                    " · " +
+                      Math.round(focused.confidence * 100) +
+                      "% detector confidence"}
+                  {focused.missed > 0 && " · Missed updates " + focused.missed}
+                </div>
+                <div>
+                  Anchor offset (
+                  {focused.local.map((n) => n.toFixed(2)).join(", ")}) m · Yaw{" "}
+                  {Math.round((focused.localYaw * 180) / Math.PI)}°
+                </div>
+              </div>
+            ) : (
+              <div>
+                Choose an object to highlight it and trace its support chain.
+              </div>
+            )}
+          </div>
+          <div className="camera-items">
+            {sorted.map((o) => (
+              <button
+                key={o.name}
+                aria-pressed={selected === o.name}
+                data-held={!!o.missed}
+                onClick={() => {
+                  select(selected === o.name ? "" : o.name);
+                  setInspect(true);
+                }}
+              >
+                {title(o)}
+                {o.missed ? " · held" : ""}
+              </button>
             ))}
           </div>
         </section>

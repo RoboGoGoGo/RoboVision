@@ -330,6 +330,8 @@ def _fixtures(observations, yaw):
             data = _proxy((w, d, h), o.color, True)
         else:
             data = _blocks(o.label, w, d, h, o.color, levels)
+        if levels:
+            o.info["shelf_tops_m"] = [*levels, h]
         node = _node(o, data, axes @ [x, y], base, yaw, "fitted_blocks", "support")
         nodes.append(node)
         bounds = box(node.place)
@@ -358,6 +360,16 @@ def _fixtures(observations, yaw):
     return nodes, surfaces
 
 
+def _shelf_limits(half, radius):
+    """Clear the side and back panels. Only the open front permits overhang."""
+    margin = half[:2] - radius - 0.019
+    lower = -margin
+    # If depth is tight, move just far enough forward to clear the back panel.
+    if margin[1] < 0:
+        lower[1] = max(lower[1] - 0.06, margin[1])
+    return lower, margin
+
+
 def _seat(o, xy, yaw, surfaces, size, occupied, snap):
     """Find a nearby free footprint on the observed support, with bounded corrections."""
     half = np.array(size) / 2
@@ -380,12 +392,19 @@ def _seat(o, xy, yaw, surfaces, size, occupied, snap):
                 # Leave a strip for a faucet behind the basin.
                 delta[1] = -0.12
             radius = half[:2] @ np.abs(rotation.T @ bounds.rotation)
-            margin = bounds.half[:2] - radius - 0.019
-            if np.any(margin < -0.06):
-                continue
-            margin = np.maximum(0, margin)
-            local = np.clip(delta, -margin, margin) + trials
-            local = local[(abs(local) <= margin + 1e-6).all(axis=1)]
+            if top < bounds.top - 1e-6:
+                ceiling = min(z for key, _, z, _ in surfaces if key == name and z > top)
+                lower, upper = _shelf_limits(bounds.half, radius)
+                if np.any(lower > upper) or top + size[2] > ceiling - 0.019:
+                    continue
+            else:
+                margin = bounds.half[:2] - radius - 0.019
+                if np.any(margin < -0.06):
+                    continue
+                upper = np.maximum(0, margin)
+                lower = -upper
+            local = np.clip(delta, lower, upper) + trials
+            local = local[((local >= lower - 1e-6) & (local <= upper + 1e-6)).all(axis=1)]
             if o.label == "sink":
                 local = local[local[:, 1] <= -0.08]
             choices.append((name, top, bounds.center[:2] + local @ bounds.rotation.T))
@@ -542,12 +561,12 @@ def assemble(camera, depth, rgb, items, names, evidence, matcher):
     return Scene(camera, tuple(nodes), evidence)
 
 
-def preview_meshes(scene):
+def preview_meshes(nodes):
     """Yield one closed-pose mesh per distinct native asset."""
     seen = set()
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "asset.glb"
-        for node in scene.nodes:
+        for node in nodes:
             key = sha256(node.record).hexdigest()
             if key not in seen:
                 seen.add(key)
@@ -558,7 +577,7 @@ def preview_meshes(scene):
 def write_previews(root, scene):
     """Cache native closed-pose GLBs for Studio without replacing jointed GGG models."""
     previews = {}
-    for key, raw in preview_meshes(scene):
+    for key, raw in preview_meshes(scene.nodes):
         digest = sha256(raw).hexdigest()
         (root / "assets" / (digest + ".glb")).write_bytes(raw)
         previews[key] = digest

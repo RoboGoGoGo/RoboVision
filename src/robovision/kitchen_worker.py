@@ -8,7 +8,7 @@ from time import perf_counter
 from .capture import capture
 from .image import _read
 from .kitchen import LABELS, recover_fixtures
-from .monocular import IndoorDepth
+from .monocular import IndoorDepth, estimate_depth
 from .scene_cli import save_result
 from .search import Matcher
 from .segment import Segmenter
@@ -89,7 +89,7 @@ class KitchenWorker:
         )
         world.step(steps=1)
 
-    def reconstruct(self, frame):
+    def reconstruct(self, frame, *, camera=None):
         """Detect and assemble one independent PIL frame without publishing it."""
         if self.full:
             objects = self.detector(frame)
@@ -102,9 +102,25 @@ class KitchenWorker:
                 if item.score >= 0.30 or item.label == "countertop"
             ]
         detected = perf_counter()
+        # A fixed camera keeps its first ground plane even if subsequent frames hide it.
+        options = {}
+        if camera is not None:
+            options = {
+                "intrinsics": camera.intrinsics,
+                "up": camera.up,
+                "height": camera.height_m,
+                "depth": estimate_depth(self.depth, frame, camera.intrinsics),
+            }
         scene = capture(
-            frame, kitchen=True, instances=objects, predictor=self.depth, matcher=self.matcher
+            frame,
+            kitchen=True,
+            instances=objects,
+            predictor=self.depth,
+            matcher=self.matcher,
+            **options,
         )
+        if camera is not None:
+            scene.evidence.update(depth="monocular", scale_source="estimated", height="fixed")
         scene.evidence["pipeline"] = "full" if self.full else "fast"
         return objects, scene, detected
 

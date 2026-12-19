@@ -37,14 +37,46 @@ export async function cameraStream(
   await video.play();
 }
 
+// A frame is streamed as an early box layout and a complete validated preview.
+export async function* updates(response: Response): AsyncGenerator<Preview> {
+  if (!response.headers.get("content-type")?.includes("application/x-ndjson")) {
+    yield await response.json();
+    return;
+  }
+  const reader = response
+    .body!.pipeThrough(new TextDecoderStream())
+    .getReader();
+  let text = "",
+    complete = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += value;
+      let end;
+      while ((end = text.indexOf("\n")) >= 0) {
+        const update = JSON.parse(text.slice(0, end));
+        text = text.slice(end + 1);
+        if (update.error) throw new Error(update.error);
+        complete = update.stage === "refined";
+        yield update;
+      }
+    }
+    if (!complete || text) throw new Error("Incomplete scene update.");
+  } finally {
+    await reader.cancel();
+  }
+}
+
 // Take a new snapshot only after the preceding scene is on screen.
 export async function captureLoop(
   input: HTMLImageElement | HTMLVideoElement,
   signal: AbortSignal,
-  show: (preview: Preview) => Promise<void>,
+  show: (preview: Preview) => Promise<boolean | void>,
   publish: (snapshot: Snapshot) => void,
   notice: (message: string) => void,
 ) {
+  const session = crypto.randomUUID();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot capture images.");
@@ -76,12 +108,13 @@ export async function captureLoop(
     const response = await fetch("/api/camera", {
       method: "POST",
       body: jpeg,
+      headers: { "X-RoboVision-World": session },
       signal,
       cache: "no-store",
     });
-    const result = await response.json();
-    signal.throwIfAborted();
     if (!response.ok) {
+      const result = await response.json();
+      signal.throwIfAborted();
       if (live && (response.status === 422 || response.status === 429)) {
         notice(result.error);
         await new Promise((r) => setTimeout(r, 450));
@@ -89,20 +122,27 @@ export async function captureLoop(
       }
       throw new Error(result.error || "Camera worker unavailable.");
     }
-    await show(result);
-    signal.throwIfAborted();
-    const { objects, detections, issues, seconds } = result;
-    publish({
-      objects,
-      detections,
-      issues,
-      seconds,
-      source: canvas.toDataURL("image/jpeg", 0.9),
-      width: canvas.width,
-      height: canvas.height,
-      elapsed: (performance.now() - start) / 1000,
-      sequence: ++sequence,
-    });
+    const source = canvas.toDataURL("image/jpeg", 0.9);
+    ++sequence;
+    for await (const result of updates(response)) {
+      signal.throwIfAborted();
+      const displayed = await show(result);
+      signal.throwIfAborted();
+      if (displayed === false) continue;
+      const { objects, detections, issues, seconds, stage } = result;
+      publish({
+        objects,
+        detections,
+        issues,
+        seconds,
+        stage,
+        source,
+        width: canvas.width,
+        height: canvas.height,
+        elapsed: (performance.now() - start) / 1000,
+        sequence: result.sequence ?? sequence,
+      });
+    }
     if (!live) return;
   }
 }

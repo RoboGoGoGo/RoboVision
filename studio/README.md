@@ -22,7 +22,20 @@ Open [Live camera](http://127.0.0.1:3020/?view=camera) in a browser with WebGL 2
 
 Studio runs a local Python process from the RoboVision root. Use a Python environment with `robovision[vision,mesh]` and the local weights from the [fast kitchen worker](../README.md#keep-the-kitchen-models-loaded) in `build/models/grounding-dino-tiny`, `build/models/SlimSAM-uniform-77` and `build/models/depth`. Studio uses `runs/catalog-clip.npz` when present. Set `ROBOVISION_PYTHON` in `studio/.env.local` to the interpreter path if `python3` uses another environment. An optional `ROBOVISION_CAMERA_PATH` overrides the worker’s Python module search path and should include `src`. Restart Studio after changing the environment.
 
-The browser sends a JPEG up to 640 pixels on the long edge to the local server, then waits for the 3D update before sampling again. The first request loads the models. They unload after 60 seconds of inactivity. Each update estimates an independent scene, so scale and placements can shift. The displayed update time includes transfer and 3D loading. The reconstruction time covers Python processing after startup. Live previews check static contacts and skip physics stepping. Studio requests no audio and saves no camera recording or scene. Use the [photo pipeline](../README.md#build-a-kitchen-from-a-photo) for persistent simulation assets.
+Keep the camera stationary. The first usable frame sets the camera intrinsics, estimated height and floor orientation. **Reset world** starts a new coordinate frame without closing the camera. **Reset view** only resets the 3D orbit. A low-resolution brightness pattern helps detect large changes in viewpoint. Smaller movements can still cause drift. The tracker has no moving-camera SLAM.
+
+| View | What to inspect |
+| --- | --- |
+| Anchors | Support links to the floor, inferred wall, shelves, appliances and other objects. Amber marks a temporarily missing object. |
+| Coarse | Oriented boxes at the tracked poses. Studio receives this layout before mesh export and static validation finish. |
+| Assets | Current detections with their single-frame mesh and pose. |
+| Refined | Stabilized layout with retained structures, filtered local poses and higher-confidence asset replacements. |
+
+Select an object to highlight it in 3D and on the paired source image. The inspector traces its parent chain. Offsets are in metres from the parent's bottom center to the child's bottom center, in the parent's yaw frame. A world anchor means the support is unknown. The score averages detector confidence across observations. It does not measure pose accuracy.
+
+Within one session, RoboVision matches detections one-to-one using category, mask bounds, color distribution and 3D distance. It holds a missing track for three successful updates. A movable object needs two consecutive observations on a new support to switch anchors. Similar or fast-moving objects can still exchange IDs. Structures stay fixed. Scale, contacts and wall mounts remain estimates.
+
+The browser sends one JPEG at a time, up to 640 pixels on the long edge. The worker streams a box layout and then a mesh result. Detailed views keep the last complete scene visible during refresh. The displayed update time includes transfer and 3D loading. Reconstruction time covers Python processing after startup. The worker retains up to three worlds in memory and expires idle sessions after 60 seconds. A fresh camera start creates a new session. Studio requests no audio and saves no camera recording or scene. Live previews run static contact checks with physics stepping disabled. Use the [photo pipeline](../README.md#build-a-kitchen-from-a-photo) for persistent simulation assets.
 
 ## Connect local data
 

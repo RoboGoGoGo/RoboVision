@@ -37,26 +37,35 @@ function startWorker() {
     },
   );
   let timer: NodeJS.Timeout;
-  let pending: ((response: Response) => void) | undefined;
+  type Job = {
+    resolve: (response: Response) => void;
+    output?: ReadableStreamDefaultController<Uint8Array>;
+    cancelled?: boolean;
+  };
+  let pending: Job | undefined;
   let chunks: Buffer[] = [];
   let length = 0;
   function stop() {
     clearTimeout(timer);
     if (runtime.roboCamera === worker) delete runtime.roboCamera;
     if (!child.killed && child.exitCode === null) child.kill("SIGKILL");
-    pending?.(unavailable());
+    if (pending?.output && !pending.cancelled)
+      pending.output.error(new Error("Camera worker stopped."));
+    else pending?.resolve(unavailable());
     pending = undefined;
   }
   const worker = {
-    convert(frame: Buffer) {
+    convert(frame: Buffer, session: string | null) {
       // Even if the browser disconnects, drain its reply before accepting another image.
       if (pending)
         return error(429, "Worker busy. Waiting for the next frame.");
       clearTimeout(timer);
       timer = setTimeout(stop, 90000).unref();
       return new Promise<Response>((resolve) => {
-        pending = resolve;
-        child.stdin.write(frame.toString("base64") + "\n");
+        pending = { resolve };
+        child.stdin.write(
+          JSON.stringify({ session, image: frame.toString("base64") }) + "\n",
+        );
       });
     },
   };
@@ -64,26 +73,59 @@ function startWorker() {
   child.on("exit", stop);
   child.stdin.on("error", stop);
   child.stdout.on("error", stop);
-  child.stdout.on("data", (chunk: Buffer) => {
-    length += chunk.length;
-    if (!pending || length > 32 * limit) return stop();
-    chunks.push(chunk);
-    if (chunk.at(-1) !== 10) return;
-    try {
-      const json = Buffer.concat(chunks).toString();
-      const result = JSON.parse(json);
-      pending(
+  // One optional geometry record followed by exactly one terminal record per input.
+  function line(job: Job, data: Buffer) {
+    const result = JSON.parse(data.toString());
+    if (result.stage === "coarse") {
+      if (job.output) throw new Error("Duplicate geometry record");
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          job.output = controller;
+          controller.enqueue(data);
+        },
+        cancel() {
+          job.cancelled = true;
+        },
+      });
+      job.resolve(
+        new Response(body, {
+          headers: { ...headers, "Content-Type": "application/x-ndjson" },
+        }),
+      );
+      return;
+    }
+    if (job.output) {
+      if (!job.cancelled) {
+        job.output.enqueue(data);
+        job.output.close();
+      }
+    } else {
+      job.resolve(
         result.error
           ? error(result.status, result.error)
-          : new Response(json, {
+          : new Response(data.toString(), {
               headers: { ...headers, "Content-Type": "application/json" },
             }),
       );
-      chunks = [];
-      length = 0;
-      pending = undefined;
-      clearTimeout(timer);
-      timer = setTimeout(stop, 60000).unref();
+    }
+    pending = undefined;
+    clearTimeout(timer);
+    timer = setTimeout(stop, 60000).unref();
+  }
+  child.stdout.on("data", (chunk: Buffer) => {
+    try {
+      while (chunk.length) {
+        const end = chunk.indexOf(10);
+        const part = end < 0 ? chunk : chunk.subarray(0, end + 1);
+        length += part.length;
+        if (!pending || length > 32 * limit) return stop();
+        chunks.push(part);
+        if (end < 0) return;
+        line(pending, Buffer.concat(chunks));
+        chunks = [];
+        length = 0;
+        chunk = chunk.subarray(end + 1);
+      }
     } catch {
       stop();
     }
@@ -95,6 +137,12 @@ export async function postCamera(request: Request) {
   if (!allowed(request)) return error(403, "Local Studio only.");
   if (request.headers.get("content-type") !== "image/jpeg" || !request.body)
     return error(415, "Send a JPEG camera frame.");
+  const session = request.headers.get("x-robovision-world");
+  if (
+    session !== null &&
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(session)
+  )
+    return error(400, "Invalid camera session.");
   const tooLarge = () => error(413, "Camera frame exceeds 1 MiB.");
   if (Number(request.headers.get("content-length")) > limit) return tooLarge();
   const reader = request.body.getReader();
@@ -119,7 +167,7 @@ export async function postCamera(request: Request) {
     return error(400, "Invalid camera frame.");
   if (request.signal.aborted) return error(400, "Camera stopped.");
   try {
-    return (runtime.roboCamera ??= startWorker()).convert(jpeg);
+    return (runtime.roboCamera ??= startWorker()).convert(jpeg, session);
   } catch {
     return unavailable();
   }
