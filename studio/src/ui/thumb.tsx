@@ -3,11 +3,17 @@ import type { Scan } from "../types";
 export function Thumb({
   scan,
   source = false,
+  overview = false,
 }: {
   scan: Scan;
   source?: boolean;
+  overview?: boolean;
 }) {
-  const url = source ? scan.original : scan.thumb;
+  const url = source
+    ? scan.original
+    : overview
+      ? (scan.overview ?? scan.thumb)
+      : scan.thumb;
   return url ? (
     <img
       className={"object-img" + (source ? " source" : "")}

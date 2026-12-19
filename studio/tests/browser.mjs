@@ -151,7 +151,24 @@ try {
     return digest(await one(".viewer canvas").screenshot());
   };
   const act = async (name) => button(name).click();
+  const products = catalog.scans.filter((s) => s.product);
+  const current = products.filter((s) => s.productOrder !== undefined);
+  const benchmark = catalog.runs.find((r) => r.mode === "rgb");
+  async function openBenchmark() {
+    if (!products.length) return;
+    await one(".scan-card").waitFor();
+    assert.equal(
+      await page.locator(".scan-card").count(),
+      current.length || products.length,
+    );
+    assert.equal(
+      await page.getByLabel("Reconstruction run").inputValue(),
+      "products",
+    );
+    await page.getByLabel("Reconstruction run").selectOption(benchmark.id);
+  }
   await page.goto(origin);
+  await openBenchmark();
   await one('a[title="Inspect Flashlight"]').waitFor();
   await check("library");
   await act("Pause live updates");
@@ -177,6 +194,7 @@ try {
   await one(".saved-nav").click();
   assert.equal(await page.locator(".scan-card").count(), 1);
   await one(".saved-nav").click();
+  await openBenchmark();
   await one('a[title="Inspect Flashlight"]').click();
   await waitFor3D();
   await check("detail");
@@ -526,6 +544,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await check("mobile-player");
   await link("Library").click();
+  await openBenchmark();
   await one('a[title="Inspect Flashlight"]').waitFor();
   await check("mobile-library");
   await one('a[title="Inspect Flashlight"]').click();

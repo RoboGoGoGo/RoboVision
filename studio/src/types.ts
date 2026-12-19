@@ -30,6 +30,8 @@ export type Scan = {
   labelSource?: LabelSource;
   suggestions?: string[];
   product?: string;
+  productOrder?: number;
+  overview?: string;
   sequence?: string;
   views: number;
   faces: number;
@@ -410,6 +412,38 @@ export const priorities = [
 export function featured(key: string) {
   const i = priorities.indexOf(key);
   return i < 0 ? priorities.length : i;
+}
+
+/** Keep explicit run links and saved scans independent of the Library landing view. */
+export function librarySelection(
+  data: Pick<Catalog, "scans" | "runs">,
+  requested?: string,
+  saved = false,
+) {
+  const fits = data.scans.filter((s) => s.product);
+  const current = fits.filter((s) => s.productOrder !== undefined);
+  const groups: { id: string; name: string; scans: Scan[] }[] = [];
+  if (current.length)
+    groups.push({ id: "products", name: "Current products", scans: current });
+  if (fits.length > current.length)
+    groups.push({
+      id: current.length ? "fits" : "products",
+      name: current.length ? "All product fits" : "Fitted products",
+      scans: fits,
+    });
+  const run = data.runs.find((r) => r.id === requested);
+  const group =
+    groups.find((g) => g.id === requested) ??
+    (!saved && !run ? groups[0] : undefined);
+  const selected = run ?? (!group && !saved ? data.runs[0] : undefined);
+  return {
+    groups,
+    selected,
+    group,
+    scans:
+      group?.scans ??
+      (selected ? data.scans.filter((s) => s.run === selected.id) : data.scans),
+  };
 }
 
 export type Discovery = {

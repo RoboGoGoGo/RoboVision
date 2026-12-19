@@ -40,6 +40,10 @@ The index looks up to five levels below each configured folder. Point directly a
 
 ### Inspect a product fit
 
+Library opens the current product release when a configured root contains a matching `products.json`. Each object in that file identifies one fit by `scan_sha256`, the digest of its exact `scan.json`. Entries appear in file order. Optional `display_name` and `overview_sha256` fields supply the card name and a verified `overview.png`. The comparison view continues to use the camera-aligned preview. Point Studio at the extracted asset pack root to use its product list.
+
+Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. Older benchmark runs remain available in the run selector. Saved scans keep their own cross-run view.
+
 Open [Fitted products](http://127.0.0.1:3020/?run=products) after a [twin export](../docs/twins.md). Search for the supplied name, detector prompt or chosen RoboAssets reference. **Compare** pairs the original crop with a projection of the saved mesh when the export used `--preview`. Check the input overlap, alternatives and size source before using a fit. A shape substitute borrows geometry. Even a close appearance match leaves the product identity unverified. Studio hides camera paths for independent profile fits.
 
 The collision view uses the native boxes or polygonal radial sections, including changes in neck and cap width. [Product orbit evaluation](../examples/evaluate_product_orbit.py) with `--preview` also writes 24 later frames under `.robovision/<scan>/` next to the scan folder. Point Studio at the parent folder. It checks the scan digest, input frames and visual asset ID against the evaluation and verifies both comparison images when serving them. Only held-out projections contribute to the library score.

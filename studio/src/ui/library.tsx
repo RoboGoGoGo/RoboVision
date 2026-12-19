@@ -23,6 +23,7 @@ import {
   featured,
   grades,
   labelStatus,
+  librarySelection,
   type LabelSource,
   pretty,
   quality,
@@ -256,7 +257,7 @@ function Card({
         }}
       >
         <div className="thumb">
-          <Thumb scan={s} source={source} />
+          <Thumb scan={s} source={source} overview />
         </div>
         <div className="scan-info">
           <div className="scan-label">
@@ -292,28 +293,35 @@ export function Library(props: PageProps) {
   const { data, query: q, go, saved } = props;
   const [filter, setFilter] = useState(false);
   const onlySaved = q.saved === "1";
-  const products = data.scans.filter((s) => s.product).length;
-  const fitted = products > 0 && q.run === "products";
-  const run =
-    data.runs.find((r) => r.id === q.run) ??
-    (onlySaved || fitted ? undefined : data.runs[0]);
+  const {
+    groups: collections,
+    group,
+    selected: run,
+    scans: scope,
+  } = useMemo(
+    () => librarySelection(data, q.run, onlySaved),
+    [data, q.run, onlySaved],
+  );
   const scans = useMemo(
-    () =>
-      data.scans.filter(
-        (s) =>
-          (!fitted || !!s.product) &&
-          (!run || s.run === run.id) &&
-          (!onlySaved || saved.includes(s.id)),
-      ),
-    [data, run, fitted, onlySaved, saved],
+    () => (onlySaved ? scope.filter((s) => saved.includes(s.id)) : scope),
+    [scope, onlySaved, saved],
   );
   const sort = Object.hasOwn(sortFn, q.sort) ? q.sort : "featured";
   const items = useMemo(
     () =>
-      list(scans, q).sort(
-        (a, b) => sortFn[sort](a, b) || a.name.localeCompare(b.name),
-      ),
-    [scans, q, sort],
+      list(scans, q).sort((a, b) => {
+        if (group && sort === "featured") {
+          if (
+            group.id === "products" &&
+            a.productOrder !== undefined &&
+            b.productOrder !== undefined
+          )
+            return a.productOrder - b.productOrder;
+          return b.updated - a.updated;
+        }
+        return sortFn[sort](a, b) || a.name.localeCompare(b.name);
+      }),
+    [scans, q, sort, group],
   );
   const count = filterKeys.filter((k) => !!q[k]).length;
   const catFilter = list(scans, { ...q, category: "" });
@@ -343,8 +351,9 @@ export function Library(props: PageProps) {
       />
     );
   }
-  const runOptions: [string, string][] = data.runs.map((r) => [r.id, r.name]);
-  if (products) runOptions.unshift(["products", "Fitted products"]);
+  const runOptions: [string, string][] = [...collections, ...data.runs].map(
+    (r) => [r.id, r.name],
+  );
   if (onlySaved) runOptions.unshift(["", "All runs"]);
   const filtersPresent = !!q.q || count > 0;
   const toggle = (field: string, value: string) =>
@@ -355,7 +364,7 @@ export function Library(props: PageProps) {
   return (
     <>
       <div className="title-row">
-        <h1>{onlySaved ? "Saved scans" : "Scan library"}</h1>
+        <h1>{onlySaved ? "Saved scans" : (group?.name ?? "Scan library")}</h1>
         <div className="search-actions">
           <QueryInput
             value={q.q ?? ""}
@@ -373,6 +382,22 @@ export function Library(props: PageProps) {
       </div>
       <div className="catalog-layout">
         <aside className="sidebar">
+          {!!collections.length && (
+            <section>
+              <h2>Products</h2>
+              {collections.map((item) => (
+                <FilterRow
+                  key={item.id}
+                  count={item.scans.length}
+                  selected={group?.id === item.id}
+                  onClick={() => go({ ...reset, run: item.id }, { top: true })}
+                >
+                  <Box size={16} />
+                  {item.name}
+                </FilterRow>
+              ))}
+            </section>
+          )}
           <section>
             <h2>Categories</h2>
             <FilterRow
@@ -431,16 +456,6 @@ export function Library(props: PageProps) {
           </section>
           <section>
             <h2>Reconstruction runs</h2>
-            {products > 0 && (
-              <FilterRow
-                count={products}
-                selected={fitted}
-                onClick={() => go({ ...reset, run: "products" }, { top: true })}
-              >
-                <Box size={16} />
-                Fitted products
-              </FilterRow>
-            )}
             {data.runs.map((r) => (
               <FilterRow
                 key={r.id}
@@ -464,7 +479,7 @@ export function Library(props: PageProps) {
                   <span>from</span>
                   <Choice
                     className="run-choice"
-                    value={fitted ? "products" : (run?.id ?? "")}
+                    value={group?.id ?? run?.id ?? ""}
                     label="Reconstruction run"
                     options={runOptions}
                     onChange={(run) => go({ ...reset, run })}

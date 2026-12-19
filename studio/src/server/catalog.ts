@@ -102,6 +102,10 @@ type Config = {
   now?: number;
   examples?: boolean;
 };
+type ProductList = Map<
+  string,
+  { order: number; name: string; overview: string }
+>;
 type Entry = {
   key: string;
   root: string;
@@ -754,6 +758,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   const videos = collectVideo(config.videos ?? localRoots("ROBOVISION_VIDEOS"));
   const cameras = new Map<string, string>();
   const batches = new Map<string, Batch>();
+  const collections = new Map<string, ProductList>();
   const visited = new Set<string>();
   function batch(root: string, dir: string) {
     const current = batches.get(dir);
@@ -879,6 +884,29 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   for (const dir of config.roots ?? localRoots("ROBOVISION_RUNS", "../runs")) {
     if (!existsSync(dir)) continue;
     const root = realpathSync(dir);
+    // Product packs identify a particular fit by its scan digest, even when
+    // multiple runs have the same filename or product label.
+    if (isFile(join(root, "products.json"))) {
+      try {
+        const collection: ProductList = new Map();
+        for (const item of Object.values(
+          lookup(root, root, "products.json"),
+        ).map(doc)) {
+          const digest = str(item.scan_sha256);
+          if (/^[0-9a-f]{64}$/.test(digest) && !collection.has(digest))
+            collection.set(digest, {
+              order: collection.size,
+              name: str(item.display_name),
+              overview: str(item.overview_sha256),
+            });
+        }
+        if (collection.size) collections.set(root, collection);
+      } catch {
+        catalog.warnings.push(
+          "Could not read the product list in " + basename(root) + ".",
+        );
+      }
+    }
     walk(root, root, 0);
   }
   if (
@@ -936,6 +964,20 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       batches.set(demo.run, demo);
     }
   }
+  const preferred = new Map<string, Entry>();
+  for (const batch of batches.values()) {
+    for (const entry of batch.scans) {
+      const digest = manifestDigests.get(entry.report);
+      if (!digest || !collections.get(entry.root)?.has(digest)) continue;
+      const previous = preferred.get(digest);
+      if (
+        !previous ||
+        (entry.orbit && !previous.orbit) ||
+        (!!entry.orbit === !!previous.orbit && entry.time > previous.time)
+      )
+        preferred.set(digest, entry);
+    }
+  }
   for (const batch of batches.values()) {
     if (!batch.scans.length && !batch.progress.schema && !batch.score.mode)
       continue;
@@ -952,6 +994,12 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       const fusion = doc(report.fusion);
       const twin = doc(fusion.twin);
       const product = productName(twin);
+      const digest = manifestDigests.get(report);
+      const listed =
+        product && digest && preferred.get(digest) === entry
+          ? collections.get(root)?.get(digest)
+          : undefined;
+      const overview = join(dir, "overview.png");
       const sequence = str(ref.sequence);
       const changed = run.mode === "refined" && Object.hasOwn(revised, key);
       const demo = changed
@@ -1082,7 +1130,12 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         id: id(batch.run + "/" + key),
         key,
         run: run.id,
-        name,
+        name: listed?.name || name,
+        productOrder: listed?.order,
+        overview:
+          listed && /^[a-f0-9]{64}$/.test(listed.overview) && isFile(overview)
+            ? store.files(root, overview, listed.overview)
+            : undefined,
         category:
           sequence || labelCategory === "Other" ? category(key) : labelCategory,
         labelSource,
@@ -1091,6 +1144,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
           ? [
               str(twin.reference),
               str(doc(twin.detection).prompt),
+              name,
               product,
             ].filter(Boolean)
           : recognition?.candidates.map((x) => x.label),

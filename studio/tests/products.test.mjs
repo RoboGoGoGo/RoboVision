@@ -8,7 +8,7 @@ import { Vector3 } from "three";
 import { boxes, hash, stream } from "../src/server/files.ts";
 import { buildSnapshot } from "../src/server/catalog.ts";
 import { orbitReview } from "../src/server/products.ts";
-import { collisionLabel } from "../src/types.ts";
+import { collisionLabel, librarySelection } from "../src/types.ts";
 import { contactGeometry } from "../src/viewer/renderer.ts";
 
 function fixture(t, nested = false) {
@@ -59,6 +59,63 @@ const bottle = {
     ],
   },
 };
+
+test("Library opens the release, keeps explicit and saved runs and falls back to local fits", (t) => {
+  const { root, path, record } = fixture(t, true);
+  const old = { id: "benchmark" };
+  const legacy = { id: "legacy", run: old.id };
+  const report = {
+    schema: "robovision/scan/1",
+    fusion: { twin: { selection: "appearance", reference: "milk_bottle" } },
+    sha256: { "model.glb": hash("mesh"), "model.ggg": record(bottle) },
+  };
+  const data = JSON.stringify(report);
+  writeFileSync(path("model.glb"), "mesh");
+  writeFileSync(path("scan.json"), data);
+  writeFileSync(path("overview.png"), "lit");
+  const digest = hash(data);
+  const list = join(root, "products.json");
+  writeFileSync(
+    list,
+    JSON.stringify({
+      milk: {
+        scan_sha256: digest,
+        display_name: "Milk bottle",
+        overview_sha256: hash("lit"),
+      },
+    }),
+  );
+  const { catalog, media } = buildSnapshot({ roots: [root], examples: false });
+  const release = catalog.scans[0];
+  assert.equal(release.name, "Milk bottle");
+  assert.equal(release.productOrder, 0);
+  assert.equal(
+    media.get(release.overview.split("/").pop()).expected,
+    hash("lit"),
+  );
+  const other = { id: "trial", run: "local", product: "Shape substitute" };
+  catalog.runs.unshift(old);
+  catalog.scans.unshift(legacy, other);
+  for (const key of [undefined, "", "products", "missing"]) {
+    const choice = librarySelection(catalog, key);
+    assert.equal(choice.group.name, "Current products");
+    assert.deepEqual(choice.scans, [release]);
+  }
+  assert.deepEqual(librarySelection(catalog, "fits").scans, [other, release]);
+  assert.deepEqual(librarySelection(catalog, old.id).scans, [legacy]);
+  assert.deepEqual(
+    librarySelection(catalog, undefined, true).scans,
+    catalog.scans,
+  );
+  assert.deepEqual(librarySelection({ scans: [legacy], runs: [old] }).scans, [
+    legacy,
+  ]);
+  writeFileSync(path("scan.json"), JSON.stringify(report, null, 2));
+  const changed = buildSnapshot({ roots: [root], examples: false }).catalog;
+  assert.equal(changed.scans[0].productOrder, undefined);
+  assert.equal(changed.scans[0].overview, undefined);
+  assert.equal(librarySelection(changed).group.name, "Fitted products");
+});
 
 test("product checks stay attached to the evaluated scan and later frames", (t) => {
   const { root, path, record } = fixture(t, true);
