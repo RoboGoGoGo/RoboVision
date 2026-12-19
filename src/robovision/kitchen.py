@@ -1,0 +1,506 @@
+"""Assemble an upright kitchen from masked observations in a shared metric frame."""
+
+import json
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import roboassets as ra
+
+from .capture import _measure, _proxy, _table
+from .catalog import catalog_model
+from .grounded import suppress
+from .scene import Node, Scene
+from .segment import Instance
+from .spatial import box
+
+LABELS = (
+    "refrigerator,oven,microwave,dishwasher,stove,sink,faucet,countertop,kitchen island,"
+    "cabinet,chair,dining table,stool,kitchen trash can,kitchen shelf,potted plant,coffee maker,"
+    "toaster,bottle,jar,can,wine glass,cup,mug,plate,bowl,vase,pot,pan,kettle,knife,spoon,fork,"
+    "cutting board,paper towel roll,banana,apple,orange,clock,soap dispenser,box"
+).split(",")
+
+# Keep visual ranking within compatible classes. A single candidate is a
+# category substitution, not a claim that a particular product was identified.
+DESIGNS = {
+    "chair": "chair spindle_chair dining_armchair counter_stool",
+    "stool": "counter_stool kitchen_stool",
+    "potted plant": "planter",
+    "kettle": "electric_kettle",
+    "soap dispenser": "soap_pump_80mm dish_soap_70mm",
+    "toaster": "slot_toaster",
+    "faucet": "lever_faucet",
+    "cup": "cup cortado_mug stoneware_diner_mug",
+    "mug": "stoneware_diner_mug cortado_mug cup",
+    "bowl": "bowl rice_bowl salad_bowl serving_bowl soup_bowl ramekin",
+    "plate": "plate dinner_plate side_plate pasta_plate saucer",
+    "bottle": "bottle",
+    "jar": "flour_jar coffee_jar_90mm cinnamon_jar",
+    "pot": "braising_pan_184mm",
+    "pan": "braising_pan_184mm",
+    "spoon": "basting_spoon_palm",
+    "fork": "chop_fork_palm",
+    **{n: n for n in ("refrigerator", "oven", "dishwasher", "microwave", "vase", "apple")},
+    "cutting board": "cutting_board",
+}
+FAMILIES = {"bottle": "bottles", "bowl": "mixing_bowls", "jar": "jars", "cup": "tea_cups"}
+FLOOR = {"refrigerator", "oven", "dishwasher", "chair", "stool", "kitchen trash can"}
+COUNTERS = {"kitchen island", "countertop", "dining table", "table"}
+STRUCTURE = COUNTERS | {"cabinet", "kitchen shelf"}
+APPLIANCES = {"refrigerator", "oven", "dishwasher", "microwave"}
+
+
+def recover_fixtures(model, image, objects, threshold):
+    """Recheck missing fixtures against a short prompt with similar distractors."""
+    missing = {"dishwasher", "faucet"} - {o.label for o in objects}
+    if not missing:
+        return objects
+    rgba = np.asarray(image.convert("RGBA"))
+    alpha = rgba[:, :, 3] >= 128
+    proposals = model(
+        np.where(alpha[:, :, None], rgba[:, :, :3], 255),
+        alpha,
+        0.24 if threshold is None else threshold,
+        64,
+        labels=["dishwasher", "faucet", "cabinet", "refrigerator", "oven"],
+    )
+    return suppress([o for o in proposals if o.label in missing], overlap=0.5, priority=objects)
+
+
+@dataclass
+class Observation:
+    name: str
+    item: Instance
+    xy: np.ndarray
+    span: np.ndarray
+    yaw: float
+    low: float
+    high: float
+    width: float
+    color: tuple
+    info: dict
+
+    @property
+    def label(self):
+        return self.item.label
+
+    @property
+    def height(self):
+        return max(0.01, self.high - self.low)
+
+
+def _observe(name, item, rgb, depth, camera):
+    mask = np.asarray(item.mask, bool)
+    xy, span, yaw, low, high, pixel, count, _ = _measure(mask, depth, camera)
+    # A small object against a distant wall often has a long tail in depth.
+    # Its image width and median depth are more reliable than the PCA length.
+    x, y, r, b = item.box
+    width = (r - x) * pixel
+    if span[0] > 1.8 * width:
+        v, u = np.nonzero(mask & np.isfinite(depth) & (depth > 0))
+        xy = np.median(camera.unproject(u, v, depth[v, u])[:, :2], axis=0)
+    warnings = []
+    if x == 0 or y == 0 or r == rgb.shape[1] or b == rgb.shape[0]:
+        warnings.append("clipped_mask")
+    info = {
+        "mask_xyxy": list(item.box),
+        "score": float(item.score),
+        "depth_points": count,
+        "visible_z_m": [low, high],
+        "visible_span_xy_m": span.tolist(),
+        "warnings": warnings,
+    }
+    return Observation(
+        name, item, xy, span, yaw, low, high, width, tuple(np.median(rgb[mask], axis=0)), info
+    )
+
+
+def _duplicate(a, b):
+    if a.item.reference or b.item.reference:
+        return False
+    labels = {a.label, b.label}
+    island = labels == {"kitchen island", "dining table"}
+    if not (island or labels <= {"chair", "stool"} or a.label == b.label):
+        return False
+    x, y, r, t = a.item.box
+    u, v, s, h = b.item.box
+    shared = max(0, min(r, s) - max(x, u)) * max(0, min(t, h) - max(y, v))
+    return shared > (0.50 if island else 0.76) * min((r - x) * (t - y), (s - u) * (h - v))
+
+
+def _choose(o, rgb, matcher):
+    if o.item.reference:
+        return o.item.reference
+    choices = DESIGNS.get(o.label, "").split()
+    if matcher is None or not choices:
+        return choices[0] if choices else None
+    names = set(choices).intersection(matcher.names)
+    if o.label in FAMILIES:
+        names.update(matcher.candidates(family=FAMILIES[o.label]))
+    if len(names) < 2:
+        return next(iter(names), None)
+    x, y, right, bottom = o.item.box
+    if min(right - x, bottom - y) < 3 or o.item.mask.all():
+        return next((n for n in choices if n in names), min(names))
+    size = [o.width, max(0.45 * o.width, min(o.width, o.span[1])), o.height]
+    best = matcher.rank(rgb, mask=o.item.mask, candidates=names, size_m=size, limit=1)[0]
+    o.info.update(similarity=best.score, candidates=len(names))
+    return best.name
+
+
+def _blocks(label, w, d, h, color, levels=()):
+    """Fit a static assembly to the observation, with separate contact parts."""
+    finish = ra.Finish(color)
+    trim = ra.Finish(tuple(np.asarray(color) * 0.65))
+    parts = []
+
+    def part(name, x, y, z, width, depth, height, surface=finish):
+        parts.append(ra.Part(name, (x, y, z), (width, depth, height), surface))
+
+    t = min(0.018, w / 10, d / 10, h / 6)
+    if label in ("sink", "kitchen trash can"):
+        part("bottom", 0, 0, t / 2, w, d, t, trim)
+        for sign, side in ((1, "right"), (-1, "left")):
+            part(side, sign * (w - t) / 2, 0, (h + t) / 2, t, d, h - t)
+            part("rim_" + side, 0, sign * (d - t) / 2, (h + t) / 2, w - 2 * t, t, h - t)
+    elif label == "stove":
+        part("hob", 0, 0, h * 0.4, w, d, h * 0.8)
+        for i in range(4):
+            part(
+                f"burner_{i}",
+                (-1) ** i * w / 4,
+                (-1) ** (i // 2) * d / 4,
+                h * 0.9,
+                w * 0.3,
+                d * 0.3,
+                h * 0.2,
+                trim,
+            )
+    elif levels:
+        part("back", 0, (d - t) / 2, h / 2, w, t, h, trim)
+        for sign, side in ((1, "right"), (-1, "left")):
+            part(side, sign * (w - t) / 2, -t / 2, h / 2, t, d - t, h)
+        for i, z in enumerate((*levels, h)):
+            part(f"shelf_{i}", 0, -t / 2, z - t / 2, w - 2 * t, d - t, t)
+    else:
+        top = min(0.04, h / 8)
+        part("top", 0, 0, h - top / 2, w, d, top)
+        part("body", 0, t / 2, (h - top) / 2, w, d - t, h - top, trim)
+        count = max(1, round(w / 0.44))
+        for i in range(count):
+            x = w * ((i + 0.5) / count - 0.5)
+            part(f"door_{i}", x, (t - d) / 2, (h - top) / 2, w / count * 0.98, t, (h - top) * 0.98)
+    return ra.ggg.dumps(ra.Asset("fitted_fixture", tuple(parts)), inline=True)
+
+
+def _axes(yaw):
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.array([[c, -s], [s, c]])
+
+
+def _node(o, data, xy, base, yaw, kind, role="object"):
+    o.info.update(geometry=kind, size_m=np.ptp(ra.ggg.loads(data).bounds, axis=0).tolist())
+    return Node.aligned(
+        o.name, o.label, data, (*xy, base), yaw, role=o.item.role or role, evidence=o.info
+    )
+
+
+def _fixtures(observations, yaw):
+    """Fit parallel cabinet fronts to a common back plane and infer shelf heights."""
+    axes = _axes(yaw)
+    fixtures = [o for o in observations if o.label in STRUCTURE and not o.item.reference]
+    upper = [o for o in fixtures if o.label == "cabinet" and o.low > 0.65]
+    back = np.median([(o.xy @ axes)[1] + 0.32 for o in upper]) if upper else None
+    counters = [o.high for o in fixtures if o.label == "countertop"]
+    worktop = np.median(counters) if counters else None
+    nodes, surfaces = [], []
+    intervals = []
+    for o in fixtures:
+        x, y = o.xy @ axes
+        w = max(0.12, min(o.span[0], o.width * 1.3))
+        base = 0.0
+        h = max(0.1, o.high)
+        levels = []
+        if o.label == "cabinet":
+            if o.low > 0.65 and abs(back - y - 0.32) > 0.75:
+                o.info["review"] = "no_nearby_wall"
+                continue
+            for left, right, low, high in intervals:
+                if min(high, o.high) - max(low, o.low) > 0.05:
+                    if x - w / 2 < right <= x:
+                        x, w = (x + w / 2 + right) / 2, x + w / 2 - right
+                    elif x <= left < x + w / 2:
+                        x, w = (x - w / 2 + left) / 2, left - x + w / 2
+            intervals.append((x - w / 2, x + w / 2, o.low, o.high))
+            d = 0.32 if o.low > 0.65 else 0.60
+            if o.low > 0.65:
+                base, h = o.low, max(0.12, o.height)
+                # An open cabinet contains rows of individually detected dishes.
+                left_edge, t, r, b = o.item.box
+                bottoms = []
+                for child in observations:
+                    if child.label not in {"bottle", "cup", "mug", "bowl", "plate", "jar", "pot"}:
+                        continue
+                    a, _, c, f = child.item.box
+                    if (
+                        left_edge < (a + c) / 2 < r
+                        and t < f <= b
+                        and base - 0.06 < child.low < base + h - 0.08
+                    ):
+                        bottoms.append(max(0.02, child.low - base))
+                if len(bottoms) >= 2:
+                    for z in sorted([0.02, *bottoms]):
+                        if not levels or z - levels[-1] > 0.11:
+                            levels.append(z)
+            elif worktop is not None and abs(worktop - h) < 0.25:
+                h = max(0.08, worktop - 0.04)
+            y = back - d / 2 if back is not None and abs(back - y - d) < 0.75 else y + d / 2
+        elif o.label in ("countertop", "kitchen shelf"):
+            d = 0.64 if o.label == "countertop" else 0.28
+            if o.label == "kitchen shelf" and back is not None and abs(back - y) > 1:
+                o.info["review"] = "no_nearby_wall"
+                continue
+            have_base = any(
+                other.label in {"cabinet", "dishwasher", "oven"}
+                and other.low <= 0.65
+                and abs((other.xy @ axes)[0] - x) < (w + other.width) / 2
+                and abs((other.xy @ axes)[1] - y) < 0.8
+                for other in observations
+            )
+            if o.label == "kitchen shelf" or have_base:
+                base, h = h - 0.04, 0.04
+            if back is not None and abs(back - y) < 1:
+                y = back - d / 2
+        else:
+            d = np.clip(o.span[1], 0.65, 1.05)
+            if o.label == "kitchen island":
+                y += max(0, d - 0.5 * o.span[1]) / 2
+        if o.label in ("table", "dining table"):
+            data = _table((w, d, h), o.color)
+        elif o.label in ("countertop", "kitchen shelf") and base > 0:
+            data = _proxy((w, d, h), o.color, True)
+        else:
+            data = _blocks(o.label, w, d, h, o.color, levels)
+        node = _node(o, data, axes @ [x, y], base, yaw, "fitted_blocks", "support")
+        nodes.append(node)
+        bounds = box(node.place)
+        for z in [*levels, h]:
+            surfaces.append((node.name, bounds, base + z, False))
+    if upper and nodes:
+        # This is an inferred support for wall cupboards, never a detector hit.
+        edges = [((n.translation[:2] @ axes)[0], box(n.place).half[0]) for n in nodes]
+        left, right = min(x - w for x, w in edges) - 0.1, max(x + w for x, w in edges) + 0.1
+        height = max(2.4, max(o.high for o in upper) + 0.1)
+        wall = _proxy((right - left, 0.04, height), (218, 213, 201), True)
+        wall_name = "inferred_wall"
+        while any(o.name == wall_name for o in observations):
+            wall_name += "_"
+        nodes.append(
+            Node.aligned(
+                wall_name,
+                "back wall",
+                wall,
+                (*(axes @ [(left + right) / 2, back + 0.02]), 0),
+                yaw,
+                role="wall",
+                evidence={"geometry": "inferred"},
+            )
+        )
+    return nodes, surfaces
+
+
+def _seat(o, xy, yaw, surfaces, size, occupied, snap):
+    """Find a nearby free footprint on the observed support, with bounded corrections."""
+    half = np.array(size) / 2
+    rotation = _axes(yaw)
+    choices = []
+    # Try a small neighbourhood around the nearest admissible centre. Restrict
+    # the search to surfaces consistent with both observed elevation and XY.
+    offsets = np.arange(-6, 7) * 0.04
+    trials = np.stack(np.meshgrid(offsets, offsets), axis=-1).reshape(-1, 2)
+    if o.label in FLOOR or o.low <= min(snap, 0.12):
+        choices.append(("ground", 0.0, xy + trials))
+    else:
+        for name, bounds, top, hob in surfaces:
+            if hob and o.label not in {"pan", "pot", "kettle"}:
+                continue
+            if abs(o.low - top) > snap:
+                continue
+            delta = (xy - bounds.center[:2]) @ bounds.rotation
+            if o.label == "sink":
+                # Leave a strip for a faucet behind the basin.
+                delta[1] = -0.12
+            radius = half[:2] @ np.abs(rotation.T @ bounds.rotation)
+            margin = bounds.half[:2] - radius - 0.019
+            if np.any(margin < -0.06):
+                continue
+            margin = np.maximum(0, margin)
+            local = np.clip(delta, -margin, margin) + trials
+            local = local[(abs(local) <= margin + 1e-6).all(axis=1)]
+            if o.label == "sink":
+                local = local[local[:, 1] <= -0.08]
+            choices.append((name, top, bounds.center[:2] + local @ bounds.rotation.T))
+    best = None
+    for parent, z, centers in choices:
+        distance = np.linalg.norm(centers - xy, axis=1)
+        valid = distance <= (0.28 if parent == "ground" else 0.42)
+        # Vectorized separating-axis tests against already placed objects.
+        for name, other in occupied.items():
+            if name == parent or other.bottom >= z + size[2] - 0.001 or other.top <= z + 0.001:
+                continue
+            axes = np.column_stack((rotation, other.rotation))
+            clearance = half[:2] @ abs(rotation.T @ axes) + other.half[:2] @ abs(
+                other.rotation.T @ axes
+            )
+            valid &= (abs((centers - other.center[:2]) @ axes) >= clearance + 0.002).any(axis=1)
+        if not valid.any():
+            continue
+        i = np.argmin(np.where(valid, distance, np.inf))
+        cost = distance[i] + 2 * abs(o.low - z)
+        if best is None or cost < best[0]:
+            best = cost, centers[i], z, parent
+    if best is None:
+        o.info["review"] = "no_clear_placement" if choices else "unverified_support"
+        return xy, max(0.0, o.low)
+    _, center, z, parent = best
+    o.info.update(support=parent, support_shift_m=float(np.linalg.norm(center - xy)))
+    return center, z
+
+
+def _object(o, rgb, matcher, yaw, surfaces, occupied, snap):
+    name = _choose(o, rgb, matcher)
+    label = o.label
+    xy = o.xy.copy()
+    if name:
+        asset = catalog_model(name)
+        native = np.ptp(asset.bounds, axis=0)
+        ratio = (
+            o.height / native[2]
+            if label in APPLIANCES | FLOOR
+            else max(o.width, o.height) / max(native)
+        )
+        if label == "dishwasher":
+            for _, bounds, _, _ in surfaces:
+                if 0.5 < bounds.bottom < 1.1 and bounds.contains_xy(xy, pad=0.15):
+                    ratio = min(ratio, (bounds.bottom - 0.005) / native[2])
+        factor = float(np.clip(ratio, 0.70, 1.35))
+        if factor != ratio:
+            o.info["warnings"].append("scale_limited")
+        if asset.fidelity == "L3" or o.item.reference:
+            factor = 1.0
+        else:
+            asset = ra.customize(asset, scale=factor, color=o.color)
+        data = ra.ggg.dumps(asset, inline=True)
+        size = np.ptp(asset.bounds, axis=0)
+        o.info.update(design=name, scale=factor)
+        kind = "catalog"
+    elif label in {"sink", "stove", "kitchen trash can"}:
+        size = {
+            "sink": (max(0.26, o.width), 0.32, 0.065),
+            "stove": (max(0.35, o.width), 0.40, 0.03),
+            "kitchen trash can": (o.width, o.width, o.height),
+        }[label]
+        data = _blocks(label, *size, o.color)
+        kind = "fitted_blocks"
+    else:
+        size = (o.width, float(np.clip(o.span[1], 0.25 * o.width, o.width)), o.height)
+        data = _proxy(size, o.color, False)
+        kind = "box_proxy"
+    if label in APPLIANCES and not o.item.reference:
+        if abs(np.cos(o.yaw - yaw)) < 0.707:
+            yaw += -np.sign((xy @ _axes(yaw))[0]) * np.pi / 2
+        xy += _axes(yaw)[:, 1] * max(0, size[1] - o.span[1]) / 2
+    xy, base = _seat(o, xy, yaw, surfaces, size, occupied, snap)
+    role = "container" if label in {"bowl", "cup", "mug", "sink", "kitchen trash can"} else "object"
+    return _node(o, data, xy, base, yaw, kind, role)
+
+
+def assemble(camera, depth, rgb, items, names, evidence, matcher):
+    observations = []
+    for name, item in zip(names, items, strict=True):
+        try:
+            observations.append(_observe(name, item, rgb, depth, camera))
+        except ValueError as exc:
+            if str(exc) not in {"insufficient_depth", "insufficient_depth_inliers"}:
+                raise
+            evidence["skipped"].append({"name": name, "label": item.label, "reason": str(exc)})
+    kept = []
+    for o in sorted(
+        observations, key=lambda a: (a.label == "kitchen island", a.item.score), reverse=True
+    ):
+        duplicate = next((other for other in kept if _duplicate(o, other)), None)
+        if duplicate:
+            evidence["skipped"].append(
+                {"name": o.name, "label": o.label, "reason": "duplicate", "target": duplicate.name}
+            )
+        else:
+            kept.append(o)
+    if not kept:
+        raise ValueError("No kitchen detections with sufficient depth")
+    angles = [o.yaw for o in kept if o.label in STRUCTURE | APPLIANCES]
+    yaw = float(np.angle(np.mean(np.exp(4j * np.array(angles)))) / 4) if angles else 0.0
+    nodes, surfaces = _fixtures(kept, yaw)
+    occupied = {n.name: box(n.place) for n in nodes}
+
+    def review(o):
+        evidence["skipped"].append({"name": o.name, "label": o.label, "reason": o.info["review"]})
+
+    for o in sorted(
+        kept,
+        key=lambda a: (
+            a.label not in FLOOR,
+            a.label not in APPLIANCES,
+            a.label not in {"sink", "stove"},
+            a.label != "faucet",
+        ),
+    ):
+        if o.name in occupied:
+            continue
+        if "review" in o.info:
+            review(o)
+            continue
+        node = _object(o, rgb, matcher, yaw, surfaces, occupied, evidence["snap_m"])
+        if "review" in o.info:
+            review(o)
+            continue
+        nodes.append(node)
+        occupied[o.name] = box(node.place)
+        if o.label in APPLIANCES or (o.label == "stove" and o.info.get("support") != "ground"):
+            bounds = box(node.place)
+            surfaces.append((o.name, bounds, bounds.top, o.label == "stove"))
+    if not nodes:
+        raise ValueError(
+            "No supported placements. Check the floor plane or supply a wider kitchen view"
+        )
+    evidence.update(
+        placement="kitchen",
+        room_yaw_rad=yaw,
+        detections=len(items),
+        scale_source="sensor"
+        if evidence["depth"] == "provided"
+        else "anchored"
+        if evidence["height"] == "supplied"
+        or "measured_distances" in evidence
+        or "depth_anchors" in evidence
+        else "estimated",
+    )
+    return Scene(camera, tuple(nodes), evidence)
+
+
+def write_previews(root, scene):
+    """Cache native closed-pose GLBs for Studio without replacing jointed GGG models."""
+    previews = {}
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "asset.glb"
+        for node in scene.nodes:
+            key = sha256(node.record).hexdigest()
+            if key not in previews:
+                ra.export(node.place.asset, path)
+                raw = path.read_bytes()
+                digest = sha256(raw).hexdigest()
+                (root / "assets" / (digest + ".glb")).write_bytes(raw)
+                previews[key] = digest
+    (root / "studio-models.json").write_text(json.dumps(previews, indent=2) + "\n")

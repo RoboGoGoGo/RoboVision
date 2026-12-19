@@ -181,6 +181,12 @@ export type ScanDetails = {
   scaleSamples: number[];
 };
 export type Scene = {
+  kitchen?: {
+    detections: number;
+    placed: number;
+    catalog: number;
+    steps: number;
+  };
   id: string;
   recording: string;
   name: string;
@@ -195,6 +201,11 @@ export type Scene = {
   example: boolean;
 };
 export type SceneObject = {
+  geometry?: string;
+  design?: string;
+  score?: number;
+  warnings?: string[];
+  support?: string;
   name: string;
   label: string;
   role: string;
@@ -214,6 +225,7 @@ export type SceneFrame = {
   objects: Record<string, FrameObject>;
 };
 export type SceneDetails = {
+  skipped?: { name: string; label: string; reason: string; target: string }[];
   objects: SceneObject[];
   frames: SceneFrame[];
   relations: string[];

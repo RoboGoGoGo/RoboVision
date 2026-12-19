@@ -262,6 +262,8 @@ def capture(
     segmenter=None,
     predictor=None,
     recognizer=None,
+    kitchen=False,
+    matcher=None,
     intrinsics=None,
     up=None,
     height=None,
@@ -275,9 +277,13 @@ def capture(
     material_estimator=None,
     resolution=48,
     device="cpu",
-    snap=0.03,
+    snap=None,
 ):
     """Build an editable object graph. Pass sensor depth in metres or infer indoor depth."""
+    if kitchen and (tabletop or mesh or scan_all or allow_unanchored or recognizer is not None):
+        raise ValueError("Kitchen assembly requires a ground frame and native geometry")
+    if matcher is not None and (not kitchen or not matcher.catalog):
+        raise ValueError("Use a design catalog matcher with kitchen=True")
     if scan_all and recognizer is not None:
         raise ValueError("Choose observed meshes or automatic template recognition")
     mesh = mesh or scan_all
@@ -287,12 +293,21 @@ def capture(
         from .meshfit import check_mesh, fit_surface
 
         check_mesh(resolution)
+    if snap is None:
+        snap = 0.22 if kitchen else 0.03
     if not 0 <= snap < np.inf:
         raise ValueError("Invalid snap tolerance")
     frame = _read(image).convert("RGB")
     rgb = np.asarray(frame)
     if instances is None:
-        instances = (segmenter or Segmenter(device=device))(frame)
+        if kitchen and segmenter is None:
+            from .kitchen import LABELS, recover_fixtures
+
+            detector = Segmenter("hybrid", device=device, labels=LABELS)
+            instances = recover_fixtures(detector.model, frame, detector(frame), None)
+            del detector
+        else:
+            instances = (segmenter or Segmenter(device=device))(frame)
     instances = list(instances)
     if not instances:
         raise ValueError("No instances detected. Supply foreground masks")
@@ -313,6 +328,14 @@ def capture(
             intrinsics, intrinsic_source = estimate_intrinsics(frame)
         depth = estimate_depth(predictor, frame, intrinsics)
     plane_source = "supplied" if plane_mask is not None else "full_frame"
+    if kitchen and plane_mask is None:
+        floor = np.ones(rgb.shape[:2], bool)
+        floor[: int(0.68 * len(floor))] = False
+        for item in instances:
+            floor &= ~np.asarray(item.mask, bool)
+        if (floor & np.isfinite(depth) & (np.asarray(depth) > 0)).sum() >= 128:
+            plane_mask = floor
+            plane_source = "lower_background"
     if tabletop and plane_mask is None:
         surfaces = [it for it in instances if _is_support(it)]
         if not surfaces:
@@ -365,6 +388,10 @@ def capture(
             raise ValueError("Tabletop mask is empty")
         footprint = _support_region(plane_mask, depth, camera, snap)
     evidence.update(image_size=list(frame.size), snap_m=snap, skipped=[])
+    if kitchen:
+        from .kitchen import assemble
+
+        return assemble(camera, depth, rgb, instances, instance_names, evidence, matcher)
     nodes = []
     supports = []
     ordered = sorted(

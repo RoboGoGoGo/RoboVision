@@ -151,6 +151,7 @@
   background: var(--panel);
 }
 .recording-stage {
+  isolation: isolate;
   position: relative;
   border-radius: 14px;
   overflow: hidden;
@@ -799,4 +800,48 @@
   .clip-stage .empty > svg {
     display: none;
   }
+}
+
+.paired-source,
+.review-list {
+  padding-block: 16px;
+}
+.paired-source h2 {
+  margin-bottom: 12px;
+}
+.kitchen-panel .object-list {
+  max-height: 310px;
+  overflow-y: auto;
+}
+.kitchen-panel .object-list small {
+  font-family: inherit;
+  text-align: right;
+  font-size: 12px;
+}
+.review-list {
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.review-list summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.recording-stage .overlay-button {
+  z-index: 1001;
+}
+.kitchen-panel .detection span,
+.recording-stage:has(.detection:nth-of-type(15)) .detection:not(:hover) span {
+  display: none;
+}
+.kitchen-panel .detection {
+  border-width: 1px;
+}
+.kitchen-panel .detection:not(:hover) {
+  opacity: 0.55;
+}
+.recording-stage .detection[data-dim="true"]:not(:hover) {
+  opacity: 0.15;
+}
+.search-actions:has(.match-link + .match-link) {
+  flex-wrap: wrap;
 }

@@ -378,9 +378,12 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   const name = /^\d+$/.test(sub) ? "Scene " + Number(sub) : pretty(sub);
   const key = id("scene" + dir);
   const assets = rows(document.objects).map(doc);
+  const evidence = doc(document.evidence);
+  const kitchen = evidence.placement === "kitchen";
+  const previews = kitchen ? lookup(root, dir, "studio-models.json") : {};
   const models = assets.map((item) => {
-    const glb = str(item.visual),
-      ggg = str(item.asset);
+    const ggg = str(item.asset),
+      glb = str(item.visual) || str(previews[ggg]);
     return {
       model: glb
         ? store.files(root, validArtifact(root, dir, glb, "glb"), glb)
@@ -405,8 +408,12 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
             {
               label: str(o.label, k),
               box: numbers(o.box_xyxy),
-              mask: /^masks\/[\w.-]+\.png$/.test(mask)
-                ? store.files(root, join(dir, mask))
+              mask: /^(?:masks\/[\w.-]+|frames\/\d+_\w+)\.png$/.test(mask)
+                ? store.files(
+                    root,
+                    join(dir, mask),
+                    str(doc(take.sha256)[mask]),
+                  )
                 : undefined,
             },
           ];
@@ -423,11 +430,22 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         objects,
       };
     });
-  const evidence = doc(document.evidence);
-  const mode = label.startsWith("video-")
-    ? pretty(label.slice(6))
-    : pretty(str(evidence.scale_source, "scene"));
+  const mode = kitchen
+    ? "Kitchen"
+    : label.startsWith("video-")
+      ? pretty(label.slice(6))
+      : pretty(str(evidence.scale_source, "scene"));
   const scene: Scene = {
+    kitchen: kitchen
+      ? {
+          detections: num(evidence.detections) ?? 0,
+          placed: assets.filter((a) => doc(a.evidence).geometry !== "inferred")
+            .length,
+          catalog: assets.filter((a) => doc(a.evidence).geometry === "catalog")
+            .length,
+          steps: num(doc(validation.simulation).steps) ?? 0,
+        }
+      : undefined,
     id: key,
     recording: id("recording" + recording),
     name,
@@ -439,7 +457,8 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         (issue) =>
           pretty(str(issue.kind, "issue")) +
           " · " +
-          str(issue.object, str(issue.subject, "Scene")),
+          str(issue.object, str(issue.subject, "Scene")) +
+          (issue.other ? " / " + str(issue.other) : ""),
       ),
     frames: frames.length,
     objects: assets.length,
@@ -451,7 +470,8 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   store.catalog.scenes.push(scene);
   store.details.set(key, () => {
     const objects = assets.map((item, i): SceneObject => {
-      const scan = doc(doc(item.evidence).scan);
+      const info = doc(item.evidence),
+        scan = doc(info.scan);
       const ref = str(item.asset);
       const shape = ref
         ? boxes(root, validArtifact(root, dir, ref, "ggg"), ref)
@@ -464,7 +484,17 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         position: triple(item.translation_m),
         yaw: num(item.yaw_rad) ?? 0,
         boxes: shape,
-        size: scan.size_m ? triple(scan.size_m) : undefined,
+        geometry: str(info.geometry),
+        design: str(info.design),
+        score: num(info.score) ?? undefined,
+        support: str(info.support),
+        warnings: rows(info.warnings)
+          .map((w) => str(w))
+          .filter(Boolean),
+        size:
+          scan.size_m || info.size_m
+            ? triple(scan.size_m ?? info.size_m)
+            : undefined,
         color: triple(scan.base_color_srgb, [164, 175, 190]),
       };
     });
@@ -473,6 +503,14 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
       frames,
       objects,
       relations,
+      skipped: rows(evidence.skipped)
+        .map(doc)
+        .map((row) => ({
+          name: str(row.name),
+          label: str(row.label),
+          reason: str(row.reason),
+          target: str(row.target),
+        })),
       scale: str(evidence.scale_source, "unknown"),
     };
   });

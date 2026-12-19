@@ -472,7 +472,13 @@ try {
   await act("Isolate selected object");
   await check("scene");
   await act("Source frames");
-  await one(".frame-strip button:nth-child(2)").click();
+  if (await page.locator(".kitchen-panel").count()) {
+    await one(".recording-stage .mask").waitFor();
+    await act("3D scene");
+    await one(".paired-source .mask").waitFor();
+  } else {
+    await one(".frame-strip button:nth-child(2)").click();
+  }
   await check("recording");
   if (catalog.discoveries[0]?.example) {
     await openTool("Controls");

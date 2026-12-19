@@ -106,7 +106,11 @@ function Gallery({
           <button className="scene-option" key={s.id} onClick={() => open(s)}>
             <Box size={16} />
             <b>{label(s.mode)}</b>
-            <span>{plural(s.objects, "object")}</span>
+            <span>
+              {s.kitchen
+                ? s.kitchen.placed + " / " + s.kitchen.detections + " placed"
+                : plural(s.objects, "object")}
+            </span>
             <Badge s={s} />
             <ChevronRight size={17} />
           </button>
@@ -131,7 +135,7 @@ function Detections({
   select,
 }: {
   frame: SceneFrame;
-  objects: SceneObject[];
+  objects: { name: string }[];
   active?: string;
   select: (name: string) => void;
 }) {
@@ -185,6 +189,9 @@ function Detections({
                   width: ((r - x) * 100) / size[0] + "%",
                   height: ((b - y) * 100) / size[1] + "%",
                   borderColor: color,
+                  zIndex: Math.ceil(
+                    1000 * (1 - ((r - x) * (b - y)) / (size[0] * size[1])),
+                  ),
                 }}
               >
                 <span style={{ background: color }}>{identifier(o.name)}</span>
@@ -218,6 +225,11 @@ function ObjectInfo({
       </h2>
       <Specs
         rows={[
+          ["Geometry", o.geometry ? pretty(o.geometry) : null],
+          ["RoboAssets design", o.design ? pretty(o.design) : null],
+          ["Detection score", o.score?.toFixed(2)],
+          ["Support", o.support ? pretty(o.support) : null],
+          ["Review", o.warnings?.map(pretty).join(", ") || null],
           ["Role", pretty(o.role)],
           [
             "Predicted frame label",
@@ -260,6 +272,9 @@ function Assembly({
   const current = d.frames[index];
   const source = q.tab === "frames" && !!current;
   const selected = d.objects.find((o) => o.name === q.object);
+  const skipped = s.kitchen ? (d.skipped ?? []) : [];
+  const pending = skipped.find((o) => o.name === q.object);
+  const detections = [...d.objects, ...skipped];
   const select = (name: string) =>
     go({ object: name === q.object ? null : name }, { replace: true });
   const asset = useMemo<Asset>(
@@ -284,7 +299,17 @@ function Assembly({
             )}
             {pretty(d.scale)} scale
             <i />
-            {plural(s.objects, "placed object")}
+            {s.kitchen ? (
+              <>
+                {s.kitchen.detections} detections
+                <i />
+                {s.kitchen.placed} placed
+                <i />
+                {s.kitchen.catalog} catalog assets
+              </>
+            ) : (
+              plural(s.objects, "placed object")
+            )}
             {s.example && (
               <>
                 <i />
@@ -311,10 +336,10 @@ function Assembly({
         <div className="main-column">
           {source ? (
             <Detections
-              objects={d.objects}
+              objects={detections}
               frame={current}
               select={select}
-              active={selected?.name}
+              active={q.object}
             />
           ) : d.objects.length ? (
             <Viewer
@@ -327,7 +352,7 @@ function Assembly({
           ) : (
             <Empty title="No placed objects" />
           )}
-          {current && (
+          {current && !s.kitchen && (
             <section className="evidence">
               <div className="section-line">
                 <h2>Recorded frames</h2>
@@ -374,12 +399,65 @@ function Assembly({
             </section>
           )}
         </div>
-        <aside className="inspector-panel scene-panel">
+        <aside
+          className={
+            "inspector-panel scene-panel" + (s.kitchen ? " kitchen-panel" : "")
+          }
+        >
+          {s.kitchen && current && !source && (
+            <section className="paired-source">
+              <h2>Source photo</h2>
+              <Detections
+                objects={detections}
+                frame={current}
+                active={q.object}
+                select={select}
+              />
+            </section>
+          )}
+          {selected ? (
+            <ObjectInfo object={selected} frame={current} />
+          ) : pending ? (
+            <section className="spec-block">
+              <h2>
+                {pretty(pending.label)} · {identifier(pending.name)}
+              </h2>
+              <p>{pretty(pending.reason)}</p>
+              {pending.target && (
+                <button className="btn" onClick={() => select(pending.target)}>
+                  View object {identifier(pending.target)}
+                </button>
+              )}
+            </section>
+          ) : (
+            <div className="selection-tip">
+              <ScanLine size={18} />
+              Select an object to inspect its source, geometry and pose.
+            </div>
+          )}
+          {skipped.length > 0 && (
+            <details className="review-list">
+              <summary>Unplaced detections · {skipped.length}</summary>
+              <div className="object-list">
+                {skipped.map((o) => (
+                  <button
+                    key={o.name}
+                    aria-pressed={q.object === o.name}
+                    onClick={() => select(o.name)}
+                  >
+                    {pretty(o.label)} · {identifier(o.name)}
+                    <small>{pretty(o.reason)}</small>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
           <section className="validation">
             <div className="section-line">
               <h2>Layout checks</h2>
               <Badge s={s} />
             </div>
+            {!!s.kitchen?.steps && <p>RoboPhysics · {s.kitchen.steps} steps</p>}
             {s.issues.length ? (
               s.issues.map((v, i) => (
                 <p className="scene-issue" key={i}>
@@ -395,7 +473,10 @@ function Assembly({
             )}
           </section>
           <section className="spec-block">
-            <h2>Object labels · {d.objects.length}</h2>
+            <h2>
+              {s.kitchen ? "Scene objects" : "Object labels"} ·{" "}
+              {d.objects.length}
+            </h2>
             <div className="object-list">
               {d.objects.map((o, i) => (
                 <button
@@ -408,20 +489,15 @@ function Assembly({
                     style={{ background: palette[i % palette.length] }}
                   />
                   {pretty(o.label || o.name)}
-                  <small>{identifier(o.name)}</small>
+                  <small>
+                    {s.kitchen && o.geometry && pretty(o.geometry) + " · "}
+                    {identifier(o.name)}
+                  </small>
                   <ChevronRight size={15} />
                 </button>
               ))}
             </div>
           </section>
-          {selected ? (
-            <ObjectInfo object={selected} frame={current} />
-          ) : (
-            <div className="selection-tip">
-              <ScanLine size={18} />
-              Choose a placed object to inspect its size and pose.
-            </div>
-          )}
         </aside>
       </div>
     </>
@@ -476,6 +552,7 @@ export function Scenes(props: PageProps) {
         .toLowerCase()
         .includes(term),
   );
+  matches.sort((a, b) => Number(!!b.kitchen) - Number(!!a.kitchen));
   for (const s of matches) {
     const key = s.recording;
     const group = groups.get(key) ?? [];

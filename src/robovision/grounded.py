@@ -143,20 +143,7 @@ class Grounded:
         self.device = device
         name, options = model_args(detector_dir, DETECTOR, DETECTOR_REV)
         self.processor = AutoProcessor.from_pretrained(name, use_fast=False, **options)
-        self.prompt = ". ".join(self.labels) + "."
-        tokens = self.processor.tokenizer(self.prompt)["input_ids"]
-        if len(tokens) > 256:
-            raise ValueError("Use fewer labels to fit the 256-token prompt limit")
-        # Each query scores tokens, not classes. Ignore special tokens and periods.
-        stop = self.processor.tokenizer.convert_tokens_to_ids(".")
-        self.spans = []
-        start = 1
-        for i, token in enumerate(tokens):
-            if token == stop:
-                self.spans.append((start, i))
-                start = i + 1
-        if len(self.spans) != len(self.labels) or any(a >= b for a, b in self.spans):
-            raise ValueError("Each label must tokenize as one phrase")
+        self.prompt, self.spans = self._tokenize(self.labels)
         self.detector = (
             AutoModelForZeroShotObjectDetection.from_pretrained(name, **options).eval().to(device)
         )
@@ -164,20 +151,38 @@ class Grounded:
         self.sam_processor = SamProcessor.from_pretrained(name, use_fast=False, **options)
         self.sam = SamModel.from_pretrained(name, **options).eval().to(device)
 
-    def __call__(self, rgb, alpha, threshold, min_area):
+    def _tokenize(self, labels):
+        prompt = ". ".join(labels) + "."
+        tokens = self.processor.tokenizer(prompt)["input_ids"]
+        if len(tokens) > 256:
+            raise ValueError("Use fewer labels to fit the 256-token prompt limit")
+        # Each query scores tokens, not classes. Ignore special tokens and periods.
+        stop = self.processor.tokenizer.convert_tokens_to_ids(".")
+        spans = []
+        start = 1
+        for i, token in enumerate(tokens):
+            if token == stop:
+                spans.append((start, i))
+                start = i + 1
+        if len(spans) != len(labels) or any(a >= b for a, b in spans):
+            raise ValueError("Each label must tokenize as one phrase")
+        return prompt, spans
+
+    def __call__(self, rgb, alpha, threshold, min_area, *, labels=None):
+        if labels is None:
+            labels, prompt, spans = self.labels, self.prompt, self.spans
+        else:
+            labels = vocabulary(labels)
+            prompt, spans = self._tokenize(labels)
         import torch
         from torchvision.ops import box_convert, clip_boxes_to_image, nms
 
         h, w = alpha.shape
         with torch.inference_mode():
-            batch = self.processor(images=rgb, text=self.prompt, return_tensors="pt").to(
-                self.device
-            )
+            batch = self.processor(images=rgb, text=prompt, return_tensors="pt").to(self.device)
             result = self.detector(**batch)
             logits = result.logits[0].sigmoid()
-            scores, indices = torch.stack(
-                [logits[:, a:b].amax(1) for a, b in self.spans], dim=1
-            ).max(1)
+            scores, indices = torch.stack([logits[:, a:b].amax(1) for a, b in spans], dim=1).max(1)
             boxes = box_convert(result.pred_boxes[0], "cxcywh", "xyxy")
             boxes = clip_boxes_to_image(boxes * boxes.new_tensor([w, h, w, h]), (h, w))
             keep = (scores >= threshold) & ((boxes[:, 2:] - boxes[:, :2]).amin(1) >= 1)
@@ -202,7 +207,7 @@ class Grounded:
                 masks.extend(binary.cpu().numpy() & alpha)
             return suppress(
                 [
-                    Instance(self.labels[i], score, mask)
+                    Instance(labels[i], score, mask)
                     for i, score, mask in zip(
                         indices[keep].tolist(), scores[keep].tolist(), masks, strict=True
                     )

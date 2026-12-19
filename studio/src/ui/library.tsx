@@ -417,6 +417,23 @@ export function Library(props: PageProps) {
             }
             onChange={(q) => go({ q }, { replace: true })}
           />
+          {data.scenes.some((s) => s.kitchen) && (
+            <a
+              className="btn match-link"
+              href="/?view=scenes&q=kitchen"
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                e.preventDefault();
+                go(
+                  { view: "scenes", q: "kitchen" },
+                  { reset: true, top: true },
+                );
+              }}
+            >
+              <Boxes size={16} />
+              Kitchens
+            </a>
+          )}
           {products && !!data.matches?.length && (
             <a
               className="btn match-link"

@@ -8,6 +8,7 @@
 
 | Input | Start with | Check before simulation |
 | --- | --- | --- |
+| Kitchen photo | [Assemble a virtual kitchen](#build-a-kitchen-from-a-photo) with `scene --kitchen` | Review masks, unplaced detections, surface heights and physics checks in Studio. |
 | Bottle or can | [Fit a product](docs/twins.md) with `robovision twin` | Compare the shoulder, cap and silhouette across views. Confirm size and whether the cap must move. |
 | Rectangular package | Build a cuboid from [one photo](#rebuild-a-box-from-one-photo) or [video](#rebuild-one-box-from-video) | Measure one edge. Use `box` for photographed faces or `twin` for clean color regions and supplied lettering. |
 | Calibrated RGB-D recording | Fit [a connected assembly of blocks](docs/twins.md#choose-an-input) with `twin --method blocks` | Inspect the contact surfaces and any hidden volume that the fit filled in. |
@@ -638,6 +639,31 @@ robovision scene frame.png --instances detections/instances.json \
 Review the mask list before fitting. Each entry supplies a `label`, a full-frame `mask` path relative to the list, and an optional `score` (default 1). Override `reference` with a catalog key, or `role` with `object`, `support`, `container` or `wall`. A `--plane-mask` can identify a visible floor or tabletop. Use `--backend components` for separated objects on a plain background. In Python use `rv.capture(image, depth=metres, instances=objects, intrinsics=k, up=up, height=h)` with a list of `rv.Instance` objects.
 
 The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
+
+### Build a kitchen from a photo
+
+Choose a wide view with visible floor and work surfaces. The command runs on the server and writes a new scene directory. Open [Studio → Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) to compare the source photo with the interactive assembly.
+
+```bash
+python -m pip install -e '.[vision,camera,mesh,physics]'
+robovision scene kitchen.jpg --kitchen --steps 100 -o runs/kitchen-first
+```
+
+The default maps recognized classes to stock designs. For visual ranking within a class, [build the local RoboAssets index](docs/catalog.md) and supply it with the matching CLIP checkpoint. This example uses local weights.
+
+```bash
+robovision scene kitchen.jpg --kitchen --index runs/catalog-clip.npz \
+  --clip-dir build/models/clip --detector-dir build/models/grounding-dino-tiny \
+  --sam-dir build/models/SlimSAM-uniform-77 --depth-dir build/models/depth \
+  --steps 100 -o runs/kitchen-ranked
+```
+
+The hybrid detector combines Mask R-CNN, Grounding DINO and SlimSAM. A second prompt checks for a missing dishwasher or faucet at a lower default threshold of 0.24. Set `--threshold` to apply the same cutoff to both grounded passes. Supply `--instances` with reviewed masks to bypass detection. In Python, use `rv.capture(image, kitchen=True, matcher=rv.Matcher(index="runs/catalog-clip.npz"))`.
+
+- The fitter estimates the floor from unmasked lower pixels, aligns cabinets and appliances to common room axes, and seats smaller objects on visible supports. It allows 22 cm of vertical error by default for monocular estimates. Reduce `--snap` for calibrated depth. Use a floor `--plane-mask`, aligned `--depth`, or measured scale constraints when available.
+- The object inspector distinguishes catalog models, fitted blocks, box proxies and inferred structure. Cabinets and basins use static parts. Appliances retain the native joints provided by their designs. A model name identifies the borrowed geometry. Its brand, mass and dimensions may differ from the original.
+- The CLI keeps every returned detection in `recording.json` with the photo and masks. **Unplaced detections** shows duplicates, missing depth and uncertain support. The optional inferred back wall is excluded from placement counts. The ratio of placements to detections cannot measure missed objects.
+- Load the result with `rv.Scene.load("runs/kitchen-ranked")`. Keep the native GGG files under `assets/` with `scene.json`. Studio uses `studio-models.json` to look up closed-pose GLB previews. The layout and short physics checks in `validation.json` test contact and drift. Review scale, occlusions and clearances before attempting robot interactions.
 
 ### Textured meshes for unknown objects
 

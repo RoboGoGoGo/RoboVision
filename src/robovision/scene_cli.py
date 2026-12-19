@@ -96,6 +96,13 @@ def register(commands):
     cmd.add_argument("--output", "-o", type=Path, required=True)
     photo_options(cmd)
     detector_options(cmd)
+    cmd.set_defaults(backend=None)
+    cmd.add_argument(
+        "--kitchen",
+        action="store_true",
+        help="Fit kitchen fixtures and reusable assets, retaining photo and masks",
+    )
+    cmd.add_argument("--index", type=Path, help="RoboAssets catalog index for kitchen matching")
     cmd.add_argument(
         "--allow-unanchored",
         action="store_true",
@@ -114,7 +121,11 @@ def register(commands):
         action="store_true",
         help="Also try simultaneous horizontal repairs with --refine",
     )
-    cmd.add_argument("--snap", type=float, default=0.03)
+    cmd.add_argument(
+        "--snap",
+        type=float,
+        help="Vertical support tolerance in metres (0.22 for kitchens, otherwise 0.03)",
+    )
     cmd.add_argument("--clip", action="store_true", help="Try CLIP for unmatched labels")
     cmd.add_argument("--clip-dir", type=Path)
     cmd.add_argument("--depth-dir", type=Path)
@@ -145,7 +156,9 @@ def run(
     output,
     *,
     instances=None,
-    backend="maskrcnn",
+    backend=None,
+    kitchen=False,
+    index=None,
     threshold=None,
     labels=None,
     detector_dir=None,
@@ -165,6 +178,28 @@ def run(
     joint=False,
     **options,
 ):
+    if index and not kitchen:
+        raise ValueError("Use --index with --kitchen")
+    check_fixtures = False
+    if kitchen:
+        from .kitchen import LABELS, recover_fixtures, write_previews
+        from .search import Matcher
+
+        if clip or (clip_dir and not index):
+            raise ValueError("For kitchen CLIP matching, supply --index and --clip-dir")
+        if any(options.get(k) for k in ("mesh", "scan_all", "tabletop", "allow_unanchored")):
+            raise ValueError("Kitchen assembly requires a ground frame and native geometry")
+        if index:
+            options["matcher"] = Matcher(
+                index=index, clip_dir=clip_dir, device=device if clip_dir else "cpu"
+            )
+        options["kitchen"] = record = True
+        if instances is None:
+            backend = backend or "hybrid"
+            if backend in ("hybrid", "grounded"):
+                check_fixtures = labels is None
+                labels = labels or LABELS
+    backend = backend or "maskrcnn"
     if options.get("scan_all"):
         options["mesh"] = True
         if clip or (clip_dir and not materials):
@@ -215,6 +250,8 @@ def run(
             device="cpu" if backend == "components" else device,
         )
         objects = detector(image, threshold=threshold)
+        if check_fixtures:
+            objects = recover_fixtures(detector.model, image, objects, threshold)
         del detector
     scene = capture(
         image,
@@ -225,7 +262,7 @@ def run(
         if depth is None
         else None,
         recognizer=Recognizer(device=device, model_dir=clip_dir)
-        if clip or (clip_dir and not materials)
+        if not kitchen and (clip or (clip_dir and not materials))
         else None,
         material_estimator=MaterialEstimator(device=device, model_dir=clip_dir)
         if materials
@@ -238,6 +275,8 @@ def run(
     report = validate(scene, steps=steps)
     with publish(output) as root:
         manifest = scene._write(root)
+        if kitchen:
+            write_previews(root, scene)
         (root / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         if record:
             writer = Writer(root, "photo")

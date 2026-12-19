@@ -59,6 +59,16 @@ def shared_volume(a, b):
 
 
 def _support_center(place):
+    if not place.asset.movable and place.asset.joints:
+        # A fixed mechanism mounts at its base. A projecting spout or lever
+        # can put the centre of its envelope well outside this footprint.
+        shapes = _shapes(place)
+        bottom = min(part.bottom for part in shapes)
+        base = [part for part in shapes if part.bottom <= bottom + 1e-6]
+        rotation = place.root[:3, :3]
+        lo = np.min([part.center @ rotation - part.half for part in base], axis=0)
+        hi = np.max([part.center @ rotation + part.half for part in base], axis=0)
+        return rotation @ ((lo + hi) / 2)
     if not place.asset.movable:
         return box(place).center
     principal, _ = body_frame(place.asset)

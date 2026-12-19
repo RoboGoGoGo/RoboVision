@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { crc32, gunzipSync, gzipSync } from "node:zlib";
 import { buildSnapshot } from "../src/server/catalog.ts";
 import {
   allowed,
@@ -666,4 +666,77 @@ test("scan names preserve manual labels and distinguish guesses from unknowns", 
   assert.equal(unresolved.name, "Run");
   assert.deepEqual(unresolved.suggestions, ["cup", "jar"]);
   assert.equal(scan("invalid", "").suggestions, undefined);
+});
+
+test("kitchen scenes pair masks with native designs, preview GLBs and unplaced detections", (t) => {
+  const { root } = temp(t);
+  const assets = join(root, "assets");
+  mkdirSync(assets);
+  const ggg = Buffer.from([71, 71, 71, 1, 82, 1, 0, 0, 0, 0]),
+    glb = Buffer.from("glTF");
+  ggg.writeUInt32LE(crc32(ggg.subarray(0, 6)), 6);
+  const asset = hash(ggg),
+    preview = hash(glb);
+  writeFileSync(join(assets, asset + ".ggg"), ggg);
+  writeFileSync(join(assets, preview + ".glb"), glb);
+  write(join(root, "studio-models.json"), { [asset]: preview });
+  const info = {
+    schema: "robovision/scene/1",
+    evidence: {
+      placement: "kitchen",
+      detections: 2,
+      skipped: [
+        { name: "extra", label: "oven", reason: "duplicate", target: "hit" },
+      ],
+    },
+    objects: [
+      {
+        name: "hit",
+        label: "oven",
+        asset,
+        evidence: {
+          geometry: "catalog",
+          design: "oven",
+          size_m: [0.6, 0.6, 0.9],
+        },
+      },
+      { name: "wall", label: "wall", evidence: { geometry: "inferred" } },
+    ],
+  };
+  write(join(root, "scene.json"), info);
+  write(join(root, "validation.json"), {
+    ok: true,
+    simulation: { steps: 100 },
+  });
+  const mask = "frames/00000000_hit.png";
+  write(join(root, "recording.json"), {
+    sha256: { [mask]: hash(glb) },
+    frames: [
+      {
+        rgb: "frames/00000000.png",
+        objects: { hit: { mask }, extra: { mask: "frames/../../extra.png" } },
+      },
+    ],
+  });
+  const snapshot = () =>
+    buildSnapshot({ ...config, roots: [root], examples: false });
+  const { catalog, details, media } = snapshot();
+  const scene = catalog.scenes[0];
+  assert.deepEqual(scene.kitchen, {
+    detections: 2,
+    placed: 1,
+    catalog: 1,
+    steps: 100,
+  });
+  const d = details.get(scene.id)();
+  assert.equal(d.skipped[0].target, "hit");
+  assert.equal(d.objects[0].design, "oven");
+  assert.deepEqual(d.objects[0].size, [0.6, 0.6, 0.9]);
+  const get = (url) => media.get(url.split("/").pop()).expected;
+  assert.equal(get(d.objects[0].model), preview);
+  assert.equal(get(d.objects[0].native), asset);
+  assert.equal(get(d.frames[0].objects.hit.mask), hash(glb));
+  assert.equal(d.frames[0].objects.extra.mask, undefined);
+  write(join(root, "studio-models.json"), { [asset]: "../escape" });
+  assert.equal(snapshot().catalog.scenes.length, 0);
 });
