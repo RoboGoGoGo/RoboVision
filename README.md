@@ -699,6 +699,8 @@ Review starts from a scene that passes validation. It searches existing counters
 
 Inspect `evidence.kitchen_review` in `scene.json` for the source recording ID, model directory name, decisions, rejected physics attempts and model replies. `no_fit` means the geometry search supplied no candidate. The overlap scores reuse the fitting photo and approximate object outlines without accounting for occlusion. Neither those scores nor short stability tests establish correct real-world size, object identity or graspability.
 
+[Eight-photo comparison](docs/kitchen-review.md) covers both Qwen3-VL sizes, geometry-only review and the original fits. Geometry alone produced the highest overlap on this development set. Model review remains optional.
+
 ### Textured meshes for unknown objects
 
 Install `.[mesh,vision,camera,render]` to run the full workflow below. With aligned sensor depth and supplied masks, reconstruction itself only needs `.[mesh]`. Use a fresh output directory.
