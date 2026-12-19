@@ -79,3 +79,59 @@ def test_review_requires_baseline_and_keeps_duplicates_out(monkeypatch):
     monkeypatch.setattr(kitchen_review, "validate", lambda *args, **kwargs: {"ok": True})
     scene.evidence["skipped"][0]["reason"] = "duplicate"
     assert kitchen_review.review(scene, image, objects, None)[2] == []
+
+
+def test_local_reviewer_reads_images_and_fails_closed(monkeypatch):
+    from robovision import kitchen_agent
+
+    scene, image, objects = example()
+    item = objects["object_000"]
+    options = kitchen_review.candidates(scene, "object_000", item, np.asarray(image))
+    agent = kitchen_agent.LocalReviewer.__new__(kitchen_agent.LocalReviewer)
+    agent.calls = []
+    inputs = []
+    answers = iter(("1", "1 and remove cabinet", "2", "0"))
+
+    def answer(content):
+        inputs.extend(part["image"] for part in content if part["type"] == "image")
+        return next(answers)
+
+    monkeypatch.setattr(agent, "_answer", answer)
+    monkeypatch.setattr(kitchen_agent, "render", lambda scene: image)
+    assert [agent(image, scene, item, options, []) for _ in range(4)] == [1, 0, 0, 0]
+    assert [call["valid"] for call in agent.calls] == [True, False, False, True]
+    assert len(inputs) == 16
+    assert inputs[1].size == inputs[2].size == inputs[3].size
+
+
+def test_review_command_keeps_recording_and_depth(tmp_path, monkeypatch):
+    pytest.importorskip("trimesh")
+    from robovision.__main__ import main
+    from robovision.scene_cli import save_result
+
+    scene, image, objects = example()
+    source = tmp_path / "source"
+    output = tmp_path / "review"
+    depth = np.ones((image.height, image.width), dtype=np.float32)
+    save_result(
+        source, scene, {"ok": True}, image, list(objects.values()), record=True, depth=depth
+    )
+    baseline = kitchen_review.load_photo(source)[0]
+    monkeypatch.setattr(
+        kitchen_review, "validate", lambda *args, **kwargs: {"ok": True, "issues": []}
+    )
+    args = ["kitchen-review", str(source), "--geometry-only", "-o", str(output)]
+    main(args)
+    digest, result, _, masks, measured = kitchen_review.load_photo(output / "source")
+    assert digest != baseline == kitchen_review.load_photo(source)[0]
+    assert np.array_equal(masks["object_000"].mask, objects["object_000"].mask)
+    assert np.array_equal(depth, measured)
+    audit = result.evidence["kitchen_review"]
+    assert audit["source_recording"] == baseline
+    assert audit["counts"] == {"added": 1}
+    assert audit["calls"] == []
+    with pytest.raises(SystemExit):
+        main(args)
+    (source / "frames/00000000.png").write_bytes(b"invalid")
+    with pytest.raises(ValueError, match="checksum"):
+        kitchen_review.load_photo(source)

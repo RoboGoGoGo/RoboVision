@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import action, kitchen_worker, movie, scene_cli, sweep, twin, video
+from . import action, kitchen_agent, kitchen_worker, movie, scene_cli, sweep, twin, video
 from .box_source import export_box
 from .convert import fit, revolve
 from .demonstration import export_demonstration
@@ -294,6 +294,7 @@ def main(argv=None):
     )
     scene_cli.register(commands)
     kitchen_worker.register(commands)
+    kitchen_agent.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
     action.register_cli(commands)
@@ -517,6 +518,9 @@ def main(argv=None):
             else:
                 image = render(Scene.load(directory), **options)
             image.save(output, quality=92)
+            return
+        if command == "kitchen-review":
+            kitchen_agent.run(output=output, **options)
             return
         if command == "kitchen":
             kitchen_worker.run(output=output, **options)

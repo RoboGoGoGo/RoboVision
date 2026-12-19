@@ -683,6 +683,22 @@ For a long-running process, replace the photo arguments with `-` and write one l
 
 Add `--projection` with RoboGraphics installed to write `projection.png`. [Studio Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) pairs the source with this render and retains earlier versions of the same photo. Select **3D scene** to orbit or inspect collisions. **Projected box IoU** measures the overlap of a projected 3D bounding box and the bounding box of its detector mask. It can be low for cropped or occluded objects and high for an incorrect mesh. Verify dimensions, wall orientation and missing surfaces against independent measurements before using a scene for manipulation.
 
+#### Review kitchen placements with a local vision-language model
+
+Start with a saved kitchen from either CLI above. Install `.[camera,mesh,physics,render,vision]` and point to local Qwen3-VL Instruct weights in safetensors format. The model receives the source photo, an enlarged detection and matching crops from the current and proposed 3D renders. It can select a proposed support or decline. Images stay on the local machine. A working graphics adapter is required for model review and for `--projection`.
+
+```bash
+robovision kitchen-review runs/fitted/galley --model-dir build/models/Qwen3-VL-4B-Instruct \
+  --device cuda --projection -o runs/review-4b
+robovision kitchen-review runs/fitted/galley --geometry-only -o runs/review-geometry
+```
+
+Pass multiple saved directories to reuse the model. Each result is a new scene under the output folder, such as `runs/review-4b/galley`. Open it in Studio Kitchens. The original recording stays unchanged. The geometry-only comparison chooses by projected mask overlap and needs just `.[camera,mesh,physics]`.
+
+Review starts from a scene that passes validation. It searches existing counters, tables, islands and compatible cooktops for skipped portable objects and poorly aligned placements. It preserves existing asset geometry when moving an object. New assets use category-level designs at bounded scales. Each candidate must improve both box and approximate part-mask overlap by at least 0.05, with minima of 0.35 and 0.25 respectively. Each accepted change passes a full-room contact and drift check (100 steps by default). If a choice fails, remaining alternatives can be reviewed. Invalid replies leave the object unchanged.
+
+Inspect `evidence.kitchen_review` in `scene.json` for the source recording ID, model directory name, decisions, rejected physics attempts and model replies. `no_fit` means the geometry search supplied no candidate. The overlap scores reuse the fitting photo and approximate object outlines without accounting for occlusion. Neither those scores nor short stability tests establish correct real-world size, object identity or graspability.
+
 ### Textured meshes for unknown objects
 
 Install `.[mesh,vision,camera,render]` to run the full workflow below. With aligned sensor depth and supplied masks, reconstruction itself only needs `.[mesh]`. Use a fresh output directory.
