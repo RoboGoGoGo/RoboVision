@@ -438,15 +438,20 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
     ? num(lookup(root, dir, "timing.json").seconds)
     : null;
   const mode = kitchen
-    ? evidence.pipeline === "fast"
-      ? "Fast"
-      : "Full"
+    ? evidence.pipeline === "fitted"
+      ? "Fitted"
+      : evidence.pipeline === "fast"
+        ? "Fast"
+        : "Full"
     : label.startsWith("video-")
       ? pretty(label.slice(6))
       : pretty(str(evidence.scale_source, "scene"));
   const scene: Scene = {
     kitchen: kitchen
       ? {
+          ...(existsSync(join(dir, "projection.png"))
+            ? { projection: store.files(root, join(dir, "projection.png")) }
+            : {}),
           ...(seconds !== null && seconds >= 0 ? { seconds } : {}),
           detections: num(evidence.detections) ?? 0,
           placed: assets.filter((a) => doc(a.evidence).geometry !== "inferred")
@@ -497,6 +502,7 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         yaw: num(item.yaw_rad) ?? 0,
         boxes: shape,
         geometry: str(info.geometry),
+        projectionIoU: num(info.projection_iou) ?? undefined,
         design: str(info.design),
         score: num(info.score) ?? undefined,
         support: str(info.support),
@@ -511,7 +517,30 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
       };
     });
     const relations = relationNames(document);
+    const cam = doc(document.camera);
+    const width = num(rows(evidence.image_size)[0]),
+      heightPx = num(rows(evidence.image_size)[1]);
+    const focal = num(rows(cam.intrinsics)[0]),
+      height = num(cam.height_m);
     return {
+      camera:
+        kitchen &&
+        width &&
+        heightPx &&
+        height &&
+        focal &&
+        Math.min(width, heightPx, focal, height) > 0
+          ? {
+              width,
+              heightPx,
+              height,
+              focal,
+              up: triple(cam.up, [0, -1, 0]),
+              floor: evidence.floor_rgb
+                ? triple(evidence.floor_rgb)
+                : undefined,
+            }
+          : undefined,
       frames,
       objects,
       relations,

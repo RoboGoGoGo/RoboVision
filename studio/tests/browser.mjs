@@ -466,6 +466,15 @@ try {
   await one(".scene-card").waitFor();
   await check("scenes");
   await one(".scene-option").click();
+  await one(".detail-layout").waitFor();
+  if (await page.locator(".room-comparison").count()) {
+    await page.waitForFunction(() => {
+      const pair = [...document.querySelectorAll(".room-comparison img")];
+      return pair.length === 2 && pair.every((image) => image.naturalWidth > 0);
+    });
+    await check("fitted-room");
+    await act("3D scene");
+  }
   await waitFor3D();
   await one(".object-list button").click();
   await act("Isolate selected object");

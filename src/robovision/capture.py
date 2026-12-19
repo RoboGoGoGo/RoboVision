@@ -263,6 +263,7 @@ def capture(
     predictor=None,
     recognizer=None,
     kitchen=False,
+    room_yaw_rad=None,
     matcher=None,
     intrinsics=None,
     up=None,
@@ -305,6 +306,9 @@ def capture(
 
             detector = Segmenter("hybrid", device=device, labels=LABELS)
             instances = recover_fixtures(detector.model, frame, detector(frame), None)
+            from .room_fit import detect_structure, merge_structure
+
+            instances = merge_structure(instances, detect_structure(detector.model, frame))
             del detector
         else:
             instances = (segmenter or Segmenter(device=device))(frame)
@@ -410,6 +414,10 @@ def capture(
     if kitchen:
         from .kitchen import assemble
 
+        if room_yaw_rad is not None:
+            if not np.isfinite(room_yaw_rad):
+                raise ValueError("Expected finite kitchen orientation")
+            evidence["room_yaw_rad"] = float(room_yaw_rad)
         return assemble(camera, depth, rgb, instances, instance_names, evidence, matcher)
     nodes = []
     supports = []

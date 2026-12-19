@@ -180,8 +180,17 @@ export type ScanDetails = {
   method: string;
   scaleSamples: number[];
 };
+export type SourceCamera = {
+  up: Triple;
+  height: number;
+  focal: number;
+  width: number;
+  heightPx: number;
+  floor?: Triple | null;
+};
 export type Scene = {
   kitchen?: {
+    projection?: string;
     seconds?: number;
     detections: number;
     placed: number;
@@ -202,6 +211,7 @@ export type Scene = {
   example: boolean;
 };
 export type SceneObject = {
+  projectionIoU?: number;
   geometry?: string;
   design?: string;
   score?: number;
@@ -226,6 +236,7 @@ export type SceneFrame = {
   objects: Record<string, FrameObject>;
 };
 export type SceneDetails = {
+  camera?: SourceCamera;
   skipped?: { name: string; label: string; reason: string; target: string }[];
   objects: SceneObject[];
   frames: SceneFrame[];

@@ -100,3 +100,31 @@ def test_unrelated_view_does_not_replace_fixed_camera():
     with pytest.raises(ValueError, match="moved"):
         world.update(flipped, [], None)
     assert world.sequence == 1 and world.camera == CAMERA
+
+
+def test_inferred_bases_match_by_position_without_a_detector_mask():
+    world = FixedCameraWorld()
+    record = _proxy((0.6, 0.6, 0.85), (134, 132, 127), True)
+
+    def scene(order):
+        return Scene(
+            CAMERA,
+            tuple(
+                Node.aligned(
+                    f"base_{i}",
+                    "undercounter unit",
+                    record,
+                    (x, 2, 0),
+                    role="support",
+                    evidence={"geometry": "inferred", "support": "ground"},
+                )
+                for i, x in enumerate(order)
+            ),
+            {"worktop_scale": 0.87, "room_yaw_rad": 0.4},
+        )
+
+    _, first = world.update(FRAME, [], scene([-0.55, 0.55]))
+    _, second = world.update(FRAME, [], scene([0.56, -0.54]))
+    assert first["base_0"] == second["base_1"]
+    assert first["base_1"] == second["base_0"]
+    assert world.room_yaw == 0.4 and world.depth_scale == 0.87

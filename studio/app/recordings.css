@@ -864,3 +864,48 @@
   color: var(--link);
   background: var(--tint);
 }
+
+.paired-thumb,
+.room-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+.scene-image.paired-thumb {
+  height: auto;
+  aspect-ratio: 1.85;
+}
+.scene-image.paired-thumb img {
+  min-height: 0;
+  object-fit: contain;
+}
+.room-comparison {
+  gap: 12px;
+  padding: 0;
+}
+.room-comparison figure {
+  margin: 0;
+}
+.room-comparison figcaption {
+  font-size: 14px;
+  font-weight: 550;
+  margin-bottom: 8px;
+}
+.room-comparison figure > div,
+.room-comparison button {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.room-comparison img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+@media (max-width: 640px) {
+  .room-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

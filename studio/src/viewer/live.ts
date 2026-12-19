@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { free, parseModel } from "./renderer.ts";
-import type { Triple } from "../types";
+import { free, parseModel, sourcePose, floorMesh } from "./renderer.ts";
+import type { Triple, SourceCamera } from "../types";
 
 export type Layer = "Anchors" | "Coarse" | "Assets" | "Refined";
 type Pose = {
@@ -25,6 +25,7 @@ export type Part = Pose & {
   observed: Pose | null;
 };
 export type Preview = {
+  camera?: SourceCamera;
   stage: "coarse" | "refined";
   sequence: number;
   objects: Part[];
@@ -139,7 +140,7 @@ export async function assemble(frame: Preview, signal: AbortSignal) {
         if (p.observed) await mesh(p, p.observed, layers.Assets);
       }
     signal.throwIfAborted();
-    return { group, layers };
+    return { group, layers, source: frame.camera };
   } catch (err) {
     free(group);
     throw err;
@@ -159,6 +160,9 @@ export function liveViewer(canvas: HTMLCanvasElement) {
   const light = new T.DirectionalLight(0xfffcf4, 2);
   light.position.set(3, 5, 4);
   const grid = new T.GridHelper(1, 20, 0xbec9d4, 0xd3dbe2);
+  const floor = floorMesh([180, 170, 150]);
+  floor.visible = false;
+  scene.add(floor);
   const outline = new T.Box3Helper(new T.Box3(), 0xfa5112);
   outline.visible = false;
   scene.add(new T.HemisphereLight(0xffffff, 0xe2e6ef, 2), light, grid, outline);
@@ -196,6 +200,18 @@ export function liveViewer(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
     camera.position.set(0.22, 0.69, 1).setLength(distance).add(center);
     controls.target.copy(center);
+    grid.visible = !world.source?.floor;
+    floor.visible = !grid.visible;
+    if (world.source?.floor) {
+      const [r, g, b] = world.source.floor;
+      floor.material.color.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace);
+      floor.scale.setScalar(span * 1.8);
+      floor.position.copy(grid.position);
+    }
+    if (world.source) {
+      sourcePose(camera, controls.target, world.source, center);
+      controls.minDistance = 0.05;
+    }
     controls.update();
     draw();
   }

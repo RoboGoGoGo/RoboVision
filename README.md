@@ -660,11 +660,11 @@ robovision scene kitchen.jpg --kitchen --index runs/catalog-clip.npz \
   --steps 100 -o runs/kitchen-ranked
 ```
 
-The hybrid detector combines Mask R-CNN, Grounding DINO and SlimSAM. A second prompt checks for a missing dishwasher or faucet at a lower default threshold of 0.24. Set `--threshold` to apply the same cutoff to both grounded passes. Supply `--instances` with reviewed masks to bypass detection. In Python, use `rv.capture(image, kitchen=True, matcher=rv.Matcher(index="runs/catalog-clip.npz"))`.
+The hybrid detector combines Mask R-CNN, Grounding DINO and SlimSAM. A second prompt checks for a missing dishwasher or faucet at a lower default threshold of 0.24. Set `--threshold` to apply the same cutoff to the main pass and fixture recovery. An independent furniture pass checks for tables, cabinet faces, counter surfaces and floor conflicts with class-specific cutoffs. Supply `--instances` with reviewed masks to bypass detection. In Python, use `rv.capture(image, kitchen=True, matcher=rv.Matcher(index="runs/catalog-clip.npz"))`.
 
 - The fitter estimates the floor from unmasked lower pixels, aligns cabinets and appliances to common room axes, and seats smaller objects on visible supports. It allows 22 cm of vertical error by default for monocular estimates. Reduce `--snap` for calibrated depth. Use a floor `--plane-mask`, aligned `--depth`, or measured scale constraints when available.
-- The object inspector distinguishes catalog models, fitted blocks, box proxies and inferred structure. Cabinets and basins use static parts. Appliances retain the native joints provided by their designs. A model name identifies the borrowed geometry. Its brand, mass and dimensions may differ from the original.
-- The CLI keeps every returned detection in `recording.json` with the photo and masks. **Unplaced detections** shows duplicates, missing depth and uncertain support. The optional inferred back wall is excluded from placement counts. The ratio of placements to detections cannot measure missed objects.
+- The object inspector distinguishes catalog models, fitted blocks, box proxies and inferred structure. The fitter tries perpendicular cabinet runs and scores them by screen overlap and contact errors. It fits native hinged cabinets, table legs and prep islands to the measured surfaces. Narrow units, open shelves and basins can use fixed parts. Appliances retain the native joints provided by their designs. A model name identifies the borrowed geometry. Its brand, mass and dimensions may differ from the original.
+- The CLI keeps every returned detection in `recording.json` with the photo and masks. **Unplaced detections** shows duplicates, missing depth and uncertain support. Studio excludes inferred walls and depth-supported fronts between base cabinets from placement counts. The ratio of placements to detections cannot measure missed objects.
 - Load the result with `rv.Scene.load("runs/kitchen-ranked")`. Keep the native GGG files under `assets/` with `scene.json`. Studio uses `studio-models.json` to look up closed-pose GLB previews. The layout and short physics checks in `validation.json` test contact and drift. Review scale, occlusions and clearances before attempting robot interactions.
 
 #### Keep the kitchen models loaded
@@ -672,16 +672,16 @@ The hybrid detector combines Mask R-CNN, Grounding DINO and SlimSAM. A second pr
 For multiple photos, start one worker. It loads the detector, segmenter, depth estimator and optional catalog once. Each input gets its own folder named after the source stem. Use distinct stems and a fresh output parent for a repeat run.
 
 ```bash
-robovision kitchen galley.jpg island.jpg -o runs/fast \
+robovision kitchen galley.jpg island.jpg -o runs/fitted \
   --index runs/catalog-clip.npz --detector-dir build/models/grounding-dino-tiny \
   --sam-dir build/models/SlimSAM-uniform-77 --depth-dir build/models/depth
 ```
 
 For a long-running process, replace the photo arguments with `-` and write one local photo path per line to stdin. The first JSON line reports model loading and physics initialization. Each subsequent line gives the result or error for one input. The worker continues after a failed photo and exits with a nonzero status at EOF if any input failed. In Python, reuse `robovision.kitchen_worker.KitchenWorker`, call `warm_physics()` once for simulation, then `process(image, output)` with a new destination per call.
 
-**Fast** uses one Grounding DINO pass at a 400 px short edge, a 448 px SlimSAM grid and the original indoor depth model. The index ranks compatible designs by appearance and size. Add `--clip-dir` for CLIP. **Full** (`--full`) restores the hybrid detector, original resolution and fixture recovery. Both modes default to 100 physics steps. Open [Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) in Studio to switch between results with the same source image.
+**Fitted** runs two Grounding DINO prompts at a 400 px short edge with a 448 px SlimSAM grid. The second pass separates furniture from smaller objects. For uncalibrated monocular images, detected work surfaces provide a 0.90 m height prior. A counter can otherwise become the floor in close-ups. Supplied depth, measured anchors and explicit height take precedence. The index ranks compatible designs by appearance and size. Add `--clip-dir` for CLIP. **Full** (`--full`) uses the hybrid detector, original resolution and fixture recovery. Both modes default to 100 physics steps.
 
-In one local CPU run with eight PyTorch threads, eight COCO kitchen photos took 1.32–2.73 seconds each after initialization (median 1.96 seconds). The timings include loading each image, inference, placement, validation and writing the scene and previews. They exclude worker startup and browser rendering. The images helped tune the preset. Larger images, busier scenes and different hardware can change latency. On COCO validation photos 407614 and 575970, Fast matched 17 of 42 annotated objects and Full matched 24, using one-to-one same-class boxes at IoU ≥ 0.5. Check small items and fixtures in Full before using the scene for robot tasks.
+Add `--projection` with RoboGraphics installed to write `projection.png`. [Studio Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) pairs the source with this render and retains earlier versions of the same photo. Select **3D scene** to orbit or inspect collisions. **Projected box IoU** measures the overlap of a projected 3D bounding box and the bounding box of its detector mask. It can be low for cropped or occluded objects and high for an incorrect mesh. Verify dimensions, wall orientation and missing surfaces against independent measurements before using a scene for manipulation.
 
 ### Textured meshes for unknown objects
 

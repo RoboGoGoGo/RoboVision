@@ -20,6 +20,20 @@ def render(scene, *, overview=False, proxies=False):
     bounds = np.vstack([p.bounds for p in places])
     center = (bounds.max(axis=0) + bounds.min(axis=0)) / 2
     size = float(np.linalg.norm(np.ptp(bounds, axis=0)))
+    if scene.evidence.get("floor_rgb") and not overview:
+        # The physics ground remains implicit. This visible finish is for comparison only.
+        width_m = max(4.0, 2 * float(np.max(np.abs(bounds[:, 0]))) + 1)
+        length = max(3.0, float(np.max(bounds[:, 1])) + 1)
+        floor = ra.Part(
+            "floor",
+            (0, 0, -0.025),
+            (width_m, length, 0.05),
+            ra.Finish(tuple(scene.evidence["floor_rgb"])),
+        )
+        places = (
+            *places,
+            ra.Place("preview_floor", ra.Asset("floor", (floor,)), (0, length / 2, 0)),
+        )
     camera = scene.camera.render_camera()
     if overview:
         camera = rg.Camera(

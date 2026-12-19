@@ -3,8 +3,46 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Asset, Settings, ViewerHandle } from "./geometry";
-import type { Box, Matrix, Triple } from "../types";
+import type { Box, Matrix, Triple, SourceCamera } from "../types";
 
+// RoboVision uses Z up. Three uses Y up with the optical axis toward -Z.
+// Keep the horizon level for orbit controls and fit the full camera frame.
+export function sourcePose(
+  camera: T.PerspectiveCamera,
+  target: T.Vector3,
+  source: SourceCamera,
+  center: T.Vector3,
+) {
+  const pitch = T.MathUtils.clamp(source.up[2], -0.999, 0.999);
+  const forward = Math.sqrt(1 - pitch * pitch);
+  camera.position.set(0, source.height, 0);
+  target
+    .set(0, pitch, -forward)
+    .multiplyScalar(Math.max(0.5, -center.z))
+    .add(camera.position);
+  camera.fov = T.MathUtils.radToDeg(
+    2 *
+      Math.atan(
+        Math.max(source.heightPx, source.width / camera.aspect) /
+          (2 * source.focal),
+      ),
+  );
+  camera.updateProjectionMatrix();
+}
+export function floorMesh(rgb: Triple) {
+  const color = new T.Color().setRGB(
+    rgb[0] / 255,
+    rgb[1] / 255,
+    rgb[2] / 255,
+    T.SRGBColorSpace,
+  );
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshStandardMaterial({ color }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  return floor;
+}
 export function free(scene: T.Object3D) {
   const materials = new Set<T.Material>();
   const geometries = new Set<T.BufferGeometry>();
@@ -278,7 +316,12 @@ export async function createViewer(
         : new T.Group();
     world.add(path);
     const route = new T.Box3().setFromObject(path, true).union(bounds);
-    if (asset.floor) {
+    if (asset.source?.floor) {
+      const floor = floorMesh(asset.source.floor);
+      floor.scale.setScalar(span * 1.8);
+      floor.position.set(origin.x, -0.002, origin.z);
+      scene.add(floor);
+    } else if (asset.floor) {
       const grid = new T.GridHelper(span * 1.8, 18, 0xbec9d4, 0xd3dbe2);
       grid.position.set(origin.x, bounds.min.y - 0.0001, origin.z);
       grid.material.transparent = true;
@@ -292,6 +335,7 @@ export async function createViewer(
     outline.visible = false;
     scene.add(outline);
     function reset() {
+      camera.fov = 36;
       const selected = parts.find((p) => p.part.name === current.highlight);
       const box = current.path
         ? route
@@ -311,6 +355,10 @@ export async function createViewer(
       controls.minDistance = d * 0.095;
       camera.near = d / 1000;
       camera.far = d * 32;
+      if (asset.source && !current.isolated && !current.path) {
+        sourcePose(camera, controls.target, asset.source, center);
+        controls.minDistance = 0.05;
+      }
       camera.updateProjectionMatrix();
       controls.update();
       request();

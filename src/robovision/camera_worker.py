@@ -47,6 +47,8 @@ def preview(worker, jpeg, world=None, emit=None):
         }
     try:
         options = {"camera": world.camera} if world and world.camera else {}
+        if world and isinstance(worker, KitchenWorker):
+            options["world"] = world
         objects, raw, _ = worker.reconstruct(frame, **options)
     except ValueError:
         return {
@@ -78,6 +80,14 @@ def preview(worker, jpeg, world=None, emit=None):
             )
         parts.append(part)
     result = {
+        "camera": {
+            "up": list(scene.camera.up),
+            "height": scene.camera.height_m,
+            "focal": scene.camera.intrinsics[0],
+            "width": frame.width,
+            "heightPx": frame.height,
+            "floor": raw.evidence.get("floor_rgb"),
+        },
         "detections": [
             {"name": ids.get(name, name), "label": item.label, "box": item.box}
             for i, item in enumerate(objects)

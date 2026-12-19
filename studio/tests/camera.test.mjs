@@ -268,3 +268,30 @@ test("anchor and coarse layers use measured centers, extents and floor contacts"
     free(group);
   }
 });
+
+test("source camera preserves the optical axis and frames portrait and landscape images", async () => {
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const { sourcePose } = await import("../src/viewer/renderer.ts");
+  for (const [width, heightPx] of [
+    [640, 480],
+    [480, 640],
+  ]) {
+    const camera = new PerspectiveCamera(36, 1, 0.01, 100);
+    const target = new Vector3();
+    sourcePose(
+      camera,
+      target,
+      { width, heightPx, focal: 500, up: [0, -0.8, -0.6], height: 1.5 },
+      new Vector3(0, 0, -3),
+    );
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const center = target.clone().project(camera);
+    assert.ok(Math.hypot(center.x, center.y) < 1e-6);
+    assert.ok(Math.abs(camera.position.y - 1.5) < 1e-6);
+    const corner = new Vector3(width / 1000, heightPx / 1000, -1).applyMatrix4(
+      camera.projectionMatrix,
+    );
+    assert.ok(Math.abs(Math.max(corner.x, corner.y) - 1) < 1e-6);
+  }
+});

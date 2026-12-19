@@ -60,6 +60,11 @@ def _match(track, node, color):
         return 10
     if node.role == "wall":
         return 0
+    if color is None or track.color is None:
+        # An inferred front has no detection mask. Match by position in the fixed frame.
+        if color is not None or track.color is not None:
+            return 10
+        return float(np.linalg.norm(_foot(track.node) - _foot(node)) / 0.45)
     a, b = track.pixels, np.asarray(node.evidence["mask_xyxy"])
     overlap = np.prod(np.maximum(0, np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2])))
     iou = overlap / (np.prod(a[2:] - a[:2]) + np.prod(b[2:] - b[:2]) - overlap)
@@ -177,6 +182,9 @@ class FixedCameraWorld:
         self.reference = None
         self.size = None
         self.tracks = {}
+        self.structure = None
+        self.room_yaw = None
+        self.depth_scale = 1.0
         self.sequence = 0
         self.counter = 0
 
@@ -226,6 +234,8 @@ class FixedCameraWorld:
         nodes = _resolve(tracks)
         if self.camera is None:
             self.camera, self.size = scene.camera, frame.size
+            self.room_yaw = scene.evidence.get("room_yaw_rad")
+            self.depth_scale = scene.evidence.get("worktop_scale", 1.0)
             self.reference = self._signature(frame)
         self.tracks = tracks
         self.sequence += 1

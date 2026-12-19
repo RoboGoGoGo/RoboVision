@@ -75,7 +75,11 @@ function Gallery({
   return (
     <article className="scene-card panel">
       <button
-        className="scene-image"
+        className={
+          representative.kitchen?.projection
+            ? "scene-image paired-thumb"
+            : "scene-image"
+        }
         aria-label={
           "Open " +
           representative.name +
@@ -84,7 +88,20 @@ function Gallery({
         }
         onClick={() => open(representative)}
       >
-        {representative.thumb ? (
+        {representative.kitchen?.projection ? (
+          <>
+            <img
+              src={representative.thumb}
+              alt="Source kitchen"
+              loading="lazy"
+            />
+            <img
+              src={representative.kitchen.projection}
+              alt="Fitted kitchen"
+              loading="lazy"
+            />
+          </>
+        ) : representative.thumb ? (
           <img
             src={representative.thumb}
             alt="First recorded frame"
@@ -95,7 +112,9 @@ function Gallery({
         )}
         <span>
           <Layers3 size={15} />
-          {plural(representative.frames, "frame")}
+          {representative.kitchen?.projection
+            ? "Source + render"
+            : plural(representative.frames, "frame")}
         </span>
       </button>
       <div className="scene-card-body">
@@ -233,6 +252,7 @@ function ObjectInfo({
           ["Geometry", o.geometry ? pretty(o.geometry) : null],
           ["RoboAssets design", o.design ? pretty(o.design) : null],
           ["Detection score", o.score?.toFixed(2)],
+          ["Projected box IoU", o.projectionIoU?.toFixed(2)],
           ["Support", o.support ? pretty(o.support) : null],
           ["Review", o.warnings?.map(pretty).join(", ") || null],
           ["Role", pretty(o.role)],
@@ -276,6 +296,8 @@ function Assembly({
   const [index, setIndex] = useState(0);
   const current = d.frames[index];
   const source = q.tab === "frames" && !!current;
+  const compare =
+    !!current && !!s.kitchen?.projection && (!q.tab || q.tab === "compare");
   const selected = d.objects.find((o) => o.name === q.object);
   const skipped = s.kitchen ? (d.skipped ?? []) : [];
   const pending = skipped.find((o) => o.name === q.object);
@@ -286,7 +308,12 @@ function Assembly({
   const select = (name: string) =>
     go({ object: name === q.object ? null : name }, { replace: true });
   const asset = useMemo<Asset>(
-    () => ({ parts: d.objects, floor: true, direction: [0.22, -1, 0.69] }),
+    () => ({
+      parts: d.objects,
+      source: d.camera,
+      floor: true,
+      direction: [0.22, -1, 0.69],
+    }),
     [d],
   );
   const choose = (frame: number) => {
@@ -335,9 +362,12 @@ function Assembly({
         {current && (
           <Segments
             label="Scene view"
-            value={source ? "frames" : "scene"}
+            value={compare ? "compare" : source ? "frames" : "scene"}
             options={
               [
+                ...(s.kitchen?.projection
+                  ? [["compare", "Compare"] as const]
+                  : []),
                 ["scene", "3D scene", <Boxes key="3" size={17} />],
                 ["frames", "Source frames", <Photo key="s" size={16} />],
               ] as const
@@ -348,7 +378,37 @@ function Assembly({
       </div>
       <div className="detail-layout">
         <div className="main-column">
-          {source ? (
+          {compare ? (
+            <section className="paired-source room-comparison">
+              <figure>
+                <figcaption>Source photo</figcaption>
+                <div>
+                  <img src={current.image} alt="Source kitchen" />
+                  {q.object && current.objects[q.object]?.mask && (
+                    <div
+                      className="mask"
+                      style={{
+                        maskImage:
+                          "url(" + current.objects[q.object].mask + ")",
+                      }}
+                    />
+                  )}
+                </div>
+              </figure>
+              <figure>
+                <figcaption>3D render from estimated camera</figcaption>
+                <button
+                  onClick={() => go({ tab: "scene" }, { replace: true })}
+                  title="Inspect the 3D scene"
+                >
+                  <img
+                    src={s.kitchen?.projection}
+                    alt="Reconstructed kitchen"
+                  />
+                </button>
+              </figure>
+            </section>
+          ) : source ? (
             <Detections
               objects={detections}
               frame={current}
@@ -433,7 +493,7 @@ function Assembly({
               ))}
             </div>
           )}
-          {s.kitchen && current && !source && (
+          {s.kitchen && current && !source && !compare && (
             <section className="paired-source">
               <h2>Source photo</h2>
               <Detections
@@ -581,7 +641,7 @@ export function Scenes(props: PageProps) {
         .toLowerCase()
         .includes(term),
   );
-  // Show kitchens with a full/fast comparison first.
+  // Prefer the fitted reconstruction within each source group.
   const recordings = new Map<string, number>();
   for (const s of matches) {
     if (s.kitchen)
@@ -589,7 +649,8 @@ export function Scenes(props: PageProps) {
   }
   matches.sort(
     (a, b) =>
-      (recordings.get(b.recording) ?? 0) - (recordings.get(a.recording) ?? 0),
+      (recordings.get(b.recording) ?? 0) - (recordings.get(a.recording) ?? 0) ||
+      Number(b.mode === "Fitted") - Number(a.mode === "Fitted"),
   );
   for (const s of matches) {
     const key = s.recording;

@@ -9,6 +9,7 @@ from .capture import capture
 from .image import _read
 from .kitchen import LABELS, recover_fixtures
 from .monocular import IndoorDepth, estimate_depth
+from .room_fit import detect_structure, merge_structure
 from .scene_cli import save_result
 from .search import Matcher
 from .segment import Segmenter
@@ -50,6 +51,7 @@ class KitchenWorker:
         self,
         *,
         full=False,
+        projection=False,
         index=None,
         clip_dir=None,
         detector_dir=None,
@@ -60,6 +62,7 @@ class KitchenWorker:
         if clip_dir and not index:
             raise ValueError("CLIP requires a catalog index")
         self.full = full
+        self.projection = projection
         self.detector = Segmenter(
             "hybrid" if full else "grounded",
             labels=LABELS,
@@ -89,7 +92,7 @@ class KitchenWorker:
         )
         world.step(steps=1)
 
-    def reconstruct(self, frame, *, camera=None):
+    def reconstruct(self, frame, *, camera=None, world=None):
         """Detect and assemble one independent PIL frame without publishing it."""
         if self.full:
             objects = self.detector(frame)
@@ -101,15 +104,21 @@ class KitchenWorker:
                 for item in self.detector(frame, threshold=0.27)
                 if item.score >= 0.30 or item.label == "countertop"
             ]
+        structure = world.structure if world is not None else None
+        if structure is None:
+            structure = detect_structure(self.detector.model, frame)
+        objects = merge_structure(objects, structure)
         detected = perf_counter()
         # A fixed camera keeps its first ground plane even if subsequent frames hide it.
         options = {}
         if camera is not None:
             options = {
                 "intrinsics": camera.intrinsics,
+                "room_yaw_rad": world.room_yaw if world is not None else None,
                 "up": camera.up,
                 "height": camera.height_m,
-                "depth": estimate_depth(self.depth, frame, camera.intrinsics),
+                "depth": estimate_depth(self.depth, frame, camera.intrinsics)
+                * (world.depth_scale if world is not None else 1),
             }
         scene = capture(
             frame,
@@ -121,7 +130,16 @@ class KitchenWorker:
         )
         if camera is not None:
             scene.evidence.update(depth="monocular", scale_source="estimated", height="fixed")
-        scene.evidence["pipeline"] = "full" if self.full else "fast"
+        floor = next((o for o in structure if o.label == "floor" and o.score >= 0.38), None)
+        if floor is not None:
+            import numpy as np
+
+            scene.evidence["floor_rgb"] = (
+                np.median(np.asarray(frame.convert("RGB"))[floor.mask], axis=0).astype(int).tolist()
+            )
+        if world is not None and world.camera is None:
+            world.structure = structure
+        scene.evidence["pipeline"] = "full" if self.full else "fitted"
         return objects, scene, detected
 
     def process(self, image, output, *, steps=100):
@@ -135,7 +153,16 @@ class KitchenWorker:
         assembled = perf_counter()
         report = validate(scene, steps=steps)
         validated = perf_counter()
-        save_result(output, scene, report, frame, objects, record=True, started=start)
+        save_result(
+            output,
+            scene,
+            report,
+            frame,
+            objects,
+            record=True,
+            started=start,
+            projection=self.projection,
+        )
         end = perf_counter()
         return {
             "output": str(output),
@@ -169,6 +196,11 @@ def register(commands):
     )
     for name in ("index", "detector-dir", "sam-dir", "depth-dir", "clip-dir"):
         cmd.add_argument("--" + name, type=Path)
+    cmd.add_argument(
+        "--projection",
+        action="store_true",
+        help="Render a source-camera comparison PNG for Studio (requires RoboGraphics)",
+    )
     cmd.add_argument("--steps", type=int, default=100)
     cmd.add_argument("--device", default="cpu")
     cmd.add_argument("--threads", type=int, default=8, help="CPU threads for PyTorch")

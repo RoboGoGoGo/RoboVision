@@ -775,3 +775,36 @@ test("kitchen versions group by source frame and retain separate timings", (t) =
   assert.equal(fast.recording, full.recording);
   assert.notEqual(fast.recording, other.recording);
 });
+
+test("fitted kitchen exposes the camera, comparison image and box overlap", (t) => {
+  const { root } = temp(t);
+  write(join(root, "scene.json"), {
+    schema: "robovision/scene/1",
+    camera: {
+      height_m: 1.5,
+      up: [0, -1, 0],
+      intrinsics: [530, 530, 319.5, 239.5],
+    },
+    evidence: {
+      placement: "kitchen",
+      pipeline: "fitted",
+      image_size: [640, 480],
+    },
+    objects: [
+      { name: "base", label: "cabinet", evidence: { projection_iou: 0.72 } },
+    ],
+  });
+  writeFileSync(join(root, "projection.png"), Buffer.from("preview"));
+  const { catalog, details } = buildSnapshot({
+    ...config,
+    roots: [root],
+    examples: false,
+  });
+  const [scene] = catalog.scenes;
+  assert.equal(scene.mode, "Fitted");
+  assert.match(scene.kitchen.projection, /\.png$/);
+  const d = details.get(scene.id)();
+  assert.equal(d.objects[0].projectionIoU, 0.72);
+  assert.equal(d.camera.height, 1.5);
+  assert.equal(d.camera.width, 640);
+});

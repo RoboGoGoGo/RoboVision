@@ -252,7 +252,10 @@ def run(
         )
         objects = detector(image, threshold=threshold)
         if check_fixtures:
+            from .room_fit import detect_structure, merge_structure
+
             objects = recover_fixtures(detector.model, image, objects, threshold)
+            objects = merge_structure(objects, detect_structure(detector.model, image))
         del detector
     scene = capture(
         image,
@@ -277,7 +280,9 @@ def run(
     return save_result(output, scene, report, image, objects, record=record, depth=depth)
 
 
-def save_result(output, scene, report, image, objects, *, record, depth=None, started=None):
+def save_result(
+    output, scene, report, image, objects, *, record, depth=None, started=None, projection=False
+):
     """Publish the same editable scene, validation and evidence from either entry point."""
     with publish(output) as root:
         manifest = scene._write(root)
@@ -285,6 +290,10 @@ def save_result(output, scene, report, image, objects, *, record, depth=None, st
             from .kitchen import write_previews
 
             write_previews(root, scene)
+            if projection:
+                from .preview import render
+
+                render(scene).save(root / "projection.png")
         (root / "validation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         if record:
             writer = Writer(root, "photo")

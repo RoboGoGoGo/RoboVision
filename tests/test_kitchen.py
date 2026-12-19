@@ -191,7 +191,7 @@ def test_worker_uses_new_masks_and_records_time(tmp_path, monkeypatch):
     monkeypatch.setattr(kitchen_worker, "capture", capture)
     monkeypatch.setattr(kitchen_worker, "Segmenter", lambda *args, **kw: detector)
     monkeypatch.setattr(kitchen_worker, "IndoorDepth", lambda **kw: lambda frame: depth)
-    monkeypatch.setattr(detector, "model", None, raising=False)
+    monkeypatch.setattr(detector, "model", lambda *a, **kw: [], raising=False)
     monkeypatch.setattr(kitchen_worker, "_compact", lambda model: None)
     worker = kitchen_worker.KitchenWorker()
     for i in (0, 1):
@@ -199,7 +199,7 @@ def test_worker_uses_new_masks_and_records_time(tmp_path, monkeypatch):
         output = tmp_path / str(i)
         result = worker.process(rgb, output, steps=0)
         assert result["steps"] == 0 and result["placed"] == 4
-        assert rv.Scene.load(output).evidence["pipeline"] == "fast"
+        assert rv.Scene.load(output).evidence["pipeline"] == "fitted"
         assert json.loads((output / "timing.json").read_text())["seconds"] > 0
         with pytest.raises(ValueError, match="new scene"):
             worker.process(rgb, output)
@@ -338,3 +338,114 @@ def test_cabinet_anchor_allows_front_overhang_but_clears_back_and_upper_shelf():
     obs = SimpleNamespace(label="bottle", low=1.3, info={})
     _seat(obs, np.array([0, 0]), 0, surfaces, (0.1, 0.1, 0.19), {}, 0.1)
     assert "review" in obs.info
+
+
+def test_furniture_pass_disambiguates_floor_table_and_wall_storage():
+    from robovision.room_fit import merge_structure
+
+    mask = np.zeros((80, 120), bool)
+    mask[40:] = True
+    table = np.zeros_like(mask)
+    table[20:50, 20:95] = True
+    primary = [rv.Instance("countertop", 0.45, mask), rv.Instance("kitchen island", 0.48, table)]
+    room = [
+        rv.Instance("floor", 0.56, mask),
+        rv.Instance("table", 0.65, table),
+        rv.Instance("upper cabinet", 0.59, ~mask),
+    ]
+    merged = merge_structure(primary, room)
+    assert [o.label for o in merged] == ["dining table", "cabinet"]
+    np.testing.assert_array_equal(merged[0].mask, table)
+
+
+def test_fitted_cabinet_native_joints_and_wall_contacts():
+    import roboassets as ra
+
+    from robovision.room_fit import storage
+
+    case = storage(1.08, 0.32, 0.72, (150, 122, 90))
+    decoded = ra.ggg.loads(ra.ggg.dumps(case, inline=True))
+    np.testing.assert_allclose(np.ptp(decoded.bounds, axis=0), [1.08, 0.32, 0.72])
+    assert len(decoded.joints) == 2
+    assert decoded.joints[0].pivot[0] != decoded.joints[1].pivot[0]
+    rgb, depth, _ = example()
+    mask = np.zeros_like(depth, bool)
+    mask[5:60, 65:169] = True
+    scene = rv.capture(
+        rgb,
+        kitchen=True,
+        depth=depth,
+        intrinsics=K,
+        up=UP,
+        height=1.4,
+        instances=[rv.Instance("cabinet", 0.95, mask)],
+    )
+    cupboard = next(n for n in scene.nodes if n.label == "cabinet")
+    assert cupboard.evidence["support"] == "inferred_wall"
+    assert cupboard.evidence["projection_iou"] > 0.80
+    assert box(cupboard.place).bottom > 1.5
+    assert rv.validate(scene)["ok"]
+
+
+def test_counter_prior_only_applies_to_unscaled_monocular_depth():
+    from robovision.camera import Camera
+    from robovision.room_fit import room_scale
+
+    _, depth, items = example()
+    camera = Camera(K, UP, 1.4)
+    prior = {"depth": "monocular", "height": "support_plane"}
+    for override in [
+        {"height": "supplied"},
+        {"depth": "provided"},
+        {"depth_anchors": []},
+        {"measured_distances": []},
+    ]:
+        cam, metric = room_scale(camera, depth, items, {**prior, **override})
+        assert cam is camera and metric is depth
+    cam, scaled = room_scale(camera, depth, items, prior)
+    assert cam.height_m == pytest.approx(1.4 * prior["worktop_scale"])
+    np.testing.assert_allclose(scaled, depth * prior["worktop_scale"])
+
+
+def test_slab_follows_visible_band_after_wall_snap():
+    from robovision.camera import Camera
+    from robovision.kitchen import _observe
+    from robovision.room_fit import slab_height
+
+    rgb, depth, _ = example()
+    camera = Camera(K, UP, 1.5)
+    mask = np.zeros_like(depth, bool)
+    mask[120:135, 85:155] = True
+    top = _observe("top", rv.Instance("countertop", 0.8, mask), rgb, depth, camera)
+    top.high = 1.02
+    assert slab_height(top, camera, np.eye(2), None) == top.high
+    assert slab_height(top, camera, np.eye(2), 2.99) == pytest.approx(0.9, abs=0.02)
+
+
+def test_undercounter_front_needs_depth_evidence_between_bases():
+    from robovision.camera import Camera
+    from robovision.capture import _proxy
+    from robovision.room_fit import undercounter_bays
+
+    camera = Camera(K, UP, 1.3)
+    rgb, depth, _ = example()
+
+    def block(name, label, x, z, width, height):
+        return rv.Node.aligned(
+            name,
+            label,
+            _proxy((width, 0.6, height), (120, 120, 120), True),
+            (x, 2.3, z),
+            role="support",
+        )
+
+    fixtures = [
+        block("left", "cabinet", -0.6, 0, 0.6, 0.86),
+        block("right", "cabinet", 0.6, 0, 0.6, 0.86),
+        block("top", "countertop", 0, 0.86, 1.8, 0.04),
+    ]
+    (unit,) = undercounter_bays(fixtures, camera, depth, rgb)
+    assert unit.evidence["geometry"] == "inferred"
+    assert box(unit.place).top == pytest.approx(0.86)
+    depth[:, 92:148] = 3
+    assert not list(undercounter_bays(fixtures, camera, depth, rgb))

@@ -1,4 +1,4 @@
-import type { Matrix, Box, Triple } from "../types";
+import type { Matrix, Box, Triple, SourceCamera } from "../types";
 export type Layer = "texture" | "clay" | "wire" | "proxy";
 export type Part = {
   name: string;
@@ -9,6 +9,7 @@ export type Part = {
 };
 export type Asset = {
   parts: Part[];
+  source?: SourceCamera;
   cameras?: Matrix[];
   first?: Matrix;
   direction?: Triple;
