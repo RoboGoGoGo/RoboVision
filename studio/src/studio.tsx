@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bookmark, Github, RefreshCw } from "lucide-react";
+import { AlertTriangle, Bookmark, RefreshCw } from "lucide-react";
 import { type Catalog } from "./types";
-import { Empty, home, href, type Nav, type Params } from "./ui/shared";
+import { Choice, Empty, home, href, type Nav, type Params } from "./ui/shared";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
 import { Scenes } from "./ui/scenes";
@@ -15,7 +15,7 @@ const views = {
   library: "Library",
   runs: "Runs",
   scenes: "Scenes",
-  episodes: "Episodes",
+  episodes: "VLA data",
   controls: "Controls",
 };
 const selection = (view: string): keyof typeof views =>
@@ -130,7 +130,7 @@ export function Studio() {
   const view = selection(query.view);
   const showSaved = view === "library" && query.saved === "1";
   const count = data?.scans.filter((s) => saved.includes(s.id)).length ?? 0;
-  const active = data?.runs.filter((r) => r.state === "running").length ?? 0;
+  const primary = view === "library" || view === "episodes";
   const detail = query.scan || query.scene || query.episode || query.control;
   useEffect(() => {
     if (!data) return;
@@ -175,7 +175,7 @@ export function Studio() {
             RoboVision
           </a>
           <nav aria-label="Studio">
-            {(Object.keys(views) as (keyof typeof views)[]).map((key) => (
+            {(["library", "episodes"] as const).map((key) => (
               <a
                 key={key}
                 href={href({}, home(key))}
@@ -187,11 +187,19 @@ export function Studio() {
                 }}
               >
                 {views[key]}
-                {key === "runs" && active > 0 && (
-                  <span className="run-count">{active}</span>
-                )}
               </a>
             ))}
+            <Choice
+              label="More tools"
+              value={primary ? "" : view}
+              options={["runs", "scenes", "controls"].map((key) => [
+                key,
+                views[selection(key)],
+              ])}
+              onChange={(key) =>
+                go(home(selection(key)), { reset: true, top: true })
+              }
+            />
           </nav>
           <div className="bar-actions">
             <button
@@ -230,16 +238,6 @@ export function Studio() {
               <span>Saved</span>
               {count > 0 && <b>{count}</b>}
             </button>
-            <span className="vline" />
-            <a
-              className="icon"
-              href="https://github.com/RoboGoGoGo/RoboVision"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="RoboVision on GitHub"
-            >
-              <Github size={21} />
-            </a>
           </div>
         </div>
       </header>

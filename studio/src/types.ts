@@ -31,6 +31,7 @@ export type Scan = {
   suggestions?: string[];
   product?: string;
   productOrder?: number;
+  episodeCount?: number;
   overview?: string;
   sequence?: string;
   views: number;
@@ -218,6 +219,7 @@ export type SceneDetails = {
 };
 export type Episode = {
   id: string;
+  scanId?: string;
   name: string;
   source: string;
   index: number;
@@ -412,6 +414,42 @@ export const priorities = [
 export function featured(key: string) {
   const i = priorities.indexOf(key);
   return i < 0 ? priorities.length : i;
+}
+
+export function episodeSelection(
+  data: Pick<Catalog, "scans" | "episodes">,
+  query: Record<string, string>,
+) {
+  const sources = Array.from(new Set(data.episodes.map((e) => e.source)));
+  const episode = data.episodes.find((e) => e.id === query.episode);
+  const source =
+    episode?.source ??
+    query.dataset ??
+    data.episodes.find(
+      (e) => e.scanId && (!query.asset || e.scanId === query.asset),
+    )?.source ??
+    sources[0];
+  const dataset = data.episodes.filter((e) => e.source === source);
+  const ids = new Set(dataset.map((e) => e.scanId));
+  const assets = new Map(
+    data.scans
+      .filter((s) => ids.has(s.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => [s.id, s.name]),
+  );
+  const term = (query.q ?? "").toLowerCase().trim();
+  const items = dataset.filter(
+    (e) =>
+      (!query.asset || e.scanId === query.asset) &&
+      (!query.filter ||
+        query.filter === "all" ||
+        !!e.instruction.trim() === (query.filter === "present")) &&
+      [e.name, e.instruction, e.scanId && assets.get(e.scanId)]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
+  );
+  return { sources, source, assets, dataset, items, episode };
 }
 
 /** Keep explicit run links and saved scans independent of the Library landing view. */

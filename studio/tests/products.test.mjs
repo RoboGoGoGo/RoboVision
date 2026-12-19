@@ -8,7 +8,11 @@ import { Vector3 } from "three";
 import { boxes, hash, stream } from "../src/server/files.ts";
 import { buildSnapshot } from "../src/server/catalog.ts";
 import { orbitReview } from "../src/server/products.ts";
-import { collisionLabel, librarySelection } from "../src/types.ts";
+import {
+  collisionLabel,
+  episodeSelection,
+  librarySelection,
+} from "../src/types.ts";
 import { contactGeometry } from "../src/viewer/renderer.ts";
 
 function fixture(t, nested = false) {
@@ -85,10 +89,49 @@ test("Library opens the release, keeps explicit and saved runs and falls back to
       },
     }),
   );
+  const index = join(root, "training", ".robovision");
+  mkdirSync(index, { recursive: true });
+  writeFileSync(
+    join(index, "index.json"),
+    JSON.stringify({
+      schema: "robovision/studio-episodes/1",
+      fps: 25,
+      episodes: [digest, hash("other fit"), undefined].map(
+        (scan_sha256, index) => ({
+          index,
+          scan_sha256,
+          instruction: "Move the bottle",
+          steps: 25,
+          streams: [
+            { file: "videos/front/chunk-000/file-000.mp4", start: 0, stop: 1 },
+          ],
+        }),
+      ),
+    }),
+  );
   const { catalog, media } = buildSnapshot({ roots: [root], examples: false });
   const release = catalog.scans[0];
   assert.equal(release.name, "Milk bottle");
   assert.equal(release.productOrder, 0);
+  assert.equal(release.episodeCount, 1);
+  assert.deepEqual(
+    catalog.episodes.map((e) => e.scanId),
+    [release.id, undefined, undefined],
+  );
+  const first = catalog.episodes[0];
+  const previous = { id: "old", source: "archive", instruction: "Milk bottle" };
+  catalog.episodes.unshift(previous);
+  assert.equal(episodeSelection(catalog, {}).source, "training");
+  assert.deepEqual(episodeSelection(catalog, { asset: release.id }).items, [
+    first,
+  ]);
+  assert.deepEqual(episodeSelection(catalog, { q: "milk" }).items, [first]);
+  assert.deepEqual(episodeSelection(catalog, { dataset: "archive" }).items, [
+    previous,
+  ]);
+  assert.deepEqual(episodeSelection(catalog, { episode: "old" }).items, [
+    previous,
+  ]);
   assert.equal(
     media.get(release.overview.split("/").pop()).expected,
     hash("lit"),
@@ -114,6 +157,7 @@ test("Library opens the release, keeps explicit and saved runs and falls back to
   const changed = buildSnapshot({ roots: [root], examples: false }).catalog;
   assert.equal(changed.scans[0].productOrder, undefined);
   assert.equal(changed.scans[0].overview, undefined);
+  assert.ok(changed.episodes.every((e) => !e.scanId));
   assert.equal(librarySelection(changed).group.name, "Fitted products");
 });
 

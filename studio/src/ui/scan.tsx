@@ -36,6 +36,7 @@ import {
   DataError,
   Dialog,
   InspectorNav,
+  plural,
   Score,
   Segments,
   useDetails,
@@ -869,6 +870,11 @@ function ScanFacts({ s, d }: { s: Scan; d: ScanDetails }) {
 
 export function ScanInspector(props: Props) {
   const { scan: s, neighbors, query, go, data } = props;
+  const datasets = new Map<string, number>();
+  if (s.productOrder !== undefined)
+    for (const ep of data.episodes)
+      if (ep.scanId === s.id)
+        datasets.set(ep.source, (datasets.get(ep.source) ?? 0) + 1);
   const { data: d, error, retry } = useDetails<ScanDetails>(s.id, s.updated);
   const [downloads, setDownloads] = useState(false);
   const check = query.test ? Number(query.test) - 1 : undefined;
@@ -936,7 +942,11 @@ export function ScanInspector(props: Props) {
             ? "Run monitor"
             : query.saved
               ? "Saved scans"
-              : "Scan library"
+              : (s.product && !query.run) ||
+                  query.run === "products" ||
+                  query.run === "fits"
+                ? "Asset library"
+                : "Scan library"
         }
         onBack={onBack}
         index={index}
@@ -959,9 +969,9 @@ export function ScanInspector(props: Props) {
         <div>
           <h1>{s.name}</h1>
           <div className="subtitle">
-            {s.category}
+            {s.product ?? s.category}
             <i />
-            {run?.name}
+            {s.product ? pretty(s.source) + " scale" : run?.name}
             {s.preview && (
               <>
                 <i />
@@ -1045,14 +1055,29 @@ export function ScanInspector(props: Props) {
         <aside className="inspector-panel">
           <section className="score-block">
             <div className="score-value">
-              <span className="eyebrow">Median silhouette IoU</span>
-              <div>
-                <strong>{percent(s.median, 1)}</strong>
-                <span className="badge" data-grade={quality(s.median)}>
-                  <i className="dot" />
-                  {quality(s.median)}
-                </span>
-              </div>
+              {s.product && s.median === null ? (
+                <>
+                  <span className="eyebrow">Source views</span>
+                  <div>
+                    <strong>{s.views}</strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="eyebrow">
+                    {s.product
+                      ? "Held-out silhouette IoU"
+                      : "Median silhouette IoU"}
+                  </span>
+                  <div>
+                    <strong>{percent(s.median, 1)}</strong>
+                    <span className="badge" data-grade={quality(s.median)}>
+                      <i className="dot" />
+                      {quality(s.median)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
             {s.original ? (
               <button
@@ -1068,16 +1093,34 @@ export function ScanInspector(props: Props) {
               <Camera size={24} />
             )}
           </section>
+          {Array.from(datasets, ([dataset, count]) => (
+            <button
+              key={dataset}
+              className="panel-link"
+              onClick={() =>
+                go(
+                  { view: "episodes", dataset, asset: s.id },
+                  { reset: true, top: true },
+                )
+              }
+            >
+              <Video size={17} /> View {plural(count, "VLA episode")}
+              {datasets.size > 1 && " · " + pretty(dataset)}
+              <ArrowUpRight size={16} />
+            </button>
+          ))}
           {d && <ScanFacts s={s} d={d} />}
-          <button
-            className="panel-link"
-            onClick={() =>
-              go({ view: "runs", run: s.run }, { reset: true, top: true })
-            }
-          >
-            <Layers3 size={17} />
-            View run metrics <ArrowUpRight size={16} />
-          </button>
+          {!s.product && (
+            <button
+              className="panel-link"
+              onClick={() =>
+                go({ view: "runs", run: s.run }, { reset: true, top: true })
+              }
+            >
+              <Layers3 size={17} />
+              View run metrics <ArrowUpRight size={16} />
+            </button>
+          )}
         </aside>
       </div>
       {downloads && <ExportScan s={s} close={() => setDownloads(false)} />}

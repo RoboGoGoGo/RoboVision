@@ -10,7 +10,13 @@ import {
   Play,
   Video,
 } from "lucide-react";
-import { duration, pretty, type Episode, type EpisodeDetails } from "../types";
+import {
+  duration,
+  episodeSelection,
+  pretty,
+  type Episode,
+  type EpisodeDetails,
+} from "../types";
 import {
   Busy,
   Choice,
@@ -33,7 +39,15 @@ const windows = (ep: Episode, horizon: number) =>
   ep.controls && ep.instruction.trim()
     ? Math.max(0, ep.stepCount - horizon)
     : 0;
-function ClipCard({ ep, open }: { ep: Episode; open: () => void }) {
+function ClipCard({
+  ep,
+  asset,
+  open,
+}: {
+  ep: Episode;
+  asset?: string;
+  open: () => void;
+}) {
   return (
     <button
       className="clip-card panel"
@@ -70,7 +84,7 @@ function ClipCard({ ep, open }: { ep: Episode; open: () => void }) {
           </span>
         )}
         <small>
-          {plural(ep.stepCount, "frame")} · {sourceName(ep.source)}
+          {plural(ep.stepCount, "frame")} · {asset ?? sourceName(ep.source)}
         </small>
       </div>
     </button>
@@ -220,22 +234,34 @@ function Review({
 function EpisodeInspector({
   ep,
   items,
+  asset,
   go,
   horizon,
-}: { ep: Episode; items: Episode[]; horizon: number } & Pick<PageProps, "go">) {
+}: { ep: Episode; asset?: string; items: Episode[]; horizon: number } & Pick<
+  PageProps,
+  "go"
+>) {
   const { data, error, retry } = useDetails<EpisodeDetails>(ep.id);
   const at = items.indexOf(ep);
   return (
     <>
       <InspectorNav
-        back="Episodes"
+        back="VLA data"
         index={at}
         count={items.length}
-        onBack={() => go({ episode: null }, { top: true })}
+        onBack={() => go({ episode: null, dataset: ep.source }, { top: true })}
         onMove={(delta) =>
           go({ episode: items[at + delta].id }, { replace: true, top: true })
         }
       >
+        {asset && (
+          <button
+            className="btn"
+            onClick={() => go({ scan: ep.scanId }, { reset: true, top: true })}
+          >
+            {asset}
+          </button>
+        )}
         {ep.json && (
           <a href={ep.json} download="episode.json" className="btn primary">
             <Download size={15} />
@@ -255,35 +281,29 @@ function EpisodeInspector({
 }
 
 export function Episodes({ data, query: q, go }: PageProps) {
-  const sources = Array.from(new Set(data.episodes.map((e) => e.source)));
-  const source = q.dataset === undefined ? sources[0] : q.dataset;
-  const subset = data.episodes.filter((e) => e.source === source);
+  const {
+    sources,
+    source,
+    assets,
+    dataset: subset,
+    items,
+    episode: ep,
+  } = episodeSelection(data, q);
+  const linked = assets.size > 0;
   const nLabels = subset.filter((e) => e.instruction.trim()).length;
   const steps = subset.reduce((total, e) => total + e.stepCount, 0);
   const horizon = [1, 2, 4, 8, 16, 32].includes(Number(q.horizon))
     ? Number(q.horizon)
     : 8;
   const total = subset.reduce((sum, ep) => sum + windows(ep, horizon), 0);
-  const term = (q.q ?? "").toLowerCase().trim();
-  const items = subset.filter(
-    (e) =>
-      (!q.filter ||
-        q.filter === "all" ||
-        !!e.instruction.trim() === (q.filter === "present")) &&
-      [e.name, e.instruction].join(" ").toLowerCase().includes(term),
-  );
   if (q.episode) {
-    const ep = data.episodes.find((e) => e.id === q.episode);
     return ep ? (
       <EpisodeInspector
         horizon={horizon}
         key={ep.id}
         ep={ep}
-        items={
-          items.includes(ep)
-            ? items
-            : data.episodes.filter((e) => e.source === ep.source)
-        }
+        asset={ep.scanId && assets.get(ep.scanId)}
+        items={items.includes(ep) ? items : subset}
         go={go}
       />
     ) : (
@@ -297,10 +317,14 @@ export function Episodes({ data, query: q, go }: PageProps) {
   return (
     <>
       <div className="title-row">
-        <h1>Episodes</h1>
+        <h1>VLA data</h1>
         <div className="search-actions">
           <QueryInput
-            label="Search episodes or instructions…"
+            label={
+              linked
+                ? "Search assets or instructions…"
+                : "Search episodes or instructions…"
+            }
             value={q.q ?? ""}
             onChange={(q) => go({ q }, { replace: true })}
           />
@@ -310,68 +334,94 @@ export function Episodes({ data, query: q, go }: PageProps) {
               label="Episode source"
               value={source}
               options={sources.map((v) => [v, sourceName(v)])}
-              onChange={(dataset) => go({ dataset, q: null, filter: null })}
+              onChange={(dataset) =>
+                go({ dataset, asset: null, q: null, filter: null })
+              }
             />
           )}
         </div>
       </div>
-      <div className="episode-metrics panel">
-        <div>
-          <span>
-            <Film size={16} />
-            Episodes
-          </span>
-          <b>{subset.length.toLocaleString("en-US")}</b>
-        </div>
-        <div>
-          <span>
-            <Video size={16} />
-            Observations
-          </span>
-          <b>{steps.toLocaleString("en-US")}</b>
-        </div>
-        <div>
-          <span>
-            <MessageSquare size={16} />
-            With instructions
-          </span>
-          <b>
-            {nLabels} <small>/ {subset.length}</small>
-          </b>
-        </div>
-        <div>
-          <span>
-            <Clock3 size={16} />
-            Training windows
-          </span>
-          <div className="inline-count">
-            <b>{total.toLocaleString("en-US")}</b>
-            <Choice
-              label="Window horizon"
-              value={String(horizon)}
-              options={[1, 2, 4, 8, 16, 32].map((n) => [String(n), "H = " + n])}
-              onChange={(horizon) => go({ horizon })}
-            />
+      {!linked && (
+        <div className="episode-metrics panel">
+          <div>
+            <span>
+              <Film size={16} />
+              Episodes
+            </span>
+            <b>{subset.length.toLocaleString("en-US")}</b>
+          </div>
+          <div>
+            <span>
+              <Video size={16} />
+              Observations
+            </span>
+            <b>{steps.toLocaleString("en-US")}</b>
+          </div>
+          <div>
+            <span>
+              <MessageSquare size={16} />
+              With instructions
+            </span>
+            <b>
+              {nLabels} <small>/ {subset.length}</small>
+            </b>
+          </div>
+          <div>
+            <span>
+              <Clock3 size={16} />
+              Training windows
+            </span>
+            <div className="inline-count">
+              <b>{total.toLocaleString("en-US")}</b>
+              <Choice
+                label="Window horizon"
+                value={String(horizon)}
+                options={[1, 2, 4, 8, 16, 32].map((n) => [
+                  String(n),
+                  "H = " + n,
+                ])}
+                onChange={(horizon) => go({ horizon })}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <div className="library-toolbar">
         <div className="result-count" role="status">
-          <strong>{plural(items.length, "episode")}</strong> in{" "}
-          {source ? sourceName(source) : "local data"}
+          <strong>
+            {plural(items.length, linked ? "simulated episode" : "episode")}
+          </strong>
+          {linked
+            ? " · " +
+              plural(
+                items.reduce((total, e) => total + windows(e, 1), 0),
+                "labeled action",
+              )
+            : " in " + (source ? sourceName(source) : "local data")}
         </div>
-        <Segments
-          label="Language instructions"
-          value={q.filter ?? "all"}
-          options={[
-            ["all", "All"],
-            ["present", "With instruction"],
-            ["missing", "Missing instruction"],
-          ]}
-          onChange={(filter) =>
-            go({ filter: filter === "all" ? null : filter })
-          }
-        />
+        {linked && (
+          <Choice
+            label="Training asset"
+            className="select-outline"
+            value={q.asset ?? ""}
+            options={[["", "All assets"], ...assets]}
+            onChange={(asset) => go({ asset, dataset: source })}
+          />
+        )}
+        {(!linked || q.filter || nLabels < subset.length) && (
+          <Segments
+            label="Language instructions"
+            value={q.filter ?? "all"}
+            options={[
+              ["all", "All"],
+              ["present", "With instruction"],
+              ["missing", "Missing instruction"],
+            ]}
+            onChange={(filter) =>
+              go({ filter: filter === "all" ? null : filter })
+            }
+          />
+        )}
       </div>
       {items.length ? (
         <div className="clip-grid">
@@ -379,6 +429,7 @@ export function Episodes({ data, query: q, go }: PageProps) {
             <ClipCard
               ep={ep}
               key={ep.id}
+              asset={ep.scanId && assets.get(ep.scanId)}
               open={() =>
                 go({ episode: ep.id, dataset: source }, { top: true })
               }
@@ -390,7 +441,7 @@ export function Episodes({ data, query: q, go }: PageProps) {
           title="No matching episodes"
           caption="Search by instruction or choose another source."
           action="Reset filters"
-          onClick={() => go({ q: null, filter: null })}
+          onClick={() => go({ q: null, asset: null, filter: null })}
         />
       )}
     </>

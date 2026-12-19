@@ -1,8 +1,8 @@
 # RoboVision Studio
 
-Browse local scan exports, monitor reconstruction runs, check scene placements test recovered controls and replay robot observations in a Next.js application. The local server never starts a reconstruction, downloads a dataset or changes a result. The separate LeRobot indexer writes preview metadata only when you explicitly run it.
+Use **Library** to compare a source image with its 3D asset and inspect collision geometry. Use **VLA data** to review the robot observations, instructions and actions collected with that asset. **More tools** opens Runs, Scenes and Controls. Studio reads local results. The separate LeRobot indexer creates playback files on demand.
 
-![RoboVision Studio library](../docs/studio-library.png)
+![Product inputs, fitted projections and exported models](../docs/twins.webp)
 
 ## Run locally
 
@@ -42,7 +42,13 @@ The index looks up to five levels below each configured folder. Point directly a
 
 Library opens the current product release when a configured root contains a matching `products.json`. Each object in that file identifies one fit by `scan_sha256`, the digest of its exact `scan.json`. Entries appear in file order. Optional `display_name` and `overview_sha256` fields supply the card name and a verified `overview.png`. The comparison view continues to use the camera-aligned preview. Point Studio at the extracted asset pack root to use its product list.
 
-Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. Older benchmark runs remain available in the run selector. Saved scans keep their own cross-run view.
+Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. To inspect an older benchmark, choose **More tools → Runs**, select the run and click **Open library**. Saved scans keep their own cross-run view.
+
+### Follow an asset into VLA data
+
+After [indexing a Panda export](#index-an-existing-lerobot-dataset), Studio links each episode to the released asset with the same `scan_sha256`. An older Studio index needs one new indexing pass to include this field. A changed fit or a similar name alone cannot inherit the training history.
+
+Select an asset with an episode count and click **View VLA episodes** to see its simulated demonstrations. Or open [VLA data](http://127.0.0.1:3020/?view=episodes), choose an asset and search by instruction. The first dataset with a matching release opens by default. The source selector still lists the other recordings. Open an episode and click the asset name to return to its 3D model.
 
 Open [Fitted products](http://127.0.0.1:3020/?run=products) after a [twin export](../docs/twins.md). Search for the supplied name, detector prompt or chosen RoboAssets reference. **Compare** pairs the original crop with a projection of the saved mesh when the export used `--preview`. Check the input overlap, alternatives and size source before using a fit. A shape substitute borrows geometry. Even a close appearance match leaves the product identity unverified. Studio hides camera paths for independent profile fits.
 

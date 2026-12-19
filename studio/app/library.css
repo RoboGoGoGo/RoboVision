@@ -283,6 +283,11 @@
   font-size: 14px;
   color: var(--sub);
 }
+@media (min-width: 1320px) {
+  .asset-library .scan-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 @media (min-width: 1640px) {
   .scan-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -186,6 +186,11 @@ nav {
   align-items: stretch;
   gap: clamp(20px, 2.4vw, 42px);
 }
+nav .choice {
+  align-self: center;
+  font-weight: 600;
+  color: var(--sub);
+}
 nav a {
   display: flex;
   align-items: center;
@@ -209,7 +214,6 @@ nav a[aria-current]:after {
   background: var(--orange);
   border-radius: 3px 3px 0 0;
 }
-.run-count,
 .saved-nav b,
 .filter-btn b {
   font-size: 11px;
@@ -268,14 +272,6 @@ nav a[aria-current]:after {
 }
 [data-grade="Fair"] {
   --dot-color: var(--amber);
-}
-.vline {
-  height: 21px;
-  width: 1px;
-  background: var(--line);
-}
-.bar-actions .icon {
-  margin-inline: -6px;
 }
 .icon {
   display: inline-flex;
@@ -647,9 +643,6 @@ dialog::backdrop {
   .bar-actions button {
     font-size: 14px;
   }
-  .bar-actions .vline {
-    display: none;
-  }
   .title-row {
     flex-wrap: wrap;
     gap: 17px;
@@ -703,9 +696,6 @@ dialog::backdrop {
   .brand {
     font-size: 18px;
     gap: 5px;
-  }
-  .bar-actions .icon {
-    display: none;
   }
   .saved-nav {
     gap: 3px;

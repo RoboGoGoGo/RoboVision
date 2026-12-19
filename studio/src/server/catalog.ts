@@ -246,7 +246,13 @@ function addEpisode(store: Store, root: string, dir: string, header: Doc) {
   }));
 }
 
-function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
+function addLeRobot(
+  store: Store,
+  root: string,
+  dir: string,
+  header: Doc,
+  byScan: Map<string, Episode[]>,
+) {
   const fps = num(header.fps);
   if (!fps || fps <= 0) return;
   const stateNames = strings(header.state_names),
@@ -317,6 +323,12 @@ function addLeRobot(store: Store, root: string, dir: string, header: Doc) {
       example: false,
     };
     store.catalog.episodes.push(meta);
+    const digest = str(row.scan_sha256);
+    if (/^[a-f0-9]{64}$/.test(digest)) {
+      const episodes = byScan.get(digest) ?? [];
+      episodes.push(meta);
+      byScan.set(digest, episodes);
+    }
     store.details.set(key, () => {
       const commands = json(root, join(dir, ".robovision", i + ".json.gz"));
       const states = matrix(commands.states),
@@ -759,6 +771,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   const cameras = new Map<string, string>();
   const batches = new Map<string, Batch>();
   const collections = new Map<string, ProductList>();
+  const episodesByScan = new Map<string, Episode[]>();
   const visited = new Set<string>();
   function batch(root: string, dir: string) {
     const current = batches.get(dir);
@@ -801,7 +814,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       }
       const index = lookup(root, join(dir, ".robovision"), "index.json");
       if (index.schema === "robovision/studio-episodes/1") {
-        addLeRobot(store, root, dir, index);
+        addLeRobot(store, root, dir, index, episodesByScan);
         return;
       }
       // A Panda export embeds a copy of its payload for replay. It isn't a new scan.
@@ -1185,6 +1198,12 @@ export function buildSnapshot(config: Config = {}): Snapshot {
             : undefined,
       };
       catalog.scans.push(item);
+      // A fitted variant can share a label with a different training asset.
+      const linked = listed && digest ? episodesByScan.get(digest) : undefined;
+      if (linked) {
+        item.episodeCount = linked.length;
+        for (const ep of linked) ep.scanId = item.id;
+      }
       const proxy = str(doc(report.sha256)["model.ggg"]);
       if (
         reviewed &&

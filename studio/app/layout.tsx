@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   title: "RoboVision Studio",
   icons: { icon: "/vision.svg" },
   description:
-    "Inspect local object scans, reconstruction runs, tabletop scenes, robot episodes and controls.",
+    "Compare source images with 3D assets and review their robot training episodes.",
   robots: { index: false, follow: false },
 };
 export default function Layout({ children }: { children: ReactNode }) {

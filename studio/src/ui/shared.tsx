@@ -219,6 +219,11 @@ export function Choice({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
+        {!options.some(([v]) => v === value) && (
+          <option hidden disabled value={value}>
+            {label}
+          </option>
+        )}
         {options.map(([v, k]) => (
           <option key={v} value={v}>
             {k}

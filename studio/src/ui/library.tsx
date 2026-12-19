@@ -263,16 +263,22 @@ function Card({
           <div className="scan-label">
             <h2 title={s.name}>{s.name}</h2>
             <small>
-              {s.product
-                ? s.product + " · " + plural(s.views, "view")
-                : s.labelSource
-                  ? labelStatus[s.labelSource] + " · " + plural(s.views, "view")
-                  : run
-                    ? run.name
-                    : plural(s.views, "view") +
+              {s.episodeCount
+                ? plural(s.views, "view") +
+                  " · " +
+                  plural(s.episodeCount, "episode")
+                : s.product
+                  ? s.product + " · " + plural(s.views, "view")
+                  : s.labelSource
+                    ? labelStatus[s.labelSource] +
                       " · " +
-                      s.faces.toLocaleString("en-US") +
-                      " tris"}
+                      plural(s.views, "view")
+                    : run
+                      ? run.name
+                      : plural(s.views, "view") +
+                        " · " +
+                        s.faces.toLocaleString("en-US") +
+                        " tris"}
             </small>
           </div>
           {rows && (
@@ -281,7 +287,7 @@ function Card({
               <span className="row-source">{pretty(s.source)} scale</span>
             </>
           )}
-          <Score value={s.median} />
+          {(!s.product || s.median !== null) && <Score value={s.median} />}
         </div>
       </a>
       <BookmarkButton id={s.id} name={s.name} saved={saved} save={save} />
@@ -302,6 +308,7 @@ export function Library(props: PageProps) {
     () => librarySelection(data, q.run, onlySaved),
     [data, q.run, onlySaved],
   );
+  const products = !!group && !onlySaved;
   const scans = useMemo(
     () => (onlySaved ? scope.filter((s) => saved.includes(s.id)) : scope),
     [scope, onlySaved, saved],
@@ -351,9 +358,9 @@ export function Library(props: PageProps) {
       />
     );
   }
-  const runOptions: [string, string][] = [...collections, ...data.runs].map(
-    (r) => [r.id, r.name],
-  );
+  const runOptions: [string, string][] = (
+    products ? collections : [...collections, ...data.runs]
+  ).map((r) => [r.id, r.name]);
   if (onlySaved) runOptions.unshift(["", "All runs"]);
   const filtersPresent = !!q.q || count > 0;
   const toggle = (field: string, value: string) =>
@@ -364,125 +371,144 @@ export function Library(props: PageProps) {
   return (
     <>
       <div className="title-row">
-        <h1>{onlySaved ? "Saved scans" : (group?.name ?? "Scan library")}</h1>
+        <h1>
+          {onlySaved
+            ? "Saved scans"
+            : products
+              ? "Asset library"
+              : "Scan library"}
+        </h1>
         <div className="search-actions">
           <QueryInput
             value={q.q ?? ""}
-            label="Search scans, categories or sequence IDs…"
+            label={
+              products
+                ? "Search assets…"
+                : "Search scans, categories or sequence IDs…"
+            }
             onChange={(q) => go({ q }, { replace: true })}
           />
-          <button
-            className={"btn filter-btn" + (count ? " selected" : "")}
-            onClick={() => setFilter(true)}
-          >
-            <SlidersHorizontal size={17} />
-            Filters{count > 0 && <b>{count}</b>}
-          </button>
+          {!products && (
+            <button
+              className={"btn filter-btn" + (count ? " selected" : "")}
+              onClick={() => setFilter(true)}
+            >
+              <SlidersHorizontal size={17} />
+              Filters{count > 0 && <b>{count}</b>}
+            </button>
+          )}
         </div>
       </div>
-      <div className="catalog-layout">
-        <aside className="sidebar">
-          {!!collections.length && (
+      <div className={products ? "asset-library" : "catalog-layout"}>
+        {!products && (
+          <aside className="sidebar">
+            {!!collections.length && (
+              <section>
+                <h2>Products</h2>
+                {collections.map((item) => (
+                  <FilterRow
+                    key={item.id}
+                    count={item.scans.length}
+                    selected={group?.id === item.id}
+                    onClick={() =>
+                      go({ ...reset, run: item.id }, { top: true })
+                    }
+                  >
+                    <Box size={16} />
+                    {item.name}
+                  </FilterRow>
+                ))}
+              </section>
+            )}
             <section>
-              <h2>Products</h2>
-              {collections.map((item) => (
+              <h2>Categories</h2>
+              <FilterRow
+                count={catFilter.length}
+                selected={!q.category}
+                onClick={() => go({ category: null })}
+              >
+                <Boxes size={17} />
+                All scans
+              </FilterRow>
+              {present.map((k) => {
+                const Icon = groups[k as keyof typeof groups];
+                return (
+                  <FilterRow
+                    key={k}
+                    count={catFilter.filter((s) => s.category === k).length}
+                    selected={q.category === k}
+                    onClick={() => toggle("category", k)}
+                  >
+                    <Icon size={17} />
+                    {k}
+                  </FilterRow>
+                );
+              })}
+            </section>
+            <section>
+              <h2>Quality</h2>
+              {grades
+                .filter((g) => scans.some((s) => quality(s.median) === g))
+                .map((g) => (
+                  <FilterRow
+                    key={g}
+                    count={
+                      gradeFilter.filter((s) => quality(s.median) === g).length
+                    }
+                    selected={q.grade === g}
+                    onClick={() => toggle("grade", g)}
+                  >
+                    <span className="grade-dot" data-grade={g}>
+                      <i className="dot" />
+                    </span>
+                    {g}
+                  </FilterRow>
+                ))}
+              <details className="explain">
+                <summary>
+                  How are scans scored?
+                  <ChevronDown size={13} />
+                </summary>
+                <p>
+                  Each score is the median silhouette overlap (IoU) on held-out
+                  frames. Strong starts at 75%. Fair starts at 50%. Lower scores
+                  need review. Scale and physical accuracy need separate checks.
+                </p>
+              </details>
+            </section>
+            <section>
+              <h2>Reconstruction runs</h2>
+              {data.runs.map((r) => (
                 <FilterRow
-                  key={item.id}
-                  count={item.scans.length}
-                  selected={group?.id === item.id}
-                  onClick={() => go({ ...reset, run: item.id }, { top: true })}
+                  key={r.id}
+                  count={r.completed}
+                  selected={run?.id === r.id}
+                  onClick={() => go({ ...reset, run: r.id }, { top: true })}
                 >
-                  <Box size={16} />
-                  {item.name}
+                  <CircleDot size={16} />
+                  {r.name}
                 </FilterRow>
               ))}
             </section>
-          )}
-          <section>
-            <h2>Categories</h2>
-            <FilterRow
-              count={catFilter.length}
-              selected={!q.category}
-              onClick={() => go({ category: null })}
-            >
-              <Boxes size={17} />
-              All scans
-            </FilterRow>
-            {present.map((k) => {
-              const Icon = groups[k as keyof typeof groups];
-              return (
-                <FilterRow
-                  key={k}
-                  count={catFilter.filter((s) => s.category === k).length}
-                  selected={q.category === k}
-                  onClick={() => toggle("category", k)}
-                >
-                  <Icon size={17} />
-                  {k}
-                </FilterRow>
-              );
-            })}
-          </section>
-          <section>
-            <h2>Quality</h2>
-            {grades
-              .filter((g) => scans.some((s) => quality(s.median) === g))
-              .map((g) => (
-                <FilterRow
-                  key={g}
-                  count={
-                    gradeFilter.filter((s) => quality(s.median) === g).length
-                  }
-                  selected={q.grade === g}
-                  onClick={() => toggle("grade", g)}
-                >
-                  <span className="grade-dot" data-grade={g}>
-                    <i className="dot" />
-                  </span>
-                  {g}
-                </FilterRow>
-              ))}
-            <details className="explain">
-              <summary>
-                How are scans scored?
-                <ChevronDown size={13} />
-              </summary>
-              <p>
-                Each score is the median silhouette overlap (IoU) on held-out
-                frames. Strong starts at 75%. Fair starts at 50%. Lower scores
-                need review. Scale and physical accuracy need separate checks.
-              </p>
-            </details>
-          </section>
-          <section>
-            <h2>Reconstruction runs</h2>
-            {data.runs.map((r) => (
-              <FilterRow
-                key={r.id}
-                count={r.completed}
-                selected={run?.id === r.id}
-                onClick={() => go({ ...reset, run: r.id }, { top: true })}
-              >
-                <CircleDot size={16} />
-                {r.name}
-              </FilterRow>
-            ))}
-          </section>
-        </aside>
-        <section aria-label="Scans">
+          </aside>
+        )}
+        <section aria-label={products ? "Assets" : "Scans"}>
           <div className="library-toolbar">
             <div className="result-count" role="status">
-              <strong>{items.length.toLocaleString("en-US")}</strong>{" "}
-              {items.length === 1 ? "scan" : "scans"}
+              <strong>
+                {plural(items.length, products ? "asset" : "scan")}
+              </strong>
               {runOptions.length > 1 ? (
                 <>
                   <span>from</span>
                   <Choice
                     className="run-choice"
                     value={group?.id ?? run?.id ?? ""}
-                    label="Reconstruction run"
+                    label={products ? "Asset collection" : "Reconstruction run"}
                     options={runOptions}
-                    onChange={(run) => go({ ...reset, run })}
+                    onChange={(run) =>
+                      go({ ...reset, run, sort: null, layout: null })
+                    }
                   />
                 </>
               ) : run?.example ? (
@@ -496,7 +522,11 @@ export function Library(props: PageProps) {
                   value={source ? "source" : "model"}
                   options={
                     [
-                      ["model", "3D scans", <Box size={15} key="box" />],
+                      [
+                        "model",
+                        products ? "3D models" : "3D scans",
+                        <Box size={15} key="box" />,
+                      ],
                       ["source", "Source", <Camera size={15} key="source" />],
                     ] as const
                   }
@@ -508,32 +538,36 @@ export function Library(props: PageProps) {
                   }
                 />
               )}
-              <Choice
-                value={sort}
-                label="Sort scans"
-                options={sorts}
-                icon={<ListFilter size={17} />}
-                onChange={(sort) =>
-                  go({ sort: sort === "featured" ? null : sort })
-                }
-              />
-              <Segments
-                compact
-                label="Layout"
-                value={rows ? "list" : "grid"}
-                options={
-                  [
-                    ["grid", "Grid view", <LayoutGrid size={16} key="g" />],
-                    ["list", "List view", <List size={18} key="l" />],
-                  ] as const
-                }
-                onChange={(layout) =>
-                  go(
-                    { layout: layout === "grid" ? null : layout },
-                    { replace: true },
-                  )
-                }
-              />
+              {(!products || sort !== "featured") && (
+                <Choice
+                  value={sort}
+                  label="Sort scans"
+                  options={sorts}
+                  icon={<ListFilter size={17} />}
+                  onChange={(sort) =>
+                    go({ sort: sort === "featured" ? null : sort })
+                  }
+                />
+              )}
+              {(!products || rows) && (
+                <Segments
+                  compact
+                  label="Layout"
+                  value={rows ? "list" : "grid"}
+                  options={
+                    [
+                      ["grid", "Grid view", <LayoutGrid size={16} key="g" />],
+                      ["list", "List view", <List size={18} key="l" />],
+                    ] as const
+                  }
+                  onChange={(layout) =>
+                    go(
+                      { layout: layout === "grid" ? null : layout },
+                      { replace: true },
+                    )
+                  }
+                />
+              )}
             </div>
           </div>
           {count > 0 && (
@@ -576,8 +610,12 @@ export function Library(props: PageProps) {
             </div>
           ) : filtersPresent ? (
             <Empty
-              title="No matching scans"
-              caption="Try a different category, score or search term."
+              title={products ? "No matching assets" : "No matching scans"}
+              caption={
+                products
+                  ? "Try another name or clear your search."
+                  : "Try a different category, score or search term."
+              }
               action="Clear all filters"
               onClick={() => go(reset)}
             />

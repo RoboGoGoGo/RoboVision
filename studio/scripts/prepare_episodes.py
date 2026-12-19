@@ -88,9 +88,19 @@ def prepare(directory):
         signals = {"states": states, "actions": ep.actions[: steps - 1].tolist()}
         payload = json.dumps(signals, separators=(",", ":"), allow_nan=False).encode()
         write(dest / f"{i}.json.gz", gzip.compress(payload, compresslevel=5, mtime=0))
-        manifest["episodes"].append(
-            {"index": i, "instruction": ep.instruction, "steps": steps, "streams": streams}
-        )
+        row = {"index": i, "instruction": ep.instruction, "steps": steps, "streams": streams}
+        if source.panda:
+            link = source.panda["episodes"][i]
+            sources = source.panda["training"]["sources"]
+            index = link["source"]
+            if (
+                type(index) is not int
+                or not 0 <= index < len(sources)
+                or link["key"] not in sources[index]["episodes"]
+            ):
+                raise ValueError(f"Unknown Panda training source at episode {i}")
+            row["scan_sha256"] = sources[index]["scan_sha256"]
+        manifest["episodes"].append(row)
     write(
         dest / "index.json", json.dumps(manifest, allow_nan=False, separators=(",", ":")).encode()
     )

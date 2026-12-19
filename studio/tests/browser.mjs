@@ -105,6 +105,8 @@ try {
       errors.push("Nonlocal request");
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const openTool = (name) =>
+    page.getByLabel("More tools").selectOption({ label: name });
   const link = (name) => page.getByRole("link", { name, exact: true });
   const one = (s) => page.locator(s).first();
   const check = async (name, screenshot = true) => {
@@ -161,11 +163,9 @@ try {
       await page.locator(".scan-card").count(),
       current.length || products.length,
     );
-    assert.equal(
-      await page.getByLabel("Reconstruction run").inputValue(),
-      "products",
-    );
-    await page.getByLabel("Reconstruction run").selectOption(benchmark.id);
+    assert.equal(await page.locator(".sidebar").count(), 0);
+    await check("products-" + page.viewportSize().width, false);
+    await page.goto(origin + "/?run=" + benchmark.id);
   }
   await page.goto(origin);
   await openBenchmark();
@@ -275,7 +275,7 @@ try {
   await act("Previous item");
   await waitFor3D();
   await act("Scan library");
-  await link("Runs").click();
+  await openTool("Runs");
   await one(".result-row").waitFor();
   await check("runs");
   if (examples || (await page.locator('option[value="color"]').count())) {
@@ -389,7 +389,7 @@ try {
       await act("Close dialog");
     }
   }
-  await link("Scenes").click();
+  await openTool("Scenes");
   await one(".scene-card").waitFor();
   await check("scenes");
   await one(".scene-option").click();
@@ -402,7 +402,7 @@ try {
   await one(".frame-strip button:nth-child(2)").click();
   await check("recording");
   if (catalog.discoveries[0]?.example) {
-    await link("Controls").click();
+    await openTool("Controls");
     await one('.control-viewport[data-render="ready"]').waitFor();
     const controlCanvas = one(".control-viewport canvas");
     const viewHash = async () => digest(await controlCanvas.screenshot());
@@ -474,8 +474,31 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 1075 });
   }
-  await link("Episodes").click();
+  await link("VLA data").click();
   await one(".clip-card").waitFor();
+  const linked = catalog.episodes.find((e) => e.scanId);
+  if (linked) {
+    assert.equal(
+      await page.getByLabel("Episode source").inputValue(),
+      linked.source,
+    );
+    await page.getByLabel("Training asset").selectOption(linked.scanId);
+    const count = catalog.episodes.filter(
+      (e) => e.source === linked.source && e.scanId === linked.scanId,
+    ).length;
+    assert.equal(await page.locator(".clip-card").count(), count);
+    await one(".clip-card").click();
+    const asset = catalog.scans.find((s) => s.id === linked.scanId);
+    await act(asset.name);
+    await act("View " + count + " VLA episode" + (count === 1 ? "" : "s"));
+    assert.equal(
+      await page.getByLabel("Training asset").inputValue(),
+      linked.scanId,
+    );
+    await page
+      .getByLabel("Episode source")
+      .selectOption(catalog.episodes[0].source);
+  }
   await check("episodes");
   await act("Missing instruction");
   assert.equal(
@@ -554,8 +577,9 @@ try {
   await one(".match.enlarged").waitFor();
   await check("mobile-evidence");
   await act("Close dialog");
-  for (const name of ["Runs", "Scenes", "Episodes"]) {
-    await link(name).click();
+  for (const name of ["Runs", "Scenes", "VLA data"]) {
+    if (name === "VLA data") await link(name).click();
+    else await openTool(name);
     await page.waitForTimeout(350);
     await check("mobile-" + name.toLowerCase());
   }
