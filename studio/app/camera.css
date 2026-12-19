@@ -48,7 +48,7 @@
 }
 .camera-stage video,
 .camera-stage canvas,
-.camera-stage svg.camera-still,
+.camera-stage .camera-still,
 .camera-placeholder {
   position: absolute;
   inset: 0;

@@ -642,7 +642,7 @@ The fitter back-projects foreground pixels, trims depth outliers, estimates a pr
 
 ### Build a kitchen from a photo
 
-For a live preview, open [Studio → Live camera](http://127.0.0.1:3020/?view=camera) and choose **Start camera**. [Camera setup and limits](studio/README.md#live-camera) cover model files, timing and privacy.
+Open [Studio → Live camera](http://127.0.0.1:3020/?view=camera) and choose **Start camera**. In the default **Photo** mode, frame the kitchen and choose **Take photo** for a single detailed reconstruction. Choose **Live** before starting for continuous updates. [Camera setup and limits](studio/README.md#live-camera) cover model files, timing and privacy.
 
 Choose a wide view with visible floor and work surfaces. The command runs on the server and writes a new scene directory. Open [Studio → Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) to compare the source photo with the interactive assembly.
 

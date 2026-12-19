@@ -14,12 +14,13 @@ const unavailable = () =>
 
 const runtime = globalThis as typeof globalThis & {
   roboCamera?: ReturnType<typeof startWorker>;
+  roboPhoto?: ReturnType<typeof startWorker>;
 };
 
-function startWorker() {
+function startWorker(photo = false) {
   const child = spawn(
     process.env.ROBOVISION_PYTHON || "python3",
-    ["-u", "-m", "robovision.camera_worker"],
+    ["-u", "-m", "robovision.camera_worker", ...(photo ? ["--photo"] : [])],
     {
       cwd: resolve(process.cwd(), ".."),
       env: {
@@ -41,12 +42,15 @@ function startWorker() {
     resolve: (response: Response) => void;
     output?: ReadableStreamDefaultController<Uint8Array>;
     cancelled?: boolean;
+    detach?: () => void;
   };
   let pending: Job | undefined;
   let chunks: Buffer[] = [];
   let length = 0;
   function stop() {
     clearTimeout(timer);
+    pending?.detach?.();
+    if (runtime.roboPhoto === worker) delete runtime.roboPhoto;
     if (runtime.roboCamera === worker) delete runtime.roboCamera;
     if (!child.killed && child.exitCode === null) child.kill("SIGKILL");
     if (pending?.output && !pending.cancelled)
@@ -55,14 +59,23 @@ function startWorker() {
     pending = undefined;
   }
   const worker = {
-    convert(frame: Buffer, session: string | null) {
+    convert(frame: Buffer, session: string | null, signal: AbortSignal) {
       // Even if the browser disconnects, drain its reply before accepting another image.
       if (pending)
-        return error(429, "Worker busy. Waiting for the next frame.");
+        return error(
+          429,
+          photo
+            ? "Photo reconstruction busy. Try again shortly."
+            : "Worker busy. Waiting for the next frame.",
+        );
       clearTimeout(timer);
-      timer = setTimeout(stop, 90000).unref();
+      timer = setTimeout(stop, photo ? 240000 : 90000).unref();
       return new Promise<Response>((resolve) => {
         pending = { resolve };
+        if (photo) {
+          signal.addEventListener("abort", stop, { once: true });
+          pending.detach = () => signal.removeEventListener("abort", stop);
+        }
         child.stdin.write(
           JSON.stringify({ session, image: frame.toString("base64") }) + "\n",
         );
@@ -73,11 +86,14 @@ function startWorker() {
   child.on("exit", stop);
   child.stdin.on("error", stop);
   child.stdout.on("error", stop);
-  // One optional geometry record followed by exactly one terminal record per input.
+  // Progress and coarse geometry precede the single terminal record.
   function line(job: Job, data: Buffer) {
     const result = JSON.parse(data.toString());
-    if (result.stage === "coarse") {
-      if (job.output) throw new Error("Duplicate geometry record");
+    if (result.stage === "coarse" || result.stage === "progress") {
+      if (job.output) {
+        if (!job.cancelled) job.output.enqueue(data);
+        return;
+      }
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           job.output = controller;
@@ -85,6 +101,7 @@ function startWorker() {
         },
         cancel() {
           job.cancelled = true;
+          if (photo) stop();
         },
       });
       job.resolve(
@@ -108,6 +125,7 @@ function startWorker() {
             }),
       );
     }
+    job.detach?.();
     pending = undefined;
     clearTimeout(timer);
     timer = setTimeout(stop, 60000).unref();
@@ -138,13 +156,19 @@ export async function postCamera(request: Request) {
   if (request.headers.get("content-type") !== "image/jpeg" || !request.body)
     return error(415, "Send a JPEG camera frame.");
   const session = request.headers.get("x-robovision-world");
+  const mode = request.headers.get("x-robovision-mode");
+  const photo = mode === "photo";
+  if (mode !== null && (!photo || session !== null))
+    return error(400, "Invalid camera mode.");
   if (
     session !== null &&
     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(session)
   )
     return error(400, "Invalid camera session.");
-  const tooLarge = () => error(413, "Camera frame exceeds 1 MiB.");
-  if (Number(request.headers.get("content-length")) > limit) return tooLarge();
+  const max = photo ? 4 * limit : limit;
+  const tooLarge = () =>
+    error(413, photo ? "Photo exceeds 4 MiB." : "Camera frame exceeds 1 MiB.");
+  if (Number(request.headers.get("content-length")) > max) return tooLarge();
   const reader = request.body.getReader();
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -153,7 +177,7 @@ export async function postCamera(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > limit) {
+      if (size > max) {
         void reader.cancel();
         return tooLarge();
       }
@@ -167,7 +191,10 @@ export async function postCamera(request: Request) {
     return error(400, "Invalid camera frame.");
   if (request.signal.aborted) return error(400, "Camera stopped.");
   try {
-    return (runtime.roboCamera ??= startWorker()).convert(jpeg, session);
+    const worker = photo
+      ? (runtime.roboPhoto ??= startWorker(true))
+      : (runtime.roboCamera ??= startWorker());
+    return worker.convert(jpeg, session, request.signal);
   } catch {
     return unavailable();
   }

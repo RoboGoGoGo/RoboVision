@@ -329,6 +329,28 @@ def _fixtures(observations, yaw, camera, depth, *, refine=False):
         )
         nodes.extend(fitted)
         surfaces.extend(tops)
+    # The short end of a return counter can get assigned to the other run.
+    # Seat the slab on the nearest matching cabinet before placing its contents.
+    bases = [box(n.place) for n in nodes if n.label == "cabinet" and box(n.place).bottom < 0.01]
+    for i, slab in enumerate(nodes):
+        if slab.label != "countertop":
+            continue
+        bounds = box(slab.place)
+        seats = [
+            b.top
+            for b in bases
+            if b.contains_xy(bounds.center) and abs(b.top - bounds.bottom) < 0.04
+        ]
+        if seats and bounds.bottom > 0.5:
+            dz = min(seats, key=lambda z: abs(z - bounds.bottom)) - bounds.bottom
+            if abs(dz) > 0.003:
+                nodes[i] = replace(slab, translation=tuple(np.array(slab.translation) + [0, 0, dz]))
+                surfaces = [
+                    (name, box(nodes[i].place), z + dz, hob)
+                    if name == slab.name
+                    else (name, b, z, hob)
+                    for name, b, z, hob in surfaces
+                ]
     # A thin shelf prompt can duplicate a cabinet's trim.
     cabinets = [box(n.place) for n in nodes if n.label == "cabinet"]
     for n in list(nodes):
@@ -628,6 +650,16 @@ def _object(o, rgb, matcher, yaw, surfaces, occupied, snap):
             for _, bounds, _, _ in surfaces:
                 if 0.5 < bounds.bottom < 1.1 and bounds.contains_xy(xy, pad=0.15):
                     ratio = min(ratio, (bounds.bottom - 0.005) / native[2])
+        if label == "stove":
+            # Match the cooktop footprint to the nearby appliance or work surface.
+            supports = [
+                b
+                for _, b, z, _ in surfaces
+                if abs(o.low - z) <= snap and b.contains_xy(xy, pad=0.2)
+            ]
+            if supports:
+                host = min(supports, key=lambda b: np.linalg.norm(xy - b.center[:2]))
+                ratio = min(ratio, (2 * min(host.half[:2]) - 0.04) / max(native[:2]))
         factor = float(np.clip(ratio, 0.70, 1.35))
         if factor != ratio:
             o.info["warnings"].append("scale_limited")

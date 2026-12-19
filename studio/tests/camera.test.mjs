@@ -16,6 +16,15 @@ test("camera accepts only bounded local JPEG requests", async () => {
   for (const [headers, status] of [
     [{ host: "outside" }, 403],
     [{ "x-robovision-world": "invalid" }, 400],
+    [{ "x-robovision-mode": "bad" }, 400],
+    [
+      {
+        "x-robovision-mode": "photo",
+        "x-robovision-world": crypto.randomUUID(),
+      },
+      400,
+    ],
+    [{ "x-robovision-mode": "photo", "content-length": "4194305" }, 413],
     [{ origin: "https://elsewhere.example" }, 403],
     [{ "sec-fetch-site": "cross-site" }, 403],
     [{ "content-type": "text/plain" }, 415],
@@ -294,4 +303,66 @@ test("source camera preserves the optical axis and frames portrait and landscape
     );
     assert.ok(Math.abs(Math.max(corner.x, corner.y) - 1) < 1e-6);
   }
+});
+
+test("photo mode freezes one high-resolution frame and does not join a world", async (t) => {
+  const { video, captured } = fakeVideo(t);
+  video.videoWidth = 3840;
+  video.videoHeight = 2160;
+  const events = [],
+    frames = [];
+  const photo = { depth: "Base", fits: 3, hybrid: true, clip: true };
+  patch(t, globalThis, "fetch", async (_, opts) => {
+    assert.deepEqual(opts.headers, { "X-RoboVision-Mode": "photo" });
+    assert.equal(events[0], "frame-0");
+    video.currentTime++;
+    return stream(
+      [
+        { stage: "progress", message: "Fitting" },
+        ...["coarse", "refined"].map((stage) => ({
+          stage,
+          objects: [],
+          detections: [],
+          photo,
+        })),
+      ].map((d) => JSON.stringify(d) + "\n"),
+    );
+  });
+  await captureLoop(
+    video,
+    new AbortController().signal,
+    async () => true,
+    (f) => frames.push(f),
+    assert.fail,
+    { captured: (s) => events.push(s), progress: (s) => events.push(s) },
+  );
+  assert.deepEqual(events, ["frame-0", "Fitting"]);
+  assert.deepEqual(captured, [0]);
+  assert.deepEqual(
+    frames.map((f) => [f.stage, f.width, f.height, f.source]),
+    [
+      ["coarse", 1920, 1080, "frame-0"],
+      ["refined", 1920, 1080, "frame-0"],
+    ],
+  );
+  assert.deepEqual(frames[1].photo, photo);
+});
+
+test("photo rejection does not silently take another picture", async (t) => {
+  const { video, captured } = fakeVideo(t);
+  patch(t, globalThis, "fetch", async () =>
+    Response.json({ error: "Show the floor" }, { status: 422 }),
+  );
+  await assert.rejects(
+    captureLoop(
+      video,
+      new AbortController().signal,
+      assert.fail,
+      assert.fail,
+      assert.fail,
+      { captured() {}, progress() {} },
+    ),
+    /Show the floor/,
+  );
+  assert.equal(captured.length, 1);
 });

@@ -25,6 +25,7 @@ export type Part = Pose & {
   observed: Pose | null;
 };
 export type Preview = {
+  photo?: { depth: string; fits: number; hybrid: boolean; clip: boolean };
   camera?: SourceCamera;
   stage: "coarse" | "refined";
   sequence: number;

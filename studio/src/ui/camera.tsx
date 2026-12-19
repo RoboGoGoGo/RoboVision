@@ -75,15 +75,21 @@ export function CameraDemo({ data }: PageProps) {
   const [selected, select] = useState("");
   const stream = useRef<AbortController | null>(null);
   const session = useRef<AbortController | null>(null);
-  const [phase, setPhase] = useState<"idle" | "opening" | "camera" | "sample">(
-    "idle",
-  );
+  const [mode, setMode] = useState<"Photo" | "Live">("Photo");
+  const [frozen, setFrozen] = useState("");
+  const [progress, setProgress] = useState("");
+  const [phase, setPhase] = useState<
+    "idle" | "opening" | "camera" | "ready" | "processing" | "sample"
+  >("idle");
   const [frame, setFrame] = useState<Snapshot>();
   const [inspect, setInspect] = useState(false);
   const [message, setMessage] = useState("");
   const sample = data.scenes.find((s) => s.kitchen && s.thumb)?.thumb;
   const active = phase !== "idle";
   const still = !!frame && (inspect || phase !== "camera");
+  const shooting = phase === "ready";
+  const processing = phase === "processing";
+  const photo = mode === "Photo";
 
   function stop() {
     session.current?.abort();
@@ -91,6 +97,8 @@ export function CameraDemo({ data }: PageProps) {
     stream.current?.abort();
     stream.current = null;
     setPhase("idle");
+    setProgress("");
+    setFrozen("");
     setMessage("");
   }
   useEffect(() => {
@@ -113,8 +121,8 @@ export function CameraDemo({ data }: PageProps) {
     viewer.current?.display(layer, selected);
   }, [layer, selected, frame?.stage]);
 
-  async function start(photo?: string, reset = false) {
-    if (session.current && !reset) return;
+  async function start(sampleUrl?: string, reuseCamera = false) {
+    if (session.current && !reuseCamera) return;
     session.current?.abort();
     select("");
     const run = new AbortController();
@@ -122,20 +130,30 @@ export function CameraDemo({ data }: PageProps) {
     const { signal } = run;
     setMessage("");
     setInspect(false);
-    if (!reset) setPhase(photo ? "sample" : "opening");
+    setFrozen("");
+    setProgress("");
+    if (!reuseCamera) setPhase(sampleUrl ? "sample" : "opening");
     setFrame(undefined);
     try {
-      const input = photo ? new Image() : video.current!;
+      const input = sampleUrl ? new Image() : video.current!;
       if (input instanceof HTMLImageElement) {
-        input.src = photo!;
+        input.src = sampleUrl!;
         await input.decode();
-      } else if (!reset) {
+      } else if (!reuseCamera) {
         stream.current = new AbortController();
-        await cameraStream(input, stream.current.signal);
+        await cameraStream(input, stream.current.signal, photo);
         signal.throwIfAborted();
+        if (photo) {
+          setPhase("ready");
+          return;
+        }
         setPhase("camera");
       }
       signal.throwIfAborted();
+      if (photo) {
+        setPhase("processing");
+        setProgress("Capturing photo…");
+      }
       await captureLoop(
         input,
         signal,
@@ -162,6 +180,19 @@ export function CameraDemo({ data }: PageProps) {
           );
         },
         setMessage,
+        photo
+          ? {
+              captured(source) {
+                stream.current?.abort();
+                stream.current = null;
+                setFrozen(source);
+                setProgress("Preparing reconstruction models…");
+              },
+              progress(text) {
+                if (!signal.aborted) setProgress(text);
+              },
+            }
+          : undefined,
       );
       if (!signal.aborted) stop();
     } catch (error) {
@@ -200,6 +231,25 @@ export function CameraDemo({ data }: PageProps) {
       <div className="title-row">
         <h1>Live camera</h1>
         <div className="group">
+          {!active && (
+            <Segments<"Photo" | "Live">
+              label="Capture mode"
+              options={[
+                ["Photo", "Photo"],
+                ["Live", "Live"],
+              ]}
+              value={mode}
+              onChange={(next) => {
+                if (next !== mode) {
+                  setMode(next);
+                  setFrame(undefined);
+                  setMessage("");
+                  select("");
+                  setLayer("Refined");
+                }
+              }}
+            />
+          )}
           {!active && sample && (
             <button className="btn" onClick={() => void start(sample)}>
               <Photo size={17} />
@@ -212,53 +262,85 @@ export function CameraDemo({ data }: PageProps) {
               Reset world
             </button>
           )}
+          {shooting && (
+            <button
+              className="btn primary"
+              onClick={() => void start(undefined, true)}
+            >
+              <Camera size={18} /> Take photo
+            </button>
+          )}
           {active ? (
-            <button className="btn primary" onClick={stop}>
+            <button className="btn" onClick={stop}>
               <Square size={15} />
-              {phase === "sample" ? "Cancel" : "Stop camera"}
+              {phase === "sample" || processing ? "Cancel" : "Stop camera"}
             </button>
           ) : (
             <button className="btn primary" onClick={() => void start()}>
               <Camera size={18} />
-              Start camera
+              {photo && frame ? "Retake photo" : "Start camera"}
             </button>
           )}
         </div>
       </div>
       <p>
-        Keep the camera fixed with the floor and counters visible. Reset the
-        world after moving the camera. Frames stay local and aren’t saved.
+        {photo
+          ? "Frame the floor and counters, then take one photo. The camera closes while Studio fits the room and checks asset placements."
+          : "Keep the camera fixed with the floor and counters visible. Reset the world after moving the camera."}{" "}
+        Images stay local and aren’t saved.
       </p>
-      <div className="camera-layers">
-        <Segments<Layer>
-          label="3D representation"
-          value={layer}
-          options={(Object.keys(layers) as Layer[]).map((l) => [l, l])}
-          onChange={setLayer}
-        />
-        <span>{layers[layer]}</span>
-      </div>
+      {(!photo || frame) && (
+        <div className="camera-layers">
+          <Segments<Layer>
+            label="3D representation"
+            value={layer}
+            options={(Object.keys(layers) as Layer[])
+              .filter((l) => !photo || l !== "Assets")
+              .map((l) => [l, l])}
+            onChange={setLayer}
+          />
+          <span>
+            {photo && layer === "Refined"
+              ? "Fitted assets from the selected photo layout. Drag to orbit or choose an object below."
+              : layers[layer]}
+          </span>
+        </div>
+      )}
       <div className="camera-pair">
         <section className="panel">
           <header>
-            <strong>{still ? "Source frame" : "Camera"}</strong>
-            {phase === "camera" && frame ? (
+            <strong>
+              {photo && (still || frozen)
+                ? "Source photo"
+                : still
+                  ? "Source frame"
+                  : "Camera"}
+            </strong>
+            {(phase === "camera" || photo) && frame ? (
               <button
                 className="quiet"
                 aria-pressed={inspect}
                 onClick={() => setInspect(!inspect)}
               >
-                {inspect ? "Show live video" : "Show detections"}
+                {inspect
+                  ? photo
+                    ? "Show photo"
+                    : "Show live video"
+                  : "Show detections"}
               </button>
             ) : (
               <span>
-                {phase === "camera"
-                  ? "Live"
-                  : phase === "opening"
-                    ? "Connecting"
-                    : still
-                      ? "Detection overlay"
-                      : "Off"}
+                {processing
+                  ? "Captured"
+                  : shooting
+                    ? "Preview"
+                    : phase === "camera"
+                      ? "Live"
+                      : phase === "opening"
+                        ? "Connecting"
+                        : still
+                          ? "Detection overlay"
+                          : "Off"}
               </span>
             )}
           </header>
@@ -268,25 +350,40 @@ export function CameraDemo({ data }: PageProps) {
               muted
               playsInline
               aria-label="Live camera feed"
-              hidden={phase === "idle" || phase === "sample"}
+              hidden={
+                phase !== "camera" && phase !== "ready" && phase !== "opening"
+              }
             />
-            {still ? (
+            {photo && (frozen || frame) && !inspect ? (
+              <img
+                className="camera-still"
+                src={frozen || frame?.source}
+                alt="Captured kitchen"
+              />
+            ) : still ? (
               <Detections frame={frame} selected={selected} />
             ) : (
-              phase !== "camera" && (
+              phase !== "camera" &&
+              !shooting && (
                 <div className="camera-placeholder">
                   <Camera size={36} />
-                  {phase === "opening"
-                    ? "Waiting for camera access"
-                    : phase === "sample"
-                      ? "Loading kitchen sample"
-                      : "Camera off"}
+                  {processing
+                    ? progress
+                    : phase === "opening"
+                      ? "Waiting for camera access"
+                      : phase === "sample"
+                        ? "Loading kitchen sample"
+                        : "Camera off"}
                 </div>
               )
             )}
           </div>
           <footer>
-            {still ? (
+            {photo && !inspect && (frozen || frame) ? (
+              "Single photo · camera off"
+            ) : shooting ? (
+              "Preview only · select Take photo when ready"
+            ) : still ? (
               <>
                 <span className="placed">Solid · placed</span>
                 <span className="skipped">Dashed · skipped</span>
@@ -323,14 +420,18 @@ export function CameraDemo({ data }: PageProps) {
             />
             {!frame && (
               <div className="camera-placeholder">
-                {active ? (
+                {active && !shooting ? (
                   <LoaderCircle size={36} className="spin" />
                 ) : (
                   <Box size={36} />
                 )}
-                {active
-                  ? "Preparing first reconstruction…"
-                  : "Your 3D scene will appear here"}
+                {processing
+                  ? progress
+                  : shooting
+                    ? "Take a photo to reconstruct this view"
+                    : active
+                      ? "Preparing first reconstruction…"
+                      : "Your 3D scene will appear here"}
               </div>
             )}
           </div>
@@ -338,8 +439,11 @@ export function CameraDemo({ data }: PageProps) {
             {frame ? (
               <>
                 <span>
-                  {active && !message ? "Update" : "Last frame"}{" "}
-                  {frame.sequence} · {frame.elapsed.toFixed(2)} s
+                  {frame.photo
+                    ? "Photo"
+                    : (active && !message ? "Update " : "Last frame ") +
+                      frame.sequence}{" "}
+                  · {frame.elapsed.toFixed(2)} s
                 </span>
                 <span>Drag to orbit · Scroll to zoom</span>
               </>
@@ -362,13 +466,22 @@ export function CameraDemo({ data }: PageProps) {
             {held > 0 && " · " + held + " held from earlier frames"}
           </h2>
           <p>
+            {frame.photo && (
+              <>
+                Depth Anything V2 {frame.photo.depth} · {frame.photo.fits}{" "}
+                {frame.photo.fits === 1 ? "layout" : "layouts compared"} ·
+                Grounding DINO + SlimSAM
+                {frame.photo.hybrid ? " + Mask R-CNN" : ""}
+                {frame.photo.clip ? " · CLIP matching" : ""} ·{" "}
+              </>
+            )}
             {frame.seconds.toFixed(2)} s reconstruction · Estimated scale ·{" "}
             {frame.stage === "coarse"
               ? active
                 ? "Checking contacts…"
                 : "Contact checks incomplete"
               : frame.issues?.length
-                ? "Review stabilized scene for " +
+                ? "Review scene for " +
                   frame.issues.join(", ").replaceAll("_", " ")
                 : "Static contact checks passed"}{" "}
             · Physics simulation off
@@ -400,7 +513,7 @@ export function CameraDemo({ data }: PageProps) {
                     ? focused.observed?.design
                     : focused.design
                   )?.replaceAll("_", " ") || focused.label}{" "}
-                  · Seen {focused.hits}×
+                  {!photo && <> · Seen {focused.hits}×</>}
                   {focused.role !== "wall" &&
                     " · " +
                       Math.round(focused.confidence * 100) +

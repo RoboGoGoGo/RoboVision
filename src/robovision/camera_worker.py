@@ -28,15 +28,16 @@ def _model(node):
     }
 
 
-def preview(worker, jpeg, world=None, emit=None):
+def preview(worker, jpeg, world=None, emit=None, *, photo=False):
+    limit = 1920 if photo else 1280
     start = perf_counter()
     try:
         with Image.open(BytesIO(jpeg), formats=["JPEG"]) as source:
-            if min(source.size) < 64 or max(source.size) > 1280:
+            if min(source.size) < 64 or max(source.size) > limit:
                 raise ValueError
             frame = source.convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError):
-        return {"error": "Use a JPEG between 64 and 1280 pixels per side.", "status": 400}
+        return {"error": f"Use a JPEG between 64 and {limit} pixels per side.", "status": 400}
     # The text-prompted detector can hallucinate a full-frame appliance on black video.
     if ImageStat.Stat(frame.convert("L")).stddev[0] < 5:
         return {"error": "Frame too uniform. Check the lens and lighting.", "status": 422}
@@ -55,6 +56,9 @@ def preview(worker, jpeg, world=None, emit=None):
             "error": "Show more of the kitchen, including the floor and counters.",
             "status": 422,
         }
+    if photo:
+        # Generate anchor metadata from this photo alone. Never join a live session.
+        world = FixedCameraWorld()
     if world:
         scene, ids = world.update(frame, objects, raw)
     else:
@@ -97,6 +101,8 @@ def preview(worker, jpeg, world=None, emit=None):
         "sequence": world.sequence if world else 1,
         "seconds": round(perf_counter() - start, 3),
     }
+    if photo:
+        result["photo"] = raw.evidence["photo"]
     if emit:
         emit({**result, "stage": "coarse"})
     report = validate(scene, steps=0)
@@ -124,18 +130,30 @@ def main():
     torch.set_num_threads(8)
     models = Path("build/models")
     index = Path("runs/catalog-clip.npz")
-    worker = KitchenWorker(
-        index=index if index.is_file() else None,
-        detector_dir=models / "grounding-dino-tiny",
-        sam_dir=models / "SlimSAM-uniform-77",
-        depth_dir=models / "depth",
-    )
+    index = index if index.is_file() else None
+    photo = "--photo" in sys.argv[1:]
+    if photo:
+        from .photo_worker import PhotoWorker
+        from .segment import URL
+
+        if (Path("build/torch/hub/checkpoints") / Path(URL).name).is_file():
+            torch.hub.set_dir("build/torch/hub")
+        worker = PhotoWorker(
+            models, index, lambda message: _send({"stage": "progress", "message": message})
+        )
+    else:
+        worker = KitchenWorker(
+            index=index,
+            detector_dir=models / "grounding-dino-tiny",
+            sam_dir=models / "SlimSAM-uniform-77",
+            depth_dir=models / "depth",
+        )
     # Browser-generated random keys keep independent tabs and restarts isolated.
     sessions = {}
     for line in sys.stdin.buffer:
         try:
             request = json.loads(line)
-            key = request.get("session")
+            key = None if photo else request.get("session")
             world = None
             if key:
                 now = perf_counter()
@@ -144,8 +162,10 @@ def main():
                 if len(sessions) >= 3:
                     del sessions[next(iter(sessions))]
             jpeg = base64.b64decode(request["image"], validate=True)
-            result = preview(worker, jpeg, world, _send if key else None)
+            result = preview(worker, jpeg, world, _send if key or photo else None, photo=photo)
             _send(result)
+            if photo:
+                del line, request, jpeg, result
             if key:
                 sessions[key] = (perf_counter(), world)
         except Exception:

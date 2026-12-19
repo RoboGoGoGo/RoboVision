@@ -11,6 +11,7 @@ export type Snapshot = Omit<Preview, "models"> & {
 export async function cameraStream(
   video: HTMLVideoElement,
   signal: AbortSignal,
+  photo = false,
 ) {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error(
@@ -20,8 +21,8 @@ export async function cameraStream(
     audio: false,
     video: {
       facingMode: { ideal: "environment" },
-      width: { ideal: 1280 },
-      height: { ideal: 960 },
+      width: { ideal: photo ? 1920 : 1280 },
+      height: { ideal: photo ? 1440 : 960 },
     },
   });
   const release = () => {
@@ -38,7 +39,10 @@ export async function cameraStream(
 }
 
 // A frame is streamed as an early box layout and a complete validated preview.
-export async function* updates(response: Response): AsyncGenerator<Preview> {
+export async function* updates(
+  response: Response,
+  progress?: (message: string) => void,
+): AsyncGenerator<Preview> {
   if (!response.headers.get("content-type")?.includes("application/x-ndjson")) {
     yield await response.json();
     return;
@@ -58,6 +62,10 @@ export async function* updates(response: Response): AsyncGenerator<Preview> {
         const update = JSON.parse(text.slice(0, end));
         text = text.slice(end + 1);
         if (update.error) throw new Error(update.error);
+        if (update.stage === "progress") {
+          progress?.(update.message);
+          continue;
+        }
         complete = update.stage === "refined";
         yield update;
       }
@@ -75,8 +83,14 @@ export async function captureLoop(
   show: (preview: Preview) => Promise<boolean | void>,
   publish: (snapshot: Snapshot) => void,
   notice: (message: string) => void,
+  photo?: {
+    captured: (source: string) => void;
+    progress: (message: string) => void;
+  },
 ) {
-  const session = crypto.randomUUID();
+  const headers: Record<string, string> = photo
+    ? { "X-RoboVision-Mode": "photo" }
+    : { "X-RoboVision-World": crypto.randomUUID() };
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot capture images.");
@@ -96,41 +110,48 @@ export async function captureLoop(
     const start = performance.now();
     const width = live ? input.videoWidth : input.naturalWidth;
     const height = live ? input.videoHeight : input.naturalHeight;
-    const scale = Math.min(1, 640 / Math.max(width, height));
+    const scale = Math.min(1, (photo ? 1920 : 640) / Math.max(width, height));
+    const quality = photo ? 0.95 : 0.9;
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     context.drawImage(input, 0, 0, canvas.width, canvas.height);
     const jpeg = await new Promise<Blob | null>((r) =>
-      canvas.toBlob(r, "image/jpeg", 0.9),
+      canvas.toBlob(r, "image/jpeg", quality),
     );
     if (!jpeg) throw new Error("Could not capture this image.");
     signal.throwIfAborted();
+    const source = canvas.toDataURL("image/jpeg", quality);
+    photo?.captured(source);
     const response = await fetch("/api/camera", {
       method: "POST",
       body: jpeg,
-      headers: { "X-RoboVision-World": session },
+      headers,
       signal,
       cache: "no-store",
     });
     if (!response.ok) {
       const result = await response.json();
       signal.throwIfAborted();
-      if (live && (response.status === 422 || response.status === 429)) {
+      if (
+        !photo &&
+        live &&
+        (response.status === 422 || response.status === 429)
+      ) {
         notice(result.error);
         await new Promise((r) => setTimeout(r, 450));
         continue;
       }
       throw new Error(result.error || "Camera worker unavailable.");
     }
-    const source = canvas.toDataURL("image/jpeg", 0.9);
     ++sequence;
-    for await (const result of updates(response)) {
+    for await (const result of updates(response, photo?.progress)) {
       signal.throwIfAborted();
       const displayed = await show(result);
       signal.throwIfAborted();
       if (displayed === false) continue;
       const { objects, detections, issues, seconds, stage } = result;
       publish({
+        photo: result.photo,
         objects,
         detections,
         issues,
@@ -143,6 +164,6 @@ export async function captureLoop(
         sequence: result.sequence ?? sequence,
       });
     }
-    if (!live) return;
+    if (photo || !live) return;
   }
 }

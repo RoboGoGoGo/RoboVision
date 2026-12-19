@@ -51,6 +51,7 @@ class KitchenWorker:
         self,
         *,
         full=False,
+        hybrid=True,
         projection=False,
         index=None,
         clip_dir=None,
@@ -64,7 +65,7 @@ class KitchenWorker:
         self.full = full
         self.projection = projection
         self.detector = Segmenter(
-            "hybrid" if full else "grounded",
+            "hybrid" if full and hybrid else "grounded",
             labels=LABELS,
             device=device,
             detector_dir=detector_dir,
@@ -92,8 +93,8 @@ class KitchenWorker:
         )
         world.step(steps=1)
 
-    def reconstruct(self, frame, *, camera=None, world=None):
-        """Detect and assemble one independent PIL frame without publishing it."""
+    def detect(self, frame, structure=None):
+        """Detect once so photo candidates share exactly the same masks."""
         if self.full:
             objects = self.detector(frame)
             objects = recover_fixtures(self.detector.model, frame, objects, None)
@@ -104,10 +105,13 @@ class KitchenWorker:
                 for item in self.detector(frame, threshold=0.27)
                 if item.score >= 0.30 or item.label == "countertop"
             ]
-        structure = world.structure if world is not None else None
         if structure is None:
             structure = detect_structure(self.detector.model, frame)
-        objects = merge_structure(objects, structure)
+        return merge_structure(objects, structure), structure
+
+    def reconstruct(self, frame, *, camera=None, world=None):
+        """Detect and assemble one independent PIL frame without publishing it."""
+        objects, structure = self.detect(frame, world.structure if world is not None else None)
         detected = perf_counter()
         # A fixed camera keeps its first ground plane even if subsequent frames hide it.
         options = {}
@@ -130,6 +134,14 @@ class KitchenWorker:
         )
         if camera is not None:
             scene.evidence.update(depth="monocular", scale_source="estimated", height="fixed")
+        self.floor_finish(scene, frame, structure)
+        if world is not None and world.camera is None:
+            world.structure = structure
+        scene.evidence["pipeline"] = "full" if self.full else "fitted"
+        return objects, scene, detected
+
+    @staticmethod
+    def floor_finish(scene, frame, structure):
         floor = next((o for o in structure if o.label == "floor" and o.score >= 0.38), None)
         if floor is not None:
             import numpy as np
@@ -137,10 +149,6 @@ class KitchenWorker:
             scene.evidence["floor_rgb"] = (
                 np.median(np.asarray(frame.convert("RGB"))[floor.mask], axis=0).astype(int).tolist()
             )
-        if world is not None and world.camera is None:
-            world.structure = structure
-        scene.evidence["pipeline"] = "full" if self.full else "fitted"
-        return objects, scene, detected
 
     def process(self, image, output, *, steps=100):
         """Measure from opening the source through publication, excluding worker startup."""
