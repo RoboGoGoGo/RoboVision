@@ -236,6 +236,17 @@ export type SceneFrame = {
   objects: Record<string, FrameObject>;
 };
 export type SceneDetails = {
+  review?: {
+    model: string;
+    noFit: number;
+    edits: {
+      name: string;
+      label: string;
+      status: string;
+      before?: number;
+      after?: number;
+    }[];
+  };
   camera?: SourceCamera;
   skipped?: { name: string; label: string; reason: string; target: string }[];
   objects: SceneObject[];

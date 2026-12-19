@@ -437,15 +437,21 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   const seconds = kitchen
     ? num(lookup(root, dir, "timing.json").seconds)
     : null;
-  const mode = kitchen
-    ? evidence.pipeline === "fitted"
-      ? "Fitted"
-      : evidence.pipeline === "fast"
-        ? "Fast"
-        : "Full"
-    : label.startsWith("video-")
-      ? pretty(label.slice(6))
-      : pretty(str(evidence.scale_source, "scene"));
+  const review = doc(evidence.kitchen_review);
+  const reviewer = kitchen ? str(review.model) : "";
+  const mode = reviewer
+    ? reviewer === "geometry"
+      ? "Geometry"
+      : reviewer.replace(/-Instruct$/, "")
+    : kitchen
+      ? evidence.pipeline === "fitted"
+        ? "Fitted"
+        : evidence.pipeline === "fast"
+          ? "Fast"
+          : "Full"
+      : label.startsWith("video-")
+        ? pretty(label.slice(6))
+        : pretty(str(evidence.scale_source, "scene"));
   const scene: Scene = {
     kitchen: kitchen
       ? {
@@ -544,6 +550,36 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
       frames,
       objects,
       relations,
+      review: reviewer
+        ? {
+            model: reviewer,
+            noFit: num(doc(review.counts).no_fit) ?? 0,
+            edits: rows(review.decisions)
+              .map(doc)
+              .filter((r) =>
+                ["moved", "added", "rejected", "declined"].includes(
+                  str(r.status),
+                ),
+              )
+              .map((r) => {
+                const name = str(r.name);
+                const asset = assets.find((a) => a.name === name);
+                return {
+                  name,
+                  label: str(r.label),
+                  status: str(r.status),
+                  before:
+                    r.reason === "poor_alignment"
+                      ? (num(r.mask_before) ?? undefined)
+                      : undefined,
+                  after:
+                    asset && (r.status === "moved" || r.status === "added")
+                      ? (num(doc(asset.evidence).mask_iou) ?? undefined)
+                      : undefined,
+                };
+              }),
+          }
+        : undefined,
       skipped: rows(evidence.skipped)
         .map(doc)
         .map((row) => ({

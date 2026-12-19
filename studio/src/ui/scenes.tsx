@@ -493,6 +493,46 @@ function Assembly({
               ))}
             </div>
           )}
+          {d.review && (
+            <details className="review-list" open>
+              <summary>
+                Placement review ·{" "}
+                {d.review.edits.filter((r) => r.after != null).length} changed
+              </summary>
+              <p>
+                {d.review.noFit} without a fit · {d.review.edits.length}{" "}
+                reviewed
+              </p>
+              {d.review.edits.length > 0 && (
+                <div className="object-list">
+                  {d.review.edits.map((r) => (
+                    <button
+                      key={r.name}
+                      aria-pressed={q.object === r.name}
+                      onClick={() => select(r.name)}
+                    >
+                      {pretty(r.label)} · {identifier(r.name)}
+                      <small>
+                        {pretty(r.status)}
+                        {r.after != null && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            {r.before != null && <>{r.before.toFixed(2)} → </>}
+                            {r.after.toFixed(2)}
+                          </>
+                        )}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p>
+                Scores show projected mask overlap in the source photo. Select a
+                row to inspect the object.
+              </p>
+            </details>
+          )}
           {s.kitchen && current && !source && !compare && (
             <section className="paired-source">
               <h2>Source photo</h2>

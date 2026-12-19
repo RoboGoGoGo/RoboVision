@@ -26,6 +26,10 @@ Studio runs a local Python process from the RoboVision root. Use a Python enviro
 
 For the full photo setup install `robovision[vision,mesh,camera]`. Keep the Small model in `build/models/depth`. Optional Base and Large checkpoints go in `build/models/Depth-Anything-V2-Metric-Indoor-Base-hf` and `build/models/Depth-Anything-V2-Metric-Indoor-Large-hf`. CLIP requires `build/models/clip` and an index with text embeddings. Mask R-CNN uses `build/torch/hub/checkpoints/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth` or the Torch Hub cache. Photo and Live have independent workers and neither saves a photo or a scene. Hiding the tab or navigating away stops capture.
 
+### Compare placement reviews
+
+Run [kitchen-review](../README.md#review-kitchen-placements-with-a-local-vision-language-model) on a saved kitchen. Refresh Studio and search Scenes for `Qwen3-VL` or `Geometry`. Versions of the same photo share a card. Switch between the fitted room and each reviewer in the inspector. **Placement review** lists proposed objects, the decisions and projected mask overlap for accepted edits. Scores reuse the source mask. They do not verify that a label is correct. Select a row to inspect its source region or choose **3D scene** to inspect its placement. A declined proposal can refer to an existing object or to an unplaced detection.
+
 ### Continuous updates
 
 Select **Live** before starting. **Stop camera** releases the device and leaves the last result on screen. Keep the camera stationary. The first usable frame sets the camera intrinsics, depth scale, estimated height, floor orientation and room axes. The session reuses the extra furniture masks from that frame. The main detector still runs on every update. Reset the world to rescan after moving furniture. **Reset world** starts a new coordinate frame without closing the camera. **Reset view** returns the orbit to an approximation of the source camera with a level horizon. A low-resolution brightness pattern helps detect large changes in viewpoint. Smaller movements can still cause drift. The tracker has no moving-camera SLAM.

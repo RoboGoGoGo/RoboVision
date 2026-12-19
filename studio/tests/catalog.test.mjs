@@ -808,3 +808,44 @@ test("fitted kitchen exposes the camera, comparison image and box overlap", (t) 
   assert.equal(d.camera.height, 1.5);
   assert.equal(d.camera.width, 640);
 });
+
+test("kitchen review shows model, accepted overlap and declined proposals", (t) => {
+  const { root } = temp(t);
+  write(join(root, "scene.json"), {
+    schema: "robovision/scene/1",
+    evidence: {
+      placement: "kitchen",
+      pipeline: "fitted",
+      kitchen_review: {
+        model: "Qwen3-VL-2B-Instruct",
+        counts: { no_fit: 2, moved: 1, declined: 1 },
+        decisions: [
+          {
+            name: "a",
+            label: "cup",
+            reason: "poor_alignment",
+            status: "moved",
+            mask_before: 0.1,
+          },
+          { name: "b", label: "apple", status: "declined" },
+          { name: "c", label: "pot", status: "no_fit" },
+        ],
+      },
+    },
+    objects: [{ name: "a", label: "cup", evidence: { mask_iou: 0.53 } }],
+  });
+  const { catalog, details } = buildSnapshot({
+    ...config,
+    roots: [root],
+    examples: false,
+  });
+  const [scene] = catalog.scenes;
+  assert.equal(scene.mode, "Qwen3-VL-2B");
+  const { review } = details.get(scene.id)();
+  assert.equal(review.noFit, 2);
+  assert.equal(review.edits.length, 2);
+  assert.equal(review.edits[0].before, 0.1);
+  assert.equal(review.edits[0].after, 0.53);
+  assert.equal(review.edits[1].status, "declined");
+  assert.equal(review.edits[1].after, undefined);
+});
