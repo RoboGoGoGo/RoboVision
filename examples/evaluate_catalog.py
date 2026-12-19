@@ -3,15 +3,18 @@
 import argparse
 import base64
 import json
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
+import roboassets as ra
 import robographics as rg
 from render_views import render
 
 import robovision as rv
+from robovision.catalog import catalog_model
 from robovision.recording import publish
 
 # Category-level alternatives, used only for scoring. Two crops show the same sugar box.
@@ -104,6 +107,63 @@ def comparison(products, root, results):
     (root / "review.html").write_text(page, encoding="utf-8")
 
 
+def studio_review(products, root, results, matcher, renderer):
+    """Publish source pairs and deduplicated, inspectable alternatives for Studio."""
+    assets = {}
+    pairs = {}
+    models = root / "designs"
+    models.mkdir()
+    for name, row in results.items():
+        folder = products / name
+        scan = (folder / "scan.json").read_bytes()
+        source = (folder / "source.webp").read_bytes()
+        digest = sha256(source).hexdigest()
+        if json.loads(scan)["preview"]["source_sha256"] != digest:
+            raise ValueError(f"Source crop changed for {name}")
+        (root / name / "source.webp").write_bytes(source)
+        choices = {k: v["top5"] for k, v in row.items() if isinstance(v, dict) and "top5" in v}
+        for design in dict.fromkeys(n for group in choices.values() for n in group):
+            if design in assets:
+                continue
+            model = catalog_model(design)
+            ra.export(model, models / f"{design}.glb")
+            (models / f"{design}.ggg").write_bytes(ra.ggg.dumps(model, inline=True))
+            next(render(renderer, model, [(30, 22)])).save(models / f"{design}.webp", quality=93)
+            meta = matcher.metadata[design]
+            assets[design] = {
+                "family": meta["family"],
+                "size_m": meta["size_m"],
+                "sha256": {
+                    ext: sha256((models / f"{design}.{ext}").read_bytes()).hexdigest()
+                    for ext in ("glb", "ggg", "webp")
+                },
+            }
+        pairs[name] = {
+            "source_sha256": digest,
+            "scan_sha256": sha256(scan).hexdigest(),
+            "candidate_sha256": sha256((root / name / "candidate.png").read_bytes()).hexdigest(),
+            "choices": choices,
+            **{
+                k: row[k]
+                for k in (
+                    "expected",
+                    "candidate",
+                    "prior_fit_size_m",
+                    "normalized_mask_iou",
+                    "validation",
+                )
+            },
+        }
+    manifest = {
+        "schema": "robovision/matches/1",
+        "designs": len(matcher.names),
+        "families": len({d["family"] for d in matcher.metadata.values()}),
+        "assets": assets,
+        "pairs": pairs,
+    }
+    (root / "matches.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
 def evaluate(args, root):
     fast = rv.Matcher(index=args.index)
     semantic = rv.Matcher(index=args.index, clip_dir=args.clip_dir, device=args.device)
@@ -153,6 +213,7 @@ def evaluate(args, root):
             }
             if "ms" in rows[0]:
                 summary[mode]["median_ms"] = float(np.median([r["ms"] for r in rows]))
+    studio_review(args.products, root, results, semantic, renderer)
     comparison(args.products, root, results)
     print(json.dumps(summary, indent=2))
     (root / "results.json").write_text(

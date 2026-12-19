@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bookmark, RefreshCw } from "lucide-react";
 import { type Catalog } from "./types";
 import { Choice, Empty, home, href, type Nav, type Params } from "./ui/shared";
+import { Matches } from "./ui/matches";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
 import { Scenes } from "./ui/scenes";
@@ -13,6 +14,7 @@ import { Episodes } from "./ui/episodes";
 const STORAGE = "robovision.studio.saved.1";
 const views = {
   library: "Library",
+  matches: "Matches",
   runs: "Runs",
   scenes: "Scenes",
   episodes: "VLA data",
@@ -130,7 +132,8 @@ export function Studio() {
   const view = selection(query.view);
   const showSaved = view === "library" && query.saved === "1";
   const count = data?.scans.filter((s) => saved.includes(s.id)).length ?? 0;
-  const primary = view === "library" || view === "episodes";
+  const primary =
+    view === "library" || view === "matches" || view === "episodes";
   const detail = query.scan || query.scene || query.episode || query.control;
   useEffect(() => {
     if (!data) return;
@@ -148,6 +151,7 @@ export function Studio() {
   }, [data, view, detail, showSaved]);
   const Panel = {
     library: Library,
+    matches: Matches,
     runs: Runs,
     scenes: Scenes,
     episodes: Episodes,
@@ -175,20 +179,27 @@ export function Studio() {
             RoboVision
           </a>
           <nav aria-label="Studio">
-            {(["library", "episodes"] as const).map((key) => (
-              <a
-                key={key}
-                href={href({}, home(key))}
-                aria-current={key === view && !showSaved ? "page" : undefined}
-                onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-                  e.preventDefault();
-                  go(home(key), { reset: true, top: true });
-                }}
-              >
-                {views[key]}
-              </a>
-            ))}
+            {(["library", "matches", "episodes"] as const)
+              .filter(
+                (key) =>
+                  key !== "matches" ||
+                  view === "matches" ||
+                  data?.matches?.length,
+              )
+              .map((key) => (
+                <a
+                  key={key}
+                  href={href({}, home(key))}
+                  aria-current={key === view && !showSaved ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                    e.preventDefault();
+                    go(home(key), { reset: true, top: true });
+                  }}
+                >
+                  {views[key]}
+                </a>
+              ))}
             <Choice
               label="More tools"
               value={primary ? "" : view}

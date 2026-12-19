@@ -417,6 +417,20 @@ export function Library(props: PageProps) {
             }
             onChange={(q) => go({ q }, { replace: true })}
           />
+          {products && !!data.matches?.length && (
+            <a
+              className="btn match-link"
+              href="/?view=matches"
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                e.preventDefault();
+                go({ view: "matches" }, { reset: true, top: true });
+              }}
+            >
+              Review {data.matches[0].pairs.length} matches{" "}
+              <ArrowRight size={16} />
+            </a>
+          )}
           {!products && (
             <button
               className={"btn filter-btn" + (count ? " selected" : "")}

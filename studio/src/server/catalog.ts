@@ -42,6 +42,7 @@ import {
   type FileRef,
 } from "./files.ts";
 
+import { addMatches } from "./matches.ts";
 import { addDiscovery } from "./controls.ts";
 import {
   orbitReview,
@@ -748,6 +749,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   const now = config.now ?? Date.now();
   const cwd = realpathSync(config.cwd ?? process.cwd());
   const catalog: Catalog = {
+    matches: [],
     benchmarks: [],
     scans: [],
     runs: [],
@@ -807,6 +809,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     if (visited.has(dir)) return;
     visited.add(dir);
     try {
+      const matches = lookup(root, dir, "matches.json");
+      if (matches.schema === "robovision/matches/1") {
+        addMatches(store, root, dir, matches);
+        return;
+      }
       const discovery = lookup(root, dir, "discovery.json");
       if (discovery.schema === "robovision/discovery/1") {
         addDiscovery(
@@ -1264,6 +1271,10 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       );
     }
   }
+  catalog.matches.sort((a, b) => b.updated - a.updated);
+  for (const report of catalog.matches)
+    for (const pair of report.pairs)
+      pair.scanId = released.get(pair.scanHash)?.id;
   for (const [scan, digest] of revisions) {
     const earlier = released.get(digest);
     if (earlier && earlier !== scan && earlier.productOrder === undefined)

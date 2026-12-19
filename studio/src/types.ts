@@ -254,7 +254,47 @@ export type EpisodeDetails = {
   }[];
 };
 export type Baseline = { mode: Mode; scores: Record<string, number[]> };
+export const matchModes = [
+  "clip_size",
+  "clip",
+  "track",
+  "visual_size",
+  "visual",
+] as const;
+export type MatchMode = (typeof matchModes)[number];
+export type MatchPair = {
+  key: string;
+  scanHash: string;
+  scanId?: string;
+  source: string;
+  projection: string;
+  choices: Partial<Record<MatchMode, string[]>>;
+  candidate: string;
+  expected: string[];
+  size?: Triple;
+  overlap: number;
+  steps: number;
+  stable: boolean;
+};
+export type MatchDesign = {
+  name: string;
+  family: string;
+  size: Triple;
+  thumb: string;
+  model: string;
+  native: string;
+};
+export type MatchReport = {
+  id: string;
+  name: string;
+  updated: number;
+  designs: number;
+  families: number;
+  pairs: MatchPair[];
+  assets: Record<string, MatchDesign>;
+};
 export type Catalog = {
+  matches: MatchReport[];
   benchmarks: Baseline[];
   runs: Run[];
   scans: Scan[];
@@ -264,7 +304,8 @@ export type Catalog = {
   warnings: string[];
   revision: string;
 };
-export type Selection = "library" | "runs" | "scenes" | "episodes" | "controls";
+export type Selection =
+  "library" | "matches" | "runs" | "scenes" | "episodes" | "controls";
 export const modeNames: Record<Mode, string> = {
   rgb: "RGB video",
   refined: "Refined RGB",

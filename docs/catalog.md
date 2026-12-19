@@ -71,4 +71,6 @@ OMP_NUM_THREADS=6 OPENBLAS_NUM_THREADS=1 python examples/evaluate_catalog.py \
   --clip-dir build/models/clip --captures build/ycb14 --steps 200
 ```
 
-Open `review.html` locally to compare the source and candidate. Each candidate folder contains a GGG recipe and render. `results.json` records alternatives, latency, silhouette and size comparisons, and the simulation checks. Keep these suggestions separate from accepted assets.
+Open [Matches in RoboVision Studio](http://127.0.0.1:3020/?view=matches) to inspect each ranked design in 3D. The evaluation writes `matches.json`, paired source crops, previews and reusable GLB and GGG models under `designs/`. Studio discovers new evaluations in its configured results folders.
+
+Open `review.html` locally for a static comparison of the source and first candidate. Each candidate folder contains a GGG recipe and render. `results.json` records alternatives, latency, silhouette and size comparisons, and the simulation checks. Keep these suggestions separate from accepted assets.

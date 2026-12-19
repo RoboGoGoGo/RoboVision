@@ -210,6 +210,37 @@ try {
     await page.goto(origin + "/?run=" + benchmark.id);
   }
   await page.goto(origin);
+  if (catalog.matches?.length) {
+    const report = catalog.matches[0];
+    await link("Matches").click();
+    await one(".match-tile").waitFor();
+    assert.equal(
+      await page.locator(".match-tile").count(),
+      report.pairs.length,
+    );
+    await check("catalog-matches");
+    const pair = report.pairs[0];
+    await one(".match-tile").click();
+    await waitFor3D();
+    await check("match-inspector");
+    await act("Nearest view");
+    assert.equal(
+      await one(".match-projection img").getAttribute("src"),
+      pair.projection,
+    );
+    const choices = pair.choices.clip_size ?? pair.choices.clip;
+    if (choices.length > 1) {
+      await page.locator(".match-options button").nth(1).click();
+      await waitFor3D();
+      assert.equal(
+        await one(".match-downloads a").getAttribute("href"),
+        report.assets[choices[1]].model,
+      );
+      assert.equal(await page.locator(".match-projection").count(), 0);
+    }
+    await act("All matches");
+    await link("Library").click();
+  }
   await openBenchmark();
   await one('a[title="Inspect Flashlight"]').waitFor();
   await check("library");

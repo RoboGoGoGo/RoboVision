@@ -38,6 +38,14 @@ Only point Studio at trusted result directories. The server binds to the loopbac
 
 The index looks up to five levels below each configured folder. Point directly at deeper result folders. Local collections replace the bundled examples independently for scans, scenes, episodes and controls. **Live** toggles background checks. **Refresh** in [Runs](http://127.0.0.1:3020/?view=runs) requests an immediate rescan.
 
+### Review catalog matches
+
+Choose **Matches** or **Review matches** in Library to open [the local comparison grid](http://127.0.0.1:3020/?view=matches). Studio discovers `matches.json` from the [catalog evaluation](../docs/catalog.md) in any configured results folder. The newest evaluation opens first.
+
+The default view uses CLIP with measured size estimates when available. Change the matching method to compare visual features, CLIP or recorded tracks. Select **Wrong type** to isolate misses. Open a pair to rotate any of its top five designs, inspect dimensions or download GLB and GGG files. **Nearest view** shows the rendered angle used for the original suggestion's silhouette check. The simulation and silhouette results apply only to that design.
+
+**Open fitted asset** links to the original product fit through its scan checksum. Matches stay separate from the fitted Library and VLA episodes.
+
 ### Inspect a product fit
 
 **Pairs** shows each masked source crop beside its converted 3D asset. Click the crop to compare the input and the model at the same camera angle. Click the asset to rotate it and inspect its collision shape. The caption identifies the conversion method. **3D models** and **Source** show one side at a time. A fit without a recorded pair keeps its single preview.
