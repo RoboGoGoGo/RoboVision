@@ -206,6 +206,63 @@
 .scan-card > a:hover .object-img {
   transform: scale(1.045);
 }
+.asset-library .scan-grid[data-paired="true"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 334px), 1fr));
+}
+.scan-grid[data-paired="true"] .thumb {
+  aspect-ratio: 2;
+  min-height: 148px;
+}
+.asset-view {
+  position: relative;
+  width: 50%;
+  aspect-ratio: 1;
+  min-height: 148px;
+  background: var(--soft);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.asset-source {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.asset-model {
+  margin-left: 50%;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.asset-model > svg {
+  position: absolute;
+  left: 0;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  padding: 4px;
+  color: var(--text);
+}
+.asset-view .object-img {
+  left: 10%;
+  top: 9%;
+  width: 80%;
+  height: 70%;
+}
+.asset-view span {
+  position: absolute;
+  inset: auto 0 9px;
+}
+.scan-card > a:is(:hover, :focus-visible) .asset-view span,
+.asset-source:is(:hover, :focus-visible) span {
+  color: var(--link);
+  text-decoration: underline;
+}
+.scan-grid[data-paired="true"] .scan-label small {
+  position: static;
+  white-space: normal;
+}
 .no-thumb {
   display: grid;
   gap: 10px;

@@ -164,7 +164,49 @@ try {
       current.length || products.length,
     );
     assert.equal(await page.locator(".sidebar").count(), 0);
+    const pairs = (current.length ? current : products).filter(
+      (s) => s.input && s.original && s.thumb,
+    );
+    assert.equal(await page.locator(".asset-source").count(), pairs.length);
+    for (const s of pairs) {
+      const card = page.locator(".scan-card").filter({
+        has: page.locator('a.asset-source[href*="scan=' + s.id + '"]'),
+      });
+      assert.equal(
+        await card.locator(".asset-source img").getAttribute("src"),
+        s.original,
+      );
+      assert.equal(
+        await card.locator(".asset-model img").getAttribute("src"),
+        s.overview ?? s.thumb,
+      );
+    }
     await check("products-" + page.viewportSize().width, false);
+    if (pairs.length) {
+      const crop = one(".asset-source");
+      const id = new URL(
+        await crop.getAttribute("href"),
+        origin,
+      ).searchParams.get("scan");
+      const scan = pairs.find((s) => s.id === id);
+      await crop.click();
+      await one(".compared").waitFor();
+      assert.deepEqual(
+        await page
+          .locator(".compared img")
+          .evaluateAll((images) =>
+            images.map((img) => img.getAttribute("src")),
+          ),
+        [scan.original, scan.thumb],
+      );
+      await act("Asset library");
+      await act("3D models");
+      assert.equal(await page.locator(".asset-source").count(), 0);
+      await act("Pairs");
+      await one(".asset-model").click();
+      await waitFor3D();
+      assert.equal(new URL(page.url()).searchParams.get("scan"), id);
+    }
     await page.goto(origin + "/?run=" + benchmark.id);
   }
   await page.goto(origin);

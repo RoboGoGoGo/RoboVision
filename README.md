@@ -38,7 +38,7 @@ robovision asset runs/bottle runs/flask runs/carton -o runs/products
 
 Run `make run` from the repository root with Node.js 22.13 or newer and npm. Studio reads `runs/` by default. [Connect other folders](studio/README.md#connect-local-data) if your results live elsewhere.
 
-- **[Library](http://127.0.0.1:3020/)** opens the current products. Choose **All product fits** for new experiments. Switch between **3D models** and **Source**, then open an asset to compare the projection, inspect collision geometry or download the files.
+- **[Library](http://127.0.0.1:3020/)** pairs each source crop with its converted 3D asset. Click the crop to compare the model at the input camera angle. Click the asset to rotate it, inspect collision geometry or download the files. Choose **All product fits** for new experiments.
 - **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. When a Panda export and a released asset share the same scan digest, the asset links directly to those episodes. [How to link an export](studio/README.md#follow-an-asset-into-vla-data).
 
 With no local results, Studio shows bundled examples. **More tools** opens Runs, Scenes and Controls.

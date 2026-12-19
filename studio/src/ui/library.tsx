@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  ArrowRight,
   Bone,
   Box,
   Boxes,
@@ -232,21 +233,55 @@ function FilterRow({
   );
 }
 
+const hasPair = (s: Scan) => !!(s.input && s.original && s.thumb);
+
+function cardCaption(s: Scan, paired: boolean, run?: Run) {
+  const views = plural(s.views, "view");
+  if (s.product) {
+    const fields = [views];
+    if (paired || !s.episodeCount) fields.unshift(s.product);
+    if (s.episodeCount) fields.push(plural(s.episodeCount, "episode"));
+    return fields.join(" · ");
+  }
+  if (s.labelSource) return labelStatus[s.labelSource] + " · " + views;
+  return run?.name ?? views + " · " + s.faces.toLocaleString("en-US") + " tris";
+}
+
 function Card({
   scan: s,
-  source,
+  preview,
   rows,
   query,
   go,
   saved,
   save,
   run,
-}: { scan: Scan; source: boolean; rows: boolean; run?: Run } & Pick<
-  PageProps,
-  "query" | "go" | "saved" | "save"
->) {
+}: {
+  scan: Scan;
+  preview: "pair" | "source" | "model";
+  rows: boolean;
+  run?: Run;
+} & Pick<PageProps, "query" | "go" | "saved" | "save">) {
+  const paired = preview === "pair" && hasPair(s);
+  const compare = { scan: s.id, tab: "compare" };
   return (
     <article className="scan-card">
+      {paired && (
+        <a
+          className="asset-view asset-source"
+          href={href(query, compare)}
+          aria-label={"Compare source and model for " + s.name}
+          title="Compare at the same camera angle"
+          onClick={(e) => {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            go(compare, { top: true });
+          }}
+        >
+          <Thumb scan={s} source />
+          <span>Source crop</span>
+        </a>
+      )}
       <a
         title={"Inspect " + s.name}
         href={href(query, { scan: s.id })}
@@ -256,30 +291,21 @@ function Card({
           go({ scan: s.id }, { top: true });
         }}
       >
-        <div className="thumb">
-          <Thumb scan={s} source={source} overview />
-        </div>
+        {paired ? (
+          <div className="asset-view asset-model">
+            <ArrowRight size={26} aria-hidden="true" />
+            <Thumb scan={s} overview />
+            <span>3D asset</span>
+          </div>
+        ) : (
+          <div className="thumb">
+            <Thumb scan={s} source={preview === "source"} overview />
+          </div>
+        )}
         <div className="scan-info">
           <div className="scan-label">
             <h2 title={s.name}>{s.name}</h2>
-            <small>
-              {s.episodeCount
-                ? plural(s.views, "view") +
-                  " · " +
-                  plural(s.episodeCount, "episode")
-                : s.product
-                  ? s.product + " · " + plural(s.views, "view")
-                  : s.labelSource
-                    ? labelStatus[s.labelSource] +
-                      " · " +
-                      plural(s.views, "view")
-                    : run
-                      ? run.name
-                      : plural(s.views, "view") +
-                        " · " +
-                        s.faces.toLocaleString("en-US") +
-                        " tris"}
-            </small>
+            <small>{cardCaption(s, paired, run)}</small>
           </div>
           {rows && (
             <>
@@ -333,8 +359,11 @@ export function Library(props: PageProps) {
   const count = filterKeys.filter((k) => !!q[k]).length;
   const catFilter = list(scans, { ...q, category: "" });
   const gradeFilter = list(scans, { ...q, grade: "" });
-  const rows = q.layout === "list",
-    source = q.show === "source";
+  const rows = q.layout === "list";
+  const pairs = products && !rows && scans.some(hasPair);
+  const defaultPreview = pairs ? "pair" : "model";
+  const preview =
+    q.show === "source" || q.show === "model" ? q.show : defaultPreview;
   if (q.scan) {
     const scan = data.scans.find((s) => s.id === q.scan);
     if (!scan)
@@ -519,9 +548,10 @@ export function Library(props: PageProps) {
               {scans.some((s) => s.original) && (
                 <Segments
                   label="Preview images"
-                  value={source ? "source" : "model"}
+                  value={preview}
                   options={
                     [
+                      ...(pairs ? [["pair", "Pairs"] as const] : []),
                       [
                         "model",
                         products ? "3D models" : "3D scans",
@@ -532,7 +562,7 @@ export function Library(props: PageProps) {
                   }
                   onChange={(show) =>
                     go(
-                      { show: show === "model" ? null : show },
+                      { show: show === defaultPreview ? null : show },
                       { replace: true },
                     )
                   }
@@ -592,14 +622,17 @@ export function Library(props: PageProps) {
             </div>
           )}
           {items.length ? (
-            <div className={rows ? "scan-list" : "scan-grid"}>
+            <div
+              className={rows ? "scan-list" : "scan-grid"}
+              data-paired={preview === "pair"}
+            >
               {items.map((s) => (
                 <Card
                   key={s.id}
                   {...props}
                   rows={rows}
                   scan={s}
-                  source={source}
+                  preview={preview}
                   run={
                     onlySaved
                       ? data.runs.find((r) => r.id === s.run)

@@ -40,6 +40,8 @@ The index looks up to five levels below each configured folder. Point directly a
 
 ### Inspect a product fit
 
+**Pairs** shows each masked source crop beside its converted 3D asset. Click the crop to compare the input and the model at the same camera angle. Click the asset to rotate it and inspect its collision shape. The caption identifies the conversion method. **3D models** and **Source** show one side at a time. A fit without a recorded pair keeps its single preview.
+
 Library opens the current product release when a configured root contains a matching `products.json`. Each object in that file identifies one fit by `scan_sha256`, the digest of its exact `scan.json`. Entries appear in file order. Optional `display_name` and `overview_sha256` fields supply the card name and a verified `overview.png`. The comparison view continues to use the camera-aligned preview. Point Studio at the extracted asset pack root to use its product list.
 
 Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. To inspect an older benchmark, choose **More tools → Runs**, select the run and click **Open library**. Saved scans keep their own cross-run view.
