@@ -69,9 +69,9 @@ def load_photo(directory):
     return take.id, scene, image, objects, depth
 
 
-def _best_on_surface(camera, item, size, surface, occupied):
+def _best_on_surface(camera, item, size, surface, occupied, *, clearance=0.005):
     """Search the free part of a support in its own axes, then score in image space."""
-    limit = surface.half[:2] - size[:2] / 2 - 0.005
+    limit = surface.half[:2] - size[:2] / 2 - clearance
     if (limit < 0).any():
         return None
     axes = [np.linspace(-d, d, min(161, 1 + 2 * int(np.ceil(d / 0.02)))) for d in limit]
@@ -104,68 +104,129 @@ def _best_on_surface(camera, item, size, surface, occupied):
     return float(iou[best]), (*xy[front][best], z)
 
 
-def candidates(scene, key, item, rgb, current=None):
-    """Return one grounded candidate per compatible surface, highest overlap first."""
+def _surfaces(scene, boxes, item, refit, current):
+    for host in scene.nodes:
+        if host.name not in boxes:
+            continue
+        bounds = boxes[host.name]
+        hob = host.label == "stove" and item.label in {"pan", "pot", "kettle"}
+        original = refit and current and current.evidence.get("support") == host.name
+        if (
+            hob
+            or (original and host.label in {"refrigerator", "microwave", "oven"})
+            or (host.role == "support" and host.label in COUNTERS)
+        ):
+            yield host, bounds, np.inf, 0.005
+        elif refit and host.role == "support" and host.label in {"cabinet", "kitchen shelf"}:
+            levels = host.evidence.get("shelf_tops_m", [])
+            # Project onto each physical shelf. The host box encloses the empty bays.
+            for low, high in zip(levels[:-1], levels[1:], strict=True):
+                center = bounds.center.copy()
+                center[2] = bounds.bottom + low - bounds.half[2]
+                yield host, replace(bounds, center=center), high - low - 0.02, 0.02
+            if original or levels or host.label == "kitchen shelf" or bounds.top < 1.25:
+                yield host, bounds, np.inf, 0.005
+
+
+def _variants(item, rgb, current, refit):
+    """Keep custom and articulated models intact. Rescale only inferred catalog designs."""
+    design = DESIGNS[item.label].split()[0]
+    if current:
+        asset = current.place.asset
+        yield current.record, asset, current.evidence.copy(), current.role
+        if not refit or current.visual is not None or asset.joints:
+            return
+        design = current.evidence.get("design")
+        if (
+            current.evidence.get("geometry") != "catalog"
+            or design not in DESIGNS[item.label].split()
+            or "scale" not in current.evidence
+        ):
+            return
+    base = catalog_model(design)
+    if current and base.joints:
+        return
+    color = tuple(np.median(rgb[item.mask], axis=0))
+    scales = (1.0, 0.8, 1.2)
+    if refit and base.joints:
+        scales = (1.0,)
+    elif refit:
+        scales = (1.0, 0.85, 1.15, 0.7, 1.35)
+    for scale in scales:
+        if current and abs(current.evidence["scale"] - scale) < 0.01:
+            continue
+        model = ra.customize(base, scale=scale, color=color)
+        info = current.evidence.copy() if current else {}
+        info.update(
+            design=design,
+            geometry="catalog",
+            scale=scale,
+            score=item.score,
+            mask_xyxy=list(item.box),
+            size_m=np.ptp(model.bounds, axis=0).tolist(),
+        )
+        role = "container" if item.label in {"bowl", "cup", "mug"} else "object"
+        yield ra.ggg.dumps(model, inline=True), model, info, current.role if current else role
+
+
+def candidates(scene, key, item, rgb, current=None, *, refit=False):
+    """Return the strongest fit on each compatible surface, highest overlap first."""
     if item.label not in PORTABLE or not item.box:
         return []
-    boxes = {n.name: box(n.place) for n in scene.nodes}
-    design = DESIGNS[item.label].split()[0]
-    asset = current.place.asset if current else catalog_model(design)
-    color = tuple(np.median(rgb[item.mask], axis=0))
+    boxes = {n.name: box(n.place) for n in scene.nodes if n.name != key}
+    surfaces = list(_surfaces(scene, boxes, item, refit, current))
     result = {}
-    boxes.pop(key, None)
-    for scale in (1.0,) if current else (1.0, 0.8, 1.2):
-        model = asset if current else ra.customize(asset, scale=scale, color=color)
+    for data, model, info, role in _variants(item, rgb, current, refit):
         size = np.ptp(model.bounds, axis=0)
-        for host in scene.nodes:
-            hob = host.label == "stove" and item.label in {"pan", "pot", "kettle"}
-            if not hob and (host.role != "support" or host.label not in COUNTERS):
+        info.pop("support_shift_m", None)
+        for host, bounds, height, clearance in surfaces:
+            if size[2] > height:
                 continue
-            fit = _best_on_surface(scene.camera, item, size, boxes[host.name], boxes.values())
-            if fit is None or fit[0] < 0.35:
-                continue
-            iou, bottom = fit
-            info = {
-                "design": design,
-                "geometry": "catalog",
-                "scale": scale,
-                "support": host.name,
-                "score": item.score,
-                "mask_xyxy": list(item.box),
-                "size_m": size.tolist(),
-                "projection_iou": round(iou, 4),
-                "placement": "support_search",
-            }
-            if current:
-                info = {
-                    **current.evidence,
+            turns = (
+                (0, 1) if refit and abs(size[0] - size[1]) > 0.005 and not model.joints else (0,)
+            )
+            for turn in turns:
+                occupied = (b for name, b in boxes.items() if name != host.name)
+                fit = _best_on_surface(
+                    scene.camera,
+                    item,
+                    size[[1, 0, 2]] if turn else size,
+                    bounds,
+                    occupied,
+                    clearance=clearance,
+                )
+                if fit is None or fit[0] < 0.35:
+                    continue
+                iou, bottom = fit
+                evidence = {
+                    **info,
                     "support": host.name,
                     "placement": "support_search",
                     "projection_iou": round(iou, 4),
                 }
-                info.pop("support_shift_m", None)
-            node = Node.aligned(
-                key,
-                item.label,
-                current.record if current else ra.ggg.dumps(model, inline=True),
-                bottom,
-                host.yaw,
-                visual=current.visual if current else None,
-                role=current.role
-                if current
-                else "container"
-                if item.label in {"bowl", "cup", "mug"}
-                else "object",
-                evidence=info,
-            )
-            score = round(_mask_fit(scene.camera, node, item.mask), 4)
-            if score >= 0.25 and (host.name not in result or score > result[host.name][0]):
-                info["mask_iou"] = score
-                result[host.name] = score, node
+                if refit:
+                    evidence.update(support_height_m=float(bounds.top), quarter_turn=bool(turn))
+                    if current and data != current.record:
+                        evidence["previous_scale"] = current.evidence["scale"]
+                node = Node.aligned(
+                    key,
+                    item.label,
+                    data,
+                    bottom,
+                    host.yaw + turn * np.pi / 2,
+                    visual=current.visual if current else None,
+                    role=role,
+                    evidence=evidence,
+                )
+                score = round(_mask_fit(scene.camera, node, item.mask), 4)
+                slot = (host.name, bounds.top)
+                if score >= 0.25 and (slot not in result or score > result[slot][0]):
+                    evidence["mask_iou"] = score
+                    result[slot] = score, node
     return [n for _, n in sorted(result.values(), key=lambda pair: -pair[0])]
 
 
-def review(scene, image, objects, choose, *, steps=100):
+def review(scene, image, objects, choose, *, steps=100, refit=False):
     """Every approved placement must also pass in the full room."""
     import cv2  # noqa: F401  Require part masks instead of the Studio box fallback.
 
@@ -199,7 +260,7 @@ def review(scene, image, objects, choose, *, steps=100):
         jobs.append((key, row["reason"], None, 0.0))
     for key, reason, current, before in jobs:
         item = objects[key]
-        options = candidates(scene, key, item, rgb, current)
+        options = candidates(scene, key, item, rgb, current, refit=refit)
         mask_before = round(_mask_fit(scene.camera, current, item.mask), 4) if current else 0.0
         options = [
             n

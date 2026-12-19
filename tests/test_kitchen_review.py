@@ -135,3 +135,53 @@ def test_review_command_keeps_recording_and_depth(tmp_path, monkeypatch):
     (source / "frames/00000000.png").write_bytes(b"invalid")
     with pytest.raises(ValueError, match="checksum"):
         kitchen_review.load_photo(source)
+
+
+def test_refit_recovers_an_open_shelf_and_checks_headroom():
+    from robovision.kitchen import _blocks
+
+    scene, image, objects = example()
+    item = objects["object_000"]
+
+    def cabinet(clearance):
+        levels = (0.45, 0.45 + clearance)
+        host = Node.aligned(
+            "cupboard",
+            "cabinet",
+            _blocks("cabinet", 0.8, 0.4, 1.3, (110, 95, 80), levels),
+            (0, 2, 0.4),
+            role="support",
+            evidence={"shelf_tops_m": [*levels, 1.3]},
+        )
+        return replace(scene, nodes=(host,))
+
+    args = ("object_000", item, np.asarray(image))
+    assert not kitchen_review.candidates(cabinet(0.25), *args)
+    options = kitchen_review.candidates(cabinet(0.25), *args, refit=True)
+    assert options and options[0].evidence["support_height_m"] == pytest.approx(0.85)
+    assert box(options[0].place).bottom == pytest.approx(0.85)
+    higher = kitchen_review.candidates(cabinet(0.05), *args, refit=True)
+    assert higher and all(box(n.place).bottom >= 0.90 - 1e-6 for n in higher)
+
+
+def test_refit_turns_a_long_object_without_replacing_the_custom_model():
+    scene, image, _ = example()
+    # A broad, low silhouette from an asset initially pointing away from the camera.
+    mask = np.zeros((200, 300), bool)
+    mask[132:143, 100:201] = True
+    item = Instance("cutting board", 0.9, mask)
+    current = Node.aligned(
+        "board",
+        item.label,
+        _proxy((0.11, 0.50, 0.04), (120, 100, 90), False),
+        (0.35, 2, 0.85),
+        evidence={"mask_xyxy": list(item.box), "geometry": "custom"},
+    )
+    scene = replace(scene, nodes=(*scene.nodes, current))
+    args = (scene, "board", item, np.asarray(image), current)
+    assert not kitchen_review.candidates(*args)
+    best = kitchen_review.candidates(*args, refit=True)[0]
+    assert best.record == current.record
+    assert best.yaw == pytest.approx(np.pi / 2)
+    assert best.evidence["mask_iou"] > 0.6
+    assert current.evidence.get("support_height_m") is None

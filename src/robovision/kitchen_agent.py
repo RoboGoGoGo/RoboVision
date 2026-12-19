@@ -19,6 +19,9 @@ def register(commands):
     mode = cmd.add_mutually_exclusive_group(required=True)
     mode.add_argument("--model-dir", type=Path, help="Local Qwen3-VL Instruct checkpoint")
     mode.add_argument("--geometry-only", action="store_true", help="Choose by mask overlap alone")
+    cmd.add_argument(
+        "--refit", action="store_true", help="Try alternate sizes, orientations and shelf levels"
+    )
     cmd.add_argument("--device", default="cpu")
     cmd.add_argument("--steps", type=int, default=100)
     cmd.add_argument("--projection", action="store_true", help="Save final RoboGraphics render")
@@ -136,6 +139,7 @@ def run(
     *,
     model_dir=None,
     geometry_only=False,
+    refit=False,
     device="cpu",
     steps=100,
     projection=False,
@@ -152,12 +156,12 @@ def run(
         if reviewer:
             reviewer.calls = []
         updated, report, log = review(
-            scene, image, objects, reviewer or (lambda *_: 1), steps=steps
+            scene, image, objects, reviewer or (lambda *_: 1), steps=steps, refit=refit
         )
         counts = dict(Counter(row["status"] for row in log))
         summary = {
             "source_recording": source_id,
-            "model": model_dir.name if reviewer else "geometry",
+            "model": (model_dir.name if reviewer else "geometry") + ("-refit" if refit else ""),
             "counts": counts,
             "decisions": log,
             "calls": reviewer.calls if reviewer else [],
