@@ -1,20 +1,21 @@
 # RoboVision
 
-**Turn images and video into reusable 3D assets, editable scenarios and robot learning data.** RoboVision 0.13 builds a [time-indexed scene graph](#follow-parts-and-interactions-through-time) from a [single recording](#process-a-recording-once). Reuse object identities, part geometry and timed observations across three workflows.
-
-| Goal | Command | Result |
-| --- | --- | --- |
-| [Grow an asset library](#enrich-an-asset-library) | [`robovision twin`](#match-a-product-or-build-it-from-solids), [`robovision object`](#scan-one-object-from-an-ordinary-video) or `robovision asset` | GGG definitions, visual skins and a deduplicated RoboAssets catalog |
-| [Rebuild a workspace](#create-a-scenario) | `robovision scenario` | Metric placements, physical checks and RoboScenario goals |
-| [Prepare VLA data](#build-a-vision-language-action-episode) | [`robovision panda`](#collect-simulated-robot-actions), `robovision demonstration` or [`robovision lerobot`](#stream-robot-commands-from-hugging-face) | Simulated manipulation, observed object tracks or synchronized real robot commands |
-
-**Have a photo or video of a box?** Rebuild a rectangular package from [one photo](#rebuild-a-box-from-one-photo) or [several views](#rebuild-one-box-from-video). Each well-observed face gets a separate texture. A single box handles collisions.
-
-## Match a product or build it from solids
+**Turn photos and video into simulation assets and robot training data.** Start with one object. Match its shape and colors to a RoboAssets design, or build it from simple solids. Check the model against the source before collecting robot actions in simulation.
 
 ![A rendered milk bottle and three real products with their masked inputs, fitted projections and exported models in another camera](docs/twins.webp)
 
-Use `twin` for a rigid object with a known design or a simple physical shape. It compares color, width along the object, cap and shoulder shape, then projects the actual model back into the cameras. A box can use a compatible design or one measured cuboid. A calibrated RGB-D recording can also yield a connected assembly of blocks. The output uses clean modeled surfaces, color regions and optional text you supply.
+## Choose the reconstruction
+
+| Input | Start with | Check before simulation |
+| --- | --- | --- |
+| Bottle or can | [Fit a product](docs/twins.md) with `robovision twin` | Compare the shoulder, cap and silhouette across views. Confirm size and whether the cap must move. |
+| Rectangular package | Build a cuboid from [one photo](#rebuild-a-box-from-one-photo) or [video](#rebuild-one-box-from-video) | Measure one edge. Use `box` for photographed faces or `twin` for clean color regions and supplied lettering. |
+| Calibrated RGB-D recording | Fit [a connected assembly of blocks](docs/twins.md#choose-an-input) with `twin --method blocks` | Inspect the contact surfaces and any hidden volume that the fit filled in. |
+| Irregular rigid object | [Reconstruct from calibrated views](#reconstruct-a-shape-outside-the-catalog) | Compare a new camera angle and inspect the collision blocks in narrow gaps. |
+
+## Match a product or build it from solids
+
+From the repository root, use a Python 3.12 environment with Git installed. Try the included examples on CPU. The milk bottle uses three renders of a known library design. The comparison image above uses the calibrated focal length for each render. The flask and sugar box use real images.
 
 ```bash
 python -m pip install -e '.[camera,mesh]'
@@ -33,7 +34,14 @@ robovision asset runs/bottle runs/flask runs/carton -o runs/products
 
 **Read `twin.json` before using the result.** A built asset includes `model.ggg`, `model.glb` and a checksummed `scan.json`. A review result explains why the fit failed and lists available candidates. In a single photo the apparent size depends on distance. Set `--height` and/or `--diameter` in metres for a round product, and supply `--mass` and `--friction` when known. The report distinguishes a borrowed design from the object label. A reference does not establish a brand, contents or weight.
 
-The first example uses three **renders** of a library milk bottle. The other examples use real footage. See [how to work with video, compare candidates and check the results](docs/twins.md). For the calibrated comparison above, the example builder uses a different focal length for each milk-bottle render.
+## Explore the results in RoboVision Studio
+
+Run `make run` from the repository root with Node.js 22.13 or newer and npm. Studio reads `runs/` by default. [Connect other folders](studio/README.md#connect-local-data) if your results live elsewhere.
+
+- **[Library](http://127.0.0.1:3020/)** opens the current products. Choose **All product fits** for new experiments. Switch between **3D models** and **Source**, then open an asset to compare the projection, inspect collision geometry or download the files.
+- **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. When a Panda export and a released asset share the same scan digest, the asset links directly to those episodes. [How to link an export](studio/README.md#follow-an-asset-into-vla-data).
+
+With no local results, Studio shows bundled examples. **More tools** opens Runs, Scenes and Controls.
 
 ## Collect simulated robot actions
 
@@ -49,15 +57,12 @@ robovision panda-audit runs/panda-carton --workers 4
 
 To use these recordings in LeRobot v3, install `.[panda-export]` in a separate Python 3.12 environment and run `robovision panda-export runs/panda-carton -o runs/carton-rgb`. The default export checks every decoded RGB frame against the original. It selects successful training demonstrations, preserves the final command and keeps the post-action image outside the training rows. See [export and verify a training set](docs/panda.md#export-and-verify-a-training-set).
 
-## Interactive objects
+To review the export, run `python studio/scripts/prepare_episodes.py runs/carton-rgb` with the `.[lerobot]` extra installed. Select that dataset in **VLA data**. For actions recorded on a real robot, see [importing LeRobot datasets](#stream-robot-commands-from-hugging-face).
 
-**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
+## Reference
 
-**Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
-
-![Observed and reconstructed panels responding to a new overlapping sequence of button presses and knob turns](docs/learned-panel.webp)
-
-*Both views use RoboGraphics. The left panel follows its authored logic. On the right, RoboVision uses rules fitted from the earlier RGB-D recording. The light percentages compare measured and predicted visible brightness on a common scale. The lower traces show commanded joint fractions.*
+<details>
+<summary>Box geometry and face textures from photos or video</summary>
 
 ## Rebuild a box from one photo
 
@@ -112,9 +117,10 @@ Use `--record` to save full retained frames, sensor depth when available, masks,
 
 [Across 23 overlapping clips](docs/box-orbits.json), 14 passed the checks, up from 12 before the first-view check and tracking recovery changes. Among the 12 common exports, median full-silhouette IoU on withheld views rose from 78.5% to 91.9%. Seven improved, four tied and one declined. These clips come from five scenes and use annotated first masks, known calibration and rounded model lengths. They are a development comparison. [Reproduce the evaluation](docs/twins.md#reproduce-the-checks).
 
-## Explore the results in RoboVision Studio
+</details>
 
-**Run `make run` from the repository root and open [localhost:3020](http://127.0.0.1:3020).** The first launch installs the locked JavaScript dependencies with npm. Use Node.js 22.13 or newer, Git and Make. The examples run locally without a Python environment, a GPU for inference, model weights or a dataset download.
+<details>
+<summary>Studio tools, earlier screenshots and reconstruction comparisons</summary>
 
 ![RoboVision Studio showing reconstructed objects, per-scan silhouette quality and camera and mask settings](docs/studio-library.png)
 
@@ -123,7 +129,7 @@ Use `--record` to save full retained frames, sensor depth when available, masks,
 | [Library](http://127.0.0.1:3020) | Search by name or sequence, filter for weak scans, switch to source crops and save bookmarks. Open a scan to orbit the mesh, inspect the collision boxes and camera trajectory, or compare the held-out frames. |
 | [Runs](http://127.0.0.1:3020/?view=runs) | Check evaluator progress, failed objects, median overlap across frames and per-scan scores. Select **Needs review** to see the lowest-scoring objects first. |
 | [Scenes](http://127.0.0.1:3020/?view=scenes) | Choose a recording and method. Select a placed object in 3D, inspect its pose and dimensions, then check its support relationships and the corresponding regions of the source frames. |
-| [Episodes](http://127.0.0.1:3020/?view=episodes) | Scrub observations and recorded commands together, switch cameras, inspect individual action or state channels, and count training windows for a chosen horizon. Episodes with missing instructions remain viewable and contribute zero language-conditioned windows. |
+| [VLA data](http://127.0.0.1:3020/?view=episodes) | Scrub observations and recorded commands together, switch cameras, inspect individual action or state channels, and count training windows for a chosen horizon. Episodes with missing instructions remain viewable and contribute zero language-conditioned windows. |
 | [Controls](http://127.0.0.1:3020/?view=controls) | Replay a mechanism discovery, compare observed and predicted indicators, try new combinations and download the asset, plan or report. |
 
 **Press the controls yourself.** Open **Controls → Try controls** in the included synthetic recording. Press Button 1, then release it. The green light follows the press. The pink light stays on. Button 2 clears the pink light and toggles the yellow one. Turn the dial halfway to dim the blue light. These are rules learned from the recording. The browser applies them to the chosen positions. It does not simulate contact forces.
@@ -144,7 +150,7 @@ Use `--record` to save full retained frames, sensor depth when available, masks,
 **Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the four [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
 
 ```dotenv
-ROBOVISION_RUNS=../build/rgb:../build/refined:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
+ROBOVISION_RUNS=../runs:../build/rgb:../build/refined:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
 ROBOVISION_VIDEOS=../build/hub/uco3d
 ```
 
@@ -241,6 +247,11 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 | Side view, height and mass | `revolve` | A self-contained GGG body with generated geometry and optional interior walls |
 
 The visual index covers **261 annotated designs, eight views each**. It covers a subset of the larger RoboAssets catalog. The default CPU matcher runs offline. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
+
+</details>
+
+<details>
+<summary>Recordings, object tracking, scenarios and robot demonstrations</summary>
 
 ## Try it with the included images
 
@@ -547,6 +558,11 @@ for camera, image in sample["images"].items():
 The [DROID 100 audit](examples/check_droid.py) matched all 96,636 decoded camera frames to independent sequential reads and checked all 32,212 state and action rows. **46 of 100 episodes have nonempty instructions.** Those 15,898 observations yield 15,530 windows with eight actions each. The other 54 episodes require an independently verified instruction for language training. Supply one with `--instruction` or skip them. No labels are generated.
 
 The reader supports a single task per episode, flat state and action vectors, and constant-rate RGB MP4 streams with episode metadata. DROID 100 requires an AV1 decoder. This release labels both vectors `motor_0` through `motor_6` without units. Preserve the source encoding and verify its controller semantics before mapping commands to a robot. The CLI exports a single camera to a portable `rv.Episode` and records whether the instruction was supplied.
+
+</details>
+
+<details>
+<summary>Scene reconstruction, segmentation, depth and scale</summary>
 
 ## More examples
 
@@ -995,6 +1011,11 @@ Use an upright side view with little perspective distortion. The algorithm measu
 - With `wall`, the visual shell and segmented collision walls follow the same profile. The supplied thickness applies to both walls and base. In the physics test a bead of radius 14 mm falls through the opening and settles with its center 18 mm above ground on the 4 mm floor.
 - Without `wall`, the visual shape is closed and collision uses an enclosing proxy. The solid can overestimate contact near a narrow neck.
 - Handles, occlusions, asymmetric shapes and strongly tilted views need a different reconstruction method. The silhouette checks reject obvious gaps and asymmetry. The fitted body has a single color and no inferred markings, hidden components, moving parts or liquid.
+
+</details>
+
+<details>
+<summary>Object scans, video, multiview fusion and shape evaluation</summary>
 
 ## Scan one object from an ordinary video
 
@@ -1508,6 +1529,21 @@ Provide `mass_kg` for weighed objects. Otherwise the scan can multiply occupied 
 
 `segment --propose` includes the template's joints, handle points, sites (including buttons), actions, travel units and moving collider parameters in `instances.json`. Inspect any loaded asset with `rv.describe_controls(asset)`. All coordinates are in the object's initial local frame. Template controls represent capabilities of the proposed simulation model. The detector only supplies a category.
 
+</details>
+
+<details>
+<summary>Interactive objects, mechanisms and controls</summary>
+
+## Interactive objects
+
+**Make an existing scan interactive.** [Discover independent controls](#discover-independent-controls-in-one-recording) from calibrated RGB-D. Recover drawers, hinged doors, buttons and rotary dials. Repeated demonstrations can reveal [how a press or turn changes an indicator](#learn-a-visible-response). Use [a dial video with four corners](#recover-dials-without-depth) or a [single moving panel clip](#discover-a-moving-panel-from-video) with a motion-plane calibration when only RGB is available. Both routes produce a working asset for Studio. Watch the [drawer contact test](docs/discovered-tray.webp).
+
+**Try a working device locally.** Run `make run` and open [Controls](http://127.0.0.1:3020/?view=controls) to press buttons and turn a dial in the browser. With the `render` and `physics` extras, run `python examples/learn_panel.py build/panel`. The [example](examples/learn_panel.py) streams a rendered recording, exports an interactive GGG and verifies a robot probe pressing the switch. It needs no model or dataset download.
+
+![Observed and reconstructed panels responding to a new overlapping sequence of button presses and knob turns](docs/learned-panel.webp)
+
+*Both views use RoboGraphics. The left panel follows its authored logic. On the right, RoboVision uses rules fitted from the earlier RGB-D recording. The light percentages compare measured and predicted visible brightness on a common scale. The lower traces show commanded joint fractions.*
+
 ## Make a rigid scan interactive
 
 A scan tells you where surfaces are. Film the control moving to measure its path. Use a reviewed model for effects that cannot be read from a surface, such as a microwave stopping when its door opens.
@@ -1906,6 +1942,11 @@ The fitter first tries a straight path. It then fits a circle in a best-fit plan
 
 This works on a single joint with known part masks and a supplied track. It does not track arbitrary video, determine internal wiring or infer powered behavior. For working electronics use a validated template.
 
+</details>
+
+<details>
+<summary>Public data, benchmark results and local reproduction</summary>
+
 ## Public video data
 
 ### Start with Hugging Face
@@ -2112,6 +2153,8 @@ python examples/gallery.py build/gallery
 ```
 
 Building RoboGraphics from source requires Rust and rendering requires a compatible graphics adapter and driver. The optional neural test runs only when `ROBOVISION_DEVICE` is set. Use `cuda` for accelerated inference, including `--device cuda` on the indexing, evaluation and gallery scripts. The index builder reads only the eight index angles. It also exports semantic metadata from a temporary RoboAssets catalog. The packaged numeric archive contains descriptors and metadata. Model weights and the full render set stay outside the package.
+
+</details>
 
 ## Licensing and provenance
 
