@@ -263,3 +263,61 @@ def test_cabinets_support_nearby_worktops_at_different_heights():
     assert bounds["object_001"].top == pytest.approx(bounds["object_000"].bottom)
     assert bounds["object_003"].top == pytest.approx(bounds["object_002"].bottom)
     assert bounds["object_001"].top - bounds["object_003"].top == pytest.approx(0.2)
+
+
+def test_live_preview_pairs_boxes_and_meshes_without_recording(tmp_path, monkeypatch):
+    from base64 import b64decode
+    from io import BytesIO
+
+    from robovision.camera_worker import preview
+
+    pytest.importorskip("trimesh")
+    monkeypatch.chdir(tmp_path)
+    rgb, depth, items = example()
+
+    class Worker:
+        def reconstruct(self, frame):
+            assert frame.size == (240, 200)
+            scene = rv.capture(
+                frame, kitchen=True, depth=depth, instances=items, intrinsics=K, up=UP, height=1
+            )
+            return items, scene, 0.0
+
+    image = BytesIO()
+    rgb[:25] = 80
+    Image.fromarray(rgb).save(image, "JPEG")
+    result = json.loads(json.dumps(preview(Worker(), image.getvalue())))
+    assert not result["issues"]
+    assert result["detections"][2]["box"] == [120, 75, 128, 97]
+    parts = {o["name"]: o for o in result["objects"]}
+    assert parts[result["detections"][2]["name"]]["design"] == "bottle"
+    assert result["detections"][4]["name"] not in parts
+    for part in parts.values():
+        assert b64decode(result["models"][part["model"]])[:4] == b"glTF"
+    assert not list(tmp_path.iterdir())
+
+
+def test_live_preview_rejects_invalid_input_and_recovers():
+    from io import BytesIO
+
+    from robovision.camera_worker import preview
+
+    class Missing:
+        def reconstruct(self, frame):
+            raise ValueError("private detail")
+
+    def encode(size, fmt="JPEG"):
+        stream = BytesIO()
+        Image.new("RGB", size).save(stream, fmt)
+        return stream.getvalue()
+
+    worker = Missing()
+    for image in (b"bad", encode((1281, 64)), encode((200, 200), "PNG")):
+        assert preview(worker, image)["status"] == 400
+    blank = preview(None, encode((640, 480)))
+    assert blank["status"] == 422 and "lighting" in blank["error"]
+    image = BytesIO()
+    Image.linear_gradient("L").save(image, "JPEG")
+    error = preview(worker, image.getvalue())
+    assert error["status"] == 422
+    assert "private" not in error["error"]

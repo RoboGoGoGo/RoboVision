@@ -89,13 +89,8 @@ class KitchenWorker:
         )
         world.step(steps=1)
 
-    def process(self, image, output, *, steps=100):
-        """Measure from opening the source through publication, excluding worker startup."""
-        start = perf_counter()
-        output = Path(output)
-        if output.exists():
-            raise ValueError("Use a new scene directory")
-        frame = _read(image)
+    def reconstruct(self, frame):
+        """Detect and assemble one independent PIL frame without publishing it."""
         if self.full:
             objects = self.detector(frame)
             objects = recover_fixtures(self.detector.model, frame, objects, None)
@@ -111,6 +106,16 @@ class KitchenWorker:
             frame, kitchen=True, instances=objects, predictor=self.depth, matcher=self.matcher
         )
         scene.evidence["pipeline"] = "full" if self.full else "fast"
+        return objects, scene, detected
+
+    def process(self, image, output, *, steps=100):
+        """Measure from opening the source through publication, excluding worker startup."""
+        start = perf_counter()
+        output = Path(output)
+        if output.exists():
+            raise ValueError("Use a new scene directory")
+        frame = _read(image)
+        objects, scene, detected = self.reconstruct(frame)
         assembled = perf_counter()
         report = validate(scene, steps=steps)
         validated = perf_counter()

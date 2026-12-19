@@ -35,7 +35,10 @@ export function free(scene: T.Object3D) {
 export async function loadModel(path: string, signal: AbortSignal) {
   const res = await fetch(path, { signal });
   if (!res.ok) throw new Error("Cannot read local GLB");
-  const buffer = await res.arrayBuffer();
+  return parseModel(await res.arrayBuffer(), signal);
+}
+
+export async function parseModel(buffer: ArrayBuffer, signal: AbortSignal) {
   if (
     buffer.byteLength > 128 * 1024 * 1024 ||
     new DataView(buffer).getUint32(0, true) !== 0x46546c67

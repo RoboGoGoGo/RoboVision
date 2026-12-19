@@ -38,6 +38,7 @@ import {
   Empty,
   href,
   plural,
+  CameraLink,
   QueryInput,
   Score,
   Segments,
@@ -417,6 +418,7 @@ export function Library(props: PageProps) {
             }
             onChange={(q) => go({ q }, { replace: true })}
           />
+          <CameraLink go={go} />
           {data.scenes.some((s) => s.kitchen) && (
             <a
               className="btn match-link"

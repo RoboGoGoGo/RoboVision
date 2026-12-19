@@ -542,17 +542,24 @@ def assemble(camera, depth, rgb, items, names, evidence, matcher):
     return Scene(camera, tuple(nodes), evidence)
 
 
-def write_previews(root, scene):
-    """Cache native closed-pose GLBs for Studio without replacing jointed GGG models."""
-    previews = {}
+def preview_meshes(scene):
+    """Yield one closed-pose mesh per distinct native asset."""
+    seen = set()
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "asset.glb"
         for node in scene.nodes:
             key = sha256(node.record).hexdigest()
-            if key not in previews:
+            if key not in seen:
+                seen.add(key)
                 ra.export(node.place.asset, path)
-                raw = path.read_bytes()
-                digest = sha256(raw).hexdigest()
-                (root / "assets" / (digest + ".glb")).write_bytes(raw)
-                previews[key] = digest
+                yield key, path.read_bytes()
+
+
+def write_previews(root, scene):
+    """Cache native closed-pose GLBs for Studio without replacing jointed GGG models."""
+    previews = {}
+    for key, raw in preview_meshes(scene):
+        digest = sha256(raw).hexdigest()
+        (root / "assets" / (digest + ".glb")).write_bytes(raw)
+        previews[key] = digest
     (root / "studio-models.json").write_text(json.dumps(previews, indent=2) + "\n")

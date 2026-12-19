@@ -7,6 +7,7 @@ import { Choice, Empty, home, href, type Nav, type Params } from "./ui/shared";
 import { Matches } from "./ui/matches";
 import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
+import { CameraDemo } from "./ui/camera";
 import { Scenes } from "./ui/scenes";
 import { Controls } from "./ui/controls";
 import { Episodes } from "./ui/episodes";
@@ -17,6 +18,7 @@ const views = {
   matches: "Matches",
   runs: "Runs",
   scenes: "Scenes",
+  camera: "Live camera",
   episodes: "VLA data",
   controls: "Controls",
 };
@@ -154,6 +156,7 @@ export function Studio() {
     matches: Matches,
     runs: Runs,
     scenes: Scenes,
+    camera: CameraDemo,
     episodes: Episodes,
     controls: Controls,
   }[view];
@@ -203,7 +206,7 @@ export function Studio() {
             <Choice
               label="More tools"
               value={primary ? "" : view}
-              options={["runs", "scenes", "controls"].map((key) => [
+              options={["camera", "runs", "scenes", "controls"].map((key) => [
                 key,
                 views[selection(key)],
               ])}
@@ -235,6 +238,7 @@ export function Studio() {
               }
             >
               <i className="dot" />
+              {view === "camera" ? "Catalog · " : ""}
               {status}
             </button>
             <button

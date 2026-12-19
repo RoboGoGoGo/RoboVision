@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Bookmark,
+  Camera,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -472,5 +473,22 @@ export function InspectorNav({
         </Dialog>
       )}
     </div>
+  );
+}
+
+export function CameraLink({ go }: { go: Nav }) {
+  return (
+    <a
+      className="btn match-link"
+      href="/?view=camera"
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        go({ view: "camera" }, { reset: true, top: true });
+      }}
+    >
+      <Camera size={16} />
+      Live camera
+    </a>
   );
 }

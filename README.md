@@ -42,7 +42,7 @@ Run `make run` from the repository root with Node.js 22.13 or newer and npm. Stu
 - **[Library](http://127.0.0.1:3020/)** pairs each source crop with its converted 3D asset. Click the crop to compare the model at the input camera angle. Click the asset to rotate it, inspect collision geometry or download the files. Choose **All product fits** for new experiments.
 - **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. When a Panda export and a released asset share the same scan digest, the asset links directly to those episodes. [How to link an export](studio/README.md#follow-an-asset-into-vla-data).
 
-With no local results, Studio shows bundled examples. **More tools** opens Runs, Scenes and Controls.
+With no local results, Studio shows bundled examples. **More tools** opens Live camera, Runs, Scenes and Controls.
 
 ## Collect simulated robot actions
 
@@ -641,6 +641,8 @@ Review the mask list before fitting. Each entry supplies a `label`, a full-frame
 The fitter back-projects foreground pixels, trims depth outliers, estimates a principal horizontal axis and places upright objects. Yaw is ambiguous by 180 degrees. Nearly symmetric objects have weak heading evidence. A compatible catalog shape is uniformly scaled by its longest dimension. Unknown objects get a colored box with an estimated mass. A support becomes an assumed four-legged table unless it coincides with the reference plane. The fitter can snap objects to that plane or another observed support. It records assumptions, visible extents, missing depth and skipped regions. Hidden geometry, exact object identity, and arbitrary 6D rotations remain unresolved. Unobserved objects are absent.
 
 ### Build a kitchen from a photo
+
+For a live preview, open [Studio → Live camera](http://127.0.0.1:3020/?view=camera) and choose **Start camera**. [Camera setup and limits](studio/README.md#live-camera) cover model files, timing and privacy.
 
 Choose a wide view with visible floor and work surfaces. The command runs on the server and writes a new scene directory. Open [Studio → Kitchens](http://127.0.0.1:3020/?view=scenes&q=kitchen) to compare the source photo with the interactive assembly.
 

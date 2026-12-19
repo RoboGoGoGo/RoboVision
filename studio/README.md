@@ -1,6 +1,6 @@
 # RoboVision Studio
 
-Use **Library** to compare a source image with its 3D asset and inspect collision geometry. Use **VLA data** to review the robot observations, instructions and actions collected with that asset. **More tools** opens Runs, Scenes and Controls. Studio reads local results. The separate LeRobot indexer creates playback files on demand.
+Use **Library** to compare a source image with its 3D asset and inspect collision geometry. Use **VLA data** to review the robot observations, instructions and actions collected with that asset. **More tools** opens Live camera, Runs, Scenes and Controls. Studio reads local results. The separate LeRobot indexer creates playback files on demand.
 
 ![Product inputs, fitted projections and exported models](../docs/twins.webp)
 
@@ -15,6 +15,14 @@ make run
 Open [127.0.0.1:3020](http://127.0.0.1:3020). Use `make run PORT=3040` to choose another port. The first launch installs the locked npm dependencies. Without Make, change into `studio`, run `npm ci --no-audit --no-fund` and then `npm run dev`. For a production build use `make preview`. The app needs a local Node server for indexing files and seeking inside video shards.
 
 The examples include reduced, vertex-colored GLBs, renderings of the original meshes, isolated source crops, reference-mask comparisons, two YCB-Video scene previews and a simulated drawer episode. The scene previews keep object poses, proxy boxes, frame regions and validation results. The drawer preview keeps all 313 observations and 3,120 simulated commands. The small WebM replaces the original observation images in this example. See [NOTICE](../NOTICE) for data attribution.
+
+## Live camera
+
+Open [Live camera](http://127.0.0.1:3020/?view=camera) in a browser with WebGL 2, choose **Start camera**, allow video access and aim at a kitchen with visible floor and counters. **Try sample** runs the same conversion on a local kitchen photo when one is indexed. **Show detections** pairs the 3D scene with the exact processed frame. Drag to orbit and scroll to zoom. **Stop camera** releases the device and leaves the last result on screen. Hiding the tab or navigating away also stops capture.
+
+Studio runs a local Python process from the RoboVision root. Use a Python environment with `robovision[vision,mesh]` and the local weights from the [fast kitchen worker](../README.md#keep-the-kitchen-models-loaded) in `build/models/grounding-dino-tiny`, `build/models/SlimSAM-uniform-77` and `build/models/depth`. Studio uses `runs/catalog-clip.npz` when present. Set `ROBOVISION_PYTHON` in `studio/.env.local` to the interpreter path if `python3` uses another environment. An optional `ROBOVISION_CAMERA_PATH` overrides the worker’s Python module search path and should include `src`. Restart Studio after changing the environment.
+
+The browser sends a JPEG up to 640 pixels on the long edge to the local server, then waits for the 3D update before sampling again. The first request loads the models. They unload after 60 seconds of inactivity. Each update estimates an independent scene, so scale and placements can shift. The displayed update time includes transfer and 3D loading. The reconstruction time covers Python processing after startup. Live previews check static contacts and skip physics stepping. Studio requests no audio and saves no camera recording or scene. Use the [photo pipeline](../README.md#build-a-kitchen-from-a-photo) for persistent simulation assets.
 
 ## Connect local data
 

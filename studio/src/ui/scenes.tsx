@@ -27,6 +27,7 @@ import {
   Empty,
   InspectorNav,
   plural,
+  CameraLink,
   QueryInput,
   Segments,
   useDetails,
@@ -623,6 +624,7 @@ export function Scenes(props: PageProps) {
             value={q.q ?? ""}
             onChange={(q) => go({ q }, { replace: true })}
           />
+          <CameraLink go={go} />
           <Choice
             value={q.filter ?? ""}
             label="Layout checks"
