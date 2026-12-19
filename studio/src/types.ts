@@ -188,7 +188,14 @@ export type SourceCamera = {
   heightPx: number;
   floor?: Triple | null;
 };
+export type PhotoSurface = {
+  model: string;
+  depth: string;
+  triangles: number;
+  camera: SourceCamera;
+};
 export type Scene = {
+  surfaces?: PhotoSurface[];
   kitchen?: {
     projection?: string;
     seconds?: number;

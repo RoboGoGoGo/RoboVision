@@ -849,3 +849,52 @@ test("kitchen review shows model, accepted overlap and declined proposals", (t) 
   assert.equal(review.edits[1].status, "declined");
   assert.equal(review.edits[1].after, undefined);
 });
+
+test("photo mesh follows the source digest across scene versions and checks the GLB", (t) => {
+  const { root } = temp(t);
+  const photo = hash(Buffer.from("photo"));
+  for (const name of ["one", "two", "different"]) {
+    const dir = join(root, name);
+    mkdirSync(dir);
+    write(join(dir, "scene.json"), {
+      schema: "robovision/scene/1",
+      evidence: { placement: "kitchen" },
+      objects: [],
+    });
+    write(join(dir, "recording.json"), {
+      frames: [{ rgb: "frames/0.png" }],
+      sha256: {
+        "frames/0.png":
+          name === "different" ? hash(Buffer.from("other")) : photo,
+      },
+    });
+  }
+  const dir = join(root, "visible");
+  mkdirSync(dir);
+  const asset = hash(Buffer.from("surface"));
+  writeFileSync(join(dir, "surface.glb"), Buffer.from("surface"));
+  write(join(dir, "surface.json"), {
+    schema: "robovision/surface/1",
+    photo,
+    asset,
+    image_size: [640, 480],
+    camera: { height_m: 1.5, intrinsics: [540, 540, 320, 240], up: [0, -1, 0] },
+    depth: "da3",
+    triangles: 25,
+  });
+  const { catalog, media } = buildSnapshot({
+    ...config,
+    roots: [root],
+    examples: false,
+  });
+  assert.equal(catalog.scenes.length, 3);
+  assert.equal(
+    catalog.scenes.find((s) => s.name === "Different").surfaces,
+    undefined,
+  );
+  const shared = catalog.scenes.filter((s) => s.surfaces);
+  assert.equal(shared.length, 2);
+  const [mesh] = shared[0].surfaces;
+  assert.equal(mesh.camera.width, 640);
+  assert.equal(media.get(mesh.model.split("/").pop()).expected, asset);
+});

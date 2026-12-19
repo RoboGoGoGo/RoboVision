@@ -26,6 +26,12 @@ Studio runs a local Python process from the RoboVision root. Use a Python enviro
 
 For the full photo setup install `robovision[vision,mesh,camera]`. Keep the Small model in `build/models/depth`. Optional Base and Large checkpoints go in `build/models/Depth-Anything-V2-Metric-Indoor-Base-hf` and `build/models/Depth-Anything-V2-Metric-Indoor-Large-hf`. CLIP requires `build/models/clip` and an index with text embeddings. Mask R-CNN uses `build/torch/hub/checkpoints/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth` or the Torch Hub cache. Photo and Live have independent workers and neither saves a photo or a scene. Hiding the tab or navigating away stops capture.
 
+### Inspect a kitchen from another angle
+
+Run `robovision surface runs/fitted/galley --depth-model da3 --device cuda -o runs/visible` on a saved kitchen with the [depth model installed](../README.md#predict-a-nearby-view-from-a-photo). Refresh **Scenes**, open the kitchen and choose **Photo mesh**. Studio matches exports to every version of the same photo by its file digest. Orbit slightly to see depth errors and gaps where the camera could not see behind objects. The downloadable GLB contains the full photo. Keep it private if the source is sensitive.
+
+Switch to **3D scene** to inspect the separate fitted objects and collisions. The photo mesh has no collision geometry and its estimated scale can differ from the fitted room.
+
 ### Compare placement reviews
 
 Run [kitchen-review](../README.md#review-kitchen-placements-with-a-local-vision-language-model) on a saved kitchen. Refresh Studio and search Scenes for `Qwen3-VL` or `Geometry`. Versions of the same photo share a card. Switch between the fitted room and each reviewer in the inspector. **Placement review** lists proposed objects, the decisions and projected mask overlap for accepted edits. Scores reuse the source mask. They do not verify that a label is correct. Select a row to inspect its source region or choose **3D scene** to inspect its placement. A declined proposal can refer to an existing object or to an unplaced detection.

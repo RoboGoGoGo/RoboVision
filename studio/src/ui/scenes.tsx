@@ -296,6 +296,26 @@ function Assembly({
   const [index, setIndex] = useState(0);
   const current = d.frames[index];
   const source = q.tab === "frames" && !!current;
+  const [surfaceIndex, setSurfaceIndex] = useState(0);
+  const surface = q.tab === "surface" ? s.surfaces?.[surfaceIndex] : undefined;
+  const photoAsset = useMemo<Asset | undefined>(
+    () =>
+      surface
+        ? {
+            source: surface.camera,
+            parts: [
+              {
+                name: "photo",
+                model: surface.model,
+                position: [0, 0, 0],
+                yaw: 0,
+                boxes: [],
+              },
+            ],
+          }
+        : undefined,
+    [surface],
+  );
   const compare =
     !!current && !!s.kitchen?.projection && (!q.tab || q.tab === "compare");
   const selected = d.objects.find((o) => o.name === q.object);
@@ -306,7 +326,13 @@ function Assembly({
     ? props.data.scenes.filter((v) => v.recording === s.recording && v.kitchen)
     : [];
   const select = (name: string) =>
-    go({ object: name === q.object ? null : name }, { replace: true });
+    go(
+      {
+        object: name === q.object ? null : name,
+        ...(surface ? { tab: "scene" } : {}),
+      },
+      { replace: true },
+    );
   const asset = useMemo<Asset>(
     () => ({
       parts: d.objects,
@@ -362,11 +388,22 @@ function Assembly({
         {current && (
           <Segments
             label="Scene view"
-            value={compare ? "compare" : source ? "frames" : "scene"}
+            value={
+              surface
+                ? "surface"
+                : compare
+                  ? "compare"
+                  : source
+                    ? "frames"
+                    : "scene"
+            }
             options={
               [
                 ...(s.kitchen?.projection
                   ? [["compare", "Compare"] as const]
+                  : []),
+                ...(s.surfaces?.length
+                  ? [["surface", "Photo mesh"] as const]
                   : []),
                 ["scene", "3D scene", <Boxes key="3" size={17} />],
                 ["frames", "Source frames", <Photo key="s" size={16} />],
@@ -378,7 +415,46 @@ function Assembly({
       </div>
       <div className="detail-layout">
         <div className="main-column">
-          {compare ? (
+          {surface && photoAsset ? (
+            <>
+              <Viewer
+                key={surface.model}
+                asset={photoAsset}
+                name={s.name + " photo mesh"}
+              />
+              <section className="evidence">
+                <div className="section-line">
+                  <h2>Visible surfaces · {surface.depth.toUpperCase()}</h2>
+                  <a
+                    className="btn"
+                    href={surface.model}
+                    download={s.name + ".glb"}
+                  >
+                    <Download size={14} /> GLB
+                  </a>
+                </div>
+                <p>
+                  {surface.triangles.toLocaleString()} triangles · Orbit
+                  slightly to check depth. Hidden areas are missing. The mesh
+                  contains the source photo and has no collision geometry.
+                </p>
+                {(s.surfaces?.length ?? 0) > 1 && (
+                  <div className="kitchen-versions">
+                    {s.surfaces?.map((v, i) => (
+                      <button
+                        key={i}
+                        aria-pressed={i === surfaceIndex}
+                        onClick={() => setSurfaceIndex(i)}
+                      >
+                        {i + 1} · {v.depth.toUpperCase()} ·{" "}
+                        {v.triangles.toLocaleString()}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          ) : compare ? (
             <section className="paired-source room-comparison">
               <figure>
                 <figcaption>Source photo</figcaption>

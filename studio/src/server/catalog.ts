@@ -440,8 +440,8 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
   const review = doc(evidence.kitchen_review);
   const reviewer = kitchen ? str(review.model) : "";
   const mode = reviewer
-    ? reviewer === "geometry"
-      ? "Geometry"
+    ? reviewer === "geometry" || reviewer === "geometry-refit"
+      ? pretty(reviewer)
       : reviewer.replace(/-Instruct$/, "")
     : kitchen
       ? evidence.pipeline === "fitted"
@@ -920,6 +920,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
     batches.set(dir, value);
     return value;
   }
+  const surfaces = new Map<string, NonNullable<Scene["surfaces"]>>();
   function walk(root: string, dir: string, depth: number) {
     if (visited.has(dir)) return;
     visited.add(dir);
@@ -955,6 +956,48 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       if (episode.schema === "robovision/episode/1") {
         addEpisode(store, root, dir, episode);
         return;
+      }
+      if (isFile(join(dir, "surface.json"))) {
+        const surface = lookup(root, dir, "surface.json");
+        if (surface.schema === "robovision/surface/1") {
+          const photo = str(surface.photo),
+            digest = str(surface.asset);
+          const [width, heightPx] = numbers(surface.image_size);
+          const camera = doc(surface.camera);
+          const focal = num(rows(camera.intrinsics)[0]),
+            height = num(camera.height_m);
+          const triangles = num(surface.triangles);
+          if (
+            ![photo, digest].every((v) => /^[a-f0-9]{64}$/.test(v)) ||
+            !focal ||
+            !height ||
+            !triangles ||
+            !width ||
+            !heightPx ||
+            Math.min(width, heightPx, focal, height, triangles) <= 0
+          )
+            throw new Error("Invalid surface reference");
+          const key = id("kitchen" + photo);
+          const group = surfaces.get(key) ?? [];
+          group.push({
+            model: store.files(
+              root,
+              checked(root, join(dir, "surface.glb")),
+              digest,
+            ),
+            depth: str(surface.depth),
+            triangles,
+            camera: {
+              width,
+              heightPx,
+              focal,
+              height,
+              up: triple(camera.up, [0, -1, 0]),
+            },
+          });
+          surfaces.set(key, group);
+          return;
+        }
       }
       const scene = lookup(root, dir, "scene.json");
       if (scene.schema === "robovision/scene/1") {
@@ -1436,6 +1479,10 @@ export function buildSnapshot(config: Config = {}): Snapshot {
   catalog.episodes.sort(
     (a, b) => ordered(a.source, b.source) || a.index - b.index,
   );
+  for (const scene of catalog.scenes) {
+    if (scene.kitchen && surfaces.has(scene.recording))
+      scene.surfaces = surfaces.get(scene.recording);
+  }
   catalog.scenes.sort(
     (a, b) => ordered(a.name, b.name) || ordered(a.mode, b.mode),
   );
