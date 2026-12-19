@@ -701,6 +701,26 @@ Inspect `evidence.kitchen_review` in `scene.json` for the source recording ID, m
 
 [Eight-photo comparison](docs/kitchen-review.md) covers both Qwen3-VL sizes, geometry-only review and the original fits. Geometry alone produced the highest overlap on this development set. Model review remains optional.
 
+### Predict a nearby view from a photo
+
+Use `surface` to back-project a photograph onto a textured triangle mesh. The mesh leaves holes across abrupt depth changes. It has no collision shapes, hidden backs or independent object motion. A saved photo scene supplies its camera and any recorded depth. With a standalone image the origin assumes a level camera one metre above the ground. A predicted depth map can have a different scale from the fitted room. Install `.[metric,mesh]` for Depth Anything 3 or `.[vision,mesh]` for the default indoor model.
+
+```bash
+robovision surface runs/fitted/galley --depth-model da3 --device cuda -o runs/visible
+robovision surface kitchen.jpg --depth-model da3 --anchor 320 240 1.62 -o runs/measured
+```
+
+Replace the example anchor with a measured distance along the optical axis in metres at a known pixel. Pick a continuous surface covering the surrounding 11 × 11 pixels. The exporter fits one global scale. A saved sensor recording uses sensor depth unless a predictor is explicitly requested. The exported `surface.glb` includes the full photo. Keep it private when the source is sensitive. The companion `surface.json` records camera, depth source, scale and mesh digest.
+
+**Independent camera test.** We used the first RGB frame of each of 12 YCB-Video sequences. With the supplied camera calibration and poses, we rendered the estimated surface into the fifth, ninth and thirteenth available frames of each sequence. The fraction of valid target depth pixels predicted within 5 cm averaged 11.44% with Depth Anything V2 Indoor Small and 16.00% with DA3 Metric Large. With one measured center depth from the input frame, DA3 reached 41.39%. A flat plane at that measured depth reached 21.00%. Using the full first-frame sensor depth reached 73.46%. Missing predictions count as failures. These are static tabletop scenes and the cameras are known. The test does not establish kitchen accuracy or predict how objects move under contact.
+
+See [per-view results](docs/surface-ycb.json). To repeat, install Numba alongside both depth backends and use the local checkpoint directories.
+
+```bash
+python examples/evaluate_surface.py build/real/ycbv_test_bop19.zip --device cuda \
+  --indoor build/models/depth --da3 build/metric14/DA3METRIC-LARGE -o build/held-out.json
+```
+
 ### Textured meshes for unknown objects
 
 Install `.[mesh,vision,camera,render]` to run the full workflow below. With aligned sensor depth and supplied masks, reconstruction itself only needs `.[mesh]`. Use a fresh output directory.
