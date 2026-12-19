@@ -1,0 +1,81 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from robovision import Camera, Instance, Node, Scene, kitchen_review
+from robovision.capture import _proxy
+from robovision.spatial import box
+
+pytest.importorskip("cv2")
+
+
+def example():
+    camera = Camera((400, 400, 150, 60), (0, -1, 0), 1.25)
+    table = Node.aligned(
+        "table",
+        "table",
+        _proxy((1.4, 1, 0.85), (90, 90, 90), True),
+        (0, 2, 0),
+        role="support",
+    )
+    skip = {"name": "object_000", "label": "apple", "reason": "unverified_support"}
+    scene = Scene(camera, (table,), {"skipped": [skip], "placement": "kitchen"})
+    mask = np.zeros((200, 300), bool)
+    mask[124:141, 142:159] = True
+    return scene, Image.new("RGB", (300, 200), "red"), {"object_000": Instance("apple", 0.8, mask)}
+
+
+def test_review_only_accepts_verified_placement(monkeypatch):
+    scene, image, objects = example()
+    checks = []
+
+    def probe(trial, *, steps):
+        checks.append((steps, len(trial.nodes)))
+        return {"ok": True, "issues": []}
+
+    monkeypatch.setattr(kitchen_review, "validate", probe)
+    result, _, rows = kitchen_review.review(scene, image, objects, lambda *_: 1)
+    assert checks == [(100, 1), (100, 2)]
+    assert rows[0]["status"] == "added"
+    assert scene.evidence["skipped"] and not result.evidence["skipped"]
+    apple = result.nodes[1]
+    assert apple.name == "object_000"
+    assert apple.evidence["support"] == "table"
+    assert box(apple.place).bottom == pytest.approx(0.85)
+    assert apple.evidence["mask_iou"] > 0.4
+
+    wrong = replace(apple, translation=(0.45, 2, apple.translation[2]))
+    original = replace(result, nodes=(scene.nodes[0], wrong))
+    updated, _, rows = kitchen_review.review(original, image, objects, lambda *_: 1)
+    assert rows[0]["status"] == "moved"
+    assert updated.nodes[1].record == wrong.record
+    assert updated.nodes[1].translation != wrong.translation
+    assert rows[0]["mask_before"] == 0
+
+
+@pytest.mark.parametrize("choice", [0, -1, True, 2, "1", 1])
+def test_abstention_bad_choice_and_failed_physics_leave_scene_intact(monkeypatch, choice):
+    scene, image, objects = example()
+
+    def probe(trial, *, steps):
+        passed = len(trial.nodes) == 1
+        return {"ok": passed, "issues": [] if passed else [{"kind": "unstable"}]}
+
+    monkeypatch.setattr(kitchen_review, "validate", probe)
+    result, report, rows = kitchen_review.review(scene, image, objects, lambda *_: choice)
+    assert result == scene and report["ok"]
+    assert rows[0]["status"] == ("rejected" if type(choice) is int and choice == 1 else "declined")
+
+
+def test_review_requires_baseline_and_keeps_duplicates_out(monkeypatch):
+    scene, image, objects = example()
+    with pytest.raises(ValueError, match="positive"):
+        kitchen_review.review(scene, image, objects, None, steps=0)
+    monkeypatch.setattr(kitchen_review, "validate", lambda *args, **kwargs: {"ok": False})
+    with pytest.raises(ValueError, match="baseline"):
+        kitchen_review.review(scene, image, objects, None)
+    monkeypatch.setattr(kitchen_review, "validate", lambda *args, **kwargs: {"ok": True})
+    scene.evidence["skipped"][0]["reason"] = "duplicate"
+    assert kitchen_review.review(scene, image, objects, None)[2] == []
