@@ -402,6 +402,7 @@ def main(argv=None):
     )
     segment.add_argument("--device", default="cpu")
     rank = commands.add_parser("rank", help="Show candidate designs")
+    rank.add_argument("--track", help="Rank one object from a RoboVision recording directory")
     export = commands.add_parser("fit", help="Write a reference recipe")
     lathe = commands.add_parser("revolve", help="Write a new body from a side view")
     for cmd in (rank, export, lathe):
@@ -424,6 +425,13 @@ def main(argv=None):
         )
         cmd.add_argument("--encoder", choices=("shape", "mobilenet"), default="shape")
         cmd.add_argument("--device", default="cpu")
+        cmd.add_argument("--index", type=Path, help="Local full-catalog .npz index")
+        cmd.add_argument("--clip-dir", type=Path, help="Local CLIP model used to build --index")
+        cmd.add_argument("--family", help="Exact RoboAssets family")
+        cmd.add_argument("--motion", choices=("free", "articulated", "fixed"))
+        cmd.add_argument(
+            "--size-m", type=float, nargs=3, help="Observed edge lengths in metres for ranking only"
+        )
         cmd.add_argument("--query", default="")
         cmd.add_argument("--interaction")
         cmd.add_argument("--effect")
@@ -633,6 +641,7 @@ def main(argv=None):
                 options["image"],
                 options["mask"],
                 options.get("depth"),
+                options.get("index"),
                 *options.get("view", []),
                 *options.get("view_mask", []),
             ]
@@ -665,9 +674,28 @@ def main(argv=None):
             options["views"] = (
                 [isolate(v, m) for v, m in zip(views, masks, strict=True)] if masks else views
             )
-            matcher = Matcher(options.pop("encoder"), device=options.pop("device"))
+            matcher = Matcher(
+                options.pop("encoder"),
+                device=options.pop("device"),
+                index=options.pop("index"),
+                clip_dir=options.pop("clip_dir"),
+            )
             if command == "rank":
-                print(json.dumps([asdict(h) for h in matcher.rank(**options)], indent=2))
+                track = options.pop("track")
+                if track is not None:
+                    if options.pop("mask") or options.pop("views"):
+                        raise ValueError("A recording track includes its own views and masks")
+                    hits = matcher.rank_track(options.pop("image"), track, **options)
+                else:
+                    hits = matcher.rank(**options)
+                rows = []
+                for hit in hits:
+                    row = asdict(hit)
+                    if matcher.catalog:
+                        meta = matcher.metadata[hit.name]
+                        row.update({k: meta[k] for k in ("design", "family", "motion", "size_m")})
+                    rows.append(row)
+                print(json.dumps(rows, indent=2))
                 return
             options.pop("auto")
             result = fit(matcher=matcher, **options)

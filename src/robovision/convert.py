@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import roboassets as ra
 
+from .catalog import catalog_model
 from .decision import assess
 from .depth import DepthFrame, Measurement
 from .image import isolate
@@ -60,6 +61,7 @@ def fit(
     views=(),
     limit=5,
     accept_best=False,
+    size_m=None,
     **filters,
 ):
     """Fit a guarded match or an explicitly chosen reference. Height is world Z."""
@@ -81,6 +83,8 @@ def fit(
         filters = {"candidates": allowed}
     if limit < 1:
         raise ValueError("limit must be positive")
+    if size_m is not None:
+        filters["size_m"] = size_m
     hits = matcher.rank_views([subject, *views], limit=max(limit, 2), **filters)
     if reference is None and not accept_best:
         decision = assess(hits)
@@ -90,9 +94,10 @@ def fit(
             )
     hits = hits[:limit]
     name = hits[0].name if reference is None else reference
-    parameters = {"reference": name}
+    source = "reference" if name in ra.REFERENCES else "design"
+    parameters = {source: name}
     if height is not None:
-        native = np.ptp(ra.reference(name).bounds, axis=0)[2]
+        native = np.ptp(catalog_model(name).bounds, axis=0)[2]
         parameters["scale"] = _positive(height, "height in metres") / float(native)
     paint = _paint(subject, color)
     if paint is not None:

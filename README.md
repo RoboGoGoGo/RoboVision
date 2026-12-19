@@ -246,7 +246,9 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 | A design you want to reuse | `fit` | A pinned GGG recipe with the design's parts, joints, materials and behavior |
 | Side view, height and mass | `revolve` | A self-contained GGG body with generated geometry and optional interior walls |
 
-The visual index covers **261 annotated designs, eight views each**. It covers a subset of the larger RoboAssets catalog. The default CPU matcher runs offline. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
+[Search all 5,782 designs across 414 families](docs/catalog.md) with a local index built from eight views per design. Use a masked image, multiple views or a recorded object track. Add measured dimensions or a local CLIP model to improve product matching.
+
+Without `--index`, the bundled CPU matcher searches **261 annotated designs, eight views each**. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
 
 </details>
 

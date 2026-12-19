@@ -101,6 +101,8 @@ def test_scale_contact_print_and_cli(tmp_path, capsys):
         [
             "twin",
             str(VIEWS[0]),
+            "--reference",
+            "milk_bottle",
             "--height",
             "0.24",
             "--diameter",
@@ -215,6 +217,8 @@ def test_track_clip_with_first_mask_only(tmp_path):
 @pytest.mark.parametrize(
     "photos,options",
     [
+        # The cleaner bottle is close to milk at this size and viewing angle.
+        ([VIEWS[0]], {"height": 0.24, "diameter": 0.081}),
         ([VIEWS[2]], {}),
         ([VIEWS[2]] * 3, {}),
         (VIEWS, {"reference": "milk_bottle", "height": 0.06}),
@@ -244,7 +248,7 @@ def test_package_keeps_measured_dimensions_in_a_canonical_frame(tmp_path):
         record=True,
     )
     dest = tmp_path / "one"
-    r = rv.export_twin(source, dest, mark="SUGAR", preview=True)
+    r = rv.export_twin(source, dest, mark="SUGAR", preview=True, method="blocks")
     assert r["geometry"] == "blocks" and r["selection"] == "box_fit"
     bands = r["metrics"]["bands"]
     assert 0.63 < bands["fraction_from_bottom"] < 0.8
@@ -262,7 +266,16 @@ def test_package_keeps_measured_dimensions_in_a_canonical_frame(tmp_path):
     frame = recording.data["frames"][0]
     actual = np.linalg.inv(frame["world_from_camera"]) @ scan["fusion"]["world_from_asset"]
     np.testing.assert_allclose(actual, scan["fusion"]["first_camera_from_asset"], atol=1e-8)
-    assert rv.export_twin(source, tmp_path / "strict", method="library")["status"] == "review"
+    for method in ("auto", "library"):
+        matched = rv.export_twin(source, tmp_path / method, method=method)
+        assert matched["geometry"] == "library" and matched["selection"] == "dimensions"
+        assert matched["reference"] == "sugar_box"
+        assert matched["size_m"] == pytest.approx(scan["size_m"])
+        assert matched["metrics"]["mask_iou"] > 0.90
+    mismatch = rv.export_twin(
+        source, tmp_path / "mismatch", method="library", reference="jelly_box"
+    )
+    assert mismatch["status"] == "review"
     r = rv.export_twin(
         BOX / "sugar.png",
         tmp_path / "direct",

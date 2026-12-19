@@ -99,18 +99,14 @@ def object_vocabulary(labels, *, limit=4096):
     return names
 
 
-class Recognizer:
-    """Rank reference names and competing free-text labels by CLIP cosine similarity."""
+OBJECT_PROMPTS = ("a photo of a {}.", "a close-up photo of the {} on a table.")
 
-    def __init__(
-        self, *, device="cpu", model_dir=None, extra_labels=(), vocabulary=None, object_labels=None
-    ):
-        if object_labels is not None:
-            if extra_labels or vocabulary is not None:
-                raise ValueError("Choose object labels, extra candidates or a material vocabulary")
-            object_labels = object_vocabulary(object_labels, limit=8192)
+
+class ClipEncoder:
+    """Shared normalized image and text encoders for local retrieval."""
+
+    def __init__(self, *, device="cpu", model_dir=None):
         try:
-            import torch
             from transformers import CLIPModel, CLIPProcessor
         except ImportError as exc:
             raise ImportError("Install robovision[vision] for CLIP recognition") from exc
@@ -118,14 +114,11 @@ class Recognizer:
         self.device = device
         self.processor = CLIPProcessor.from_pretrained(name, use_fast=False, **args)
         self.model = CLIPModel.from_pretrained(name, **args).eval().to(device)
-        self.labels = tuple(dict.fromkeys([*sorted(ra.REFERENCES), *OTHER, *extra_labels]))
-        prompts = ("a photo of a {}.", "a close-up photo of the {} on a table.")
-        if object_labels is not None:
-            self.labels = object_labels
-        elif vocabulary is not None:
-            self.labels = tuple(vocabulary)
-            prompts = ("a photo of an object made of {}.", "a close-up of a {} surface.")
-        names = [object_prompt(label) for label in self.labels]
+
+    def encode_text(self, labels, prompts=OBJECT_PROMPTS):
+        import torch
+
+        names = [object_prompt(label) for label in labels]
         with torch.inference_mode():
             features = []
             for prompt in prompts:
@@ -136,19 +129,14 @@ class Recognizer:
                         padding=True,
                         truncation=True,
                         return_tensors="pt",
-                    ).to(device)
+                    ).to(self.device)
                     chunks.append(self.model.get_text_features(**batch))
                 features.append(torch.nn.functional.normalize(torch.cat(chunks), dim=1))
-            self.text = torch.nn.functional.normalize(torch.stack(features).mean(0), dim=1)
+            return torch.nn.functional.normalize(torch.stack(features).mean(0), dim=1)
 
-    def rank(self, image, *, mask=None, limit=5):
-        return self.rank_batch([isolate(image, mask)], limit=limit)[0]
-
-    def rank_batch(self, subjects, *, limit=5):
+    def encode_images(self, subjects):
         import torch
 
-        if limit < 1:
-            raise ValueError("Use a positive result count")
         batch = []
         for s in subjects:
             tile = s.square()
@@ -159,7 +147,41 @@ class Recognizer:
             return []
         with torch.inference_mode():
             inputs = self.processor(images=batch, return_tensors="pt").to(self.device)
-            vectors = torch.nn.functional.normalize(self.model.get_image_features(**inputs), dim=1)
+            return torch.nn.functional.normalize(self.model.get_image_features(**inputs), dim=1)
+
+
+class Recognizer(ClipEncoder):
+    """Rank reference names and competing free-text labels by CLIP cosine similarity."""
+
+    def __init__(
+        self, *, device="cpu", model_dir=None, extra_labels=(), vocabulary=None, object_labels=None
+    ):
+        if object_labels is not None:
+            if extra_labels or vocabulary is not None:
+                raise ValueError("Choose object labels, extra candidates or a material vocabulary")
+            object_labels = object_vocabulary(object_labels, limit=8192)
+        super().__init__(device=device, model_dir=model_dir)
+        self.labels = tuple(dict.fromkeys([*sorted(ra.REFERENCES), *OTHER, *extra_labels]))
+        prompts = OBJECT_PROMPTS
+        if object_labels is not None:
+            self.labels = object_labels
+        elif vocabulary is not None:
+            self.labels = tuple(vocabulary)
+            prompts = ("a photo of an object made of {}.", "a close-up of a {} surface.")
+        self.text = self.encode_text(self.labels, prompts)
+
+    def rank(self, image, *, mask=None, limit=5):
+        return self.rank_batch([isolate(image, mask)], limit=limit)[0]
+
+    def rank_batch(self, subjects, *, limit=5):
+        import torch
+
+        if limit < 1:
+            raise ValueError("Use a positive result count")
+        vectors = self.encode_images(subjects)
+        if not len(vectors):
+            return []
+        with torch.inference_mode():
             scores = (vectors @ self.text.T).cpu().numpy()
         results = []
         for row in scores:
