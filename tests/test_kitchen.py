@@ -449,3 +449,38 @@ def test_undercounter_front_needs_depth_evidence_between_bases():
     assert box(unit.place).top == pytest.approx(0.86)
     depth[:, 92:148] = 3
     assert not list(undercounter_bays(fixtures, camera, depth, rgb))
+
+
+def test_island_and_cabinet_need_nearly_identical_masks_to_merge():
+    from robovision.kitchen import _duplicate, _observe
+
+    rgb, depth, _ = example()
+    camera = rv.Camera(K, UP, 1.3)
+    region = np.zeros_like(depth, bool)
+    region[70:170, 50:180] = True
+
+    def detect(label, mask):
+        return _observe("target", rv.Instance(label, 0.8, mask), rgb, depth, camera)
+
+    island = detect("kitchen island", region)
+    assert _duplicate(island, detect("cabinet", region.copy()))
+    front = region.copy()
+    front[:105] = False
+    assert not _duplicate(island, detect("cabinet", front))
+
+
+def test_detected_tabletop_requires_shared_pixels_and_matching_height():
+    from robovision.kitchen import _duplicate, _observe
+
+    rgb, depth, _ = example()
+    camera = rv.Camera(K, UP, 1.3)
+    region = np.zeros_like(depth, bool)
+    region[90:110, 50:180] = True
+    top = _observe("slab", rv.Instance("countertop", 0.7, region), rgb, depth, camera)
+    legs = region.copy()
+    legs[110:170, 50:54] = True
+    legs[110:170, 176:180] = True
+    table = _observe("table", rv.Instance("dining table", 0.8, legs), rgb, depth, camera)
+    assert _duplicate(table, top) and _duplicate(top, table)
+    top.high += 0.3
+    assert not _duplicate(table, top)

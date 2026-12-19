@@ -165,6 +165,18 @@ def _duplicate(a, b):
     if a.item.reference or b.item.reference:
         return False
     labels = {a.label, b.label}
+    if labels == {"kitchen island", "cabinet"}:
+        # An island can have a cabinet front. Collapse only near-identical masks.
+        shared = np.count_nonzero(a.item.mask & b.item.mask)
+        return shared > 0.90 * np.count_nonzero(a.item.mask | b.item.mask)
+    if "countertop" in labels and labels.intersection({"dining table", "table"}):
+        # The table's top can also be detected separately as a worktop.
+        top, table = (a, b) if a.label == "countertop" else (b, a)
+        return (
+            abs(top.high - table.high) < 0.10
+            and np.linalg.norm(top.xy - table.xy) < 0.25
+            and np.count_nonzero(top.item.mask & table.item.mask) > 0.85 * top.item.mask.sum()
+        )
     island = labels == {"kitchen island", "dining table"}
     if labels == {"kitchen island", "countertop"}:
         # A worktop can be detected independently from the island beneath it.
@@ -329,6 +341,24 @@ def _fixtures(observations, yaw, camera, depth, *, refine=False):
         )
         nodes.extend(fitted)
         surfaces.extend(tops)
+    # A narrow side panel sometimes becomes a second full-depth cupboard in
+    # the perpendicular run. Retain its mask for review before seating objects.
+    cabinets = [n for n in nodes if n.label == "cabinet"]
+    for node in cabinets:
+        x, y, right, bottom = node.evidence["mask_xyxy"]
+        if bottom - y < 3 * (right - x):
+            continue
+        bounds = box(node.place)
+        for other in cabinets:
+            if other not in nodes or abs(np.cos(node.yaw - other.yaw)) > 0.01:
+                continue
+            if other.evidence["score"] <= node.evidence["score"]:
+                continue
+            if min(bounds.overlap(box(other.place))) > 0.10:
+                node.evidence["review"] = "overlapping_cabinet"
+                nodes.remove(node)
+                surfaces = [s for s in surfaces if s[0] != node.name]
+                break
     # The short end of a return counter can get assigned to the other run.
     # Seat the slab on the nearest matching cabinet before placing its contents.
     bases = [box(n.place) for n in nodes if n.label == "cabinet" and box(n.place).bottom < 0.01]
