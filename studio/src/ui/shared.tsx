@@ -17,10 +17,7 @@ import {
 import { percent, quality, type Catalog } from "../types";
 
 export type Params = Record<string, string>;
-export type Patch = Record<
-  string,
-  string | number | boolean | undefined | null
->;
+type Patch = Record<string, string | number | boolean | undefined | null>;
 export type Nav = (
   change: Patch,
   options?: { reset?: boolean; replace?: boolean; top?: boolean },

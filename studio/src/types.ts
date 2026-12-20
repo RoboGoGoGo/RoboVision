@@ -1,7 +1,7 @@
 export type Triple = [number, number, number];
 export type Matrix = number[][];
 export type Mode = "rgb" | "refined" | "calibrated" | "masks" | "local";
-export type RunState =
+type RunState =
   "complete" | "running" | "failed" | "interrupted" | "partial" | "available";
 export type Target = {
   frame: number;
@@ -188,7 +188,7 @@ export type SourceCamera = {
   heightPx: number;
   floor?: Triple | null;
 };
-export type PhotoSurface = {
+type PhotoSurface = {
   model: string;
   depth: string;
   triangles: number;
@@ -236,7 +236,7 @@ export type SceneObject = {
   size?: Triple;
   color: Triple;
 };
-export type FrameObject = { label: string; box: number[]; mask?: string };
+type FrameObject = { label: string; box: number[]; mask?: string };
 export type SceneFrame = {
   image: string;
   frame: number;
@@ -296,7 +296,7 @@ export type EpisodeDetails = {
     sheet?: string;
   }[];
 };
-export type Baseline = { mode: Mode; scores: Record<string, number[]> };
+type Baseline = { mode: Mode; scores: Record<string, number[]> };
 export const matchModes = [
   "clip_size",
   "clip",
@@ -319,7 +319,7 @@ export type MatchPair = {
   steps: number;
   stable: boolean;
 };
-export type MatchDesign = {
+type MatchDesign = {
   name: string;
   family: string;
   size: Triple;
@@ -477,7 +477,7 @@ export function category(key: string) {
     Object.keys(families).find((k) => families[k].includes(key)) ?? "Other"
   );
 }
-export const priorities = [
+const priorities = [
   "flashlight",
   "chair",
   "truck",

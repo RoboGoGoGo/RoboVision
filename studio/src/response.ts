@@ -2,7 +2,7 @@ import type { DiscoveryDetails, Indicator } from "./types.ts";
 
 type Sample = Record<string, number>;
 type Memory = { high: boolean[]; level: number; queue: number[] };
-export type DeviceState = {
+type DeviceState = {
   positions: Sample;
   outputs: Sample;
   memory: Memory[];

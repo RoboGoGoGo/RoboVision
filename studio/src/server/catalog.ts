@@ -1323,19 +1323,12 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         known &&
         (entry.preview ||
           str(doc(report.sha256)["model.glb"]) === demo.model_sha256);
-      const previewDir = join(
-        cwd,
-        ".local",
-        "previews",
-        run.mode === "rgb" ? "raw" : run.mode,
-      );
       const file = (name: string) =>
         isFile(name) ? store.files(cwd, name) : undefined;
       const poster =
         matches && (run.mode === "rgb" || run.mode === "refined")
           ? file(join(previewRoot, key + ".webp"))
           : undefined;
-      const allowOldPreview = known && !run.patches && !run.flatBase;
       const info = doc(report.preview);
       const previewHash = str(info.preview_sha256);
       const sourceHash = str(info.source_sha256);
@@ -1347,11 +1340,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
               join(dir, "preview.webp"),
               previewHash || undefined,
             )
-          : entry.preview
-            ? poster
-            : ((allowOldPreview
-                ? file(join(previewDir, key + ".webp"))
-                : undefined) ?? poster);
+          : poster;
       // Never discover an input photo by its filename alone.
       const inputIndex = num(info.input);
       const sourcePath = join(dir, "source.webp");
@@ -1417,11 +1406,7 @@ export function buildSnapshot(config: Config = {}): Snapshot {
           colors,
           error: reviewed ? num(t.rgb_mae) : undefined,
           pixels: reviewed ? (num(t.overlap_pixels) ?? undefined) : undefined,
-          overlay:
-            tiles ??
-            (allowOldPreview && !entry.preview
-              ? file(join(previewDir, key + "-" + i + ".webp"))
-              : undefined),
+          overlay: tiles,
           tile: tiles || colors ? i : undefined,
           tiles: entry.orbit ? rows(ref.targets).length : undefined,
         }));

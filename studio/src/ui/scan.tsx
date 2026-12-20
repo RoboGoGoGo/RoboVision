@@ -62,7 +62,7 @@ export function Specs({ rows }: { rows: [string, ReactNode][] }) {
     </dl>
   );
 }
-export function DownloadRow({
+function DownloadRow({
   name,
   desc,
   href,
@@ -136,7 +136,7 @@ function ExportScan({ s, close }: { s: Scan; close: () => void }) {
     </Dialog>
   );
 }
-export function MatchImage({ target: t }: { target: Target }) {
+function MatchImage({ target: t }: { target: Target }) {
   return t.overlay ? (
     t.tile === undefined ? (
       <img src={t.overlay} alt="Projected silhouette comparison" />

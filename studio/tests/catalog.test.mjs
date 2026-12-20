@@ -958,3 +958,42 @@ test("room meshes link only matching scan frames and retain asset checksums", (t
   assert.equal(bad.catalog.scenes.length, 0);
   assert.equal(bad.catalog.warnings.length, 1);
 });
+
+test("a reused category and sequence cannot attach cached images to another model", (t) => {
+  const { base, root } = temp(t);
+  const samples = join(base, "samples"),
+    old = join(base, ".local", "previews", "masks");
+  const model = join(root, "kettle");
+  for (const path of [samples, old, model])
+    mkdirSync(path, { recursive: true });
+  const sequence = "sequence-1";
+  writeFileSync(
+    join(samples, "scans.json.gz"),
+    gzipSync(
+      JSON.stringify({
+        kettle: { sequence, model_sha256: hash("previous") },
+      }),
+    ),
+  );
+  for (const name of ["kettle.webp", "kettle-0.webp"])
+    writeFileSync(join(old, name), "stale");
+  for (const name of ["model.glb", "model.ggg"])
+    writeFileSync(join(model, name), "current");
+  write(join(model, "scan.json"), {
+    schema: "robovision/scan/1",
+    sha256: { "model.glb": hash("current") },
+  });
+  write(join(root, "scores.json"), {
+    mode: "masks",
+    rows: [
+      { category: "kettle", sequence, targets: [{ frame: 10, iou: 0.6 }] },
+    ],
+  });
+  const load = () =>
+    buildSnapshot({ ...config, cwd: base, roots: [root], examples: false })
+      .catalog.scans[0];
+  assert.equal(load().thumb, undefined);
+  assert.equal(load().targets[0].overlay, undefined);
+  writeFileSync(join(model, "preview.webp"), "current");
+  assert.ok(load().thumb);
+});
