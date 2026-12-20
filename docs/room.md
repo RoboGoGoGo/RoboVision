@@ -30,6 +30,43 @@ You can also open `mesh/room.glb` in a glTF viewer. The first camera looks along
 
 On two overlapping office scans at resolution 216, the fraction of interior edges that switched source images fell from 16.5% to 5.4% for eight photos and from 24.2% to 8.0% for twelve video frames, compared with choosing each triangle independently. These counts measure texture splits. Blurred detail, misaligned cables and jagged monitor edges are still visible.
 
+## Separate objects from a flat support
+
+Use a stationary workspace with a visible tabletop or floor. Translate the camera while keeping both the objects and surrounding support in view. Start with a saved `room` scan. Tracking uses Mask R-CNN with the camera poses and depths from that scan. The first detector run may download weights. The original scan stays unchanged.
+
+```bash
+python -m pip install -e '.[ml,camera,mesh,physics]'
+robovision room-tracks runs/video-map -o runs/tracked
+robovision room-split runs/tracked --select object_001 object_003 \
+  --resolution 216 --steps 1000 -o runs/layers
+python examples/probe_room.py runs/layers
+```
+
+Replace the example IDs with tracks printed by `room-tracks`. Check the masks in `runs/tracked/frames` first. Nearby items can merge and IDs can change between views. If you already have a static recording from `video --record` with depth, poses and masks, use it directly with `room-split`. The split reconstructs new bodies from pixels in both cases.
+
+Only frames showing all requested tracks contribute. Check `omitted_frames` in `layers.json`. At least two shared views with different camera centers are necessary. A rejected selection produces no partial directory. If the support estimate is unreliable, supply `--up X Y Z` in the first **shared** camera (right, down, forward) and `--height` in metres above that support. Confirm scale separately. An estimated scale affects the objects and the room together.
+
+| File | What to check |
+| --- | --- |
+| `layers.glb` | Open in a glTF editor. Move one named object or hide it. The other objects and the room background have independent transforms. This visual file uses Y up. |
+| `room.glb` | Inspect the background after removing the selected objects, in the reference camera's glTF axes. Unselected objects stay in the background. |
+| `edits/*.png` | Per input pixel, black means unchanged, gray means removed with unknown depth and white means a candidate plane fill. These mark edits before fusion. |
+| `scene.json` and `assets/` | Use `robovision.Scene.load("runs/layers")` to reload the selected GGG bodies and textured GLB skins. The scene uses Z up with the support at zero. Check each node's seating adjustment, mass and material estimates. |
+| `validation.json` | Review intersections, support, drift and rotation. Without `--steps`, only geometry is checked. A saved result may contain failures. |
+| `layers.json` | Check recording and file identities, first shared frame, background transform, simulation status and edit counts. |
+
+**Limits.** The background excludes each supplied mask plus a one-pixel margin from depth and color. Where a ray meets the support behind a removed pixel, the algorithm borrows color from the closest visible support sample. Samples must be within 8 mm of the plane. A proposed fill must lie inside their convex hull and within 12 cm of a sample. Direct observations take priority in depth fusion and texture selection. This can still bridge gaps, stretch colors, miss object edges or leave holes. The room atlas stores full edited frames and the tracked recording stores the originals. Treat both as sensitive.
+
+Physics uses only the selected objects and an infinite plane. Walls, obstacles and support edges visible in the background have no colliders. The [probe](../examples/probe_room.py) runs each trial for five seconds from a fresh world, sampling every 50 ms. It applies a horizontal force of 10 N per kg for 50 ms to one body at a time, then separately releases each body from 10 cm above its initial pose. Offsets measure movement of body centers relative to the original resting pose. A push can tip an object. These checks do not test a robot grasp or establish real mass or friction.
+
+### Development checks
+
+[Per-body motion and recording identities](room-probes.json) for the two exported examples below.
+
+- [Two synthetic layouts](../tests/test_room_layers.py) use analytic box masks, depth and camera motion. The cleared surface stayed within 3 mm of the known table, including samples under both boxes. Checks also cover object color removal from the background atlas, visual versus collider bounds and independent motion.
+- On a saved RGB-D recording of YCB-Video scene 50, tracks `object_001` and `object_003` shared 11 views. Both stayed still under gravity. Pushing each separately moved it 112 mm and 12 mm along X respectively. The first also lost 52 mm of height. The other body moved less than 1 mm in each trial. Both returned within 1 mm of their starting centers after separate drops.
+- On the anchored office photos, `object_001` (detector label “laptop”) shared three of eight views. It exported and passed five seconds of gravity. The same label in the unanchored office video failed the support-height check. A two-object selection in that video also lost one object to the height check and was rejected. These examples do not establish consistent identification, hidden surface accuracy in real scenes or whole-room physics.
+
 ## Office walkthrough
 
 We evaluated 11 short sweeps from the [TUM Freiburg 1 room sequence](https://webshare.cvg.cit.tum.de/g/rgbd/dataset/). Starting every 120 frames from index 0 through 1200, the model received eight RGB images at offsets 0, 10, …, 70. For each sweep we aligned the origin to the first camera only. Camera errors average the other seven input poses. Target poses project the map into three unseen images at offsets 15, 45 and 75. Two are intermediate views and one is beyond the sweep. The [benchmark calibration and units](https://www.cvg.cit.tum.de/_media/spezial/bib/sturm12iros.pdf) define the scoring camera. We used the nearest pose and registered depth within 20 ms, without lens distortion correction.

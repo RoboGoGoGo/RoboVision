@@ -283,10 +283,11 @@ def main(argv=None):
         metavar=("U", "V", "Z"),
         help="Measured axial depth at a first-frame pixel, in metres",
     )
-    from . import rgbmap, room_mesh
+    from . import rgbmap, room_layers, room_mesh
 
     rgbmap.register(commands)
     room_mesh.register(commands)
+    room_layers.register(commands)
     surface.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -511,6 +512,10 @@ def main(argv=None):
             else:
                 image = render(Scene.load(directory), **options)
             image.save(output, quality=92)
+            return
+        if command in ("room-tracks", "room-split"):
+            run = room_layers.track_room if command == "room-tracks" else room_layers.split
+            print(json.dumps(run(output=output, **options), indent=2))
             return
         if command == "room-mesh":
             print(json.dumps(room_mesh.export(output=output, **options), indent=2))

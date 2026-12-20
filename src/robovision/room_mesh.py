@@ -46,7 +46,7 @@ def _bounds(views, resolution):
     return low - 4 * spacing, spacing, shape
 
 
-def _field(views, origin, step, shape):
+def _field(views, origin, step, shape, inferred):
     # Bound transient memory independently of the scene dimensions.
     field = np.full(int(np.prod(shape)), np.nan, np.float32)
     stride = 131072
@@ -56,7 +56,10 @@ def _field(views, origin, step, shape):
         points = origin + grid * step
         total = np.zeros(len(grid))
         weight = np.zeros(len(grid))
-        for k, pose, z, _ in views:
+        if inferred is not None:
+            fill = np.zeros(len(grid))
+            fill_weight = np.zeros(len(grid))
+        for i, (k, pose, z, _) in enumerate(views):
             index, (x, y), d = _project(points, k, pose, z.shape)
             observed = z[y, x]
             diff = observed - d
@@ -65,19 +68,29 @@ def _field(views, origin, step, shape):
             # Prefer nearby surfaces. Samples well in front of a depth
             # observation provide weak evidence for free space.
             w = np.where(diff[valid] > 3 * step, 0.25, 1.0)
-            total[ids] += w * np.minimum(diff[valid] / (3 * step), 1)
+            value = np.minimum(diff[valid] / (3 * step), 1)
+            if inferred is not None:
+                patch = inferred[i][y[valid], x[valid]]
+                fill[ids[patch]] += w[patch] * value[patch]
+                fill_weight[ids[patch]] += w[patch]
+                w[patch] = 0
+            total[ids] += w * value
             weight[ids] += w
+        if inferred is not None:
+            missing = weight == 0
+            total[missing] = fill[missing]
+            weight[missing] = fill_weight[missing]
         np.divide(total, weight, where=weight > 0, out=field[start:stop])
     return field.reshape(shape)
 
 
-def surface(views, resolution):
+def surface(views, resolution, *, inferred=None):
     from skimage.measure import marching_cubes
 
     if not 32 <= resolution <= 320:
         raise ValueError("Choose 32 to 320 cells along the longest dimension")
     origin, step, shape = _bounds(views, resolution)
-    field = _field(views, origin, step, shape)
+    field = _field(views, origin, step, shape, inferred)
     known = np.isfinite(field)
     if not np.any(field < 0) or not np.any(field > 0):
         raise ValueError("No continuous surface in the depth maps")
@@ -116,7 +129,7 @@ def _coherent_scores(neighbors, quality):
     return np.where(quality > 0, 0.12 * quality + 0.88 * patch, 0)
 
 
-def texture(views, vertices, faces, step):
+def texture(views, vertices, faces, step, *, inferred=None):
     triangles = vertices[faces]
     centers = triangles.mean(axis=1)
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
@@ -124,6 +137,7 @@ def texture(views, vertices, faces, step):
     neighbors = _neighborhood(faces)
     scores = np.zeros(len(faces))
     selected = np.full(len(faces), -1, dtype=int)
+    measured = np.zeros(len(faces), bool)
     for i, (k, pose, z, _) in enumerate(views):
         ids, (x, y), d = _project(centers, k, pose, z.shape)
         distance = z[y, x]
@@ -137,6 +151,12 @@ def texture(views, vertices, faces, step):
         local[ids[visible]] = quality[visible]
         coherent = _coherent_scores(neighbors, local)
         choose = coherent > scores
+        if inferred is not None:
+            # Rank direct observations ahead of any inferred color.
+            direct = np.zeros(len(faces), bool)
+            direct[ids] = visible & ~inferred[i][y, x] & (coherent[ids] > 0)
+            choose = (direct & ~measured) | (choose & (direct == measured))
+            measured |= direct
         selected[choose] = i
         scores[choose] = coherent[choose]
 
@@ -175,29 +195,32 @@ def texture(views, vertices, faces, step):
 def export(recording, output, resolution=180):
     take = Recording.load(recording)
     with publish(output) as root:
-        views = list(_views(take))
-        xyz, faces, step = surface(views, resolution)
-        atlas, xyz, faces, uv, used = texture(views, xyz, faces, step)
-        # Align to the first camera, looking along +Y with Z up. The GLB
-        # exporter converts this to glTF axes (+Y up, looking along -Z).
-        pose = views[0][1]
-        camera = (xyz - pose[:3, 3]) @ pose[:3, :3]
-        glb = textured_glb(atlas, camera[:, [0, 2, 1]] * [1, 1, -1], faces, uv)
-        report = {
-            "schema": "robovision/room-mesh/1",
-            "recording": take.id,
-            "asset": _digest(glb),
-            "frames": len(views),
-            "texture_views": used,
-            "triangles": len(faces),
-            "vertices": len(xyz),
-            "cell_m": step,
-            "frame": "first_camera_gltf",
-            "intrinsics": views[0][0].tolist(),
-            "image_size": take.data["size"],
-        }
-        (root / "room.glb").write_bytes(glb)
-        (root / "room.json").write_bytes(encode(report))
+        return _write(take, root, list(_views(take)), resolution)
+
+
+def _write(take, root, views, resolution, *, inferred=None):
+    xyz, faces, step = surface(views, resolution, inferred=inferred)
+    atlas, xyz, faces, uv, used = texture(views, xyz, faces, step, inferred=inferred)
+    # Align to the first camera, looking along +Y with Z up. The GLB
+    # exporter converts this to glTF axes (+Y up, looking along -Z).
+    pose = views[0][1]
+    camera = (xyz - pose[:3, 3]) @ pose[:3, :3]
+    glb = textured_glb(atlas, camera[:, [0, 2, 1]] * [1, 1, -1], faces, uv)
+    report = {
+        "schema": "robovision/room-mesh/1",
+        "recording": take.id,
+        "asset": _digest(glb),
+        "frames": len(views),
+        "texture_views": used,
+        "triangles": len(faces),
+        "vertices": len(xyz),
+        "cell_m": step,
+        "frame": "first_camera_gltf",
+        "intrinsics": views[0][0].tolist(),
+        "image_size": take.data["size"],
+    }
+    (root / "room.glb").write_bytes(glb)
+    (root / "room.json").write_bytes(encode(report))
     return report
 
 

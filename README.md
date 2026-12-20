@@ -15,7 +15,7 @@
 | Calibrated RGB-D recording | Fit [a connected assembly of blocks](docs/twins.md#choose-an-input) with `twin --method blocks` | Inspect the contact surfaces and any hidden volume that the fit filled in. |
 | Irregular rigid object | [Reconstruct from calibrated views](#reconstruct-a-shape-outside-the-catalog) | Compare a new camera angle and inspect the collision blocks in narrow gaps. |
 
-**Room reconstruction goal.** [Audit of SpAItial Proxima-1](docs/proxima-1.md) compares four public scene reports with our local checks and defines the next test for moving an object out of a scanned room. The current room mesh is visual only.
+**Move objects from a scan.** [Track and separate objects on a flat support](docs/room.md#separate-objects-from-a-flat-support), inspect the cleared background and test pushes and drops in RoboPhysics. The background is visual only. The [Proxima-1 audit](docs/proxima-1.md) records the original baseline and remaining goals.
 
 ## Match a product or build it from solids
 

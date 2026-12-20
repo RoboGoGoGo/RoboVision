@@ -1,0 +1,193 @@
+{
+  "layers-office-photos": {
+    "recording": "29538b1d6cfa23d3d34e6062e2c7c04d509d93b425e2dfe0baa78aa6f5e3048c",
+    "scale_source": "anchor",
+    "objects": [
+      "object_001"
+    ],
+    "frames": [
+      0,
+      1,
+      2
+    ],
+    "omitted_frames": [
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "layers": "e2608b2775eb7ffabd13c606b7a4a3b025e4978468a9aefe08b29ca39a9eca35",
+    "probe": {
+      "scene": "fa077dfa9dfe461a5f40150ad8d9bc8438c45371a71fc9c72677adca8b57f7fd",
+      "passive": {
+        "seconds": 5.0,
+        "peak_sampled_offset_m": {
+          "object_001": 0.0
+        },
+        "final_offset_m": {
+          "object_001": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "push": {
+        "object_001": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 0.011814064848695691
+          },
+          "final_offset_m": {
+            "object_001": [
+              0.011814064848695691,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "drop": {
+        "object_001": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 0.08651125000000001
+          },
+          "final_offset_m": {
+            "object_001": [
+              -3.469446951953614e-18,
+              0.0,
+              1.3877787807814457e-17
+            ]
+          }
+        }
+      }
+    }
+  },
+  "layers-tabletop-50": {
+    "recording": "2e606ff0fb06d2f96c0fc67e95d2ee5fd19114609e02647e14fb0caccd4348e4",
+    "scale_source": "depth",
+    "objects": [
+      "object_001",
+      "object_003"
+    ],
+    "frames": [
+      0,
+      6,
+      12,
+      16,
+      19,
+      25,
+      34,
+      39,
+      40,
+      41,
+      49
+    ],
+    "omitted_frames": [],
+    "layers": "27a883a6b6d7ba943ae928238df5a64daf7658250586466c5ba4ec78cc099a07",
+    "probe": {
+      "scene": "8dfe52bf929a634099274acdfa47f2c6ec651a8d9daf2d895aaa1c50b3829652",
+      "passive": {
+        "seconds": 5.0,
+        "peak_sampled_offset_m": {
+          "object_001": 6.943475537506036e-10,
+          "object_003": 0.0
+        },
+        "final_offset_m": {
+          "object_001": [
+            5.540177067109298e-10,
+            -3.9427994202867467e-10,
+            -1.4045010987562279e-10
+          ],
+          "object_003": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "push": {
+        "object_001": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 0.12321435719602152,
+            "object_003": 0.0
+          },
+          "final_offset_m": {
+            "object_001": [
+              0.11176518405169199,
+              -3.0344259768777526e-05,
+              -0.05186829987907926
+            ],
+            "object_003": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "object_003": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 6.943475537506036e-10,
+            "object_003": 0.01181406476976412
+          },
+          "final_offset_m": {
+            "object_001": [
+              5.540177067109298e-10,
+              -3.9427994202867467e-10,
+              -1.4045010987562279e-10
+            ],
+            "object_003": [
+              0.011814064768754844,
+              -1.9321433342156524e-11,
+              -6.813993813636898e-15
+            ]
+          }
+        }
+      },
+      "drop": {
+        "object_001": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 0.08651125,
+            "object_003": 0.0
+          },
+          "final_offset_m": {
+            "object_001": [
+              5.54017762222081e-10,
+              -3.942792758948599e-10,
+              -1.4045023477571306e-10
+            ],
+            "object_003": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "object_003": {
+          "seconds": 5.0,
+          "peak_sampled_offset_m": {
+            "object_001": 6.943475537506036e-10,
+            "object_003": 0.08651125
+          },
+          "final_offset_m": {
+            "object_001": [
+              5.540177067109298e-10,
+              -3.9427994202867467e-10,
+              -1.4045010987562279e-10
+            ],
+            "object_003": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  }
+}
