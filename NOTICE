@@ -48,11 +48,11 @@ by the RoboVision project on generated geometry with examples/train_completion.p
 No third-party photos, checkpoints or benchmark meshes were used for training.
 
 The photo and derived detector mask in examples/images/box, the
-comparison in docs/box.png, the videos docs/ycbv-49.mp4, docs/ycbv-52.mp4 and docs/stack.mp4
-and previews docs/video.webp and docs/stack.webp, and the comparisons
+comparison in docs/box.png, the video docs/stack.mp4 and its preview
+docs/stack.webp, and the comparisons
 docs/real-objects.webp and docs/video-objects.webp
-include YCB-Video frames and textures derived from those frames. The clips
-combine selected frames, reconstructed surfaces and a simulated drop.
+include YCB-Video frames and textures derived from those frames. The clip
+combines selected frames, reconstructed surfaces and a simulated drop.
 Copyright (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
 https://huggingface.co/datasets/bop-benchmark/ycbv
 https://github.com/yuxng/YCB_Video_toolbox
@@ -83,16 +83,14 @@ https://github.com/facebookresearch/uco3d
 https://huggingface.co/datasets/facebook/uco3d/tree/56f6662a6aada86f8da7a6087330ba46e7e48dd3
 https://creativecommons.org/licenses/by/4.0/
 
-RoboVision Studio samples and screenshots
+RoboVision Studio samples
 The reconstructed object previews, foreground crops, simplified meshes,
 camera paths, held-out photo/texture pairs and silhouette comparisons in
 studio/samples/models,
 studio/samples/refined, studio/samples/scans.json.gz and
 studio/samples/refined.json.gz are derived from the same uCO3D preview
 cited above. The sample source crops use the reference masks.
-The muffin in docs/studio-recognition.png uses predicted masks and
-geometry from the same preview. CC BY 4.0,
-reproduced in LICENSE-CONTENT. The two tabletop examples in
+CC BY 4.0, reproduced in LICENSE-CONTENT. The two tabletop examples in
 studio/samples/scenes include resized or re-encoded YCB-Video frames,
 simplified reconstructed surfaces and measurements from those frames.
 Copyright (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.

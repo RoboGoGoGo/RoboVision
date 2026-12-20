@@ -111,8 +111,6 @@ Open [Controls](http://127.0.0.1:3020/?view=controls). The bundled synthetic pan
 - **Collision** shows the native proxies. Orange marks the selected joint. For the regular view, `--appearance` adds source colors to the GLB. A result without a GLB uses the native parts. Keep previews with captured pixels private when appropriate.
 - **Evidence** distinguishes logged interventions from observations. Check the reported fit and held-out errors separately. **Stops verified** means that an unloaded simulation reached both travel limits. Contact, force and behavior on a physical device need their own tests.
 
-![Reviewing a control recording and its responses](../docs/studio-controls.png)
-
 ### Review predicted names
 
 Add `--recognize` to `robovision object` or use `--labels names.txt` for a custom list. Open the run in **Library**, select **Filters → Object name → Review name** to find unresolved scans, or choose **Predicted name** or **Supplied name**. Search includes candidate names, so a search for *muffin* can also find a capture where the two leading choices were *cupcake* and *muffin*.
@@ -132,8 +130,6 @@ The optional `source.webp` can contain private pixels, including anything the ma
 Both **RGB video** and **Refined RGB** include previews of the same 52 sweeps. Open **Runs**, select **Refined RGB** and sort by **Largest drop** or **Largest gain**. Changes are percentage points of median silhouette IoU. The monitor pairs scans only if they have one matching original RGB run, object key, sequence and held-out frame numbers. Local runs can be generated using the [evaluation commands](../README.md#how-well-does-an-object-sweep-reconstruct-the-shape).
 
 Select a scan and choose **Compare** for the source crop and both renders. In the report, **Camera refinement** shows whether the fit was used and the pixel error of tracked features. **Cloud within 5%** measures coverage of the reference points. **Surface within 5%** measures support for the mesh in that cloud. Input bars show agreement between masks and a coarse silhouette estimate. Rejected views appear in orange. These diagnostics measure different kinds of error.
-
-![Two object reconstruction methods compared against one source crop](../docs/studio-comparison.png)
 
 ### Review color against a test frame
 

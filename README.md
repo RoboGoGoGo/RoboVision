@@ -106,56 +106,19 @@ Use `--record` to save full retained frames, sensor depth when available, masks,
 </details>
 
 <details>
-<summary>Studio tools, earlier screenshots and reconstruction comparisons</summary>
-
-![RoboVision Studio showing reconstructed objects, per-scan silhouette quality and camera and mask settings](docs/studio-library.png)
+<summary>Inspect reconstructions in Studio</summary>
 
 | View | What to check |
 | --- | --- |
-| [Library](http://127.0.0.1:3020) | Search by name or sequence, filter for weak scans, switch to source crops and save bookmarks. Open a scan to orbit the mesh, inspect the collision boxes and camera trajectory, or compare the held-out frames. |
-| [Runs](http://127.0.0.1:3020/?view=runs) | Check evaluator progress, failed objects, median overlap across frames and per-scan scores. Select **Needs review** to see the lowest-scoring objects first. |
-| [Scenes](http://127.0.0.1:3020/?view=scenes) | Choose a recording and method. Select a placed object in 3D, inspect its pose and dimensions, then check its support relationships and the corresponding regions of the source frames. |
-| [VLA data](http://127.0.0.1:3020/?view=episodes) | Scrub observations and recorded commands together, switch cameras, inspect individual action or state channels, and count training windows for a chosen horizon. Episodes with missing instructions remain viewable and contribute zero language-conditioned windows. |
-| [Controls](http://127.0.0.1:3020/?view=controls) | Replay a mechanism discovery, compare observed and predicted indicators, try new combinations and download the asset, plan or report. |
+| [Library](http://127.0.0.1:3020) | Orbit the mesh and inspect its collision boxes. Use [Compare](studio/README.md#compare-a-scan-with-a-photo-from-your-recording) to check an input photo against the reconstructed view. |
+| [Runs](http://127.0.0.1:3020/?view=runs) | Review failed scans and [compare reconstruction quality](studio/README.md#compare-reconstruction-quality) on held-out frames. |
+| [Scenes](http://127.0.0.1:3020/?view=scenes) | Inspect a [textured room](docs/room.md) alongside its source frames or check an assembly’s object poses and supports. |
+| [VLA data](http://127.0.0.1:3020/?view=episodes) | Scrub observations and commands together, switch cameras and count training windows. |
+| [Controls](http://127.0.0.1:3020/?view=controls) | Replay a [mechanism discovery](#discover-independent-controls-in-one-recording), compare observed and predicted indicators or try new inputs. |
 
-**Press the controls yourself.** Open **Controls → Try controls** in the included synthetic recording. Press Button 1, then release it. The green light follows the press. The pink light stays on. Button 2 clears the pink light and toggles the yellow one. Turn the dial halfway to dim the blue light. These are rules learned from the recording. The browser applies them to the chosen positions. It does not simulate contact forces.
+Studio reads `runs/` and shows bundled examples for missing collections. See the [Studio guide](studio/README.md#connect-local-data) to connect existing results and videos. The examples include 52 object sweeps in two RGB modes, two tabletop scenes, a drawer episode and an interactive panel. [Attribution and licenses](NOTICE)
 
-![Studio showing a button press, a set/reset indicator and a replay plot with observed and predicted levels](docs/studio-controls.png)
-
-**Review your own mechanism.** Write a [discovery](#discover-independent-controls-in-one-recording) under `runs/`. Select **Replay** to compare motion and brightness. The shaded region contains observations withheld from fitting the rule. **Collision** shows the shapes used for contact. Open the sections under **Evidence** below the plot for travel, axis, rejected candidates and held-out errors. An export with no accepted joints still shows the rejection report.
-
-
-![Full local reconstruction of a flashlight with estimated scale and mass, geometric statistics and four held-out test projections](docs/studio-detail.png)
-
-**What the scores mean.** A scan’s score is its median silhouette intersection over union on held-out frames. Orange marks extra pixels and blue marks missing ones. Strong starts at 75%, fair at 50%. For example, the RGB basketball exceeds 80% but has a tapered back when viewed from the side. Rotate the model before trusting the shape. The score cannot validate scale, mass, object names or functional behavior. In the scene screenshot below, the detector calls the yellow sugar box a book and the layout check flags an overhang.
-
-**[Name objects across views](#name-an-object-from-several-views).** Add `--recognize` to compare up to eight masked views. Names with weak or conflicting evidence stay unresolved. The recognition report follows the scan into RoboAssets.
-
-**Compare your own sweep.** With [the scanner installed](#scan-one-object-from-an-ordinary-video), run `robovision object my-sweep.mp4 -o runs/tool --preview`. Select the new scan in **Library** and open **Compare** to see a masked input photo beside the saved GLB from the same camera. This optional export contains source pixels. The comparison shows an input view and stays separate from the held-out scores.
-
-**Use existing results.** Studio reads `runs/` in the checkout by default. Place exports there or point it at existing folders without copying files. In `studio/.env.local`, paths are relative to `studio/` or absolute. For example, if you already have the four [evaluation runs](#scan-one-object-from-an-ordinary-video), scenes, an episode and their local uCO3D inputs, use
-
-```dotenv
-ROBOVISION_RUNS=../runs:../build/rgb:../build/refined:../build/calibrated:../build/masks:../build/video-results:../build/pick/episode
-ROBOVISION_VIDEOS=../build/hub/uco3d
-```
-
-Restart Studio after changing folders. It checks for new exports every eight seconds in a visible tab. The evaluator publishes `progress.json` and a final `scores.json`. The UI reads the files without starting a scan or training job. Open a full scan’s **Download** menu to save its GLB, GGG or JSON report.
-
-| [Run monitor](docs/studio-runs.png) | [Scene inspection](docs/studio-scene.png) | [Robot playback](docs/studio-episode.png) |
-| --- | --- | --- |
-| ![Comparing RGB and calibrated evaluation results](docs/studio-runs.png) | ![Selecting an object in a tabletop recording](docs/studio-scene.png) | ![Drawer transfer with recorded robot controls](docs/studio-episode.png) |
-
-The checkout includes **52 object sweeps in both RGB modes**, two tabletop scenes, a simulated drawer episode and an interactive panel with three controls and four indicators. The screenshots above also show full local exports. Example measurements come from the original reconstructions. Each collection falls back to examples when no matching local results exist. See the [Studio guide](studio/README.md) for local LeRobot indexing, MP4V playback, keyboard controls and validation. [Attribution and licenses](NOTICE).
-
-
-**Compare both RGB pipelines.** In **Runs**, select **Refined RGB** and sort by **Largest gain** or **Largest drop**. Open a result and select **Compare**. The muffin below shows why the foreground matters. The original scan followed the towel. Rechecking image edges and camera geometry raised median silhouette overlap from 7.9% to 91.1%. The bottom still extends below the visible wrapper. Dimensions and mass are estimates.
-
-![Studio comparing the source muffin, a mesh of the towel beneath it and the refined reconstruction](docs/studio-comparison.png)
-
-**Inspect the texture.** In **Runs**, sort by **Highest RGB error**. Open a scan and select a held-out frame. Step through the test photos alongside the unlit GLB and the silhouette overlay. The flashlight below overlaps well, but the switch markings are broken. [How the comparison works](#check-the-exported-texture-on-held-out-video-frames).
-
-![Studio comparing the held-out flashlight photo, projected GLB color and extra or missing silhouette pixels](docs/studio-appearance.png)
+The scan score measures median silhouette overlap on held-out frames. Orange marks extra pixels and blue marks missing ones. A good silhouette can hide a tapered back or incorrect scale. Rotate the mesh and [review its texture](studio/README.md#review-color-against-a-test-frame).
 
 ### How well does it work on real images and videos?
 
@@ -167,7 +130,7 @@ In 12 real [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) seque
 
 These are selected examples of both successes and failures. The video can lose the front of the drill. The marker can acquire a wedge of background in a single view. Texture can smear across unseen sides. The meshes carry estimated collision shapes. A scan of a drill does not identify the trigger mechanism or motor behavior.
 
-**Earlier in 0.13** · [Recover a moving object after occlusion](#track-through-occlusion-and-camera-motion), [retry saved tracks without a neural model](#track-through-occlusion-and-camera-motion) or [fit an opening drawer or door from video and one distance](#fit-storage-from-a-video-and-one-distance).
+**Tracking** · [Recover a moving object after occlusion](#track-through-occlusion-and-camera-motion), [retry saved tracks without a neural model](#track-through-occlusion-and-camera-motion) or [fit an opening drawer or door from video and one distance](#fit-storage-from-a-video-and-one-distance).
 
 ![The camera pans across two cups. ID 2 disappears behind two cartons, then returns with the same ID. The display compares raw and stabilized motion of the stationary blue cup.](docs/occlusion.webp)
 
@@ -187,11 +150,9 @@ This is a scripted RGB-D test with known models and renderer masks. The door mov
 
 The recording supplies the handle motion. Cabinet dimensions and camera scale are assumptions. A RoboAssets template supplies the case, tray and physical handle. The block and robot are added in simulation. Four fingertip contacts move the drawer and block. The controller reads the block position from the simulator once after opening.
 
-**Tabletop video** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, all 12 recovered scenes passed contact checks and 100 gravity steps, up from 11 in 0.9. [See the full results](#real-video-results).
+**Tabletop video** · [Reconstruct tabletop stacks](#start-with-a-video), [estimate physical materials](#estimate-an-object-material) and [bake textures on CUDA](#color-markings-and-material-finish). On 12 calibrated RGB-D recording sequences, all 12 recovered scenes passed contact checks and 100 gravity steps in the tabletop check. [See the full results](#real-video-results).
 
 [![A real box resting on another object, its reconstructed stack and a simulated drop of the collision blocks](docs/stack.webp)](docs/stack.mp4)
-
-[Watch the corrected stack](docs/stack.mp4) · [Compare the overlap in 0.8](docs/ycbv-49.mp4) · [Watch another tabletop example](docs/ycbv-52.mp4)
 
 In this [YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv) sequence the yellow box rests on the red object. The solver uses their recovered heights and contact patches to place the box. The largest displacement in the 0.5-second stability test was 1.1 mm. The right panel shows a separate experiment dropping the collision blocks from 8 cm above the recovered layout. The original objects are stationary. The inputs include aligned depth, camera intrinsics and an up direction. RoboVision estimates masks and camera motion.
 
@@ -384,8 +345,6 @@ The fitter compares sampled surface points against 161 positions of a rectangula
 - `near_image` means outlines approach within 1.5% of the shorter image dimension, with a two-pixel minimum. With aligned metric depth and intrinsics, `near_3d` requires at least three distinct close surface matches within 25 mm. Neither proves force or grasp.
 - Contact candidates require two observations. Carry requires repeated shared displacement. Pickup and placement require fixed-camera world measurements. A visible surface median inside a model bounding box can still lie outside its usable cavity. A disappearing object alone cannot establish placement.
 - `--graph` checks recording identity, frame numbers and timestamps. A single-recording catalog stores parts and events per occurrence. A standalone GGG contains only its asset definition. `Scenario.graph` keeps observations separate from task goals. `Episode.info["graph"]` and per-step `relations` and `joint_states` keep inferred events separate from supervised [robot commands](#build-a-vision-language-action-episode).
-
-**Earlier 0.12 checks without stabilization.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
 
 ### Enrich an asset library
 
@@ -1140,9 +1099,7 @@ For `--labels names.txt`, use one distinct name per line, from 2 to 4,096 names.
 
 **What reaches RoboAssets.** The scanner applies predicted names after geometry and physics estimation. A prediction changes neither the GLB nor the GGG. A supplied `--label` takes priority and can inform density as before. An unresolved prediction leaves the scan unnamed and the catalog uses `object`. Read `fusion.recognition` in `scan.json` or `item.data["evidence"]["recognition"]` in a RoboAssets observation library to see the source, top five candidates, votes and reason. The library flags automatic names with `predicted_label` and unresolved names with `unidentified_object`. A category alone establishes no particular mechanism or material.
 
-In Studio, open **Filters → Object name → Review name**. Expand **Ranked names and votes** on a scan to see what the model saw in each view. Six views favored *cupcake* below, but the mean score was too close to *muffin* to assign a name.
-
-![RoboVision Studio showing an unresolved muffin scan with the five closest names and individual frame votes](docs/studio-recognition.png)
+In Studio, open **Filters → Object name → Review name**. Expand **Ranked names and votes** on a scan to see what the model saw in each view.
 
 #### Correct a name before importing into RoboAssets
 
@@ -1400,22 +1357,15 @@ Keep at least three observations per object by default. `--min-views` increases 
 
 ### Real video results
 
-For comparison, the original 0.8 run used a single support level. The [video evaluation](examples/evaluate_video.py) uses all 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It converts the ordered samples to MJPEG and uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views, with a minimum of five detections per accepted track. Ground-truth masks are used only for scoring. These are development results on an annotated tabletop dataset.
+The [tabletop evaluation](examples/evaluate_video.py) uses the 12 YCB-V test sequences in the [BOP archive](#real-image-checks). It uses aligned sensor depth, intrinsics, first-frame up, automatic hybrid segmentation and tabletop placement. Each sequence uses up to 12 views and requires five detections per accepted track. Ground-truth masks are used only for scoring.
 
-| Check | 0.8 | 0.9 | 0.10 |
-| --- | ---: | ---: | ---: |
-| Scenes exported | 12 / 12 | 12 / 12 | 12 / 12 |
-| Selected views | 139 | 139 | 139 |
-| Annotated objects matched | 51 / 55 | 51 / 55 | 51 / 55 |
-| Exported objects | 69 | 62 | 62 |
-| Unique matches per export | 73.9% | 82.3% | 82.3% |
-| Scenes passing contact checks and 100 gravity steps | 6 / 12 | 11 / 12 | **12 / 12** |
+In the 0.10 evaluation, 51 of 55 annotated objects matched across 139 selected views. All 12 scenes passed contact checks and 100 gravity steps. The [held-out video evaluation](#what-changes-with-video) measures generalization to new views separately.
 
-Sequence 58 had a 22.6 mm overlap in 0.9. With sensor depth, 0.10 retries unresolved tabletop intersections by fitting the horizontal orientation of each object in the affected group. It rebuilds the meshes and collision proxies in those frames. The alternative must keep every object, pass the geometric checks and stay within the original translation budget. The scene records the affected tracks in `evidence.oriented_refit`. Applying this technique to every object caused three other sequences to fail in a comparison run.
+With sensor depth, RoboVision retries unresolved tabletop intersections by fitting the horizontal orientation of each object in the affected group. It rebuilds the meshes and collision proxies in those frames. The alternative must keep every object, pass the geometric checks and stay within the original translation budget. The scene records the affected tracks in `evidence.oriented_refit`. Applying this technique to every object caused three other sequences to fail in a comparison run.
 
 A match requires median visible-mask IoU of at least 0.50 against the same target across a track's observed views. We count each target once per scene. Of the 62 exports in 0.10, 11 did not add a unique match. These can include real background objects. The test measures neither label accuracy nor unseen geometry. Check each scene before simulation. These figures use the standard contact assumptions, without optional material inference.
 
-The contact test clips pairs of collision blocks to their common horizontal footprint and checks whether the projected center lies in the convex hull of all supporting patches. This accounts for a box resting across several distinct blocks. The separate gravity check runs for 0.5 s. The older [0.8 replay](docs/ycbv-49.mp4) shows the box penetrating its support. In the [0.9 replay](docs/stack.mp4) the stack stays upright.
+The contact test clips pairs of collision blocks to their common horizontal footprint and checks whether the projected center lies in the convex hull of all supporting patches. This accounts for a box resting across several distinct blocks. The separate gravity check runs for 0.5 s. In the [stack replay](docs/stack.mp4) the box stays upright.
 
 ```bash
 python examples/evaluate_video.py build/real build/video-results --device cuda --steps 100
