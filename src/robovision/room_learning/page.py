@@ -5,10 +5,9 @@ import json
 from pathlib import Path
 
 
-def page(path, three, *, native):
+def three_modules(three):
     # Embed the installed Studio dependencies and the actual exported GLB.
     # This lets the experiment open directly from disk without a server or CDN.
-    imports = {}
     for name, file in {
         "core": "build/three.core.js",
         "three": "build/three.module.js",
@@ -24,7 +23,14 @@ def page(path, three, *, native):
             .replace("'../utils/BufferGeometryUtils.js'", "'geometry'")
             .replace("'../utils/SkeletonUtils.js'", "'skeleton'")
         )
-        imports[name] = "data:text/javascript;base64," + base64.b64encode(source.encode()).decode()
+        yield name, source
+
+
+def page(path, three, *, native):
+    imports = {
+        k: "data:text/javascript;base64," + base64.b64encode(v.encode()).decode()
+        for k, v in three_modules(three)
+    }
     license_text = (three / "LICENSE").read_text()
     if not native:
         license_text += "\n" + (three.parent / "@dimforge/rapier3d-compat/LICENSE").read_text()
@@ -55,3 +61,17 @@ def page(path, three, *, native):
 
 def viewer(path, three):
     path.with_suffix(".html").write_text(page(path, three, native=False))
+
+
+def comparison(folder, three):
+    """Serve only the viewer and its assets from a local static directory."""
+    imports = {}
+    for key, script in three_modules(three):
+        if key != "exporter":
+            imports[key] = f"./{key}.mjs"
+            (folder / (key + ".mjs")).write_text(script)
+    (folder / "three-license.txt").write_text((three / "LICENSE").read_text())
+    html = Path(__file__).with_name("comparison.html").read_text()
+    (folder / "inspect.html").write_text(
+        html.replace("__IMPORTS__", json.dumps({"imports": imports}))
+    )
