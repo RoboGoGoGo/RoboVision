@@ -1,0 +1,89 @@
+"""Single-image assembly needs no detector, fitted room mesh or source photograph."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+tm = pytest.importorskip("trimesh")
+from robovision.assembly import assemble, expand  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def attic():
+    path = Path(__file__).resolve().parents[1] / "examples" / "attic.json"
+    return assemble(json.loads(path.read_text()))
+
+
+def test_parts_and_supports(attic, tmp_path):
+    scene, spec = attic
+    scene.export(tmp_path / "room.glb")
+    loaded = tm.load_scene(tmp_path / "room.glb", process=False)
+    assert len(loaded.geometry) == len(spec["bodies"]) == 77
+    bounds = {}
+    for part in spec["bodies"]:
+        name = part["name"]
+        pose, geometry = loaded.graph[name]
+        np.testing.assert_allclose(pose[:3, 3], part["position"], atol=1e-6)
+        np.testing.assert_allclose(pose[:3, :3], part["rotation"], atol=1e-6)
+        bounds[name] = loaded.geometry[geometry].copy().apply_transform(pose).bounds
+    for top, bottom in [
+        ("television", "media_console"),
+        ("cup", "tablecloth"),
+        ("book_row_01", "cabinet_left"),
+        ("near_chair", "floor"),
+    ]:
+        assert bounds[top][0, 1] == pytest.approx(bounds[bottom][1, 1], abs=1e-5)
+    assert bounds["television"][1, 1] == pytest.approx(1.27, abs=1e-4)
+    assert len([b for b in spec["bodies"] if b["role"] == "dynamic"]) == 11
+
+
+def test_attic_contacts_and_rotation(attic):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    _, spec = attic
+    room = NativeRoom(spec)
+    before = room.poses()
+    for item in spec["bodies"]:
+        if item["name"] in before:
+            pos, rot = before[item["name"]]
+            np.testing.assert_allclose(pos, item["position"], atol=1e-7)
+            np.testing.assert_allclose(np.reshape(rot, (3, 3)), item["rotation"], atol=1e-7)
+    room.step(30)
+    for name, (p, _) in room.poses().items():
+        np.testing.assert_allclose(before[name][0], p, atol=0.002)
+    moved = tick(room, {"steps": 12, "push": [["near_chair", [0, 2.1, 0]]]})
+    assert moved["near_chair"][0][1] > before["near_chair"][0][1] + 0.1
+    room.reset()
+    assert room.poses() == before
+
+
+def test_invalid_layout():
+    item = {
+        "id": "tile",
+        "panel": "paint",
+        "color": "aaaaaa",
+        "size": [1, 1, 0.1],
+        "center": [0, 0, 0],
+    }
+    plan = {
+        "schema": "robovision/assembly/1",
+        "title": "Test",
+        "camera": {
+            "pixels": [120, 90],
+            "eye": [0, 0, 1],
+            "focal_px": 85,
+            "heading_deg": 0,
+            "pitch_deg": 0,
+        },
+    }
+    with pytest.raises(ValueError, match="duplicate"):
+        assemble(dict(plan, objects=[item, item]))
+    with pytest.raises(ValueError, match="support"):
+        assemble(dict(plan, objects=[dict(item, on="missing")]))
+    with pytest.raises(ValueError, match="repeated"):
+        list(expand([dict(item, repeat={"count": 2, "delta": [0, 1]})]))

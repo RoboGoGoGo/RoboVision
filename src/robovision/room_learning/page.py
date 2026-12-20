@@ -75,3 +75,36 @@ def comparison(folder, three):
     (folder / "inspect.html").write_text(
         html.replace("__IMPORTS__", json.dumps({"imports": imports}))
     )
+
+
+def assembly_page(folder, three, *, native):
+    """Studio reads local files. The loopback physics server serves a self-contained page."""
+    imports = {}
+    for key, script in three_modules(three):
+        if native:
+            imports[key] = (
+                "data:text/javascript;base64," + base64.b64encode(script.encode()).decode()
+            )
+        else:
+            imports[key] = "./" + key + ".mjs"
+            (folder / (key + ".mjs")).write_text(script)
+    template = Path(__file__).with_name("assembly.html").read_text()
+    html = (
+        template.replace("__IMPORTS__", json.dumps({"imports": imports}))
+        .replace("__LICENSE__", (three / "LICENSE").read_text())
+        .replace("__NATIVE__", json.dumps(native))
+    )
+    if native:
+        for name, mime in [
+            ("room.glb", "model/gltf-binary"),
+            ("physics.json", "application/json"),
+            ("reference.png", "image/png"),
+            ("plan.json", "application/json"),
+        ]:
+            f = folder / name
+            if f.exists():
+                html = html.replace(
+                    "./" + name,
+                    "data:" + mime + ";base64," + base64.b64encode(f.read_bytes()).decode(),
+                )
+    return html

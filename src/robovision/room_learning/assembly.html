@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <!-- __LICENSE__ -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Room assembly · RoboVision</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f6f2;
+      color: #222a2d;
+      font: 14px system-ui;
+    }
+    main {
+      width: min(95%, 1680px);
+      margin: auto;
+      padding: 24px 0;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid #dcdcd4;
+      padding-bottom: 18px;
+    }
+    strong {
+      font-size: 19px;
+      letter-spacing: -0.7px;
+    }
+    #engine {
+      margin-left: auto;
+      color: #196655;
+      font-weight: 600;
+    }
+    h1 {
+      font-size: clamp(24px, 3.6vw, 42px);
+      margin: 24px 0 4px;
+      letter-spacing: -0.04em;
+      font-weight: 550;
+    }
+    p {
+      color: #5e6765;
+      margin: 5px 0 22px;
+    }
+    #views {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(min(410px, 100%), 1fr));
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+    }
+    figcaption {
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    img,
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 8px;
+      background: #e5e4dd;
+      touch-action: none;
+    }
+    canvas {
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    #views.wide {
+      grid-template-columns: 1fr;
+    }
+    #views.wide #photo {
+      display: none;
+    }
+    #views.wide #model {
+      width: min(100%, 82vh * var(--ratio));
+      margin: auto;
+    }
+    nav {
+      margin: 20px 0;
+      gap: 6px;
+    }
+    button,
+    a,
+    select {
+      font: inherit;
+      padding: 9px 13px;
+      color: inherit;
+      background: white;
+      border: 1px solid #d8d8d2;
+      border-radius: 7px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover,
+    a:hover,
+    select:hover {
+      border-color: #25826e;
+    }
+    button[aria-pressed="true"],
+    #save {
+      color: white;
+      background: #185e50;
+      border-color: #185e50;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    footer {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #5e6765;
+    }
+    #status {
+      margin-right: auto;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <header>
+      <strong>RoboVision</strong> / Room assembly <span id="engine"></span>
+    </header>
+    <h1 id="title">Loading room…</h1>
+    <p id="summary"></p>
+    <div id="views">
+      <figure id="photo">
+        <figcaption>Reference photograph</figcaption>
+        <img id="ref" alt="Original room photograph" />
+      </figure>
+      <figure id="model">
+        <figcaption id="caption">Assembled scene</figcaption>
+      </figure>
+    </div>
+    <nav>
+      <button id="match">Photo view</button><button id="top">Cutaway</button
+      ><button id="wide">Expand</button>
+      <select id="items" aria-label="Select movable object">
+        <option value="">Movable objects</option>
+      </select>
+      <button id="push" disabled>Push</button
+      ><button id="lift" disabled>Toss</button><button id="reset">Reset</button>
+    </nav>
+    <footer>
+      <span id="status" role="status">Opening GLB…</span>
+      <a href="./plan.json" download="plan.json">Scene description</a>
+      <button id="save">Save GLB</button>
+    </footer>
+  </main>
+  <script type="importmap">
+    __IMPORTS__
+  </script>
+  <script type="module">
+    import * as T from "three";
+    import { OrbitControls } from "controls";
+    import { GLTFLoader } from "loader";
+    import { GLTFExporter } from "exporter";
+    const native = __NATIVE__;
+    const el = (id) => document.getElementById(id);
+    const spec = await (await fetch("./physics.json")).json();
+    const { scene: world } = await new GLTFLoader().loadAsync("./room.glb");
+    const {
+      pixels: [w, h],
+      focal_px,
+      eye,
+      heading_deg,
+      pitch_deg,
+    } = spec.camera;
+    el("engine").textContent = native ? "RoboPhysics" : "Layout editor";
+    el("title").textContent = spec.title;
+    if (spec.reference) el("ref").src = "./reference.png";
+    else el("photo").hidden = true;
+    el("views").style.setProperty("--ratio", w / h);
+    const renderer = new T.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const canvas = renderer.domElement;
+    el("model").append(canvas);
+    canvas.style.aspectRatio = w + "/" + h;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    const scene = new T.Scene();
+    scene.background = new T.Color(0xe3e2d9);
+    scene.add(world);
+    const camera = new T.PerspectiveCamera(
+      (2 * Math.atan(h / (2 * focal_px)) * 180) / Math.PI,
+      w / h,
+      0.015,
+      100,
+    );
+    const controls = new OrbitControls(camera, canvas);
+    controls.maxPolarAngle = Math.PI * 0.499;
+    new ResizeObserver(() => {
+      renderer.setSize(
+        canvas.clientWidth,
+        Math.round((canvas.clientWidth * h) / w),
+        false,
+      );
+    }).observe(canvas);
+    const box = new T.Box3().setFromObject(world),
+      middle = box.getCenter(new T.Vector3());
+    const span = box.getSize(new T.Vector3()).length();
+    scene.add(new T.HemisphereLight(0xf6f9ff, 0xd9d9d9, 1.16));
+    const sun = new T.DirectionalLight(0xffefdf, 1.35);
+    sun.position.copy(middle).add(new T.Vector3(-2, 6, 4));
+    sun.target.position.copy(middle);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.004;
+    sun.shadow.bias = -0.00015;
+    const edge = span * 0.55;
+    Object.assign(sun.shadow.camera, {
+      left: -edge,
+      right: edge,
+      top: edge,
+      bottom: -edge,
+      near: 0.1,
+      far: 25,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun, sun.target);
+    for (const light of spec.lights) {
+      const [x, y, z] = light.position;
+      const lamp = new T.PointLight(
+        new T.Color("#" + light.color),
+        light.intensity,
+        light.range,
+      );
+      lamp.position.set(x, z, -y);
+      scene.add(lamp);
+    }
+    const bodies = new Map(spec.bodies.map((r) => [r.name, r])),
+      moves = new Map(),
+      all = [];
+    world.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const item = bodies.get(obj.name);
+      if (!item) throw Error("Missing object " + obj.name);
+      all.push(obj);
+      obj.castShadow = !item.cutaway && !item.decor;
+      obj.receiveShadow = true;
+      if (obj.material.vertexColors) {
+        obj.material.metalness = 0;
+        obj.material.roughness = 0.76;
+      }
+      if (item.role === "dynamic") {
+        moves.set(obj.name, obj);
+        el("items").add(new Option(obj.name.replaceAll("_", " "), obj.name));
+      }
+    });
+    el("summary").textContent =
+      "Manual scene description · " +
+      all.length +
+      " meshes · " +
+      moves.size +
+      " movable objects · Estimated dimensions";
+    function view(top) {
+      for (const obj of all)
+        obj.visible = !(top && bodies.get(obj.name).cutaway);
+      el("match").setAttribute("aria-pressed", String(!top));
+      el("top").setAttribute("aria-pressed", String(top));
+      if (top) {
+        camera.position
+          .copy(middle)
+          .addScaledVector(new T.Vector3(-0.22, 0.79, 0.64), span * 0.9);
+        controls.target.copy(middle);
+      } else {
+        camera.position.set(eye[0], eye[2], -eye[1]);
+        const a = T.MathUtils.degToRad(heading_deg),
+          b = T.MathUtils.degToRad(pitch_deg);
+        controls.target
+          .copy(camera.position)
+          .addScaledVector(
+            new T.Vector3(
+              Math.sin(a) * Math.cos(b),
+              Math.sin(b),
+              -Math.cos(a) * Math.cos(b),
+            ),
+            span * 0.4,
+          );
+      }
+      controls.update();
+    }
+    el("match").onclick = () => view(false);
+    el("top").onclick = () => view(true);
+    el("wide").onclick = () => {
+      el("wide").textContent = el("views").classList.toggle("wide")
+        ? "Compare"
+        : "Expand";
+    };
+    view(false);
+    const outline = new T.Box3Helper(new T.Box3(), 0x26caa5);
+    scene.add(outline);
+    let selected,
+      drag,
+      dest,
+      busy = false,
+      reset = false,
+      queue = [],
+      remaining = 0;
+    function select(obj) {
+      selected = obj;
+      outline.visible = !!obj;
+      el("items").value = obj?.name || "";
+      el("push").disabled = el("lift").disabled = !obj;
+      const info = bodies.get(obj?.name);
+      el("status").textContent = obj
+        ? obj.name +
+          " · " +
+          info.category +
+          " · " +
+          info.mass_kg +
+          " kg assumed"
+        : "Drag an object to move it. Drag the background to orbit. Scroll to zoom.";
+    }
+    select();
+    el("items").onchange = () => select(moves.get(el("items").value));
+    el("lift").hidden = el("push").hidden = !native;
+    function wake() {
+      remaining = 360;
+    }
+    el("push").onclick = () => {
+      const v = camera.getWorldDirection(new T.Vector3());
+      v.y = 0;
+      if (queue.length < 8)
+        queue.push([
+          selected.name,
+          v.normalize().multiplyScalar(1.6).toArray(),
+        ]);
+      wake();
+    };
+    el("lift").onclick = () => {
+      if (queue.length < 8) queue.push([selected.name, [0, 2.1, 0]]);
+      wake();
+    };
+    const ray = new T.Raycaster();
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      ray.setFromCamera(
+        {
+          x: (2 * (e.clientX - r.left)) / r.width - 1,
+          y: 1 - (2 * (e.clientY - r.top)) / r.height,
+        },
+        camera,
+      );
+    }
+    canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0) return;
+        point(e);
+        const hit = ray.intersectObjects(
+          all.filter((o) => o.visible),
+          false,
+        )[0];
+        select(moves.get(hit?.object.name));
+        if (!selected) return;
+        controls.enabled = false;
+        drag = new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y);
+        drag.offset = selected.position.clone().sub(hit.point);
+        canvas.setPointerCapture(e.pointerId);
+      },
+      true,
+    );
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      point(e);
+      const p = ray.ray.intersectPlane(drag, new T.Vector3());
+      if (!p) return;
+      p.add(drag.offset);
+      if (p.length() > 50) return;
+      if (native) {
+        dest = [selected.name, p.toArray()];
+        wake();
+      } else selected.position.copy(p);
+    });
+    function release() {
+      drag = dest = null;
+      controls.enabled = true;
+    }
+    canvas.addEventListener("lostpointercapture", release);
+    canvas.addEventListener("pointercancel", release);
+    el("reset").onclick = () => {
+      release();
+      select();
+      queue = [];
+      if (native) {
+        reset = true;
+        wake();
+      } else
+        for (const [name, obj] of moves)
+          obj.position.fromArray(bodies.get(name).position);
+      view(false);
+    };
+    el("save").onclick = async () => {
+      const bytes = await new GLTFExporter().parseAsync(world, {
+        binary: true,
+        onlyVisible: false,
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([bytes], { type: "model/gltf-binary" }),
+      );
+      link.download = "assembled-room.glb";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    async function tick(steps) {
+      busy = true;
+      try {
+        const body = JSON.stringify({ steps, reset, push: queue, drag: dest });
+        reset = false;
+        queue = [];
+        const response = await fetch("/tick", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+        if (!response.ok) throw Error("Step failed");
+        for (const [name, [position, m]] of Object.entries(
+          await response.json(),
+        )) {
+          const obj = moves.get(name);
+          const nextPosition = new T.Vector3().fromArray(position);
+          if (obj.position.distanceToSquared(nextPosition) > 1e-8)
+            remaining = Math.max(remaining, 60);
+          obj.position.copy(nextPosition);
+          obj.quaternion.setFromRotationMatrix(
+            new T.Matrix4().setFromMatrix3(new T.Matrix3().set(...m)),
+          );
+        }
+      } catch (error) {
+        el("status").textContent =
+          "RoboPhysics disconnected. Restart the local server and reload.";
+        renderer.setAnimationLoop(null);
+        console.error(error);
+      } finally {
+        busy = false;
+      }
+    }
+    let last = performance.now(),
+      debt = 0;
+    if (native) {
+      reset = true;
+      wake();
+    }
+    renderer.setAnimationLoop((now) => {
+      if (native) {
+        debt = Math.min(12, debt + Math.max(0, now - last) * 0.12);
+        last = now;
+        if (!busy && (remaining > 0 || dest) && debt >= 1) {
+          const steps = Math.floor(debt);
+          debt -= steps;
+          remaining -= steps;
+          tick(steps);
+        }
+      }
+      if (selected) outline.box.setFromObject(selected);
+      renderer.render(scene, camera);
+    });
+  </script>
+</html>

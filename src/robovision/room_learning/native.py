@@ -30,6 +30,11 @@ class NativeRoom:
             if name in names or not part["boxes"]:
                 raise ValueError("Expected unique names and nonempty collision geometry")
             names.add(name)
+            if part.get("decor"):
+                if part["role"] != "fixed":
+                    raise ValueError("Only fixed decoration may omit contacts")
+                continue
+            rotation = BASIS @ part.get("rotation", np.eye(3)) @ BASIS.T
             position = BASIS @ part["position"]
             centers = np.array([box["center"] for box in part["boxes"]]) @ BASIS.T
             halves = np.array([box["size"] for box in part["boxes"]]) @ np.abs(BASIS.T) / 2
@@ -37,12 +42,18 @@ class NativeRoom:
             if part["role"] == "fixed":
                 for center, half in zip(centers, halves, strict=True):
                     fixed.append(
-                        Fixed(position + center, half_extents=half, friction=friction, name=name)
+                        Fixed(
+                            position + rotation @ center,
+                            rotation=rotation,
+                            half_extents=half,
+                            friction=friction,
+                            name=name,
+                        )
                     )
             elif part["role"] == "dynamic":
                 solid = Solid.from_boxes(centers, halves)
                 self.bodies[name] = Body.from_solid(
-                    part["mass_kg"], position, solid, friction=friction
+                    part["mass_kg"], position, solid, rotation=rotation, friction=friction
                 )
             else:
                 raise ValueError(f"Unknown body role for {name}")

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .native import BASIS, NativeRoom
-from .page import page
+from .page import assembly_page, page
 
 
 def vector(values):
@@ -44,8 +44,12 @@ def tick(room, command):
 
 
 def server(folder, three, port):
-    room = NativeRoom(json.loads((folder / "physics.json").read_text()))
-    html = page(folder / "room.glb", three, native=True).encode()
+    spec = json.loads((folder / "physics.json").read_text())
+    room = NativeRoom(spec)
+    if "camera" in spec and (folder / "plan.json").is_file():
+        html = assembly_page(folder, three, native=True).encode()
+    else:
+        html = page(folder / "room.glb", three, native=True).encode()
     room.step()
     room.reset()
 

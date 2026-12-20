@@ -8,6 +8,7 @@
 
 | Input | Start with | Check before simulation |
 | --- | --- | --- |
+| Hand-authored room description | [Assemble catalog objects and architecture](docs/assembly.md) with `python -m robovision.assembly` | Compare the camera view, inspect supports and move individual objects in RoboPhysics. |
 | Room photos or video | [Build a point map and textured mesh](docs/room.md) with `room` then `room-mesh` | Compare the predicted view with a frame left out of reconstruction. |
 | Kitchen photo | [Assemble a virtual kitchen](#build-a-kitchen-from-a-photo) with `scene --kitchen` | Review masks, unplaced detections, surface heights and physics checks in Studio. |
 | Bottle or can | [Fit a product](docs/twins.md) with `robovision twin` | Compare the shoulder, cap and silhouette across views. Confirm size and whether the cap must move. |
