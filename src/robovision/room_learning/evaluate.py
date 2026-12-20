@@ -65,7 +65,8 @@ def evaluate(model, device, start, n, output, physics=False):
                 counts, keys = compare(room, pred, front, rear)
                 totals[name] = totals.get(name, 0) + counts
             if physics:
-                from .physics import separate, settle, write_physics
+                from .native import settle
+                from .physics import separate, write_physics
                 from .rooms import export
 
                 folder = output / str(start + offset + i)
@@ -74,7 +75,7 @@ def evaluate(model, device, start, n, output, physics=False):
                 totals["placed"] = totals.get("placed", 0) + compare(room, placed, front, rear)[0]
                 write_physics(placed, folder, guess)
                 export(placed, folder / "room.glb", folder / "assets")
-                drift[folder.name] = settle(folder / "room.xml")
+                drift[folder.name] = settle(folder / "physics.json")
             previous = guess
             if offset + i == 0:
                 first_case = room, front, rear
@@ -102,7 +103,7 @@ def main():
     parser.add_argument(
         "--physics",
         action="store_true",
-        help="Export every scene and measure 5 s of gravity in MuJoCo",
+        help="Export every scene and measure 5 s of gravity in RoboPhysics",
     )
     args = parser.parse_args()
     model, state = load(args.checkpoint, args.device)
@@ -110,6 +111,8 @@ def main():
         parser.error("Use at least two scenes and seeds outside the training range.")
     args.output.mkdir(parents=True, exist_ok=False)
     results = evaluate(model, args.device, args.start, args.samples, args.output, args.physics)
+    if args.physics:
+        results["engine"] = "RoboPhysics"
     results.update(epoch=state["epoch"], start=args.start, samples=args.samples)
     report = json.dumps(results, indent=2)
     (args.output / "metrics.json").write_text(report + "\n")

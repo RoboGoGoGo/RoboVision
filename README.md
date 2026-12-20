@@ -17,7 +17,7 @@
 
 **Move objects from a scan.** [Track and separate objects on a flat support](docs/room.md#separate-objects-from-a-flat-support), inspect the cleared background and test pushes and drops in RoboPhysics. The background is visual only. The [Proxima-1 audit](docs/proxima-1.md) records the original baseline and remaining goals.
 
-**Single-image research.** [Train and test segmented physics scenes](docs/segmented-physics.md) with separate object meshes, a live browser simulation and a MuJoCo export. The current pilot works on synthetic furniture layouts. Real room photos remain unsolved.
+**Single-image research.** [Train and test segmented physics scenes](docs/segmented-physics.md) with separate object meshes and live RoboPhysics contact in the browser. The current pilot works on synthetic furniture layouts. Real room photos remain unsolved.
 
 ## Match a product or build it from solids
 

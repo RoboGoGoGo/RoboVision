@@ -1,0 +1,100 @@
+"""Drive a segmented room directly in RoboPhysics, keeping the glTF frame at the boundary."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+from robophysics.rigid import Body, step_bodies
+from robophysics.scene import Fixed, StaticScene
+from robophysics.solid import Solid
+
+# glTF +Y up to RoboPhysics +Z up. Rotations transform by conjugation.
+BASIS = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]])
+DT = 1 / 120
+
+
+class NativeRoom:
+    def __init__(self, spec):
+        if (spec["schema"], spec["units"], spec["up"]) != (
+            "robovision/segmented-physics/1",
+            "metres",
+            "Y",
+        ):
+            raise ValueError("Expected a Y-up segmented physics room in metres")
+        self.gravity = BASIS @ spec["gravity"]
+        self.bodies = {}
+        fixed = []
+        names = set()
+        for part in spec["bodies"]:
+            name = part["name"]
+            if name in names or not part["boxes"]:
+                raise ValueError("Expected unique names and nonempty collision geometry")
+            names.add(name)
+            position = BASIS @ part["position"]
+            centers = np.array([box["center"] for box in part["boxes"]]) @ BASIS.T
+            halves = np.array([box["size"] for box in part["boxes"]]) @ np.abs(BASIS.T) / 2
+            friction = part["friction"]
+            if part["role"] == "fixed":
+                for center, half in zip(centers, halves, strict=True):
+                    fixed.append(
+                        Fixed(position + center, half_extents=half, friction=friction, name=name)
+                    )
+            elif part["role"] == "dynamic":
+                solid = Solid.from_boxes(centers, halves)
+                self.bodies[name] = Body.from_solid(
+                    part["mass_kg"], position, solid, friction=friction
+                )
+            else:
+                raise ValueError(f"Unknown body role for {name}")
+        self.scene = StaticScene(fixed)
+        self.initial = {k: (b.position.copy(), b.rotation.copy()) for k, b in self.bodies.items()}
+        self.contacts = ()
+
+    def reset(self):
+        for name, body in self.bodies.items():
+            body.position[:], body.rotation[:] = self.initial[name]
+            body.velocity.fill(0)
+            body.angular_momentum.fill(0)
+        self.contacts = ()
+
+    def step(self, steps=1, drag=None):
+        if not self.bodies:
+            return
+        for _ in range(steps):
+            if drag is not None:
+                name, target = drag
+                body = self.bodies[name]
+                offset = BASIS @ target - body.authored_pose()[0]
+                acceleration = 120 * offset - 19 * body.velocity
+                acceleration *= 42 / max(42, np.linalg.norm(acceleration))
+                body.apply_impulse(acceleration * body.mass * DT)
+            self.contacts = step_bodies(
+                list(self.bodies.values()),
+                DT,
+                scene=self.scene,
+                gravity=self.gravity,
+                iterations=20,
+                previous_contacts=self.contacts,
+            )
+
+    def poses(self):
+        result = {}
+        for name, body in self.bodies.items():
+            p, R = body.authored_pose()
+            result[name] = [(BASIS.T @ p).tolist(), (BASIS.T @ R @ BASIS).ravel().tolist()]
+        return result
+
+
+def settle(path):
+    """Sample maximum translation of each authored origin at 100 ms for five seconds."""
+    room = NativeRoom(json.loads(Path(path).read_text()))
+    start = {k: b.authored_pose()[0] for k, b in room.bodies.items()}
+    worst = dict.fromkeys(start, 0.0)
+    for _ in range(50):
+        room.step(12)
+        for k, b in room.bodies.items():
+            distance = float(np.linalg.norm(b.authored_pose()[0] - start[k]))
+            if not np.isfinite(distance):
+                raise FloatingPointError(f"Nonfinite translation of {k}")
+            worst[k] = max(worst[k], distance)
+    return worst

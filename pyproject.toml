@@ -31,7 +31,7 @@ render = [
     "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@562527a05b7ef4963f9180ed9a9209cd4fc14b02",
     "trimesh>=5.0", "qrcode>=7.4", "python-barcode>=0.15",
 ]
-physics = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@3a13e51b4eb87ec47956bfcb7aeeee5f369fbb41"]
+physics = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@faeab7f0c478b744ff1eaea03ac181c602dceb36"]
 test = ["pytest>=8"]
 
 [project.scripts]

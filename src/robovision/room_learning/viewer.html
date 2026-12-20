@@ -3,7 +3,7 @@
   <!-- __LICENSE__ -->
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Segmented physics · RoboVision</title>
+  <title>Segmented physics · __ENGINE__ · RoboVision</title>
   <style>
     * {
       box-sizing: border-box;
@@ -99,7 +99,7 @@
       }
     }
   </style>
-  <header><strong>RoboVision</strong> / Segmented physics</header>
+  <header><strong>RoboVision</strong> / Segmented physics · __ENGINE__</header>
   <aside>
     <select aria-label="Select object" id="objects">
       <option value="">Select object</option>
@@ -124,11 +124,18 @@
     import { GLTFLoader } from "loader";
     import { GLTFExporter } from "exporter";
 
-    import R from "rapier";
-    import { simulate } from "dynamics";
-    await R.init();
+    const native = __NATIVE__;
     const spec = __SPEC__;
-    let sim = simulate(R, spec);
+    let sim, R, simulate;
+    if (!native) {
+      ({ default: R } = await import("rapier"));
+      ({ simulate } = await import("dynamics"));
+      await R.init();
+      sim = simulate(R, spec);
+    }
+    let resetting = true,
+      busy = false,
+      push = [];
     const parts = new Map(spec.bodies.map((b) => [b.name, b]));
     const el = (id) => document.getElementById(id);
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -202,6 +209,7 @@
         wire.position.set(...box.center);
         lines.add(wire);
       }
+      lines.position.set(...part.position);
       scene.add(lines);
       lines.visible = false;
       wires.set(node.name, lines);
@@ -242,19 +250,21 @@
     select(null);
     el("objects").onchange = (e) =>
       select(items.find((x) => x.name === e.target.value));
+    function impulse(v) {
+      if (native) {
+        if (push.length < 8) push.push([selected.name, v.toArray()]);
+      } else {
+        const body = sim.bodies.get(selected.name);
+        body.applyImpulse(v.multiplyScalar(body.mass()), true);
+      }
+    }
     el("push").onclick = () => {
-      const body = sim.bodies.get(selected.name);
       const v = camera.getWorldDirection(new T.Vector3());
       v.y = 0;
-      body.applyImpulse(v.normalize().multiplyScalar(body.mass() * 1.8), true);
+      impulse(v.normalize().multiplyScalar(1.8));
     };
-    el("lift").onclick = () => {
-      const body = sim.bodies.get(selected.name);
-      body.applyImpulse(
-        { x: 0, y: body.mass() * Math.sqrt(2 * 9.81 * 0.25), z: 0 },
-        true,
-      );
-    };
+    el("lift").onclick = () =>
+      impulse(new T.Vector3(0, Math.sqrt(2 * 9.81 * 0.25), 0));
     el("colliders").onclick = () => {
       showBoxes = !showBoxes;
       el("colliders").textContent = showBoxes ? "Hide boxes" : "Colliders";
@@ -266,7 +276,7 @@
       el("objects").disabled = empty;
       for (const obj of items) {
         obj.visible = !empty;
-        sim.bodies.get(obj.name).setEnabled(!empty);
+        if (!native) sim.bodies.get(obj.name).setEnabled(!empty);
       }
       select(null);
     }
@@ -286,12 +296,60 @@
       }
       sim.world.step();
     }
+    async function advance(steps) {
+      busy = true;
+      try {
+        const command = {
+          steps,
+          reset: resetting,
+          push,
+          drag: drag?.dest ? [selected.name, drag.dest.toArray()] : null,
+        };
+        push = [];
+        resetting = false;
+        const response = await fetch("/tick", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(command),
+        });
+        if (!response.ok) throw Error("RoboPhysics step failed");
+        const poses = await response.json();
+        for (const [name, [position, m]] of Object.entries(poses)) {
+          const wire = wires.get(name);
+          wire.position.fromArray(position);
+          wire.quaternion.setFromRotationMatrix(
+            new T.Matrix4().set(
+              ...m.slice(0, 3),
+              0,
+              ...m.slice(3, 6),
+              0,
+              ...m.slice(6),
+              0,
+              0,
+              0,
+              0,
+              1,
+            ),
+          );
+        }
+      } catch (error) {
+        el("status").textContent =
+          "RoboPhysics unavailable · restart the server and reload";
+        renderer.setAnimationLoop(null);
+        console.error(error);
+      } finally {
+        busy = false;
+      }
+    }
     function sync() {
       for (const [name, wire] of wires) {
-        const body = sim.bodies.get(name);
-        wire.position.copy(body.translation());
-        wire.quaternion.copy(body.rotation());
-        wire.visible = showBoxes && body.isEnabled();
+        if (!native) {
+          const body = sim.bodies.get(name);
+          wire.position.copy(body.translation());
+          wire.quaternion.copy(body.rotation());
+        }
+        wire.visible =
+          showBoxes && (!empty || parts.get(name).role === "fixed");
       }
       for (const obj of items) {
         const pose = wires.get(obj.name);
@@ -337,8 +395,13 @@
     canvas.addEventListener("lostpointercapture", release);
     canvas.addEventListener("pointercancel", release);
     el("reset").onclick = () => {
-      sim.world.free();
-      sim = simulate(R, spec);
+      if (native) {
+        resetting = true;
+        push = [];
+      } else {
+        sim.world.free();
+        sim = simulate(R, spec);
+      }
       toggleEmpty(false);
       sync();
       overview();
@@ -379,9 +442,18 @@
     renderer.setAnimationLoop((now) => {
       debt += Math.max(0, Math.min(0.1, (now - previous) / 1000));
       previous = now;
-      while (debt >= sim.world.timestep) {
-        step();
-        debt -= sim.world.timestep;
+      debt = Math.min(debt, 0.1);
+      if (native) {
+        const steps = Math.floor(debt * 120);
+        if (!busy && !empty && steps) {
+          debt -= steps / 120;
+          advance(steps);
+        }
+      } else {
+        while (debt >= sim.world.timestep) {
+          step();
+          debt -= sim.world.timestep;
+        }
       }
       sync();
       renderer.render(scene, camera);

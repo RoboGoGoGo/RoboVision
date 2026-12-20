@@ -13,23 +13,34 @@ This experiment trains a small visual transformer from scratch. One RGB tensor g
 Use Python 3.12 and a CUDA GPU with bfloat16 support for the training run. The default run holds the dataset in memory. Use fresh output directories. Checkpoints and generated worlds stay under ignored `runs/`.
 
 ```bash
-python -m pip install -e '.[room-learning]' mujoco==3.8.1
+python -m pip install -e '.[room-learning,physics]'
 npm ci --prefix studio
 r=runs/room-3d-v1
 python -m robovision.room_learning.train --output "$r"
 python -m robovision.room_learning.evaluate "$r/model.pt" --output "$r/placed" --physics
 python -m robovision.room_learning.predict "$r/model.pt" "$r/placed/input-3.png" \
-  --output "$r/interactive" --three studio/node_modules/three
-node studio/scripts/probe-room.mjs "$r/interactive/physics.json" > "$r/interactive/report.json"
+  --output "$r/interactive"
+python -m robovision.room_learning.probe "$r/interactive/physics.json" > "$r/interactive/robophysics.json"
+python -m robovision.room_learning.serve "$r/interactive"
 ```
 
-Open `interactive/room.html` in a WebGL2 browser. Drag an object with a spring, select it and push or toss it, inspect compound boxes, clear and restore furniture or reset. Drag the background to orbit. Walk in and use WASD to translate the camera. Camera motion has no character collision. Save GLB stores the current visible geometry and transforms. The HTML embeds the original scene and Rapier for offline use.
+Open [the local viewer](http://127.0.0.1:3021/) in one WebGL2 browser tab. One server runs one simulation. The browser sends actions and elapsed steps to RoboPhysics and renders the resulting poses. Drag an object with a spring, select it and push or toss it, inspect compound boxes, clear and restore furniture or reset. Drag the background to orbit. Walk in and use WASD to translate the camera. Camera motion has no character collision. Save GLB stores the current visible geometry and transforms. Use Ctrl+C to stop the server.
 
 - `room.glb` and `assets/*.glb` hold the scene and individual bodies. The floor and two walls are fixed. Bodies can leave through open edges.
 - `instances.png` contains the visible projected instance IDs at 320 × 320. Zero is background. The instance number maps to `physics.json`. A fully hidden instance can have zero pixels.
 - `physics.json` records positions before and after placement in Y-up metres, assumed mass, friction, support and local boxes. Each occupied cell belongs to exactly one box within its body. Inspect `extra_occupied_cells` for unresolved overlaps between bodies.
 - `room.xml` is a standalone Z-up MuJoCo world. Each movable body has a free joint. Colored box geoms reproduce the occupied cells. Density is uniform within each object. Joints within furniture, grasp affordances and material estimates remain open.
-- `evaluate --physics` writes every world and a five-second MuJoCo drift report. The Node probe returns a nonzero exit status if any test fails. Retain those reports when aggregating.
+- `evaluate --physics` writes every world and a five-second RoboPhysics drift report. The Python probe returns a nonzero exit status if any test fails. Retain those reports when aggregating.
+
+## RoboPhysics results
+
+RoboPhysics loads the named compound boxes in `physics.json` directly. Each object retains its authored frame, with motion integrated around its center of mass. We transform Y-up geometry to Z-up once when loading and convert the resulting poses back for rendering. Each step uses 20 solver iterations at 120 Hz with contact history cleared on reset.
+
+On the same 256 placed synthetic predictions used below, **242 rooms** stayed within 1 cm of their initial positions under gravity for five seconds, sampled every 100 ms. Of 1,262 predicted objects, 1,222 stayed within the limit. All ten rooms with unresolved initial overlap failed. Four more failed without initial overlaps. The largest translation was 16.78 m, including objects that left the open floor. These checks cannot detect missing objects.
+
+On seeds 100003 and 100000, all seven bodies passed the four local checks defined below with RoboPhysics. The sofa in 100003 stopped after 28 cm, short of the 30 cm gap to the chair. In a separate contact test, a 2.2 m/s initial speed sent the chair 9 cm along the floor while the table stayed within 1 mm.
+
+For offline comparison, pass `--three studio/node_modules/three` to `predict` to also write a self-contained `room.html` using Rapier. The Node comparison command is `node studio/scripts/probe-room.mjs PATH/physics.json`. MuJoCo XML remains available for interoperability. Neither comparison engine is needed for the native simulation.
 
 ## What the pilot measured
 
@@ -48,7 +59,7 @@ Training used seeds 0–8191, 24 epochs, batch size 64 and initialization seed 4
 
 There were 1,297 true objects and 1,262 predictions. Physics tests only cover predictions. Initial overlaps caused severe failures, including objects falling out of the cutaway world. We used these same validation layouts to develop a placement rule. For each overlap, find the smallest available planar shift within 30 cm, move the body once and retain unresolved cases. This changed 18 poses by up to 20 cm. Ten rooms still contained overlaps. MuJoCo stayed below 1 cm of translation for every body in 239 rooms after placement, up from 224 before, sampled every 100 ms.
 
-## Interaction checks
+## Earlier Rapier comparison
 
 Each Rapier 0.12 trial starts in a new world at 120 Hz. The table counts bodies passing after placement. All bodies in 147 of 256 rooms passed all four checks. This is a validation result for the synthetic generator. These thresholds are local diagnostics and differ from SpAItial's probes.
 
