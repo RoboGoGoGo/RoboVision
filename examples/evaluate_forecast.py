@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from robovision.forecast import ToolMotion, carry, correct_grasp, slide
+from robovision.panda_bench import views
 from robovision.panda_data import load_panda
+from robovision.world import World
 
 CHECK = 36
 VARIANTS = {"blue", "orange", "still", "weak", "offset", "reduced", "release", "sweep"}
@@ -38,24 +40,33 @@ def center(rgb):
     return np.array([np.median(x), np.median(y)])
 
 
-def predict(model, actions, start, initial, observed, camera):
+def predict(model, actions, start, initial, observed, camera, fingers):
     tool = model.predict(start, actions[:, :3])
     # Closed from the outset indicates the scripted lateral push primitive.
     if actions[0, 3] > 0:
         motion = np.zeros_like(tool)
         motion[30:] = slide(tool[30:], [0, -1, 0], 0.075, 0.14)
-        return motion, motion.copy(), "push"
+        return motion, motion.copy(), "push", motion.copy(), motion.copy()
     motion = carry(tool, actions[:, 3])
-    corrected, status = correct_grasp(
-        motion,
-        CHECK,
-        center(initial),
-        center(observed),
-        camera["K"],
-        camera["camera_to_parent_cv"],
-        height=0.40,
-    )
-    return motion, corrected, status
+    first_pixel, current_pixel = center(initial), center(observed)
+    aperture = abs(fingers[0] - fingers[1])
+
+    def feedback(first, current, gap=None):
+        return correct_grasp(
+            motion,
+            CHECK,
+            first,
+            current,
+            camera["K"],
+            camera["camera_to_parent_cv"],
+            height=0.40,
+            aperture=gap,
+        )
+
+    corrected, status = feedback(first_pixel, current_pixel)
+    gap, _ = feedback(None, None, aperture)
+    combined, _ = feedback(first_pixel, current_pixel, aperture)
+    return motion, corrected, status, gap, combined
 
 
 def errors(motion, truth):
@@ -67,13 +78,52 @@ def errors(motion, truth):
     }
 
 
+def render_scores(streams, motions):
+    """Independent geometric diagnostic. Use privileged masks only on the scoring side."""
+    depth = streams["depth_m"]
+    visible = (streams["instance"] == 10) & (depth > 0)
+    pose = streams["camera_to_world_cv"]
+    size = depth.shape[-1]
+    cameras = [
+        np.asarray(v.description(size)["K"])[[0, 1, 0, 1], [0, 1, 2, 2]] for v in views(size)
+    ]
+    world = World()
+    for i, k in enumerate(cameras):
+        mask = visible[0, i]
+        if mask.any():
+            world.update(
+                streams["rgb"][0, i],
+                np.where(mask, depth[0, i], 0),
+                k,
+                pose[0, i],
+                masks={"payload": mask},
+            )
+    if not world.frames:
+        raise ValueError("Initial payload not visible")
+    result = {}
+    for name, path in motions.items():
+        scores = []
+        for step in (48, 60, 92):
+            prediction = world.render(
+                cameras[0], pose[0, 0], (size, size), radius=1, offsets={"payload": path[step]}
+            )
+            valid = visible[step, 0]
+            union = valid | np.isfinite(prediction)
+            good = valid & (np.abs(prediction - depth[step, 0]) <= 0.02)
+            if not union.any():
+                raise ValueError("No visible or predicted object")
+            scores.append(good.sum() / union.sum())
+        result[name] = float(np.mean(scores))
+    return result
+
+
 def summarize(rows):
     result = {
         "episodes": len(rows),
         "feedback": dict(Counter(r["feedback"] for r in rows)),
         "lifted": sum(r["lifted"] for r in rows),
     }
-    for mode in ("stationary", "planned", "corrected"):
+    for mode in ("stationary", "planned", "corrected", "gap_only", "combined"):
         result[mode] = {
             metric: round(float(np.mean([r[mode][metric] for r in rows])), 3)
             for metric in ("future_mm", "end_mm")
@@ -84,6 +134,9 @@ def summarize(rows):
         result[mode]["missed_lifts"] = sum(
             not r[mode]["forecast_lift"] and r["lifted"] for r in rows
         )
+    result["render_within_2cm_over_union"] = {
+        k: round(float(np.mean([r["renders"][k] for r in rows])), 5) for k in rows[0]["renders"]
+    }
     return result
 
 
@@ -99,6 +152,8 @@ def evaluate(source, root):
         groups[row["case"]].append(row)
     if not groups or trained.intersection(groups):
         raise ValueError("Need held-out layouts")
+    if len({g[0]["start"] for g in groups.values()}) != len(groups):
+        raise ValueError("Repeated physical start across test layouts")
     for group in groups.values():
         if (
             len(group) != len(VARIANTS)
@@ -111,8 +166,14 @@ def evaluate(source, root):
     for key, row in rows.items():
         camera = row["camera"]
         t = vla._trajectory(root, key, row, camera["width"], 2)
-        prior, corrected, feedback = predict(
-            model, t["action"], t["tcp"][0], t["rgb"][0, 0], t["rgb"][CHECK, 0], camera
+        prior, corrected, feedback, gap, combined = predict(
+            model,
+            t["action"],
+            t["tcp"][0],
+            t["rgb"][0, 0],
+            t["rgb"][CHECK, 0],
+            camera,
+            t["q"][CHECK, 7:9],
         )
         # Open privileged files only after both forecasts have been computed.
         trace = vla._archive(root, "physics", key, row["sha256"])
@@ -143,7 +204,19 @@ def evaluate(source, root):
                 "stationary": errors(np.zeros_like(prior), truth),
                 "planned": errors(prior, truth),
                 "corrected": errors(corrected, truth),
+                "gap_only": errors(gap, truth),
+                "combined": errors(combined, truth),
                 "feedback": feedback,
+                "renders": render_scores(
+                    streams,
+                    {
+                        "stationary": np.zeros_like(prior),
+                        "planned": prior,
+                        "rgb": corrected,
+                        "combined": combined,
+                        "measured_translation": truth,
+                    },
+                ),
             }
         )
     return {

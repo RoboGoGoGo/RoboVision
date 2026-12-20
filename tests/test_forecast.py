@@ -76,3 +76,49 @@ def test_action_branches_do_not_change_observed_map():
     assert world.frames == 1
     with pytest.raises(ValueError):
         world.render(k, np.eye(4), z.shape, offsets={"unknown": [0, 0, 0]})
+
+
+@pytest.mark.parametrize("aperture", [0.0, 0.08])
+def test_empty_gripper_overrides_visual_lift_and_missing_image(aperture):
+    motion = np.zeros((7, 3))
+    motion[3:] = [0.1, 0, 0.08]
+    k = np.diag([100, 100, 1])
+    for observed in ([9, 0], None):
+        d, status = correct_grasp(
+            motion, 3, [0, 0], observed, k, np.eye(4), height=1, aperture=aperture
+        )
+        assert status == "empty_gripper"
+        np.testing.assert_array_equal(d[:4], motion[:4])
+        assert d[-1, 2] == 0
+        assert d[-1, 0] == pytest.approx(0.09 if observed else 0)
+    d, status = correct_grasp(motion, 3, [0, 0], [9, 0], k, np.eye(4), height=1, aperture=0.03)
+    assert status == "retained"
+    np.testing.assert_array_equal(d, motion)
+    with pytest.raises(ValueError, match="finger gap"):
+        correct_grasp(motion, 3, None, None, k, np.eye(4), height=1, aperture=-1)
+
+
+def test_render_scores_penalize_distractor_geometry(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import evaluate_forecast as bench
+
+    class Camera:
+        def description(self, size):
+            return {"K": [[10, 0, 8], [0, 10, 8], [0, 0, 1]]}
+
+    monkeypatch.setattr(bench, "views", lambda size: [Camera(), Camera()])
+    depth = np.zeros((93, 2, 16, 16))
+    depth[:, :, :, 6:10] = 1
+    sensor = {
+        "depth_m": depth,
+        "instance": 10 * depth,
+        "camera_to_world_cv": np.tile(np.eye(4), (93, 2, 1, 1)),
+        "rgb": np.zeros((*depth.shape, 3), np.uint8),
+    }
+    scores = bench.render_scores(
+        sensor, {"still": np.zeros((93, 3)), "moved": np.tile([0.6, 0, 0], (93, 1))}
+    )
+    assert 0 < scores["still"] < 1
+    assert scores["moved"] == 0

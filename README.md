@@ -1320,7 +1320,7 @@ The evaluator saves small photo, texture and silhouette previews in `OUTPUT/.rob
 
 ## Start with a video
 
-Use [persistent world memory](docs/world.md) to combine saved poses, depth maps and tracked objects into a colored point cloud, predict depth at another camera and update the map with new observations.
+Use [persistent world memory](docs/world.md) to combine saved poses, depth maps and tracked objects into a colored point cloud, predict depth at another camera and update the map with new observations. [Action forecasts](docs/world.md#predict-the-effect-of-a-command-and-check-it-against-a-camera) cover grasping, early release, pushes and drawer pulls, with comparisons against 432 simulated Panda trajectories and six drawer trials.
 
 For stationary objects seen by a moving RGB-D camera, `video --tracking auto` uses registered 3D surfaces by default. It compares up to 512 foreground samples per detection in a common camera frame. When depth is missing or too sparse, it uses optical flow and appearance. Choose `--tracking flow` to disable the surface comparison. Python callers can pass `registration=` to `rv.associate`. Use `record` for moving objects.
 

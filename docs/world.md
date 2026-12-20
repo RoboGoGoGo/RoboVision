@@ -50,8 +50,14 @@ We fit tool response on 192 training trajectories from 48 sugar-box layouts usin
 | Stationary | 49.22 mm | 0 | 102 |
 | Planned actions | 34.82 mm | 68 | 0 |
 | With RGB feedback | 11.83 mm | 5 | 0 |
+| With finger separation | 9.96 mm | 0 | 0 |
+| With both | 8.69 mm | 0 | 0 |
 
-[Per-action results](forecast-panda.json) show all five remaining false lifts were offset grasps. Their mean future error was 58.68 mm. The approach can tip or push the object, breaking the fixed-height assumption. Lift prediction alone cannot establish successful placement. This is an offline development study with a known control plan, three products and four reconstructed assets. It does not establish real robot performance.
+[Per-action results](forecast-panda.json) show the five RGB-only false lifts were offset grasps. Their mean future error across all offset grasps was 58.68 mm with RGB alone. The approach can tip or push the object, breaking the fixed-height assumption. Lift prediction alone cannot establish successful placement. This is an offline development study with a known control plan, three products and four reconstructed assets. It does not establish real robot performance.
+
+The additional finger check was developed after inspecting the original results. During an expected lift, the Panda fingers being almost closed (under 5 mm) or almost fully open (over 78 mm) contradicts a stable grasp of these objects. The combined forecast uses the camera to estimate a new resting position if one can be observed. Without a tracked center it assumes no displacement. The rule can fail on thin products and on objects that slip while the fingers remain apart.
+
+**Rendering check.** After predicting motion, the evaluator builds a separate object map from the simulator's first front and wrist depth images, instance masks and poses. It applies each translation forecast and projects the map at the fixed front camera for observations 48, 60 and 92. We count pixels with predicted depth within 2 cm of the measured payload relative to the union of predicted and observed payload pixels. Excess pixels and omissions both reduce the score. The mean rose from 47.91% with the planned action to 60.13% with combined feedback. Giving the renderer the true center translation reached 61.97%. Rotation, changing occlusion and surface gaps still matter. The scoring map uses privileged initial geometry and never feeds back into the motion model.
 
 Use the [Panda recordings](panda.md) and the panda extra. Choose disjoint seeds for each dataset. The first path passed to the scorer supplies training examples.
 
@@ -70,3 +76,21 @@ python examples/evaluate_drawer_forecast.py build/drawer-take -o build/drawer-ch
 ```
 
 See [the cabinet example](../examples/drawer.json) for the local video and calibration requirements.
+
+### Transfer to bottle grasps
+
+We kept the same tool filter, color rule, height assumption, finger thresholds and checkpoint for 20 additional matched starts. These use the [milk and steel bottle datasets](panda.md#grasp-a-bottle-by-its-fixed-cap) and a lower work surface. The privileged teacher grasps a fixed cap or stopper. The four changes to its plan use the same code as the box trials. All 160 attempts were simulated afresh.
+
+| Bottle forecast | Mean future error | False lifts | Missed lifts |
+| --- | ---: | ---: | ---: |
+| Plan alone | 42.91 mm | 40 | 0 |
+| RGB feedback | 33.83 mm | 24 | 0 |
+| Finger separation | 17.26 mm | 0 | 0 |
+| Both signals | 14.69 mm | 0 | 0 |
+
+The [bottle results](forecast-bottles.json) include 60 lifts. The color tracker lacked a usable center in 56 of the 140 non-sweep attempts. Combined feedback raised the rendered depth score from 51.62% to 64.01%. The sweep model gets no correction and averaged **100.21 mm endpoint error**. The offset approach averaged 65.41 mm endpoint error. The lift check cannot detect these position errors, and neither a lift nor accurate translation implies a stable grasp or successful placement.
+
+```bash
+python examples/panda_interventions.py runs/grasp/milk runs/grasp/real-video --workers 8 -o runs/world-bottles
+python examples/evaluate_forecast.py runs/panda/sugar runs/world-bottles -o build/forecast-bottles.json
+```
