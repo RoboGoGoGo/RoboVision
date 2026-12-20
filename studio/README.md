@@ -95,9 +95,7 @@ Choose **All product fits** to see experiments and newly added scans, newest fir
 
 ### Follow an asset into VLA data
 
-After [indexing a Panda export](#index-an-existing-lerobot-dataset), Studio links each episode to the released asset with the same `scan_sha256`. An older Studio index needs one new indexing pass to include this field. A changed fit or a similar name alone cannot inherit the training history.
-
-Select an asset with an episode count and click **View VLA episodes** to see its simulated demonstrations. Or open [VLA data](http://127.0.0.1:3020/?view=episodes), choose an asset and search by instruction. The first dataset with a matching release opens by default. The source selector still lists the other recordings. Open an episode and click the asset name to return to its 3D model.
+When an episode index includes a matching `scan_sha256`, Studio links that episode to the corresponding released asset. Select an asset with an episode count and click **View VLA episodes** to see its simulated demonstrations. Or open [VLA data](http://127.0.0.1:3020/?view=episodes), choose an asset and search by instruction. The first dataset with a matching release opens by default. The source selector still lists the other recordings. Open an episode and click the asset name to return to its 3D model.
 
 Open [Fitted products](http://127.0.0.1:3020/?run=products) after a [twin export](../docs/twins.md). Search for the supplied name, detector prompt or chosen RoboAssets reference. **Compare** pairs the original crop with a projection of the saved mesh when the export used `--preview`. Check the input overlap, alternatives and size source before using a fit. A shape substitute borrows geometry. Even a close appearance match leaves the product identity unverified. Studio hides camera paths for independent profile fits.
 
@@ -160,8 +158,6 @@ python studio/scripts/prepare_episodes.py build/hub/droid_100
 ```
 
 Include that dataset directory in `ROBOVISION_RUNS`. The indexer writes `.robovision/` with a small thumbnail per episode, compressed state and action arrays, camera offsets and a manifest. Original videos and Parquet files stay in place. Rerun the indexer when the dataset changes.
-
-For [Panda training exports](../docs/panda.md#export-and-verify-a-training-set), the indexer also packs the 92 pre-action images and final observation into one lossless WebP per camera per episode. Studio can replay these frames even when the browser lacks a decoder for H.264 High 4:4:4. The final observation has no outgoing command.
 
 The player preserves missing instructions. A labelled episode with `N` observations, action supervision and a horizon of `H` intervals contributes `max(0, N − H)` unpadded windows. A window in the simulated drawer episode has ten commands per interval. The last observation has no next command. Displayed channel names come from the recording. Their units and controller semantics depend on the source.
 

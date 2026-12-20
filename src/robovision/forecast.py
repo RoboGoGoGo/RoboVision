@@ -108,9 +108,7 @@ def _ray(pixel, k, pose):
     return pose[:3, :3] @ np.linalg.solve(k, np.r_[uv, 1.0])
 
 
-def correct_grasp(
-    motion, step, first_pixel, current_pixel, camera, pose, *, height, margin=2.0, aperture=None
-):
+def correct_grasp(motion, step, first_pixel, current_pixel, camera, pose, *, height, margin=2.0):
     """Compare transport and failed contact at a checkpoint. Only revise future samples."""
     motion = _positions(motion)
     if (
@@ -121,19 +119,8 @@ def correct_grasp(
     ):
         raise ValueError("Use an interior observation, finite support height and pixel margin")
     k, pose = check_projection(camera, pose)
-    # Optional Panda finger evidence during an expected lift. At either
-    # mechanical limit there is little reason to assume an opposing grasp.
-    empty = False
-    if aperture is not None:
-        if not 0 <= aperture <= 0.081:
-            raise ValueError("Expected a Panda finger gap in metres")
-        empty = motion[step, 2] > 0.02 and (aperture < 0.005 or aperture > 0.078)
     if first_pixel is None or current_pixel is None:
-        result = motion.copy()
-        if empty:
-            result[step + 1 :] = 0
-            return result, "empty_gripper"
-        return result, "unobserved"
+        return motion.copy(), "unobserved"
     eye = pose[:3, 3]
     rays = np.array([_ray(p, k, pose) for p in (first_pixel, current_pixel)])
     if np.any(abs(rays[:, 2]) < 1e-8):
@@ -147,10 +134,10 @@ def correct_grasp(
         raise ValueError("Forecast behind camera")
     moving_error = np.linalg.norm(projected[:2] / projected[2] - current_pixel)
     stationary_error = np.linalg.norm(np.subtract(first_pixel, current_pixel))
-    if not empty and stationary_error + margin >= moving_error:
+    if stationary_error + margin >= moving_error:
         return motion.copy(), "retained"
     # Assume the object stayed on its starting support. Small image residuals
     # can come from partial occlusion by the fingers.
     result = motion.copy()
     result[step + 1 :] = observed - initial if stationary_error > margin else 0
-    return result, "empty_gripper" if empty else "lost_grasp"
+    return result, "lost_grasp"

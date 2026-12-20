@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "robovision"
 version = "0.13.0"
-description = "Convert images and video into simulation assets, editable scenarios and robot learning episodes"
+description = "Reconstruct objects and 3D scenes from photos, video and depth recordings"
 requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -17,10 +17,6 @@ dependencies = [
 [project.optional-dependencies]
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
 lerobot = ["pyarrow>=16", "opencv-python-headless>=4.10"]
-panda-export = [
-    "roboscenario @ git+https://github.com/RoboGoGoGo/RoboScenario.git@b3bef060c3080fec68917e1c365a980e3ae097bd",
-    "lerobot[dataset]==0.7.0", "trimesh>=4.5",
-]
 camera = ["opencv-python-headless>=4.10"]
 photogrammetry = ["pycolmap>=4.2.1,<5", "opencv-python-headless>=4.10"]
 vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]
@@ -31,10 +27,6 @@ render = [
     "trimesh>=5.0", "qrcode>=7.4", "python-barcode>=0.15",
 ]
 physics = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@3a13e51b4eb87ec47956bfcb7aeeee5f369fbb41"]
-panda = [
-    "roboscenario[panda] @ git+https://github.com/RoboGoGoGo/RoboScenario.git@b3bef060c3080fec68917e1c365a980e3ae097bd",
-    "trimesh>=4.5", "opencv-python-headless>=4.10,<4.12",
-]
 test = ["pytest>=8"]
 
 [project.scripts]

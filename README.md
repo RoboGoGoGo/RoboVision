@@ -1,6 +1,6 @@
 # RoboVision
 
-**Turn photos and video into simulation assets and robot training data.** Start with one object. Match its shape and colors to a RoboAssets design, or build it from simple solids. Check the model against the source before collecting robot actions in simulation.
+**Build 3D scenes and objects from photos and video.** Reconstruct the visible surfaces, track objects across views and check the result from a new camera angle. Inspect geometry and collision shapes in Studio.
 
 ![A rendered milk bottle and three real products with their masked inputs, fitted projections and exported models in another camera](docs/twins.webp)
 
@@ -8,6 +8,7 @@
 
 | Input | Start with | Check before simulation |
 | --- | --- | --- |
+| Moving camera | [Fuse a video scan](docs/world.md) with `video --record` and `world` | Compare the predicted view with a frame left out of reconstruction. |
 | Kitchen photo | [Assemble a virtual kitchen](#build-a-kitchen-from-a-photo) with `scene --kitchen` | Review masks, unplaced detections, surface heights and physics checks in Studio. |
 | Bottle or can | [Fit a product](docs/twins.md) with `robovision twin` | Compare the shoulder, cap and silhouette across views. Confirm size and whether the cap must move. |
 | Rectangular package | Build a cuboid from [one photo](#rebuild-a-box-from-one-photo) or [video](#rebuild-one-box-from-video) | Measure one edge. Use `box` for photographed faces or `twin` for clean color regions and supplied lettering. |
@@ -40,25 +41,9 @@ robovision asset runs/bottle runs/flask runs/carton -o runs/products
 Run `make run` from the repository root with Node.js 22.13 or newer and npm. Studio reads `runs/` by default. [Connect other folders](studio/README.md#connect-local-data) if your results live elsewhere.
 
 - **[Library](http://127.0.0.1:3020/)** pairs each source crop with its converted 3D asset. Click the crop to compare the model at the input camera angle. Click the asset to rotate it, inspect collision geometry or download the files. Choose **All product fits** for new experiments.
-- **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. When a Panda export and a released asset share the same scan digest, the asset links directly to those episodes. [How to link an export](studio/README.md#follow-an-asset-into-vla-data).
+- **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. [Follow an indexed asset](studio/README.md#follow-an-asset-into-vla-data).
 
 With no local results, Studio shows bundled examples. **More tools** opens Live camera, Runs, Scenes and Controls.
-
-## Collect simulated robot actions
-
-Use a rebuilt package to collect new front and wrist RGB, language, robot state and controls. A Panda grasps the saved collider in RoboPhysics. The cameras show its GLB. The source photo or video supplies the object. Each action comes from the simulated controller. [A bottle wider than the gripper](docs/panda.md#grasp-a-bottle-by-its-fixed-cap) can be lifted by its fixed cap when the shoulder and neck allow the fingers to clear it.
-
-```bash
-python -m pip install -e '.[panda]'  # Python 3.11 or 3.12
-robovision panda runs/carton --workers 4 -o runs/panda-carton
-robovision panda-audit runs/panda-carton --workers 4
-```
-
-[Watch a learned policy move a video-derived box](docs/panda-transfer.webp) · [Read the training data and reproduce the transfer test](docs/panda.md)
-
-To use these recordings in LeRobot v3, install `.[panda-export]` in a separate Python 3.12 environment and run `robovision panda-export runs/panda-carton -o runs/carton-rgb`. The default export checks every decoded RGB frame against the original. It selects successful training demonstrations, preserves the final command and keeps the post-action image outside the training rows. See [export and verify a training set](docs/panda.md#export-and-verify-a-training-set).
-
-To review the export, run `python studio/scripts/prepare_episodes.py runs/carton-rgb` with the `.[lerobot]` extra installed. Select that dataset in **VLA data**. For actions recorded on a real robot, see [importing LeRobot datasets](#stream-robot-commands-from-hugging-face).
 
 ## Reference
 
@@ -336,7 +321,7 @@ The original recording stays intact. The new one preserves RGB, depth and timest
 
 To reproduce the animation with a working RoboGraphics renderer, run `python -m pip install '.[camera,render]'` and `python examples/occlusion.py build/occlusion`. The example uses an orthographic camera and 60 frames, drops heavily occluded detections, changes detection order and checks the IDs and drift. It uses a 16-sample gap budget.
 
-**Real video replay.** On the [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) plate clip below, a 640 × 480 run with stride 2, threshold 0.24 and labels hand, plate, fork, spoon and dishwasher retained 165 observations. Stabilized replay reset 17 times and found plate carry candidates including frames 22–48 and 72–150. At stride 6 the same prompts produced 55 observations, 11 resets and no sustained plate carry. On the [robot clip](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4) the stricter tracker split the 85 samples into 86 IDs, up from 73 in 0.12. It still missed the can transfer. A separate run on the first 55 video frames, with stride 1, threshold 0.18 and prompts `green can`, `robot gripper` and `gripper fingers`, kept the can ID through frame 32. The graph proposed carries over frames 21–26 and 25–29 from two gripper tracks. The later placement still lacked a continuous track. These checks show sensitivity to sampling and detection quality. An ID recovery count alone cannot establish tracking accuracy.
+**Real video replay.** On the [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) plate clip below, a 640 × 480 run with stride 2, threshold 0.24 and labels hand, plate, fork, spoon and dishwasher retained 165 observations. Stabilized replay reset 17 times and found plate carry candidates including frames 22–48 and 72–150. At stride 6 the same prompts produced 55 observations, 11 resets and no sustained plate carry. These checks show sensitivity to sampling and detection quality. An ID recovery count alone cannot establish tracking accuracy.
 
 ## Follow parts and interactions through time
 
@@ -402,7 +387,7 @@ The fitter compares sampled surface points against 161 positions of a rectangula
 - Contact candidates require two observations. Carry requires repeated shared displacement. Pickup and placement require fixed-camera world measurements. A visible surface median inside a model bounding box can still lie outside its usable cavity. A disappearing object alone cannot establish placement.
 - `--graph` checks recording identity, frame numbers and timestamps. A single-recording catalog stores parts and events per occurrence. A standalone GGG contains only its asset definition. `Scenario.graph` keeps observations separate from task goals. `Episode.info["graph"]` and per-step `relations` and `joint_states` keep inferred events separate from supervised [robot commands](#build-a-vision-language-action-episode).
 
-**Earlier 0.12 checks without stabilization.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On a [robot cabinet rollout](https://co-training.github.io/resources/rollout/rollout_panda_countertocab.mp4), the gripper and can appeared close but the can track fragmented during lifting. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
+**Earlier 0.12 checks without stabilization.** On [RoboX-EgoTask](https://huggingface.co/datasets/RoboXTechnologies/RoboX-EgoTask) clip `rec_egotask_7dae94e4_clip_0002`, two hand tracks produced plate carry candidates over frames 0–144 and 0–156. The run used 640 × 480 RGB, stride 12, threshold 0.24 and extra labels for fork, spoon and dishwasher. It produced 83 track IDs across 28 samples, including duplicates and fragments. On the [ArtModeling drawer recording](https://artmodeling-iclr.github.io/artmodeling-iclr/assets/experiments/cabinet17.mp4), the fitted template crossed the opening thresholds from frame 59 to 70. These are individual checks. Camera motion, occlusion, scale and model alignment still matter. A complete human cup-to-cabinet transfer from uncalibrated RGB remains unverified.
 
 ### Enrich an asset library
 
@@ -556,7 +541,7 @@ for camera, image in sample["images"].items():
     print(camera, image.shape)  # (180, 320, 3)
 ```
 
-[LeRobot v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) stores many episodes in shared files. The reader checks frame indices, timestamps, camera offsets, vector widths, finite values and the task label. Each window starts at one observation and ends inside the same episode. Windows exclude a final command unless the dataset includes its successor in a verified Panda export. `sample["rgb"]` selects the first view. Use `cameras=[data.cameras[0]]` to decode one stream. For uncaptioned footage, `episode.frames()` still returns the synchronized images.
+[LeRobot v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) stores many episodes in shared files. The reader checks frame indices, timestamps, camera offsets, vector widths, finite values and the task label. Each window starts at one observation and ends inside the same episode. A training window includes only commands with observed successors within that episode. `sample["rgb"]` selects the first view. Use `cameras=[data.cameras[0]]` to decode one stream. For uncaptioned footage, `episode.frames()` still returns the synchronized images.
 
 The [DROID 100 audit](examples/check_droid.py) matched all 96,636 decoded camera frames to independent sequential reads and checked all 32,212 state and action rows. **46 of 100 episodes have nonempty instructions.** Those 15,898 observations yield 15,530 windows with eight actions each. The other 54 episodes require an independently verified instruction for language training. Supply one with `--instruction` or skip them. No labels are generated.
 
@@ -1320,7 +1305,7 @@ The evaluator saves small photo, texture and silhouette previews in `OUTPUT/.rob
 
 ## Start with a video
 
-Use [persistent world memory](docs/world.md) to combine saved poses, depth maps and tracked objects into a colored point cloud, predict depth at another camera and update the map with new observations. [Action forecasts](docs/world.md#predict-the-effect-of-a-command-and-check-it-against-a-camera) cover grasping, early release, pushes and drawer pulls, with comparisons against 432 simulated Panda trajectories and six drawer trials.
+Use [persistent world memory](docs/world.md) to combine saved poses, depth maps and tracked objects into a colored point cloud, predict depth at another camera and update the map with new observations.
 
 For stationary objects seen by a moving RGB-D camera, `video --tracking auto` uses registered 3D surfaces by default. It compares up to 512 foreground samples per detection in a common camera frame. When depth is missing or too sparse, it uses optical flow and appearance. Choose `--tracking flow` to disable the surface comparison. Python callers can pass `registration=` to `rv.associate`. Use `record` for moving objects.
 

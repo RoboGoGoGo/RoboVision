@@ -1,26 +1,18 @@
 RoboVision
 
 The product renders in examples/images/twin/view-*.png, the native
-models rendered in docs/twins.webp, docs/twin-orbit.webp,
-docs/panda-bottle.webp and docs/panda-steel.webp, and the synthetic product evaluation
+models rendered in docs/twins.webp and docs/twin-orbit.webp, and the synthetic product evaluation
 use designs by RoboGoGoGo / RoboAssets contributors under CC BY 4.0.
 https://github.com/RoboGoGoGo/RoboAssets/tree/123e4e4929f8b44a52b70d17313484cd9d5d26b5
 Changes include rendering, recoloring, resizing and comparison.
 The masked water bottle frames under examples/images/twin/flask-*.png
 and in docs/twins.webp, the water bottle images, earlier reconstruction
-and fitted profile in docs/twin-orbit.webp and docs/panda-steel.webp and the associated scores
+and fitted profile in docs/twin-orbit.webp and the associated scores
 in docs/twin-orbit.json are sampled, resized or derived from uCO3D sequence
 70-1164-44120 under CC BY 4.0, attributed below. See LICENSE-CONTENT.
 The sugar box and soup can in docs/twins.webp and the RGB-D track
 evaluation use YCB-Video frames and derived measurements. Copyright
 (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
-
-The sugar box in docs/panda-transfer.webp uses measurements and colors
-from YCB-Video. This simulation uses RoboPhysics and RoboScenario by
-RoboGoGoGo contributors. RoboPhysics uses Panda parameters from
-robosuite 1.5.2. No simulator code or parameter files are bundled.
-https://github.com/RoboGoGoGo/RoboPhysics/tree/3a13e51b4eb87ec47956bfcb7aeeee5f369fbb41
-https://github.com/RoboGoGoGo/RoboScenario/tree/b3bef060c3080fec68917e1c365a980e3ae097bd
 
 The bundled search index (src/robovision/data/references.npz), fan, microwave,
 shirt, flan, desk, carton and RGB-D examples, and galleries incorporate rendered

@@ -946,10 +946,10 @@ export function buildSnapshot(config: Config = {}): Snapshot {
         addLeRobot(store, root, dir, index, episodesByScan);
         return;
       }
-      // A Panda export embeds a copy of its payload for replay. It isn't a new scan.
+      // A dataset can embed a copy of a source scan for replay.
       if (
         isFile(join(dir, "payload", "scan.json")) &&
-        lookup(root, dir, "manifest.json").format === "roboscenario.panda-vla/1"
+        lookup(root, dir, "manifest.json").episodes
       )
         return;
       const episode = lookup(root, dir, "episode.json");

@@ -196,3 +196,19 @@ def test_video_times_and_unsafe_paths(release):
     path.write_text(json.dumps(info))
     with pytest.raises(ValueError, match="v3"):
         rv.LeRobotSource(release)
+
+
+def test_studio_index_uses_observed_successors(release):
+    import gzip
+    import runpy
+
+    script = Path(__file__).resolve().parents[1] / "studio/scripts/prepare_episodes.py"
+    runpy.run_path(str(script))["prepare"](release)
+    index = release / ".robovision"
+    rows = json.loads((index / "index.json").read_bytes())["episodes"]
+    assert [row["index"] for row in rows] == [2, 3]
+    for row in rows:
+        signals = json.loads(gzip.decompress((index / f"{row['index']}.json.gz").read_bytes()))
+        assert len(signals["states"]) == row["steps"] == 5
+        assert len(signals["actions"]) == 4
+        assert [s["name"] for s in row["streams"]] == list(CAMERAS)

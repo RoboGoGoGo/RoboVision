@@ -3,25 +3,13 @@
 import json
 import re
 from contextlib import ExitStack, contextmanager
-from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from .demonstration import _channels, export_demonstration
-from .recording import Writer, _digest, encode
-
-PANDA_SCHEMA = "robovision/panda-lerobot/1"
-
-
-def alignment_digest(index, instruction, states, actions):
-    return _digest(
-        encode([index, instruction, states.shape, actions.shape])
-        + states.astype("<f4", copy=False).tobytes()
-        + actions.astype("<f4", copy=False).tobytes()
-    )
+from .recording import Writer
 
 
 def _parquet(path):
@@ -167,21 +155,6 @@ class LeRobotSource:
             previous = row["dataset_to_index"]
         self._episodes = episodes
         self.episodes = tuple(sorted(episodes))
-        self.panda = None
-        metadata = self._path("robovision/manifest.json")
-        if metadata.is_file():
-            self.panda = json.loads(metadata.read_bytes())
-            if (
-                self.panda.get("schema") != PANDA_SCHEMA
-                or self.panda.get("compression") not in ("rgb", "yuv420p")
-                or self.panda["camera_keys"] != list(self.cameras)
-                or self.panda["contract"]["action"] != list(self.action_names)
-                or self.panda["training"]["control_hz"] != self.fps
-                or self.panda["training"]["training_steps"] != self.info["total_frames"]
-                or self.panda["training"]["training_episodes"] != len(self.episodes)
-                or self.episodes != tuple(range(len(self.panda["episodes"])))
-            ):
-                raise ValueError("Invalid Panda export metadata")
         self.labeled_episodes = tuple(
             i
             for i in self.episodes
@@ -263,41 +236,6 @@ class LeRobotEpisode:
             raise ValueError("Episode and frame task labels disagree")
         self.states = _vectors(table, "observation.state", len(source.state_names))
         self.actions = _vectors(table, "action", len(source.action_names))
-        self.terminal = None
-        if source.panda:
-            link = source.panda["episodes"][self.index]
-            payload = source._path(f"robovision/{self.index}.npz").read_bytes()
-            if (
-                "next.done" not in table.column_names
-                or not table["next.done"][-1].as_py()
-                or link["terminal_sha256"] != _digest(payload)
-                or link["alignment_sha256"]
-                != alignment_digest(self.index, self.instruction, self.states, self.actions)
-            ):
-                raise ValueError("Panda terminal observation or command alignment mismatch")
-            with np.load(BytesIO(payload), allow_pickle=False) as data:
-                state, rgb = data["state"], data["rgb"]
-            if (
-                state.shape != self.states.shape[1:]
-                or state.dtype != np.float32
-                or not np.isfinite(state).all()
-                or rgb.dtype != np.uint8
-                or rgb.ndim != 4
-                or len(rgb) != len(source.cameras)
-                or any(
-                    [rgb.shape[3], *rgb.shape[1:3]] != source.info["features"][k]["shape"]
-                    for k in source.cameras
-                )
-            ):
-                raise ValueError("Invalid Panda terminal observation")
-            self.terminal = state, dict(zip(source.cameras, rgb, strict=True))
-
-    def _times(self):
-        if self.terminal is None:
-            return self.timestamps
-        # Panda actions are on exact control ticks. Recreate those ticks after
-        # checking the float32 timestamps in the shard.
-        return np.arange(self.length + 1, dtype=float) / self.source.fps
 
     def _text(self, instruction):
         text = self.instruction if instruction is None else instruction
@@ -360,21 +298,10 @@ class LeRobotEpisode:
         names = cameras or self.source.cameras
         if len(set(names)) != len(names):
             raise ValueError("Use distinct cameras")
-        panda = self.source.panda
-        verify = panda and panda.get("compression") == "rgb" and names == self.source.cameras
-        digest = sha256() if verify else None
         with ExitStack() as stack:
             readers = {name: stack.enter_context(self._stream(name)) for name in names}
             for i in range(self.length):
                 frame = {key: read(i) for key, read in readers.items()}
-                if digest:
-                    for pixels in frame.values():
-                        digest.update(pixels)
-                    if (
-                        i + 1 == self.length
-                        and digest.hexdigest() != panda["episodes"][self.index]["rgb_sha256"]
-                    ):
-                        raise ValueError(f"RGB changed in exported episode {self.index}")
                 yield frame
 
     def training_windows(self, horizon=1, *, cameras=None, instruction=None):
@@ -385,7 +312,7 @@ class LeRobotEpisode:
         names = self.source.cameras if cameras is None else tuple(cameras)
         if not names or isinstance(cameras, str):
             raise ValueError("Provide a sequence of camera names")
-        times = self._times()
+        times = self.timestamps
         for i, images in enumerate(self.frames(*names)):
             if i + horizon >= len(times):
                 break
@@ -403,8 +330,6 @@ class LeRobotEpisode:
     def export(self, output, *, camera, controller, source, instruction=None):
         """Write one camera and aligned commands to a standalone RoboVision episode."""
         text = self._text(instruction)
-        if self.terminal and source != "simulation":
-            raise ValueError("Panda exports require a simulation source")
         if (
             self.length < 2
             or source not in ("robot", "simulation")
@@ -420,14 +345,10 @@ class LeRobotEpisode:
             for i, images in enumerate(self.frames(camera)):
                 writer.frame(i, images[camera])
                 sample = {"frame": i, "state": self.states[i].tolist()}
-                if i + 1 < self.length or self.terminal:
+                if i + 1 < self.length:
                     sample.update(next_frame=i + 1, actions=[self.actions[i].tolist()])
                 samples.append(sample)
-            if self.terminal:
-                state, images = self.terminal
-                writer.frame(self.length, images[camera])
-                samples.append({"frame": self.length, "state": state.tolist()})
-            writer.timing = [(t, self.source.fps) for t in self._times()]
+            writer.timing = [(t, self.source.fps) for t in self.timestamps]
             details = {
                 "format": "lerobot",
                 "version": self.source.info["codebase_version"],
