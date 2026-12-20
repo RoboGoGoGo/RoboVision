@@ -363,6 +363,111 @@ function addLeRobot(
   }
 }
 
+function addRoom(store: Store, root: string, dir: string, room: Doc) {
+  const digest = str(room.asset),
+    recording = str(room.recording);
+  const [width, heightPx] = rows(room.image_size).map(num);
+  const [fx, fy, cx, cy] = rows(room.intrinsics).map(num);
+  const triangles = num(room.triangles),
+    views = num(room.texture_views);
+  const cell = num(room.cell_m),
+    count = num(room.frames);
+  const sha = /^[a-f0-9]{64}$/;
+  if (
+    !sha.test(digest) ||
+    !sha.test(recording) ||
+    room.frame !== "first_camera_gltf" ||
+    !width ||
+    !heightPx ||
+    !fx ||
+    !fy ||
+    cx == null ||
+    cy == null ||
+    !triangles ||
+    !views ||
+    !cell ||
+    !count ||
+    Math.min(width, heightPx, fx, fy, triangles, views, cell) <= 0 ||
+    ![width, heightPx, triangles, views, count].every(Number.isSafeInteger) ||
+    count < 2 ||
+    views > count
+  )
+    throw new Error("Invalid room mesh");
+
+  // A standalone mesh is portable. Only attach photos from a matching scan.
+  const parent = dirname(dir),
+    path = join(parent, "recording.json");
+  let frames: SceneDetails["frames"] = [];
+  if (dir !== root && isFile(path)) {
+    const raw = read(root, path).toString().trimEnd();
+    if (hash(raw) === recording) {
+      const take = doc(JSON.parse(raw));
+      if (
+        take.schema !== "robovision/recording/1" ||
+        take.kind !== "scan" ||
+        rows(take.frames).length !== count
+      )
+        throw new Error("Invalid room recording");
+      frames = rows(take.frames)
+        .map(doc)
+        .map((row) => {
+          const name = str(row.rgb),
+            expected = str(doc(take.sha256)[name]);
+          if (!/^frames\/\d+\.png$/.test(name) || !sha.test(expected))
+            throw new Error("Invalid room photo");
+          return {
+            image: store.files(
+              root,
+              checked(root, join(parent, name)),
+              expected,
+            ),
+            time: num(row.time_s) ?? 0,
+            frame: num(row.frame) ?? 0,
+            objects: {},
+          };
+        });
+    }
+  }
+  const model = store.files(root, checked(root, join(dir, "room.glb")), digest);
+  const scene: Scene = {
+    id: id("room" + dir),
+    recording: id("room" + recording),
+    name: pretty(
+      basename(dir) === "mesh" && dir !== root
+        ? basename(parent)
+        : basename(dir),
+    ),
+    mode: "Room mesh",
+    room: { triangles, views, cell, model },
+    ok: null,
+    issues: [],
+    frames: count,
+    objects: 0,
+    thumb: frames[0]?.image,
+    json: store.files(root, join(dir, "room.json")),
+    updated: statSync(join(dir, "room.json")).mtimeMs,
+    example: false,
+  };
+  store.catalog.scenes.push(scene);
+  store.details.set(
+    scene.id,
+    () =>
+      ({
+        frames,
+        relations: [],
+        scale: "Estimated",
+        camera: {
+          width,
+          heightPx,
+          focal: Math.min(fx, fy),
+          height: 0,
+          up: [0, -1, 0],
+        },
+        objects: [],
+      }) satisfies SceneDetails,
+  );
+}
+
 function addScene(store: Store, root: string, dir: string, document: Doc) {
   const take = lookup(root, dir, "recording.json");
   const validation = lookup(root, dir, "validation.json");
@@ -955,6 +1060,11 @@ export function buildSnapshot(config: Config = {}): Snapshot {
       const episode = lookup(root, dir, "episode.json");
       if (episode.schema === "robovision/episode/1") {
         addEpisode(store, root, dir, episode);
+        return;
+      }
+      const room = lookup(root, dir, "room.json");
+      if (room.schema === "robovision/room-mesh/1") {
+        addRoom(store, root, dir, room);
         return;
       }
       if (isFile(join(dir, "surface.json"))) {

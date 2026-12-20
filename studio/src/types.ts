@@ -195,6 +195,7 @@ export type PhotoSurface = {
   camera: SourceCamera;
 };
 export type Scene = {
+  room?: { triangles: number; views: number; cell: number; model: string };
   surfaces?: PhotoSurface[];
   kitchen?: {
     projection?: string;

@@ -898,3 +898,61 @@ test("photo mesh follows the source digest across scene versions and checks the 
   assert.equal(mesh.camera.width, 640);
   assert.equal(media.get(mesh.model.split("/").pop()).expected, asset);
 });
+
+test("room meshes link only matching scan frames and retain asset checksums", (t) => {
+  const { root } = temp(t);
+  const mesh = join(root, "mesh");
+  mkdirSync(mesh);
+  mkdirSync(join(root, "frames"));
+  const take = {
+    schema: "robovision/recording/1",
+    kind: "scan",
+    sha256: {},
+    frames: [],
+  };
+  for (const frame of [0, 1]) {
+    const rgb = "frames/" + frame + ".png";
+    writeFileSync(join(root, rgb), String(frame));
+    take.sha256[rgb] = hash(String(frame));
+    take.frames.push({ frame, rgb, time_s: frame });
+  }
+  writeFileSync(join(root, "recording.json"), JSON.stringify(take) + "\n");
+  const room = {
+    schema: "robovision/room-mesh/1",
+    recording: hash(JSON.stringify(take)),
+    asset: hash("glb"),
+    triangles: 450,
+    frames: 2,
+    texture_views: 2,
+    cell_m: 0.01,
+    frame: "first_camera_gltf",
+    image_size: [640, 480],
+    intrinsics: [500, 500, 320, 240],
+  };
+  writeFileSync(join(mesh, "room.glb"), "glb");
+  write(join(mesh, "room.json"), room);
+  const snapshot = (dir = root) =>
+    buildSnapshot({ ...config, roots: [dir], examples: false });
+  const { catalog, media, details } = snapshot();
+  assert.deepEqual(catalog.warnings, []);
+  const scene = catalog.scenes[0];
+  assert.equal(scene.room.triangles, 450);
+  assert.equal(
+    media.get(scene.room.model.split("/").pop()).expected,
+    room.asset,
+  );
+  const d = details.get(scene.id)();
+  assert.equal(d.frames.length, 2);
+  assert.equal(d.camera.height, 0);
+  assert.equal(
+    media.get(d.frames[1].image.split("/").pop()).expected,
+    hash("1"),
+  );
+  assert.equal(snapshot(mesh).catalog.scenes[0].thumb, undefined);
+  write(join(root, "recording.json"), { ...take, kind: "photo" });
+  assert.equal(snapshot().catalog.scenes[0].thumb, undefined);
+  write(join(mesh, "room.json"), { ...room, texture_views: 123 });
+  const bad = snapshot();
+  assert.equal(bad.catalog.scenes.length, 0);
+  assert.equal(bad.catalog.warnings.length, 1);
+});

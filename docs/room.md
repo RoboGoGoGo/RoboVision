@@ -24,7 +24,9 @@ robovision room-mesh runs/video-map -o runs/video-map/mesh --resolution 216
 
 This CPU step reuses the scan without running the model again. It combines axial depth in a truncated signed distance field, extracts observed surfaces and chooses an image per triangle using visibility, view angle and projected detail. Resolution sets the number of cells across the longest scene dimension (32–320, default 180). Fine grids cost more memory and can expose holes or seams where the depth estimates disagree.
 
-Open `mesh/room.glb` in a glTF viewer. The first camera looks along −Z with +Y up. The mesh is visual only. Unseen areas stay open. **The embedded texture includes entire source images**, even regions outside the visible mesh. Check them before sharing. The accompanying `room.json` records the scan and mesh checksums, grid spacing and source camera.
+In Studio, open **Scenes** and search for **Room mesh**. Drag to orbit, zoom with the scroll wheel and select a recorded frame to inspect the input. The GLB button downloads the textured model. Studio can open a standalone folder with `room.json` and `room.glb`. To enable frame comparison, keep this folder directly under the matching scan in the Studio library.
+
+You can also open `mesh/room.glb` in a glTF viewer. The first camera looks along −Z with +Y up. The mesh is visual only. Unseen areas stay open. **The embedded texture includes entire source images**, even regions outside the visible mesh. Check them before sharing. The accompanying `room.json` records the scan and mesh checksums, grid spacing and source camera.
 
 ## Office walkthrough
 

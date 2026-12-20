@@ -38,6 +38,7 @@ import { Viewer } from "../viewer/viewer";
 import type { Asset } from "../viewer/geometry";
 
 function status(s: Scene) {
+  if (s.room) return "Visual only";
   return s.ok == null ? "Unchecked" : s.ok ? "Passed" : "Issues";
 }
 function label(mode: string) {
@@ -133,7 +134,9 @@ function Gallery({
             <span>
               {s.kitchen
                 ? s.kitchen.placed + " / " + s.kitchen.detections + " placed"
-                : plural(s.objects, "object")}
+                : s.room
+                  ? s.room.triangles.toLocaleString() + " triangles"
+                  : plural(s.objects, "object")}
             </span>
             <Badge s={s} />
             <ChevronRight size={17} />
@@ -335,12 +338,22 @@ function Assembly({
     );
   const asset = useMemo<Asset>(
     () => ({
-      parts: d.objects,
+      parts: s.room
+        ? [
+            {
+              name: "room",
+              model: s.room.model,
+              position: [0, 0, 0],
+              yaw: 0,
+              boxes: [],
+            },
+          ]
+        : d.objects,
       source: d.camera,
-      floor: true,
+      floor: !s.room,
       direction: [0.22, -1, 0.69],
     }),
-    [d],
+    [d, s.room],
   );
   const choose = (frame: number) => {
     setIndex(frame);
@@ -374,6 +387,8 @@ function Assembly({
                 <i />
                 {s.kitchen.catalog} catalog assets
               </>
+            ) : s.room ? (
+              plural(s.frames, "frame")
             ) : (
               plural(s.objects, "placed object")
             )}
@@ -491,6 +506,8 @@ function Assembly({
               select={select}
               active={q.object}
             />
+          ) : s.room ? (
+            <Viewer asset={asset} name={s.name} />
           ) : d.objects.length ? (
             <Viewer
               asset={asset}
@@ -527,8 +544,9 @@ function Assembly({
                 ))}
               </div>
               <p>
-                Select a frame to inspect the detected regions. Choose an object
-                to see its mask when one is available.
+                {s.room
+                  ? "Select a source image to compare with the reconstruction."
+                  : "Select a frame to inspect the detected regions. Choose an object to see its mask when one is available."}
               </p>
             </section>
           )}
@@ -549,161 +567,198 @@ function Assembly({
             </section>
           )}
         </div>
-        <aside
-          className={
-            "inspector-panel scene-panel" + (s.kitchen ? " kitchen-panel" : "")
-          }
-        >
-          {versions.length > 1 && (
-            <div className="kitchen-versions">
-              {versions.map((v) => (
-                <button
-                  key={v.id}
-                  aria-pressed={v.id === s.id}
-                  onClick={() =>
-                    go({ scene: v.id, object: null }, { replace: true })
-                  }
-                >
-                  {label(v.mode)} · {v.kitchen?.placed} placed
-                </button>
-              ))}
-            </div>
-          )}
-          {d.review && (
-            <details className="review-list" open>
-              <summary>
-                Placement review ·{" "}
-                {d.review.edits.filter((r) => r.after != null).length} changed
-              </summary>
-              <p>
-                {d.review.noFit} without a fit · {d.review.edits.length}{" "}
-                reviewed
-              </p>
-              {d.review.edits.length > 0 && (
-                <div className="object-list">
-                  {d.review.edits.map((r) => (
-                    <button
-                      key={r.name}
-                      aria-pressed={q.object === r.name}
-                      onClick={() => select(r.name)}
-                    >
-                      {pretty(r.label)} · {identifier(r.name)}
-                      <small>
-                        {pretty(r.status)}
-                        {r.after != null && (
-                          <>
-                            {" "}
-                            ·{" "}
-                            {r.before != null && <>{r.before.toFixed(2)} → </>}
-                            {r.after.toFixed(2)}
-                          </>
-                        )}
-                      </small>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p>
-                Scores show projected mask overlap in the source photo. Select a
-                row to inspect the object.
-              </p>
-            </details>
-          )}
-          {s.kitchen && current && !source && !compare && (
-            <section className="paired-source">
-              <h2>Source photo</h2>
-              <Detections
-                objects={detections}
-                frame={current}
-                active={q.object}
-                select={select}
-              />
-            </section>
-          )}
-          {selected ? (
-            <ObjectInfo object={selected} frame={current} />
-          ) : pending ? (
+        {s.room ? (
+          <aside className="inspector-panel scene-panel">
             <section className="spec-block">
-              <h2>
-                {pretty(pending.label)} · {identifier(pending.name)}
-              </h2>
-              <p>{pretty(pending.reason)}</p>
-              {pending.target && (
-                <button className="btn" onClick={() => select(pending.target)}>
-                  View object {identifier(pending.target)}
-                </button>
-              )}
+              <div className="section-line">
+                <h2>Room mesh</h2>
+                <a
+                  className="btn"
+                  href={s.room.model}
+                  download={s.name + ".glb"}
+                >
+                  <Download size={14} /> GLB
+                </a>
+              </div>
+              <p>
+                {s.room.triangles.toLocaleString()} triangles ·{" "}
+                {(s.room.cell * 100).toFixed(2)} cm grid
+              </p>
+              <p>
+                Orbit to inspect the surface. Unseen areas may have holes. This
+                mesh has no collision geometry.
+              </p>
+              <p>
+                The texture embeds {plural(s.room.views, "full source image")}.
+                Check the images before sharing.
+              </p>
             </section>
-          ) : (
-            <div className="selection-tip">
-              <ScanLine size={18} />
-              Select an object to inspect its source, geometry and pose.
-            </div>
-          )}
-          {skipped.length > 0 && (
-            <details className="review-list">
-              <summary>Unplaced detections · {skipped.length}</summary>
-              <div className="object-list">
-                {skipped.map((o) => (
+          </aside>
+        ) : (
+          <aside
+            className={
+              "inspector-panel scene-panel" +
+              (s.kitchen ? " kitchen-panel" : "")
+            }
+          >
+            {versions.length > 1 && (
+              <div className="kitchen-versions">
+                {versions.map((v) => (
                   <button
-                    key={o.name}
-                    aria-pressed={q.object === o.name}
-                    onClick={() => select(o.name)}
+                    key={v.id}
+                    aria-pressed={v.id === s.id}
+                    onClick={() =>
+                      go({ scene: v.id, object: null }, { replace: true })
+                    }
                   >
-                    {pretty(o.label)} · {identifier(o.name)}
-                    <small>{pretty(o.reason)}</small>
+                    {label(v.mode)} · {v.kitchen?.placed} placed
                   </button>
                 ))}
               </div>
-            </details>
-          )}
-          <section className="validation">
-            <div className="section-line">
-              <h2>Layout checks</h2>
-              <Badge s={s} />
-            </div>
-            {!!s.kitchen?.steps && <p>RoboPhysics · {s.kitchen.steps} steps</p>}
-            {s.issues.length ? (
-              s.issues.map((v, i) => (
-                <p className="scene-issue" key={i}>
-                  {v.replaceAll("object_", "Object ")}
-                </p>
-              ))
-            ) : (
-              <p>
-                {s.ok
-                  ? "No placement issues were reported."
-                  : "No validation report is available."}
-              </p>
             )}
-          </section>
-          <section className="spec-block">
-            <h2>
-              {s.kitchen ? "Scene objects" : "Object labels"} ·{" "}
-              {d.objects.length}
-            </h2>
-            <div className="object-list">
-              {d.objects.map((o, i) => (
-                <button
-                  key={o.name}
-                  aria-pressed={selected?.name === o.name}
-                  onClick={() => select(o.name)}
-                >
-                  <i
-                    className="dot"
-                    style={{ background: palette[i % palette.length] }}
-                  />
-                  {pretty(o.label || o.name)}
-                  <small>
-                    {s.kitchen && o.geometry && pretty(o.geometry) + " · "}
-                    {identifier(o.name)}
-                  </small>
-                  <ChevronRight size={15} />
-                </button>
-              ))}
-            </div>
-          </section>
-        </aside>
+            {d.review && (
+              <details className="review-list" open>
+                <summary>
+                  Placement review ·{" "}
+                  {d.review.edits.filter((r) => r.after != null).length} changed
+                </summary>
+                <p>
+                  {d.review.noFit} without a fit · {d.review.edits.length}{" "}
+                  reviewed
+                </p>
+                {d.review.edits.length > 0 && (
+                  <div className="object-list">
+                    {d.review.edits.map((r) => (
+                      <button
+                        key={r.name}
+                        aria-pressed={q.object === r.name}
+                        onClick={() => select(r.name)}
+                      >
+                        {pretty(r.label)} · {identifier(r.name)}
+                        <small>
+                          {pretty(r.status)}
+                          {r.after != null && (
+                            <>
+                              {" "}
+                              ·{" "}
+                              {r.before != null && (
+                                <>{r.before.toFixed(2)} → </>
+                              )}
+                              {r.after.toFixed(2)}
+                            </>
+                          )}
+                        </small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p>
+                  Scores show projected mask overlap in the source photo. Select
+                  a row to inspect the object.
+                </p>
+              </details>
+            )}
+            {s.kitchen && current && !source && !compare && (
+              <section className="paired-source">
+                <h2>Source photo</h2>
+                <Detections
+                  objects={detections}
+                  frame={current}
+                  active={q.object}
+                  select={select}
+                />
+              </section>
+            )}
+            {selected ? (
+              <ObjectInfo object={selected} frame={current} />
+            ) : pending ? (
+              <section className="spec-block">
+                <h2>
+                  {pretty(pending.label)} · {identifier(pending.name)}
+                </h2>
+                <p>{pretty(pending.reason)}</p>
+                {pending.target && (
+                  <button
+                    className="btn"
+                    onClick={() => select(pending.target)}
+                  >
+                    View object {identifier(pending.target)}
+                  </button>
+                )}
+              </section>
+            ) : (
+              <div className="selection-tip">
+                <ScanLine size={18} />
+                Select an object to inspect its source, geometry and pose.
+              </div>
+            )}
+            {skipped.length > 0 && (
+              <details className="review-list">
+                <summary>Unplaced detections · {skipped.length}</summary>
+                <div className="object-list">
+                  {skipped.map((o) => (
+                    <button
+                      key={o.name}
+                      aria-pressed={q.object === o.name}
+                      onClick={() => select(o.name)}
+                    >
+                      {pretty(o.label)} · {identifier(o.name)}
+                      <small>{pretty(o.reason)}</small>
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+            <section className="validation">
+              <div className="section-line">
+                <h2>Layout checks</h2>
+                <Badge s={s} />
+              </div>
+              {!!s.kitchen?.steps && (
+                <p>RoboPhysics · {s.kitchen.steps} steps</p>
+              )}
+              {s.issues.length ? (
+                s.issues.map((v, i) => (
+                  <p className="scene-issue" key={i}>
+                    {v.replaceAll("object_", "Object ")}
+                  </p>
+                ))
+              ) : (
+                <p>
+                  {s.ok
+                    ? "No placement issues were reported."
+                    : "No validation report is available."}
+                </p>
+              )}
+            </section>
+            <section className="spec-block">
+              <h2>
+                {s.kitchen ? "Scene objects" : "Object labels"} ·{" "}
+                {d.objects.length}
+              </h2>
+              <div className="object-list">
+                {d.objects.map((o, i) => (
+                  <button
+                    key={o.name}
+                    aria-pressed={selected?.name === o.name}
+                    onClick={() => select(o.name)}
+                  >
+                    <i
+                      className="dot"
+                      style={{ background: palette[i % palette.length] }}
+                    />
+                    {pretty(o.label || o.name)}
+                    <small>
+                      {s.kitchen && o.geometry && pretty(o.geometry) + " · "}
+                      {identifier(o.name)}
+                    </small>
+                    <ChevronRight size={15} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          </aside>
+        )}
       </div>
     </>
   );
