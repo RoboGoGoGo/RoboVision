@@ -32,3 +32,30 @@ The first one or four images of each of 12 static YCB-Video sequences predict im
 ```bash
 python examples/evaluate_world.py build/real/ycbv_test_bop19.zip --da3 build/metric14/DA3METRIC-LARGE --device cuda -o build/held-world.json
 ```
+
+## Predict the effect of a command and check it against a camera
+
+`robovision.forecast.ToolMotion.fit` learns a nonnegative six-tap delay filter from commanded and observed tool positions. Use `model.predict(start, commands)` for a candidate XYZ path. Then `carry(tool, forces)` predicts a translation for every observation including the start. It assumes attachment on a firm close and a ballistic fall after release to the original support. For a directed push or drawer pull use `slide(tool, axis, clearance, travel)`. It consumes a gap and clips displacement to the stroke. These models assume contact geometry, neglect rotation and support a single motion primitive.
+
+Preview a branch with `world.render(k, pose, (h, w), offsets={"cup": motion[t]})`. The observed map stays unchanged. Given two tracked centers in a fixed camera, `correct_grasp` compares the projected motion with a stationary alternative. If the observed center favors a failed grasp by more than two pixels, future positions switch to a support-plane estimate. Missing observations preserve the prior. Use `World.update` with actual new RGB-D observations to update the persistent map.
+
+### Matched intervention experiment
+
+Each of 34 held-out physical layouts has eight native RoboPhysics rollouts. The original privileged teacher proposes transfers to two different targets, a weak grip and a stationary command. We also simulate a 10 cm offset approach, a 1 N grip, an early release and a lateral sweep. The alternate actions are diagnostic attempts, with no demonstration labels. The collector verifies the archived initial physical state and checks exact physical and camera starts within each newly rendered group. It saves both camera streams, robot trajectories and evaluation data separately.
+
+We fit tool response on 192 training trajectories from 48 sugar-box layouts using commands and robot proprioception. A fixed 0.5 N force threshold models attachment. A closed start identifies the scripted sweep with a fixed 75 mm gap. The RGB check uses a color rule specific to these products, a fixed camera and an assumed center height of 40 cm. It sees the first image and observation 36 of 92 actions. The scorer uses simulator object motion only after forecasting. A lift means more than 4 cm above the initial center sometime in observations 37–92. This checkpoint comes **after the attempted lift**. The test measures whether the forecast can recover from an error before placement.
+
+| Forecast | Mean displacement error over remaining steps | False lifts | Missed lifts |
+| --- | ---: | ---: | ---: |
+| Stationary | 49.22 mm | 0 | 102 |
+| Planned actions | 34.82 mm | 68 | 0 |
+| With RGB feedback | 11.83 mm | 5 | 0 |
+
+[Per-action results](forecast-panda.json) show all five remaining false lifts were offset grasps. Their mean future error was 58.68 mm. The approach can tip or push the object, breaking the fixed-height assumption. Lift prediction alone cannot establish successful placement. This is an offline development study with a known control plan, three products and four reconstructed assets. It does not establish real robot performance.
+
+Use the [Panda recordings](panda.md) and the panda extra. Choose disjoint seeds for each dataset. The first path passed to the scorer supplies training examples.
+
+```bash
+python examples/panda_interventions.py runs/panda/sugar runs/panda/depth-sugar runs/panda/jelly runs/panda/soup --workers 8 -o runs/world-interventions
+python examples/evaluate_forecast.py runs/panda/sugar runs/world-interventions -o build/forecast.json
+```

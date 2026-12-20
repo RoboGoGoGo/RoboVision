@@ -1,0 +1,327 @@
+{
+  "training_episodes": 192,
+  "training_layouts": 48,
+  "weights": [
+    0.46294353037926406,
+    0.13538616557679298,
+    0.2969084431720904,
+    0.017854766307458914,
+    0.08690709456439355,
+    0.0
+  ],
+  "checkpoint": 36,
+  "test_layouts": 34,
+  "overall": {
+    "episodes": 272,
+    "feedback": {
+      "retained": 175,
+      "lost_grasp": 63,
+      "push": 34
+    },
+    "lifted": 102,
+    "stationary": {
+      "future_mm": 49.22,
+      "end_mm": 52.178,
+      "false_lifts": 0,
+      "missed_lifts": 102
+    },
+    "planned": {
+      "future_mm": 34.819,
+      "end_mm": 36.9,
+      "false_lifts": 68,
+      "missed_lifts": 0
+    },
+    "corrected": {
+      "future_mm": 11.826,
+      "end_mm": 14.362,
+      "false_lifts": 5,
+      "missed_lifts": 0
+    }
+  },
+  "by_action": {
+    "blue": {
+      "episodes": 34,
+      "feedback": {
+        "retained": 34
+      },
+      "lifted": 34,
+      "stationary": {
+        "future_mm": 106.92,
+        "end_mm": 107.079,
+        "false_lifts": 0,
+        "missed_lifts": 34
+      },
+      "planned": {
+        "future_mm": 1.599,
+        "end_mm": 1.938,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 1.599,
+        "end_mm": 1.938,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "offset": {
+      "episodes": 34,
+      "feedback": {
+        "lost_grasp": 29,
+        "retained": 5
+      },
+      "lifted": 0,
+      "stationary": {
+        "future_mm": 43.796,
+        "end_mm": 43.966,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "planned": {
+        "future_mm": 136.018,
+        "end_mm": 133.62,
+        "false_lifts": 34,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 58.676,
+        "end_mm": 60.079,
+        "false_lifts": 5,
+        "missed_lifts": 0
+      }
+    },
+    "orange": {
+      "episodes": 34,
+      "feedback": {
+        "retained": 34
+      },
+      "lifted": 34,
+      "stationary": {
+        "future_mm": 101.186,
+        "end_mm": 99.614,
+        "false_lifts": 0,
+        "missed_lifts": 34
+      },
+      "planned": {
+        "future_mm": 1.574,
+        "end_mm": 1.928,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 1.574,
+        "end_mm": 1.928,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "reduced": {
+      "episodes": 34,
+      "feedback": {
+        "lost_grasp": 34
+      },
+      "lifted": 0,
+      "stationary": {
+        "future_mm": 0.269,
+        "end_mm": 0.275,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "planned": {
+        "future_mm": 106.93,
+        "end_mm": 107.094,
+        "false_lifts": 34,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 0.324,
+        "end_mm": 0.33,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "release": {
+      "episodes": 34,
+      "feedback": {
+        "retained": 34
+      },
+      "lifted": 34,
+      "stationary": {
+        "future_mm": 89.687,
+        "end_mm": 101.132,
+        "false_lifts": 0,
+        "missed_lifts": 34
+      },
+      "planned": {
+        "future_mm": 13.599,
+        "end_mm": 28.282,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 13.599,
+        "end_mm": 28.282,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "still": {
+      "episodes": 34,
+      "feedback": {
+        "retained": 34
+      },
+      "lifted": 0,
+      "stationary": {
+        "future_mm": 0.014,
+        "end_mm": 0.02,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "planned": {
+        "future_mm": 0.014,
+        "end_mm": 0.02,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 0.014,
+        "end_mm": 0.02,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "sweep": {
+      "episodes": 34,
+      "feedback": {
+        "push": 34
+      },
+      "lifted": 0,
+      "stationary": {
+        "future_mm": 51.616,
+        "end_mm": 65.06,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "planned": {
+        "future_mm": 18.551,
+        "end_mm": 22.046,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 18.551,
+        "end_mm": 22.046,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "weak": {
+      "episodes": 34,
+      "feedback": {
+        "retained": 34
+      },
+      "lifted": 0,
+      "stationary": {
+        "future_mm": 0.27,
+        "end_mm": 0.276,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "planned": {
+        "future_mm": 0.27,
+        "end_mm": 0.276,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 0.27,
+        "end_mm": 0.276,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    }
+  },
+  "by_product": {
+    "jelly box": {
+      "episodes": 48,
+      "feedback": {
+        "retained": 30,
+        "lost_grasp": 12,
+        "push": 6
+      },
+      "lifted": 18,
+      "stationary": {
+        "future_mm": 43.373,
+        "end_mm": 45.087,
+        "false_lifts": 0,
+        "missed_lifts": 18
+      },
+      "planned": {
+        "future_mm": 32.207,
+        "end_mm": 33.944,
+        "false_lifts": 12,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 4.965,
+        "end_mm": 6.601,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    },
+    "soup can": {
+      "episodes": 48,
+      "feedback": {
+        "retained": 35,
+        "lost_grasp": 7,
+        "push": 6
+      },
+      "lifted": 18,
+      "stationary": {
+        "future_mm": 51.993,
+        "end_mm": 52.491,
+        "false_lifts": 0,
+        "missed_lifts": 18
+      },
+      "planned": {
+        "future_mm": 39.573,
+        "end_mm": 41.058,
+        "false_lifts": 12,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 25.86,
+        "end_mm": 27.795,
+        "false_lifts": 5,
+        "missed_lifts": 0
+      }
+    },
+    "sugar box": {
+      "episodes": 176,
+      "feedback": {
+        "retained": 110,
+        "lost_grasp": 44,
+        "push": 22
+      },
+      "lifted": 66,
+      "stationary": {
+        "future_mm": 50.058,
+        "end_mm": 54.026,
+        "false_lifts": 0,
+        "missed_lifts": 66
+      },
+      "planned": {
+        "future_mm": 34.235,
+        "end_mm": 36.573,
+        "false_lifts": 44,
+        "missed_lifts": 0
+      },
+      "corrected": {
+        "future_mm": 9.869,
+        "end_mm": 12.816,
+        "false_lifts": 0,
+        "missed_lifts": 0
+      }
+    }
+  }
+}

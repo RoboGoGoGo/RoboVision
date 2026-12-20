@@ -60,13 +60,20 @@ class World:
         self.objects = {}
         self.frames = 0
 
-    def render(self, intrinsics, pose, shape, *, radius=2):
+    def render(self, intrinsics, pose, shape, *, radius=2, offsets=None):
         """Predict a depth image from the nearest projected samples. Infinity means unknown."""
         k, pose = _camera(intrinsics, pose)
         if type(radius) is not int or radius < 0:
             raise ValueError("Use a non-negative pixel radius")
         depth = np.full(shape, np.inf)
-        _, (u, v), z = _project(self.xyz, k, pose, shape)
+        # Evaluate a hypothetical action without adding predicted evidence to the map.
+        points = self.xyz.copy() if offsets else self.xyz
+        for key, delta in (offsets or {}).items():
+            delta = np.asarray(delta, dtype=float)
+            if key not in self.objects or delta.shape != (3,) or not np.isfinite(delta).all():
+                raise ValueError("Use a known object and a finite XYZ displacement")
+            points[self.owners == self.objects[key]["id"]] += delta
+        _, (u, v), z = _project(points, k, pose, shape)
         np.minimum.at(depth, (v, u), z)
         return minimum_filter(depth, 2 * radius + 1, mode="constant", cval=np.inf)
 
