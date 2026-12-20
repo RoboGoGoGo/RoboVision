@@ -195,6 +195,13 @@ type PhotoSurface = {
   camera: SourceCamera;
 };
 export type Scene = {
+  layers?: {
+    model: string;
+    background: string;
+    transform: Matrix;
+    steps: number;
+    omitted: number;
+  };
   room?: { triangles: number; views: number; cell: number; model: string };
   surfaces?: PhotoSurface[];
   kitchen?: {

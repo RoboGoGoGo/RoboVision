@@ -16,6 +16,10 @@ Open [127.0.0.1:3020](http://127.0.0.1:3020). Use `make run PORT=3040` to choose
 
 The examples include reduced, vertex-colored GLBs, renderings of the original meshes, isolated source crops, reference-mask comparisons, two YCB-Video scene previews and a simulated drawer episode. The scene previews keep object poses, proxy boxes, frame regions and validation results. The drawer preview keeps all 313 observations and 3,120 simulated commands. The small WebM replaces the original observation images in this example. See [NOTICE](../NOTICE) for data attribution.
 
+## Inspect separated objects
+
+Open **Scenes** and search for **Room layers** after [splitting a scan](../docs/room.md#separate-objects-from-a-flat-support). Compare the background with the assembled room from the same viewpoint. Select a body to preview a lift, inspect its collision shape or download its GLB and GGG. The preview leaves the saved files unchanged. Physics checks cover the selected bodies on one plane. The room background is visual only.
+
 ## Live camera
 
 Open [Live camera](http://127.0.0.1:3020/?view=camera) in a WebGL 2 browser. **Photo** is the default. Choose **Start camera**, frame the room with the counters and floor visible, then choose **Take photo**. Preview runs in the browser until you press the shutter. Studio sends one JPEG up to 1920 pixels on the long edge (4 MiB maximum) and releases the camera. The photo remains beside the 3D result. Use **Show detections** to see source boxes, or **Retake photo** to open a new preview. **Try sample** uses an indexed kitchen photo with the selected mode.

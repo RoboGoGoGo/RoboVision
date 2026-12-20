@@ -997,3 +997,104 @@ test("a reused category and sequence cannot attach cached images to another mode
   writeFileSync(join(model, "preview.webp"), "current");
   assert.ok(load().thumb);
 });
+
+test("room layers bind only their shared frames, assets and checked placement", (t) => {
+  const { root } = temp(t);
+  const dir = join(root, "layers");
+  mkdirSync(dir);
+  mkdirSync(join(dir, "assets"));
+  mkdirSync(join(root, "frames"));
+  const take = {
+    schema: "robovision/recording/1",
+    kind: "scan",
+    frames: [],
+    sha256: {},
+  };
+  for (const frame of [0, 3, 6]) {
+    const rgb = "frames/" + frame + ".png";
+    writeFileSync(join(root, rgb), String(frame));
+    take.sha256[rgb] = hash(String(frame));
+    take.frames.push({ frame, rgb, time_s: frame });
+  }
+  write(join(root, "recording.json"), take);
+  const recording = hash(JSON.stringify(take));
+  const asset = hash("room");
+  const visual = hash("box");
+  const scene = {
+    schema: "robovision/scene/1",
+    camera: { intrinsics: [80, 80, 32, 24], height_m: 1, up: [0, -0.6, -0.8] },
+    objects: [{ name: "box", visual, label: "carton" }],
+    evidence: {
+      source: "room_split",
+      recording,
+      frames: [3, 6],
+      scale_source: "anchor",
+      image_size: [64, 48],
+    },
+  };
+  const validation = { ok: true, simulation: { steps: 1000 } };
+  write(join(dir, "scene.json"), scene);
+  write(join(dir, "validation.json"), validation);
+  writeFileSync(join(dir, "room.glb"), "room");
+  writeFileSync(join(dir, "assets", visual + ".glb"), "box");
+  writeFileSync(join(dir, "layers.glb"), "combined");
+  write(join(dir, "room.json"), {
+    schema: "robovision/room-mesh/1",
+    frame: "first_camera_gltf",
+    image_size: [64, 48],
+    intrinsics: [80, 80, 32, 24],
+    triangles: 20,
+    cell_m: 0.01,
+    texture_views: 2,
+    frames: 2,
+    recording,
+    asset,
+  });
+  const layers = {
+    schema: "robovision/room-layers/1",
+    recording,
+    background: asset,
+    scene: hash(JSON.stringify(scene)),
+    validation: hash(JSON.stringify(validation)),
+    objects: ["box"],
+    reference_frame: 3,
+    omitted_frames: [0],
+    edits: [{ frame: 3 }, { frame: 6 }],
+    layers: {
+      asset: hash("combined"),
+      background_transform: [
+        [1, 0, 0, 0],
+        [0, 1, 0, 1],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ],
+    },
+  };
+  write(join(dir, "layers.json"), layers);
+  const snapshot = () =>
+    buildSnapshot({ ...config, roots: [root], examples: false });
+  const { catalog, media, details } = snapshot();
+  assert.deepEqual(catalog.warnings, []);
+  assert.equal(catalog.scenes.length, 1);
+  const entry = catalog.scenes[0];
+  assert.equal(entry.mode, "Room layers");
+  assert.equal(entry.layers.steps, 1000);
+  assert.equal(entry.layers.omitted, 1);
+  assert.equal(
+    media.get(entry.layers.model.split("/").pop()).expected,
+    hash("combined"),
+  );
+  const detail = details.get(entry.id)();
+  assert.deepEqual(
+    detail.frames.map((f) => f.frame),
+    [3, 6],
+  );
+  assert.equal(detail.camera.height, 1);
+  assert.equal(detail.objects[0].label, "carton");
+  assert.equal(detail.scale, "Anchored");
+  write(join(dir, "validation.json"), { ok: false });
+  assert.equal(snapshot().catalog.scenes.length, 0);
+  write(join(dir, "validation.json"), validation);
+  write(join(dir, "layers.json"), { ...layers, background: hash("wrong") });
+  assert.equal(snapshot().catalog.scenes.length, 0);
+});

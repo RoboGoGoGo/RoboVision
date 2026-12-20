@@ -27,6 +27,8 @@ type Props = {
   selected?: string;
   pick?: (name: string) => void;
   preview?: boolean;
+  roomView?: Settings["roomView"];
+  lift?: number;
 };
 export function Viewer({
   asset,
@@ -35,6 +37,8 @@ export function Viewer({
   selected,
   pick,
   preview,
+  roomView,
+  lift,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pane = useRef<HTMLDivElement>(null);
@@ -56,11 +60,13 @@ export function Viewer({
       layer,
       path,
       spin,
+      roomView,
+      lift,
       highlight: selected,
       isolated: isolated && !!selected,
     };
     handle.current?.render(options.current);
-  }, [layer, path, spin, selected, isolated]);
+  }, [layer, path, spin, selected, isolated, roomView, lift]);
   useEffect(() => {
     const el = canvas.current!;
     const ctrl = new AbortController();

@@ -1,6 +1,7 @@
 import type { Matrix, Box, Triple, SourceCamera } from "../types";
 export type Layer = "texture" | "clay" | "wire" | "proxy";
 export type Part = {
+  backgroundTransform?: Matrix;
   name: string;
   model?: string;
   boxes: Box[];
@@ -16,6 +17,8 @@ export type Asset = {
   floor?: boolean;
 };
 export type Settings = {
+  roomView?: "all" | "background" | "objects";
+  lift?: number;
   layer: Layer;
   path: boolean;
   spin: boolean;

@@ -394,24 +394,43 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
   )
     throw new Error("Invalid room mesh");
 
+  const layers = lookup(root, dir, "layers.json");
+  const split = layers.schema === "robovision/room-layers/1";
+  const used = rows(layers.edits).map((e) => num(doc(e).frame));
+  if (
+    split &&
+    (used.length !== count ||
+      used.some(
+        (v, i) =>
+          v === null ||
+          !Number.isSafeInteger(v) ||
+          v < 0 ||
+          (i > 0 && v <= (used[i - 1] ?? -1)),
+      ) ||
+      used[0] !== layers.reference_frame)
+  )
+    throw new Error("Invalid room layer frames");
   // A standalone mesh is portable. Only attach photos from a matching scan.
   const parent = dirname(dir),
     path = join(parent, "recording.json");
   let frames: SceneDetails["frames"] = [];
+  let linked = false;
   let scale = "Estimated";
   if (dir !== root && isFile(path)) {
     const raw = read(root, path).toString().trimEnd();
     if (hash(raw) === recording) {
       const take = doc(JSON.parse(raw));
+      linked = true;
       if (
         take.schema !== "robovision/recording/1" ||
         take.kind !== "scan" ||
-        rows(take.frames).length !== count
+        (!split && rows(take.frames).length !== count)
       )
         throw new Error("Invalid room recording");
       if (doc(take.calibration).scale_source === "anchor") scale = "Anchored";
       frames = rows(take.frames)
         .map(doc)
+        .filter((row) => !split || used.includes(num(row.frame)))
         .map((row) => {
           const name = str(row.rgb),
             expected = str(doc(take.sha256)[name]);
@@ -431,6 +450,55 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
     }
   }
   const model = store.files(root, checked(root, join(dir, "room.glb")), digest);
+  if (split) {
+    const assembly = doc(layers.layers);
+    const transform = matrix(assembly.background_transform);
+    const modelHash = str(assembly.asset);
+    const raw = read(root, join(dir, "scene.json"));
+    const document = doc(JSON.parse(raw.toString()));
+    const evidence = doc(document.evidence);
+    const validation = read(root, join(dir, "validation.json"));
+    const report = doc(JSON.parse(validation.toString()));
+    const names = rows(document.objects).map((item) => str(doc(item).name));
+    if (
+      layers.background !== digest ||
+      layers.recording !== recording ||
+      layers.scene !== hash(raw) ||
+      layers.validation !== hash(validation) ||
+      document.schema !== "robovision/scene/1" ||
+      evidence.recording !== recording ||
+      evidence.source !== "room_split" ||
+      !sha.test(modelHash) ||
+      !realMatrix(transform) ||
+      !names.length ||
+      new Set(names).size !== names.length ||
+      names.some(
+        (n) =>
+          !n || n === "room_background" || !rows(layers.objects).includes(n),
+      ) ||
+      rows(layers.objects).length !== names.length ||
+      JSON.stringify(evidence.frames) !== JSON.stringify(used) ||
+      (linked &&
+        (frames.length !== count || frames.some((f, i) => f.frame !== used[i])))
+    )
+      throw new Error("Mismatched room layers");
+    return addScene(store, root, dir, document, {
+      frames,
+      count,
+      validation: report,
+      layers: {
+        model: store.files(
+          root,
+          checked(root, join(dir, "layers.glb")),
+          modelHash,
+        ),
+        background: model,
+        transform,
+        steps: num(doc(report.simulation).steps) ?? 0,
+        omitted: rows(layers.omitted_frames).length,
+      },
+    });
+  }
   const scene: Scene = {
     id: id("room" + dir),
     recording: id("room" + recording),
@@ -470,9 +538,20 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
   );
 }
 
-function addScene(store: Store, root: string, dir: string, document: Doc) {
+function addScene(
+  store: Store,
+  root: string,
+  dir: string,
+  document: Doc,
+  split?: {
+    frames: SceneDetails["frames"];
+    count: number;
+    layers: Scene["layers"];
+    validation: Doc;
+  },
+) {
   const take = lookup(root, dir, "recording.json");
-  const validation = lookup(root, dir, "validation.json");
+  const validation = split?.validation ?? lookup(root, dir, "validation.json");
   const parent = basename(dirname(dir));
   const label = ["recording", "scene"].includes(basename(dir))
     ? parent
@@ -500,43 +579,45 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
         : undefined,
     };
   });
-  const frames = rows(take.frames)
-    .map(doc)
-    .map((frame) => {
-      const image = str(frame.rgb);
-      if (!/^frames\/\d+\.png$/.test(image))
-        throw new Error("Unsupported scene image");
-      const objects = Object.fromEntries(
-        Object.entries(doc(frame.objects)).map(([k, raw]) => {
-          const o = doc(raw),
-            mask = str(o.mask);
-          return [
-            k,
-            {
-              label: str(o.label, k),
-              box: numbers(o.box_xyxy),
-              mask: /^(?:masks\/[\w.-]+|frames\/\d+_\w+)\.png$/.test(mask)
-                ? store.files(
-                    root,
-                    join(dir, mask),
-                    str(doc(take.sha256)[mask]),
-                  )
-                : undefined,
-            },
-          ];
-        }),
-      );
-      return {
-        image: store.files(
-          root,
-          join(dir, image),
-          str(doc(take.sha256)[image]),
-        ),
-        time: num(frame.time_s) ?? 0,
-        frame: num(frame.frame) ?? 0,
-        objects,
-      };
-    });
+  const frames =
+    split?.frames ??
+    rows(take.frames)
+      .map(doc)
+      .map((frame) => {
+        const image = str(frame.rgb);
+        if (!/^frames\/\d+\.png$/.test(image))
+          throw new Error("Unsupported scene image");
+        const objects = Object.fromEntries(
+          Object.entries(doc(frame.objects)).map(([k, raw]) => {
+            const o = doc(raw),
+              mask = str(o.mask);
+            return [
+              k,
+              {
+                label: str(o.label, k),
+                box: numbers(o.box_xyxy),
+                mask: /^(?:masks\/[\w.-]+|frames\/\d+_\w+)\.png$/.test(mask)
+                  ? store.files(
+                      root,
+                      join(dir, mask),
+                      str(doc(take.sha256)[mask]),
+                    )
+                  : undefined,
+              },
+            ];
+          }),
+        );
+        return {
+          image: store.files(
+            root,
+            join(dir, image),
+            str(doc(take.sha256)[image]),
+          ),
+          time: num(frame.time_s) ?? 0,
+          frame: num(frame.frame) ?? 0,
+          objects,
+        };
+      });
   const photo =
     kitchen && frames.length === 1
       ? str(doc(take.sha256)[str(doc(rows(take.frames)[0]).rgb)])
@@ -579,7 +660,8 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
       ? id("kitchen" + photo)
       : id("recording" + recording),
     name,
-    mode,
+    layers: split?.layers,
+    mode: split ? "Room layers" : mode,
     ok: typeof validation.ok === "boolean" ? validation.ok : null,
     issues: rows(validation.issues)
       .map(doc)
@@ -590,7 +672,7 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
           str(issue.object, str(issue.subject, "Scene")) +
           (issue.other ? " / " + str(issue.other) : ""),
       ),
-    frames: frames.length,
+    frames: split?.count ?? frames.length,
     objects: assets.length,
     thumb: frames[0]?.image,
     json: store.files(root, join(dir, "scene.json")),
@@ -637,7 +719,7 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
       height = num(cam.height_m);
     return {
       camera:
-        kitchen &&
+        (kitchen || split) &&
         width &&
         heightPx &&
         height &&
@@ -695,7 +777,10 @@ function addScene(store: Store, root: string, dir: string, document: Doc) {
           reason: str(row.reason),
           target: str(row.target),
         })),
-      scale: str(evidence.scale_source, "unknown"),
+      scale:
+        split && evidence.scale_source === "anchor"
+          ? "Anchored"
+          : str(evidence.scale_source, "unknown"),
     };
   });
 }

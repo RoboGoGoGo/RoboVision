@@ -301,6 +301,13 @@ export async function createViewer(
             m.side = T.DoubleSide;
           }
         });
+        if (part.backgroundTransform) {
+          glb.applyMatrix4(
+            new T.Matrix4()
+              .fromArray(part.backgroundTransform.flat())
+              .transpose(),
+          );
+        }
         visual.add(glb);
       }),
     );
@@ -374,11 +381,17 @@ export async function createViewer(
       outline.visible = false;
       for (const { part, holder, visual, proxy } of parts) {
         const match = opts.highlight === part.name;
-        holder.visible = !opts.isolated || !opts.highlight || match;
+        const background = !!part.backgroundTransform;
+        holder.visible =
+          opts.roomView === "background"
+            ? background
+            : !(opts.roomView === "objects" && background) &&
+              (!opts.isolated || !opts.highlight || match);
+        holder.position.z = part.position[2] + (match ? (opts.lift ?? 0) : 0);
         proxy.visible =
           !part.model || (opts.layer === "proxy" && part.boxes.length > 0);
         visual.visible = !proxy.visible;
-        if (match && !opts.isolated) {
+        if (match && holder.visible && !opts.isolated) {
           outline.box.setFromObject(holder, true);
           outline.visible = true;
         }
@@ -476,7 +489,7 @@ export async function createViewer(
           );
           const pick = ray.intersectObjects(
             parts
-              .filter((p) => p.holder.visible)
+              .filter((p) => p.holder.visible && !p.part.backgroundTransform)
               .map((p) => (p.proxy.visible ? p.proxy : p.visual)),
             true,
           )[0];

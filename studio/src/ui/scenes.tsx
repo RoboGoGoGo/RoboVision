@@ -300,6 +300,10 @@ function Assembly({
   const current = d.frames[index];
   const source = q.tab === "frames" && !!current;
   const [surfaceIndex, setSurfaceIndex] = useState(0);
+  const [roomView, setRoomView] = useState<"all" | "background" | "objects">(
+    "all",
+  );
+  const [lift, setLift] = useState(0);
   const surface = q.tab === "surface" ? s.surfaces?.[surfaceIndex] : undefined;
   const photoAsset = useMemo<Asset | undefined>(
     () =>
@@ -328,7 +332,9 @@ function Assembly({
   const versions = s.kitchen
     ? props.data.scenes.filter((v) => v.recording === s.recording && v.kitchen)
     : [];
-  const select = (name: string) =>
+  const select = (name: string) => {
+    setLift(0);
+    if (roomView === "background") setRoomView("all");
     go(
       {
         object: name === q.object ? null : name,
@@ -336,6 +342,7 @@ function Assembly({
       },
       { replace: true },
     );
+  };
   const asset = useMemo<Asset>(
     () => ({
       parts: s.room
@@ -348,12 +355,24 @@ function Assembly({
               boxes: [],
             },
           ]
-        : d.objects,
+        : s.layers
+          ? [
+              {
+                name: "room_background",
+                model: s.layers.background,
+                backgroundTransform: s.layers.transform,
+                position: [0, 0, 0],
+                yaw: 0,
+                boxes: [],
+              },
+              ...d.objects,
+            ]
+          : d.objects,
       source: d.camera,
-      floor: !s.room,
+      floor: !s.room && !s.layers,
       direction: [0.22, -1, 0.69],
     }),
-    [d, s.room],
+    [d, s.room, s.layers],
   );
   const choose = (frame: number) => {
     setIndex(frame);
@@ -511,9 +530,11 @@ function Assembly({
           ) : d.objects.length ? (
             <Viewer
               asset={asset}
+              roomView={s.layers ? roomView : undefined}
+              lift={s.layers ? lift / 100 : undefined}
               preview={s.example}
               name={s.name}
-              selected={selected?.name}
+              selected={roomView === "background" ? undefined : selected?.name}
               pick={select}
             />
           ) : (
@@ -604,6 +625,62 @@ function Assembly({
               (s.kitchen ? " kitchen-panel" : "")
             }
           >
+            {s.layers && (
+              <section className="spec-block room-layers">
+                <div className="section-line">
+                  <h2>Room layers</h2>
+                  <a
+                    className="btn"
+                    href={s.layers.model}
+                    download={s.name + ".glb"}
+                  >
+                    <Download size={14} /> GLB
+                  </a>
+                </div>
+                <Segments
+                  label="Visible layers"
+                  value={roomView}
+                  options={[
+                    ["all", "All"],
+                    ["background", "Background"],
+                    ["objects", "Objects"],
+                  ]}
+                  onChange={(v) => {
+                    setRoomView(v);
+                    if (source) go({ tab: "scene" }, { replace: true });
+                  }}
+                />
+                {selected && roomView !== "background" && !source && (
+                  <div className="room-lift">
+                    <label htmlFor="room-lift">Preview lift · {lift} cm</label>
+                    <input
+                      id="room-lift"
+                      aria-valuetext={lift + " cm"}
+                      type="range"
+                      min="0"
+                      max="30"
+                      value={lift}
+                      onChange={(e) => setLift(Number(e.target.value))}
+                    />
+                    <button
+                      className="btn"
+                      disabled={!lift}
+                      onClick={() => setLift(0)}
+                    >
+                      Reset pose
+                    </button>
+                  </div>
+                )}
+                <p>
+                  {plural(s.frames, "shared frame")} · {s.layers.omitted}{" "}
+                  omitted
+                </p>
+                <p>
+                  Lift is visual only. Physics checks use the saved objects on a
+                  flat plane. The background has no collisions.
+                </p>
+              </section>
+            )}
             {versions.length > 1 && (
               <div className="kitchen-versions">
                 {versions.map((v) => (
@@ -717,6 +794,7 @@ function Assembly({
                 <h2>Layout checks</h2>
                 <Badge s={s} />
               </div>
+              {!!s.layers?.steps && <p>RoboPhysics · {s.layers.steps} steps</p>}
               {!!s.kitchen?.steps && (
                 <p>RoboPhysics · {s.kitchen.steps} steps</p>
               )}
@@ -794,7 +872,7 @@ function SceneView(props: PageProps & { scene: Scene; items: Scene[] }) {
         )}
       </InspectorNav>
       {data ? (
-        <Assembly {...props} d={data} />
+        <Assembly key={s.id} {...props} d={data} />
       ) : error ? (
         <DataError retry={retry} />
       ) : (
