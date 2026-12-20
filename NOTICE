@@ -49,8 +49,8 @@ No third-party photos, checkpoints or benchmark meshes were used for training.
 
 The photo and derived detector mask in examples/images/box, the
 comparison in docs/box.png, the videos docs/ycbv-49.mp4, docs/ycbv-52.mp4 and docs/stack.mp4
-and previews docs/video.webp and docs/stack.webp, the comparison
-docs/real-objects.webp and offline report docs/real-review.zip
+and previews docs/video.webp and docs/stack.webp, and the comparisons
+docs/real-objects.webp and docs/video-objects.webp
 include YCB-Video frames and textures derived from those frames. The clips
 combine selected frames, reconstructed surfaces and a simulated drop.
 Copyright (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.

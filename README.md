@@ -159,9 +159,7 @@ The checkout includes **52 object sweeps in both RGB modes**, two tabletop scene
 
 ### How well does it work on real images and videos?
 
-[**Photo comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/real-review.zip) · [**Video comparison**](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [52 real object sweeps](#how-well-does-an-object-sweep-reconstruct-the-shape) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)
-
-Unzip the report and open `index.html`. Switch between **Centered models** to examine shape and **Original placement** to see the errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The report runs locally.
+[Build a photo comparison](#rebuild-the-visual-comparison) · [Video scores and physics](#what-changes-with-video) · [Detection results on 5,000 COCO images](#can-it-name-and-outline-the-object) · [52 real object sweeps](#how-well-does-an-object-sweep-reconstruct-the-shape) · [Get videos from Hugging Face](#public-video-data) · [Reproduce the tests](#real-image-checks)
 
 ![A power drill, sugar box, bowl and marker photographed from two viewpoints and reconstructed by four methods](docs/real-objects.webp)
 
@@ -2144,11 +2142,13 @@ python examples/real_gallery.py build/real/ycbv_test_bop19.zip build/review-imag
   --run build/takes build/results video-depth "RGB-D video"
 ```
 
+Open `build/review-images/index.html` locally. **Centered models** compares shapes and **Original placement** shows projection errors in the camera frame. White pixels overlap, orange pixels are extra and blue pixels are missing. The video command below writes the same report to `build/video-gallery/index.html`.
+
 The original photo comparison and the baseline capture script use `--tracking flow`. To evaluate the current depth tracker, add `--tracking auto` and use a new output directory. The video receives aligned sensor depth, camera intrinsics and initial up. It selects up to 12 moving-camera views, requires at least five observations per track, and seats objects on estimated supports. In this run, 9 of 12 layouts passed the geometric checks and a 100-step physics probe. Reference object poses and masks are used only in evaluation. Scores can change with keyframe choice and segmentation. The 52-object denominator uses visible targets in the **first** frame, including those whose tracks later fragmented.
 
 ### What changes with video?
 
-[Download the offline video comparisons for all 52 targets](https://raw.githubusercontent.com/RoboGoGoGo/RoboVision/main/docs/video-review.zip) · [Per-target scores and physics findings](docs/ycbv-video.json)
+[Per-target scores and physics findings](docs/ycbv-video.json)
 
 ![Four real objects reconstructed from RGB video, with one axial depth, with camera calibration, and with RGB-D](docs/video-objects.webp)
 

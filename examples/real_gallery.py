@@ -5,7 +5,7 @@ import base64
 import json
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZipFile
 
 import numpy as np
 import roboassets as ra
@@ -254,14 +254,6 @@ def html(doc):
     return template.replace("__GALLERY_JSON__", payload)
 
 
-def pages(output, doc):
-    index = output / "index.html"
-    index.write_text(html(doc), encoding="utf-8")
-    with ZipFile(output / "real-review.zip", "w", compression=ZIP_DEFLATED) as z:
-        z.write(index, "index.html")
-        z.write(Path(__file__).resolve().parents[1] / "LICENSE-YCBV", "LICENSE-YCBV")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
@@ -281,8 +273,7 @@ def main():
         rows = list(data(archive, args.run))
     labels = [r[-1] for r in args.run]
     doc = {"labels": labels, "rows": rows, "methods": args.methods}
-    (args.output / "gallery.json").write_text(json.dumps(doc))
-    pages(args.output, doc)
+    (args.output / "index.html").write_text(html(doc), encoding="utf-8")
     selected = args.target or [(50, 15), (51, 3), (53, 13), (57, 18)]
     poster(rows, labels, [tuple(k) for k in selected]).save(
         args.output / "comparison.webp", quality=94, method=5
