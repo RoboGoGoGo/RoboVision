@@ -207,7 +207,8 @@ def reconstruct(recording, output, voxel=0.004, anchor=None):
     world = World(voxel)
     calibration = take.data.get("calibration") or {}
     for row in take.data["frames"]:
-        if not ("depth_m" in row and "world_from_camera" in row and calibration.get("intrinsics")):
+        intrinsics = row.get("intrinsics") or calibration.get("intrinsics")
+        if not ("depth_m" in row and "world_from_camera" in row and intrinsics):
             raise ValueError("World fusion requires recorded depth, poses and intrinsics")
 
         def image(name):
@@ -226,7 +227,7 @@ def reconstruct(recording, output, voxel=0.004, anchor=None):
         world.update(
             np.asarray(image(row["rgb"]).convert("RGB")),
             depth * scale,
-            calibration["intrinsics"],
+            intrinsics,
             pose,
             masks=masks,
             moving=take.data["kind"] == "action",
