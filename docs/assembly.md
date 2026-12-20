@@ -11,14 +11,14 @@ RoboVision handles the camera, photo comparison and interactive inspection.
 
 ## Reproduce
 
-From the RoboVision directory, use an environment with the mesh and physics
-extras and installed Studio dependencies.
+From the RoboVision directory, prepare the examples and start Studio. The
+`physics` extra is optional for layout editing.
 
 ```sh
 python -m pip install -e '.[assembly,physics]'
 npm --prefix studio ci
 python -m robovision.assembly examples/attic.json studio/public/.local/attic --strict
-python -m robovision.room_learning.serve studio/public/.local/attic --port 3021
+ROBOVISION_PYTHON="$(command -v python)" npm --prefix studio run dev
 ```
 
 For a second example with four chairs placed by rule, run the following
@@ -32,16 +32,41 @@ python -m robovision.assembly ../roboassets/examples/dining_room.yaml studio/pub
 It also works with your own JSON or YAML plan. Without a camera, the viewer
 frames the scene automatically. Photo comparison requires an explicit camera.
 
-Open [the local RoboPhysics viewer](http://127.0.0.1:3021/). To include the
+To include the
 comparison on a machine with the original local study, append
 `--photo runs/real-rooms-v1/inspection/0/input.png` to the assembly command.
 Keep that directory private. Rebuilding replaces generated files there.
 
-With Studio running on port 3020, [the layout editor](http://127.0.0.1:3020/.local/attic/index.html)
-also works independently of the physics server. Drag a movable object on a
-horizontal plane, drag the background to orbit, scroll to zoom and use Cutaway
-to remove the ceiling and foreground obstructions. The layout editor allows
-interpenetration. The RoboPhysics viewer runs contacts and adds Push and Toss.
+## Switch modes in one scene
+
+Open [the attic in Studio](http://127.0.0.1:3020/.local/attic/index.html).
+Select a chair and click **Raise 10 cm** twice. Switch to **Physics** to drop
+it. Select **Layout** during a toss to freeze the object in midair.
+
+- **Layout** starts with gravity and contacts off. Drag movable objects
+  horizontally or adjust their height. Intersections are allowed. Studio
+  makes no simulation requests while editing.
+- **Physics** starts RoboPhysics on demand at the displayed poses with zero
+  velocities. Drag, push or toss objects. Returning to Layout freezes their
+  current poses. Switching back starts them at rest again. **Reset** restores
+  the original scene in the current mode.
+
+Drag the background to orbit, scroll to zoom and use Cutaway to hide the roof
+and foreground obstructions. Movable objects and camera controls are the same
+in both modes. If the solver is unavailable, the editor retains the layout.
+
+Studio loads physics from `studio/public/.local/<room>/physics.json`. Use a
+single directory name containing letters, digits, underscores or hyphens.
+Set `ROBOVISION_PYTHON` to the Python executable with the physics extra and,
+if needed, `ROBOVISION_PHYSICS_PATH` to the worker's Python import path.
+Each browser tab gets a separate simulation. Studio keeps up to eight active
+sessions and restarts an idle worker from the displayed poses after three minutes.
+
+For a standalone viewer, run
+`python -m robovision.room_learning.serve studio/public/.local/attic --port 3021`
+and [open it locally](http://127.0.0.1:3021/). It starts in Physics and offers
+the same switch. A plain static file server supports Layout only.
+
 Save GLB includes all objects at their current transforms, including hidden
 cutaway parts. Scene description downloads the original plan as JSON. Save placements
 writes the current poses in metres and degrees to a new plan that can be
@@ -82,3 +107,10 @@ behind the camera with an open side for inspection. Occluded areas, object
 counts, mass, friction and absolute scale have no independent measurement.
 This experiment tests assembly and interaction. It does not measure automatic
 recognition or accurate recovery of a room from a single photograph.
+
+## Verify the switch
+
+With the attic example built and Studio running, use
+`node studio/tests/assembly.mjs` to check editing, a 20 cm drop, freezing,
+reset and recovery from a missing solver. This needs Playwright Chromium
+or a local Chromium executable supplied through `CHROMIUM_PATH`.

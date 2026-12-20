@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import re
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -35,7 +37,11 @@ def tick(room, command):
         if np.linalg.norm(velocity) > 3 or len(impulses) >= 8:
             raise ValueError("Invalid impulse")
         impulses.append((body, body.mass * (BASIS @ velocity)))
-    if command.get("reset"):
+    if "poses" in command:
+        if command["poses"] is None:
+            raise ValueError("Missing poses")
+        room.reset(command["poses"])
+    elif command.get("reset"):
         room.reset()
     for body, impulse in impulses:
         body.apply_impulse(impulse)
@@ -43,9 +49,38 @@ def tick(room, command):
     return room.poses()
 
 
+class Sessions:
+    """Keep independent contact histories for a bounded number of live viewer tabs."""
+
+    def __init__(self, load):
+        self.load = load
+        self.rooms = OrderedDict()
+
+    def run(self, key, command):
+        if not isinstance(command, dict):
+            raise ValueError("Expected a command")
+        session = command.get("session")
+        if not isinstance(session, str) or not re.fullmatch(r"[a-f0-9-]{36}", session):
+            raise ValueError("Invalid session")
+        token = (key, session)
+        if "poses" in command:
+            room = NativeRoom(self.load(key))
+        else:
+            room = self.rooms.get(token)
+            if room is None:
+                return None
+        result = tick(room, command)
+        self.rooms[token] = room
+        self.rooms.move_to_end(token)
+        if len(self.rooms) > 8:
+            self.rooms.popitem(last=False)
+        return result
+
+
 def server(folder, three, port):
     spec = json.loads((folder / "physics.json").read_text())
     room = NativeRoom(spec)
+    sessions = Sessions(lambda _: spec)
     if "camera" in spec and (folder / "plan.json").is_file():
         html = assembly_page(folder, three, native=True).encode()
     else:
@@ -83,10 +118,18 @@ def server(folder, three, port):
                 return
             try:
                 size = int(self.headers.get("Content-Length", 0))
-                if not 0 < size <= 4096:
+                if not 0 < size <= 262144:
                     raise ValueError("Invalid input length")
                 command = json.loads(self.rfile.read(size))
-                poses = tick(room, command)
+                if not isinstance(command, dict):
+                    raise ValueError("Expected a command")
+                if "session" in command:
+                    poses = sessions.run("", command)
+                    if poses is None:
+                        self.send_error(409)
+                        return
+                else:
+                    poses = tick(room, command)
                 data = json.dumps(poses, allow_nan=False).encode()
             except (TypeError, KeyError, ValueError, OverflowError, FloatingPointError):
                 self.send_error(400)

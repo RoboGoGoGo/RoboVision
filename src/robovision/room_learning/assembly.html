@@ -37,8 +37,25 @@
     }
     #engine {
       margin-left: auto;
-      color: #196655;
+      display: flex;
+      background: #e6e9e5;
+      padding: 4px;
+      border-radius: 11px;
+      gap: 4px;
       font-weight: 600;
+    }
+    #engine button {
+      border: 0;
+      background: transparent;
+      padding: 8px 16px;
+    }
+    #engine button[aria-pressed="true"] {
+      color: white;
+      background: #185e50;
+    }
+    #engine button:focus-visible {
+      outline: 2px solid #185e50;
+      outline-offset: 2px;
     }
     h1 {
       font-size: clamp(24px, 3.6vw, 42px);
@@ -132,7 +149,11 @@
   </style>
   <main>
     <header>
-      <strong>RoboVision</strong> / Room assembly <span id="engine"></span>
+      <strong>RoboVision</strong> / Room assembly
+      <div id="engine" role="group" aria-label="Interaction mode">
+        <button id="layout" aria-pressed="true">Layout</button>
+        <button id="physics" aria-pressed="false">Physics</button>
+      </div>
     </header>
     <h1 id="title">Loading room…</h1>
     <p id="summary"></p>
@@ -151,8 +172,11 @@
       <select id="items" aria-label="Select movable object">
         <option value="">Movable objects</option>
       </select>
-      <button id="push" disabled>Push</button
-      ><button id="lift" disabled>Toss</button><button id="reset">Reset</button>
+      <button id="down" disabled>Lower 10 cm</button>
+      <button id="up" disabled>Raise 10 cm</button>
+      <button id="push" hidden disabled>Push</button
+      ><button id="lift" hidden disabled>Toss</button
+      ><button id="reset">Reset</button>
     </nav>
     <footer>
       <span id="status" role="status">Opening GLB…</span>
@@ -180,7 +204,10 @@
       heading_deg,
       pitch_deg,
     } = spec.camera;
-    el("engine").textContent = native ? "RoboPhysics" : "Layout editor";
+    const endpoint = native ? "/tick" : "/api/physics";
+    const room = location.pathname.split("/").filter(Boolean).at(-2);
+    const session = crypto.randomUUID();
+    const initial = new Map();
     el("title").textContent = spec.title;
     if (spec.reference) el("ref").src = "./reference.png";
     else {
@@ -266,6 +293,7 @@
       }
       if (item.role === "dynamic") {
         moves.set(obj.name, obj);
+        initial.set(obj.name, [obj.position.clone(), obj.quaternion.clone()]);
         el("items").add(new Option(obj.name.replaceAll("_", " "), obj.name));
       }
     });
@@ -319,14 +347,16 @@
       drag,
       dest,
       busy = false,
-      reset = false,
+      running = false,
+      generation = 0,
+      sync = false,
       queue = [],
       remaining = 0;
     function select(obj) {
       selected = obj;
       outline.visible = !!obj;
       el("items").value = obj?.name || "";
-      el("push").disabled = el("lift").disabled = !obj;
+      for (const id of ["up", "down", "push", "lift"]) el(id).disabled = !obj;
       const info = bodies.get(obj?.name);
       el("status").textContent = obj
         ? obj.name +
@@ -335,11 +365,41 @@
           " · " +
           info.mass_kg +
           " kg assumed"
-        : "Drag an object to move it. Drag the background to orbit. Scroll to zoom.";
+        : running
+          ? "RoboPhysics · Drag, push or toss an object. Switch to Layout to freeze it."
+          : "Gravity off · Drag objects freely or change their height. Drag the background to orbit.";
     }
     select();
     el("items").onchange = () => select(moves.get(el("items").value));
-    el("lift").hidden = el("push").hidden = !native;
+    function changeMode(enabled) {
+      release();
+      generation++;
+      running = enabled;
+      queue = [];
+      sync = enabled;
+      remaining = enabled ? 360 : 0;
+      debt = 0;
+      last = performance.now();
+      el("layout").setAttribute("aria-pressed", String(!running));
+      el("physics").setAttribute("aria-pressed", String(running));
+      el("up").hidden = el("down").hidden = running;
+      el("lift").hidden = el("push").hidden = !running;
+      select(selected);
+      if (running)
+        el("status").textContent = "Starting RoboPhysics at the current poses…";
+    }
+    el("layout").onclick = () => {
+      if (running) changeMode(false);
+    };
+    el("physics").onclick = () => {
+      if (!running) changeMode(true);
+    };
+    el("up").onclick = () => {
+      selected.position.y += 0.1;
+    };
+    el("down").onclick = () => {
+      selected.position.y -= 0.1;
+    };
     function wake() {
       remaining = 360;
     }
@@ -393,7 +453,7 @@
       if (!p) return;
       p.add(drag.offset);
       if (p.length() > 50) return;
-      if (native) {
+      if (running) {
         dest = [selected.name, p.toArray()];
         wake();
       } else selected.position.copy(p);
@@ -405,15 +465,13 @@
     canvas.addEventListener("lostpointercapture", release);
     canvas.addEventListener("pointercancel", release);
     el("reset").onclick = () => {
-      release();
+      for (const [name, obj] of moves) {
+        const [position, rotation] = initial.get(name);
+        obj.position.copy(position);
+        obj.quaternion.copy(rotation);
+      }
       select();
-      queue = [];
-      if (native) {
-        reset = true;
-        wake();
-      } else
-        for (const [name, obj] of moves)
-          obj.position.fromArray(bodies.get(name).position);
+      changeMode(running);
       view(false);
     };
     function download(filename, data, type) {
@@ -458,21 +516,47 @@
       });
       download("assembled-room.glb", bytes, "model/gltf-binary");
     };
+    function poses() {
+      const m = new T.Matrix4();
+      return Object.fromEntries(
+        [...moves].map(([name, obj]) => {
+          m.makeRotationFromQuaternion(obj.quaternion);
+          const rotation = new T.Matrix3()
+            .setFromMatrix4(m)
+            .transpose()
+            .toArray();
+          return [name, [obj.position.toArray(), rotation]];
+        }),
+      );
+    }
     async function tick(steps) {
       busy = true;
+      const version = generation;
+      const starting = sync;
       try {
-        const body = JSON.stringify({ steps, reset, push: queue, drag: dest });
-        reset = false;
+        const command = { room, session, steps, push: queue, drag: dest };
+        if (sync) command.poses = poses();
         queue = [];
-        const response = await fetch("/tick", {
+        const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body,
+          body: JSON.stringify(command),
+          signal: AbortSignal.timeout(65000),
         });
+        if (version !== generation) return;
+        if (response.status === 409 && !starting) {
+          // An idle worker may have exited. Restart at the last displayed frame.
+          sync = true;
+          queue = [...command.push, ...queue].slice(0, 8);
+          wake();
+          return;
+        }
         if (!response.ok) throw Error("Step failed");
-        for (const [name, [position, m]] of Object.entries(
-          await response.json(),
-        )) {
+        const frame = await response.json();
+        if (version !== generation) return;
+        sync = false;
+        if (starting) select(selected);
+        for (const [name, [position, m]] of Object.entries(frame)) {
           const obj = moves.get(name);
           const nextPosition = new T.Vector3().fromArray(position);
           if (obj.position.distanceToSquared(nextPosition) > 1e-8)
@@ -483,22 +567,21 @@
           );
         }
       } catch (error) {
-        el("status").textContent =
-          "RoboPhysics disconnected. Restart the local server and reload.";
-        renderer.setAnimationLoop(null);
-        console.error(error);
+        if (version === generation) {
+          changeMode(false);
+          el("status").textContent =
+            "RoboPhysics unavailable. Your layout is preserved. Check the local physics service and retry.";
+          console.warn(error);
+        }
       } finally {
         busy = false;
       }
     }
     let last = performance.now(),
       debt = 0;
-    if (native) {
-      reset = true;
-      wake();
-    }
+    changeMode(native);
     renderer.setAnimationLoop((now) => {
-      if (native) {
+      if (running) {
         debt = Math.min(12, debt + Math.max(0, now - last) * 0.12);
         last = now;
         if (!busy && (remaining > 0 || dest) && debt >= 1) {

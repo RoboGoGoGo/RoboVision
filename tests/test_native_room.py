@@ -74,3 +74,61 @@ def test_push_transfers_momentum(tmp_path):
     end = room.poses()
     assert end["chair-1"][0][0] - start["chair-1"][0][0] > 0.05
     np.testing.assert_allclose(start["table-2"][0], end["table-2"][0], atol=0.001)
+
+
+def test_layout_restart_preserves_mesh_origin_and_clears_motion(tmp_path):
+    room, _ = scene(tmp_path)
+    from robovision.room_learning.serve import tick
+
+    initial = room.poses()
+    name = next(iter(initial))
+    edited = room.poses()
+    edited[name][0][1] += 0.2
+    edited[name][1] = [0, 0, -1, 0, 1, 0, 1, 0, 0]
+    tick(room, {"steps": 5, "push": [[name, [1, 1, 0]]]})
+    paused = tick(room, {"steps": 0, "poses": edited})
+    for key, (p, m) in paused.items():
+        np.testing.assert_allclose(p, edited[key][0], atol=1e-12)
+        np.testing.assert_allclose(m, edited[key][1], atol=1e-12)
+        assert not room.bodies[key].velocity.any()
+        assert not room.bodies[key].angular_momentum.any()
+    assert not room.contacts
+    # A rejected pose must never partially replace a running scene.
+    invalid = room.poses()
+    invalid[name][0][1] += 1
+    invalid[next(reversed(invalid))][1] = [1, 0, 0, 0, 1, 0, 0, 0, -1]
+    for poses in [invalid, {}, None, {**paused, "unknown": paused[name]}]:
+        with pytest.raises(ValueError):
+            tick(room, {"steps": 0, "poses": poses})
+        assert room.poses() == paused
+    room.reset()
+    assert room.poses() == initial
+
+
+def test_mode_sessions_and_local_export(tmp_path):
+    _, spec = scene(tmp_path)
+    from robovision.room_learning.serve import Sessions
+    from robovision.room_learning.worker import load_export
+
+    folder = tmp_path / "dining"
+    folder.mkdir()
+    (folder / "physics.json").write_text(json.dumps(spec))
+    sessions = Sessions(lambda key: load_export(tmp_path, key))
+    a = {"session": "a" * 36, "steps": 0}
+    b = {"session": "b" * 36, "steps": 0}
+    assert sessions.run("dining", a) is None
+    initial = {
+        body["name"]: [body["position"], np.eye(3).flatten().tolist()]
+        for body in spec["bodies"]
+        if body["role"] == "dynamic"
+    }
+    name = next(iter(initial))
+    first = sessions.run("dining", dict(a, poses=initial))
+    initial[name][0][1] += 0.25
+    second = sessions.run("dining", dict(b, poses=initial))
+    assert second[name][0][1] == pytest.approx(first[name][0][1] + 0.25)
+    assert sessions.run("dining", a) == first
+    assert sessions.run("dining", b) == second
+    assert sessions.run("attic", a) is None
+    with pytest.raises(ValueError):
+        sessions.run("../other", dict(a, poses=initial))

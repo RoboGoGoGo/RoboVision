@@ -61,9 +61,35 @@ class NativeRoom:
         self.initial = {k: (b.position.copy(), b.rotation.copy()) for k, b in self.bodies.items()}
         self.contacts = ()
 
-    def reset(self):
+    def reset(self, poses=None):
+        """Restart at rest, optionally at edited glTF origins, after validating the whole frame."""
+        state = self.initial
+        if poses is not None:
+            if not isinstance(poses, dict) or poses.keys() != self.bodies.keys():
+                raise ValueError("Supply a pose for every movable body")
+            state = {}
+            for name, body in self.bodies.items():
+                position, matrix = poses[name]
+                xyz = np.asarray(position, dtype=float)
+                rotation = np.asarray(matrix, dtype=float)
+                if (
+                    xyz.shape != (3,)
+                    or rotation.shape != (9,)
+                    or not np.isfinite(xyz).all()
+                    or np.linalg.norm(xyz) > 100
+                    or not np.isfinite(rotation).all()
+                ):
+                    raise ValueError("Invalid layout pose")
+                frame = BASIS @ rotation.reshape(3, 3) @ BASIS.T
+                if (
+                    not np.allclose(frame.T @ frame, np.eye(3), rtol=0, atol=1e-8)
+                    or np.linalg.det(frame) < 0
+                ):
+                    raise ValueError("Expected a proper rotation")
+                # Body stores its center of mass and principal axes, not the mesh origin.
+                state[name] = (BASIS @ xyz + frame @ body.solid.center, frame @ body.solid.axes)
         for name, body in self.bodies.items():
-            body.position[:], body.rotation[:] = self.initial[name]
+            body.position[:], body.rotation[:] = state[name]
             body.velocity.fill(0)
             body.angular_momentum.fill(0)
         self.contacts = ()

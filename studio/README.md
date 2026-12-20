@@ -4,6 +4,8 @@ Use **Library** to compare a source image with its 3D asset and inspect collisio
 
 ![Product inputs, fitted projections and exported models](../docs/twins.webp)
 
+[Room assembly](../docs/assembly.md) opens a photo comparison or catalog layout. Switch between **Layout** to edit poses freely and **Physics** to test drops and contacts in RoboPhysics.
+
 ## Run locally
 
 Use Node.js 22.13 or later and npm. From the repository root run
