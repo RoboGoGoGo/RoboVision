@@ -1,0 +1,53 @@
+{
+  "recording": "9a0a96e7d4f2e4fb21ac686fe9d3ac1a2416ed341964528789d95f92d3ae6262",
+  "trials": [
+    {
+      "command_m": 0,
+      "above_m": 0,
+      "prediction_m": 0.0,
+      "observed_m": 0.0,
+      "mean_error_m": 0.0,
+      "end_error_m": 0.0
+    },
+    {
+      "command_m": 0.04,
+      "above_m": 0,
+      "prediction_m": 0.034,
+      "observed_m": 0.033563605854099635,
+      "mean_error_m": 0.0010624208117304156,
+      "end_error_m": 0.00043639414590036785
+    },
+    {
+      "command_m": 0.12,
+      "above_m": 0,
+      "prediction_m": 0.11399999999999999,
+      "observed_m": 0.11378173147463935,
+      "mean_error_m": 0.0025878688019466325,
+      "end_error_m": 0.00021826852536063757
+    },
+    {
+      "command_m": 0.2,
+      "above_m": 0,
+      "prediction_m": 0.194,
+      "observed_m": 0.1941933046776882,
+      "mean_error_m": 0.004134417459172933,
+      "end_error_m": 0.0001933046776881886
+    },
+    {
+      "command_m": 0.27,
+      "above_m": 0,
+      "prediction_m": 0.2564349650302447,
+      "observed_m": 0.2564349650302447,
+      "mean_error_m": 0.005293587089767033,
+      "end_error_m": 0.0
+    },
+    {
+      "command_m": 0.2,
+      "above_m": 0.05,
+      "prediction_m": 0.0,
+      "observed_m": 0.0,
+      "mean_error_m": 0.0,
+      "end_error_m": 0.0
+    }
+  ]
+}

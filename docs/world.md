@@ -59,3 +59,14 @@ Use the [Panda recordings](panda.md) and the panda extra. Choose disjoint seeds 
 python examples/panda_interventions.py runs/panda/sugar runs/panda/depth-sugar runs/panda/jelly runs/panda/soup --workers 8 -o runs/world-interventions
 python examples/evaluate_forecast.py runs/panda/sugar runs/world-interventions -o build/forecast.json
 ```
+
+### Drawer opening
+
+The [drawer check](forecast-drawer.json) uses the fitted ArtModeling cabinet 17 upper drawer and the Cartesian gripper from the retrieval example. It forecasts from desired tool motion, handle geometry, a 6 mm initial gap and the fitted 256 mm stroke. The independent contact simulation receives gripper efforts. The drawer is passive. Four pull distances from 40 to 270 mm produced final travel errors under 0.5 mm and mean path errors from 1.1 to 5.3 mm. A hold and a pull 50 mm above the handle left the drawer stationary. The predictor and simulator share the fitted geometry. These six cases test the assumed mechanism in simulation only.
+
+```bash
+robovision mechanism build/drawer/drawer.json --record --validate -o build/drawer-take
+python examples/evaluate_drawer_forecast.py build/drawer-take -o build/drawer-check.json
+```
+
+See [the cabinet example](../examples/drawer.json) for the local video and calibration requirements.
