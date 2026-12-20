@@ -283,9 +283,10 @@ def main(argv=None):
         metavar=("U", "V", "Z"),
         help="Measured axial depth at a first-frame pixel, in metres",
     )
-    from . import rgbmap
+    from . import rgbmap, room_mesh
 
     rgbmap.register(commands)
+    room_mesh.register(commands)
     surface.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -510,6 +511,9 @@ def main(argv=None):
             else:
                 image = render(Scene.load(directory), **options)
             image.save(output, quality=92)
+            return
+        if command == "room-mesh":
+            print(json.dumps(room_mesh.export(output=output, **options), indent=2))
             return
         if command == "room":
             print(json.dumps(rgbmap.run(output=output, **options), indent=2))
