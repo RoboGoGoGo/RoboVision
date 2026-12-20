@@ -1320,6 +1320,8 @@ The evaluator saves small photo, texture and silhouette previews in `OUTPUT/.rob
 
 ## Start with a video
 
+Use [persistent world memory](docs/world.md) to combine saved poses, depth maps and tracked objects into a colored point cloud, predict depth at another camera and update the map with new observations.
+
 For stationary objects seen by a moving RGB-D camera, `video --tracking auto` uses registered 3D surfaces by default. It compares up to 512 foreground samples per detection in a common camera frame. When depth is missing or too sparse, it uses optical flow and appearance. Choose `--tracking flow` to disable the surface comparison. Python callers can pass `registration=` to `rv.associate`. Use `record` for moving objects.
 
 **Recover identities after leaving the frame.** Choose `video --tracking revisit` for stationary objects in an RGB or RGB-D recording. With ordinary RGB and native registration, this option estimates depth on each selected image and fits it to sparse 3D points triangulated after camera adjustment. Each keypoint uses the valid pair with the widest ray angle. A measured `--baseline` still fixes the camera spacing. Depth predictions need the indoor model or `--depth-model da3`. Inspect `depth_guidance` in scene evidence for sample counts and residuals. A frame with insufficient triangulation stops reconstruction. A continuously overlapping camera path with real translation is required. Sensor depth and `--registration colmap` provide their own registered depth maps.

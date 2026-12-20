@@ -295,6 +295,17 @@ def main(argv=None):
     scene_cli.register(commands)
     kitchen_worker.register(commands)
     kitchen_agent.register(commands)
+    world = commands.add_parser("world", help="Fuse a posed RGB-D recording into a persistent map")
+    world.add_argument("recording", type=Path)
+    world.add_argument("-o", "--output", required=True, type=Path)
+    world.add_argument("--voxel", type=float, default=0.004)
+    world.add_argument(
+        "--anchor",
+        type=float,
+        nargs=3,
+        metavar=("U", "V", "Z"),
+        help="Measured axial depth at a first-frame pixel, in metres",
+    )
     surface.register(commands)
     video.register_cli(commands)
     movie.register_cli(commands)
@@ -519,6 +530,11 @@ def main(argv=None):
             else:
                 image = render(Scene.load(directory), **options)
             image.save(output, quality=92)
+            return
+        if command == "world":
+            from .world import reconstruct
+
+            print(json.dumps(reconstruct(output=output, **options), indent=2))
             return
         if command == "surface":
             surface.run(output=output, **options)

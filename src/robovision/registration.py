@@ -371,6 +371,10 @@ def _register(frames, baseline, foreground, scale_depth, return_samples=False):
 
     if not return_samples:
         return result
+    return result, _sparse_depth(frames, poses, features, edges)
+
+
+def _sparse_depth(frames, poses, features, edges):
     # Re-triangulate after adjustment. Prefer the widest valid ray angle
     # for each keypoint, so repeated matches cannot dominate a depth map.
     samples = [np.zeros((len(xy), 2)) for xy, _ in features]
@@ -384,7 +388,7 @@ def _register(frames, baseline, foreground, scale_depth, return_samples=False):
             use = valid & (angle > samples[k][ids, 0])
             depth = xyz[use] @ poses[k][2, :3] + poses[k][2, 3]
             samples[k][ids[use]] = np.column_stack([angle[use], depth])
-    return result, tuple(
+    return tuple(
         np.column_stack([xy, s[:, 1]])[s[:, 0] > 0]
         for (xy, _), s in zip(features, samples, strict=True)
     )
