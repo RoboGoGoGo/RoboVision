@@ -15,6 +15,8 @@
 | Calibrated RGB-D recording | Fit [a connected assembly of blocks](docs/twins.md#choose-an-input) with `twin --method blocks` | Inspect the contact surfaces and any hidden volume that the fit filled in. |
 | Irregular rigid object | [Reconstruct from calibrated views](#reconstruct-a-shape-outside-the-catalog) | Compare a new camera angle and inspect the collision blocks in narrow gaps. |
 
+**Room reconstruction goal.** [Audit of SpAItial Proxima-1](docs/proxima-1.md) compares four public scene reports with our local checks and defines the next test for moving an object out of a scanned room. The current room mesh is visual only.
+
 ## Match a product or build it from solids
 
 From the repository root, use a Python 3.12 environment with Git installed. Try the included examples on CPU. The milk bottle uses three renders of a known library design. The comparison image above uses the calibrated focal length for each render. The flask and sugar box use real images.

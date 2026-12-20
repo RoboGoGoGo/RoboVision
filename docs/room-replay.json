@@ -1,0 +1,1914 @@
+{
+  "rooms": {
+    "runs/office-photos": {
+      "recording": "ef85f3ad53fd3dec080affa3820a9b3174fa8bcfc5231feadfa6f90267a4a717",
+      "asset": "58c3edaa36d934e396c634e32d754ef1a095bb827884f610b0d4b874f782c1b2",
+      "frames": 8,
+      "scale": "anchor",
+      "entities": 0,
+      "mesh_nodes": 1,
+      "triangles": 223427
+    },
+    "runs/office-video": {
+      "recording": "d5ce88eb5adc55d5a9fe4af7839517fff43c27a25074b1583ede6f10dfb26ca9",
+      "asset": "0068b4ef28a6b46efbbd5e9df3f9783679f3262d9a55bf7ecf40b2beb45a95b0",
+      "frames": 12,
+      "scale": "estimated",
+      "entities": 0,
+      "mesh_nodes": 1,
+      "triangles": 223241
+    }
+  },
+  "scenes": {
+    "build/ycb14/000048/video/recording": {
+      "manifest": "c1393c546ecb3de4de074a61557d1a237ecb4b48deadc408abdcf6bf175da40e",
+      "scale": "estimated",
+      "nodes": 1,
+      "movable": 1,
+      "glb_skins": 1,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 7.488974260620257e-13,
+        "max_rad": 3.6500241499888574e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 7.086505577149277e-12,
+        "max_rad": 1.8371385344770506e-07
+      }
+    },
+    "build/ycb14/000049/video/recording": {
+      "manifest": "17399a5c2b7657ca4a8c3cd7c65cc561a4313dbbf5fc8426df0cc627099c4591",
+      "scale": "estimated",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_003",
+            "penetration_m": 0.05834787574752148
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.03238319020610206
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.3972263221678814,
+            "rotation_rad": 2.6134640242403875
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.3540495899133975,
+            "rotation_rad": 3.084858330494641
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.12125412724640815,
+            "rotation_rad": 1.5842852270850984
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 1.7352503782540298,
+            "rotation_rad": 3.023978250296456
+          },
+          {
+            "kind": "unstable",
+            "object": "object_017",
+            "displacement_m": 0.033977090501050376,
+            "rotation_rad": 0.6040081069877
+          }
+        ],
+        "max_m": 1.7352503782540298,
+        "max_rad": 3.084858330494641
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_003",
+            "penetration_m": 0.05834787574752148
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.03238319020610206
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.5289478981515771,
+            "rotation_rad": 3.1228047221832527
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.3648455687695239,
+            "rotation_rad": 3.1102129682379527
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.12127146504499739,
+            "rotation_rad": 1.5842852270850984
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 2.3684022936207434,
+            "rotation_rad": 3.1220806941429182
+          },
+          {
+            "kind": "unstable",
+            "object": "object_017",
+            "displacement_m": 0.033977090501050376,
+            "rotation_rad": 0.6040081069877
+          }
+        ],
+        "max_m": 2.3684022936207434,
+        "max_rad": 3.1228047221832527
+      }
+    },
+    "build/ycb14/000050/video/recording": {
+      "manifest": "6c1a7125db81c9154851f8878ab107ac5fa61dcc22f2becc2971599764eb7deb",
+      "scale": "estimated",
+      "nodes": 7,
+      "movable": 7,
+      "glb_skins": 7,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_004",
+            "penetration_m": 0.10989604284665153
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_018",
+            "penetration_m": 0.08049538228548966
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_004",
+            "penetration_m": 0.11218178940462002
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_018",
+            "penetration_m": 0.05606116054645996
+          },
+          {
+            "kind": "intersection",
+            "object": "object_004",
+            "other": "object_005",
+            "penetration_m": 0.06153229227921575
+          },
+          {
+            "kind": "intersection",
+            "object": "object_004",
+            "other": "object_018",
+            "penetration_m": 0.07930776779436027
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 1.4192500176311338,
+            "rotation_rad": 2.4074552907658235
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.7572145872331643,
+            "rotation_rad": 1.6485525760591069
+          },
+          {
+            "kind": "unstable",
+            "object": "object_004",
+            "displacement_m": 0.582662844161488,
+            "rotation_rad": 1.1843750035307685
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.9027332560014146,
+            "rotation_rad": 1.0244665303017306
+          },
+          {
+            "kind": "unstable",
+            "object": "object_016",
+            "displacement_m": 0.06901533178731138,
+            "rotation_rad": 0.31134223645376286
+          },
+          {
+            "kind": "unstable",
+            "object": "object_018",
+            "displacement_m": 0.7866514223832497,
+            "rotation_rad": 2.676760526099753
+          }
+        ],
+        "max_m": 1.4192500176311338,
+        "max_rad": 2.676760526099753
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_004",
+            "penetration_m": 0.10989604284665153
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_018",
+            "penetration_m": 0.08049538228548966
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_004",
+            "penetration_m": 0.11218178940462002
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_018",
+            "penetration_m": 0.05606116054645996
+          },
+          {
+            "kind": "intersection",
+            "object": "object_004",
+            "other": "object_005",
+            "penetration_m": 0.06153229227921575
+          },
+          {
+            "kind": "intersection",
+            "object": "object_004",
+            "other": "object_018",
+            "penetration_m": 0.07930776779436027
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 1.8381137453222125,
+            "rotation_rad": 2.6951643173945707
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.8845837519075306,
+            "rotation_rad": 2.8518856048646537
+          },
+          {
+            "kind": "unstable",
+            "object": "object_004",
+            "displacement_m": 0.6157892281472287,
+            "rotation_rad": 1.7507301814786274
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 1.0123026163445752,
+            "rotation_rad": 1.0306929159988318
+          },
+          {
+            "kind": "unstable",
+            "object": "object_016",
+            "displacement_m": 0.06901533178731138,
+            "rotation_rad": 0.31134223645376286
+          },
+          {
+            "kind": "unstable",
+            "object": "object_018",
+            "displacement_m": 1.019775021689526,
+            "rotation_rad": 3.06083561858363
+          }
+        ],
+        "max_m": 1.8381137453222125,
+        "max_rad": 3.06083561858363
+      }
+    },
+    "build/ycb14/000051/video/recording": {
+      "manifest": "1058e61265f3b674f4f82301baa493b127fc5bfe6380036d3d77c9d08530bdab",
+      "scale": "estimated",
+      "nodes": 9,
+      "movable": 9,
+      "glb_skins": 9,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.04870947099672304
+          },
+          {
+            "kind": "intersection",
+            "object": "object_005",
+            "other": "object_008",
+            "penetration_m": 0.04579032857927845
+          },
+          {
+            "kind": "intersection",
+            "object": "object_008",
+            "other": "object_021",
+            "penetration_m": 0.022882217683911743
+          },
+          {
+            "kind": "intersection",
+            "object": "object_022",
+            "other": "object_030",
+            "penetration_m": 0.05540027432577676
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.018697633780161767,
+            "rotation_rad": 0.07541777930175866
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.14276350868078952,
+            "rotation_rad": 0.4725002420658666
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.006824912208639288,
+            "rotation_rad": 0.10584740905383326
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.12474478361773435,
+            "rotation_rad": 0.45211326963584203
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 1.01479338538075,
+            "rotation_rad": 2.8972494898834418
+          },
+          {
+            "kind": "unstable",
+            "object": "object_009",
+            "displacement_m": 0.031097038922207474,
+            "rotation_rad": 0.49624531041699216
+          },
+          {
+            "kind": "unstable",
+            "object": "object_021",
+            "displacement_m": 1.0695657848897244,
+            "rotation_rad": 3.0027186708214226
+          },
+          {
+            "kind": "unstable",
+            "object": "object_022",
+            "displacement_m": 0.05691307675693633,
+            "rotation_rad": 0.49824324751827653
+          },
+          {
+            "kind": "unstable",
+            "object": "object_030",
+            "displacement_m": 0.045109279017384644,
+            "rotation_rad": 0.3008451830429718
+          }
+        ],
+        "max_m": 1.0695657848897244,
+        "max_rad": 3.0027186708214226
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.04870947099672304
+          },
+          {
+            "kind": "intersection",
+            "object": "object_005",
+            "other": "object_008",
+            "penetration_m": 0.04579032857927845
+          },
+          {
+            "kind": "intersection",
+            "object": "object_008",
+            "other": "object_021",
+            "penetration_m": 0.022882217683911743
+          },
+          {
+            "kind": "intersection",
+            "object": "object_022",
+            "other": "object_030",
+            "penetration_m": 0.05540027432577676
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.02093560344631532,
+            "rotation_rad": 0.09811104124883784
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.14276350868078952,
+            "rotation_rad": 0.4725002420658666
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.07482298011633691,
+            "rotation_rad": 0.7123935365908701
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.12474478361773435,
+            "rotation_rad": 0.45211326963584203
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 1.1644374803457929,
+            "rotation_rad": 2.964417769316065
+          },
+          {
+            "kind": "unstable",
+            "object": "object_009",
+            "displacement_m": 0.031097038922207474,
+            "rotation_rad": 0.49624531041699216
+          },
+          {
+            "kind": "unstable",
+            "object": "object_021",
+            "displacement_m": 1.220477239215018,
+            "rotation_rad": 3.0762751488788185
+          },
+          {
+            "kind": "unstable",
+            "object": "object_022",
+            "displacement_m": 0.5805406929867001,
+            "rotation_rad": 3.0707417171730382
+          },
+          {
+            "kind": "unstable",
+            "object": "object_030",
+            "displacement_m": 0.6611069975925985,
+            "rotation_rad": 3.066973150370924
+          }
+        ],
+        "max_m": 1.220477239215018,
+        "max_rad": 3.0762751488788185
+      }
+    },
+    "build/ycb14/000052/video/recording": {
+      "manifest": "cb15e703a62731a74c4315cc5adc38a00f8f6a4a9c2491cea6070ad17a50d24c",
+      "scale": "estimated",
+      "nodes": 2,
+      "movable": 2,
+      "glb_skins": 2,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 1.3524853339883285e-11,
+        "max_rad": 2.9802322387695312e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 1.2353064659890734e-10,
+        "max_rad": 1.1920928955078133e-07
+      }
+    },
+    "build/ycb14/000053/video/recording": {
+      "manifest": "85327c1eb51f8178011696ae4de584bf186ce56f6504ff4d0919a93738b955f0",
+      "scale": "estimated",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.1350010818380673
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_008",
+            "penetration_m": 0.10380346994004859
+          },
+          {
+            "kind": "intersection",
+            "object": "object_005",
+            "other": "object_014",
+            "penetration_m": 0.10347285553071806
+          },
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_008",
+            "penetration_m": 0.06644176887211971
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.7939626000587171,
+            "rotation_rad": 2.8913466897152365
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.21853815564730444,
+            "rotation_rad": 1.1138292675952877
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 0.4935267939178259,
+            "rotation_rad": 1.9869419944126394
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.8647769983671364,
+            "rotation_rad": 2.881279466168808
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 0.4884747523606702,
+            "rotation_rad": 2.709694129763829
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.43038065999158664,
+            "rotation_rad": 2.4207243466294615
+          }
+        ],
+        "max_m": 0.8647769983671364,
+        "max_rad": 2.8913466897152365
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.1350010818380673
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_008",
+            "penetration_m": 0.10380346994004859
+          },
+          {
+            "kind": "intersection",
+            "object": "object_005",
+            "other": "object_014",
+            "penetration_m": 0.10347285553071806
+          },
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_008",
+            "penetration_m": 0.06644176887211971
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 1.575715685465635,
+            "rotation_rad": 3.131908893775583
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.35602973248089603,
+            "rotation_rad": 1.9142845650615194
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 1.0296606205902161,
+            "rotation_rad": 2.8448709436837296
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 1.4873996918966033,
+            "rotation_rad": 2.881279466168808
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 0.5182148690680591,
+            "rotation_rad": 3.0433018946457375
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.8707831986854516,
+            "rotation_rad": 3.1091068661348604
+          }
+        ],
+        "max_m": 1.575715685465635,
+        "max_rad": 3.131908893775583
+      }
+    },
+    "build/ycb14/000054/video/recording": {
+      "manifest": "d676a3ac8d6c8ba9df4642e49d2192bc833417fa530b39c58fbc868dd8cf63c9",
+      "scale": "estimated",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_002",
+            "penetration_m": 0.1335078818021203
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.043256400267359246
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_007",
+            "penetration_m": 0.0841855643874678
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_008",
+            "penetration_m": 0.07056133384526697
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.4715876930740475,
+            "rotation_rad": 1.345019606148226
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.3012272027996037,
+            "rotation_rad": 1.545853158928679
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.0540885474541801,
+            "rotation_rad": 1.369308367268542
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.772683586151173,
+            "rotation_rad": 3.1081962889677084
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 0.9194363027692948,
+            "rotation_rad": 2.910766734745786
+          }
+        ],
+        "max_m": 0.9194363027692948,
+        "max_rad": 3.1081962889677084
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_002",
+            "penetration_m": 0.1335078818021203
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.043256400267359246
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_007",
+            "penetration_m": 0.0841855643874678
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_008",
+            "penetration_m": 0.07056133384526697
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.7797290646720612,
+            "rotation_rad": 1.583655280919635
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.3012272027996037,
+            "rotation_rad": 2.6334634492000752
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.0540885474541801,
+            "rotation_rad": 1.369308367268542
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.9721113694364868,
+            "rotation_rad": 3.1081962889677084
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 1.3244670969854786,
+            "rotation_rad": 3.006872673678931
+          }
+        ],
+        "max_m": 1.3244670969854786,
+        "max_rad": 3.1081962889677084
+      }
+    },
+    "build/ycb14/000055/video/recording": {
+      "manifest": "0250b7268f7a48583ee4fb6d6901d2c957ff6d47ccee03627816af589d24c695",
+      "scale": "estimated",
+      "nodes": 8,
+      "movable": 8,
+      "glb_skins": 8,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_005",
+            "penetration_m": 0.05874093782953499
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.10153936837530286
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.136411047615214
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_008",
+            "penetration_m": 0.05179535923984953
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_007",
+            "penetration_m": 0.09139144938016658
+          },
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_007",
+            "penetration_m": 0.08420195280234422
+          },
+          {
+            "kind": "intersection",
+            "object": "object_007",
+            "other": "object_009",
+            "penetration_m": 0.19263112306708463
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 2.449571303701918,
+            "rotation_rad": 1.6888241786077813
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 1.8348693903798232,
+            "rotation_rad": 0.42700731927020635
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 0.8095726687991615,
+            "rotation_rad": 2.3400815092476033
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 1.2017309287338334,
+            "rotation_rad": 2.8397621631197993
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 1.9188305115634738,
+            "rotation_rad": 0.4088768139106916
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.8893770015693806,
+            "rotation_rad": 2.6298597571929863
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 1.1918288187499266,
+            "rotation_rad": 2.9017153751262175
+          },
+          {
+            "kind": "unstable",
+            "object": "object_009",
+            "displacement_m": 2.41464137388591,
+            "rotation_rad": 2.5926793503846706
+          }
+        ],
+        "max_m": 2.449571303701918,
+        "max_rad": 2.9017153751262175
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_005",
+            "penetration_m": 0.05874093782953499
+          },
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_006",
+            "penetration_m": 0.10153936837530286
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.136411047615214
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_008",
+            "penetration_m": 0.05179535923984953
+          },
+          {
+            "kind": "intersection",
+            "object": "object_003",
+            "other": "object_007",
+            "penetration_m": 0.09139144938016658
+          },
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_007",
+            "penetration_m": 0.08420195280234422
+          },
+          {
+            "kind": "intersection",
+            "object": "object_007",
+            "other": "object_009",
+            "penetration_m": 0.19263112306708463
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 3.812430833674468,
+            "rotation_rad": 1.8421554111870455
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 3.2534596624284116,
+            "rotation_rad": 2.276107118700967
+          },
+          {
+            "kind": "unstable",
+            "object": "object_003",
+            "displacement_m": 1.0974170046925658,
+            "rotation_rad": 3.036698978030848
+          },
+          {
+            "kind": "unstable",
+            "object": "object_005",
+            "displacement_m": 2.5941128210031716,
+            "rotation_rad": 3.0959870962013363
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 3.5705279856583223,
+            "rotation_rad": 2.1133730223729703
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.8893770015693806,
+            "rotation_rad": 3.138938816860364
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 1.3426666008535668,
+            "rotation_rad": 2.9017153751262175
+          },
+          {
+            "kind": "unstable",
+            "object": "object_009",
+            "displacement_m": 5.639564992119816,
+            "rotation_rad": 3.0902309880603744
+          }
+        ],
+        "max_m": 5.639564992119816,
+        "max_rad": 3.138938816860364
+      }
+    },
+    "build/ycb14/000056/video/recording": {
+      "manifest": "4fcef7b4e9d32230c92981d1ef2aed7652333af9ff9fe2c20bd6e4f214392fbd",
+      "scale": "estimated",
+      "nodes": 4,
+      "movable": 4,
+      "glb_skins": 4,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_004",
+            "penetration_m": 0.05178144223710615
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.054268872308877336
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.0795989400478006,
+            "rotation_rad": 0.2156659805314302
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.19387098748872653,
+            "rotation_rad": 0.4904769437437678
+          },
+          {
+            "kind": "unstable",
+            "object": "object_004",
+            "displacement_m": 0.7009817589634059,
+            "rotation_rad": 2.1183949567081175
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.05226219436741334,
+            "rotation_rad": 1.1388180840758761
+          }
+        ],
+        "max_m": 0.7009817589634059,
+        "max_rad": 2.1183949567081175
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_001",
+            "other": "object_004",
+            "penetration_m": 0.05178144223710615
+          },
+          {
+            "kind": "intersection",
+            "object": "object_002",
+            "other": "object_006",
+            "penetration_m": 0.054268872308877336
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.0795989400478006,
+            "rotation_rad": 0.2156659805314302
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.19387098748872653,
+            "rotation_rad": 0.4904769437437678
+          },
+          {
+            "kind": "unstable",
+            "object": "object_004",
+            "displacement_m": 0.8847565524157177,
+            "rotation_rad": 3.1316173603531423
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.05226219436741334,
+            "rotation_rad": 1.1389355336165152
+          }
+        ],
+        "max_m": 0.8847565524157177,
+        "max_rad": 3.1316173603531423
+      }
+    },
+    "build/ycb14/000057/video/recording": {
+      "manifest": "c83cc216be22457efe2370068a824236659f88ba307415fd8fbd348236b4cd75",
+      "scale": "estimated",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.01604336462092851,
+            "rotation_rad": 0.07769058715431124
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.005034170344218288,
+            "rotation_rad": 0.048288699001190226
+          },
+          {
+            "kind": "unstable",
+            "object": "object_012",
+            "displacement_m": 0.009836967886682629,
+            "rotation_rad": 0.07080054449362291
+          }
+        ],
+        "max_m": 0.01604336462092851,
+        "max_rad": 0.07769058715431124
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.01604704396857659,
+            "rotation_rad": 0.07769058715431124
+          },
+          {
+            "kind": "unstable",
+            "object": "object_007",
+            "displacement_m": 0.005034170344218288,
+            "rotation_rad": 0.048288699001190226
+          },
+          {
+            "kind": "unstable",
+            "object": "object_012",
+            "displacement_m": 0.009836967886682629,
+            "rotation_rad": 0.07080054449362291
+          }
+        ],
+        "max_m": 0.01604704396857659,
+        "max_rad": 0.07769058715431124
+      }
+    },
+    "build/ycb14/000058/video/recording": {
+      "manifest": "b05740f8db31527c92277bda3c6dff61440f12f2cab5ab0507c2cea825f60771",
+      "scale": "estimated",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_011",
+            "penetration_m": 0.022320994395509858
+          },
+          {
+            "kind": "intersection",
+            "object": "object_008",
+            "other": "object_011",
+            "penetration_m": 0.034948702244510695
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.13434925660047656,
+            "rotation_rad": 0.9831520427761045
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 0.06668969694420832,
+            "rotation_rad": 0.6193630475978972
+          },
+          {
+            "kind": "unstable",
+            "object": "object_011",
+            "displacement_m": 0.1286780607845419,
+            "rotation_rad": 0.9413100068351016
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.01449727383012498,
+            "rotation_rad": 0.28770993979362275
+          }
+        ],
+        "max_m": 0.13434925660047656,
+        "max_rad": 0.9831520427761045
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_006",
+            "other": "object_011",
+            "penetration_m": 0.022320994395509858
+          },
+          {
+            "kind": "intersection",
+            "object": "object_008",
+            "other": "object_011",
+            "penetration_m": 0.034948702244510695
+          },
+          {
+            "kind": "unstable",
+            "object": "object_006",
+            "displacement_m": 0.17634428306073777,
+            "rotation_rad": 1.3979956838351149
+          },
+          {
+            "kind": "unstable",
+            "object": "object_008",
+            "displacement_m": 0.09884147840779053,
+            "rotation_rad": 0.8884722828253673
+          },
+          {
+            "kind": "unstable",
+            "object": "object_011",
+            "displacement_m": 0.18443287015342402,
+            "rotation_rad": 2.1940866523802742
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.01449727383012498,
+            "rotation_rad": 0.28770993979362275
+          }
+        ],
+        "max_m": 0.18443287015342402,
+        "max_rad": 2.1940866523802742
+      }
+    },
+    "build/ycb14/000059/video/recording": {
+      "manifest": "c0ff190e07e6f43e44db439a4c82e0f52c531564acbf84b238f67a356d208454",
+      "scale": "estimated",
+      "nodes": 7,
+      "movable": 7,
+      "glb_skins": 7,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_011",
+            "other": "object_014",
+            "penetration_m": 0.024930126893025234
+          },
+          {
+            "kind": "intersection",
+            "object": "object_013",
+            "other": "object_014",
+            "penetration_m": 0.030546779980176256
+          },
+          {
+            "kind": "unstable",
+            "object": "object_011",
+            "displacement_m": 0.09050925338435768,
+            "rotation_rad": 1.098150072533698
+          },
+          {
+            "kind": "unstable",
+            "object": "object_012",
+            "displacement_m": 0.0068646995406126685,
+            "rotation_rad": 0.13507430329939182
+          },
+          {
+            "kind": "unstable",
+            "object": "object_013",
+            "displacement_m": 0.08484376718574252,
+            "rotation_rad": 1.0462456492242167
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.11868054770042438,
+            "rotation_rad": 1.0891830982508754
+          },
+          {
+            "kind": "unstable",
+            "object": "object_019",
+            "displacement_m": 0.10726938013826173,
+            "rotation_rad": 0.645884291897718
+          },
+          {
+            "kind": "unstable",
+            "object": "object_020",
+            "displacement_m": 0.019284742489429168,
+            "rotation_rad": 0.4405824295097011
+          }
+        ],
+        "max_m": 0.11868054770042438,
+        "max_rad": 1.098150072533698
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "intersection",
+            "object": "object_011",
+            "other": "object_014",
+            "penetration_m": 0.024930126893025234
+          },
+          {
+            "kind": "intersection",
+            "object": "object_013",
+            "other": "object_014",
+            "penetration_m": 0.030546779980176256
+          },
+          {
+            "kind": "unstable",
+            "object": "object_011",
+            "displacement_m": 0.21917876669478886,
+            "rotation_rad": 1.4487523009732106
+          },
+          {
+            "kind": "unstable",
+            "object": "object_012",
+            "displacement_m": 0.12213337437881379,
+            "rotation_rad": 0.9219895429298699
+          },
+          {
+            "kind": "unstable",
+            "object": "object_013",
+            "displacement_m": 0.17545232775575328,
+            "rotation_rad": 2.4358632037025303
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.23413971092309072,
+            "rotation_rad": 2.4434337202781875
+          },
+          {
+            "kind": "unstable",
+            "object": "object_016",
+            "displacement_m": 0.0068049420519440225,
+            "rotation_rad": 0.2472657943223985
+          },
+          {
+            "kind": "unstable",
+            "object": "object_019",
+            "displacement_m": 0.10726938013826173,
+            "rotation_rad": 0.645884291897718
+          },
+          {
+            "kind": "unstable",
+            "object": "object_020",
+            "displacement_m": 0.06913459578764229,
+            "rotation_rad": 2.0173612591341548
+          }
+        ],
+        "max_m": 0.23413971092309072,
+        "max_rad": 2.4434337202781875
+      }
+    },
+    "build/ycb14/000048/video-depth/recording": {
+      "manifest": "47eb78b69780277d45c9563559fe5d95d3b9944d092f152272c30529142a8c3d",
+      "scale": "depth",
+      "nodes": 3,
+      "movable": 3,
+      "glb_skins": 3,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 8.83228355929076e-11,
+        "max_rad": 2.9802322387695312e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 4.4482153628599995e-10,
+        "max_rad": 2.9802322387695312e-08
+      }
+    },
+    "build/ycb14/000049/video-depth/recording": {
+      "manifest": "c43566c32b81a3fbf411f35924a2960cd66ac0c91b946ee3b267b94e165d6e74",
+      "scale": "depth",
+      "nodes": 4,
+      "movable": 4,
+      "glb_skins": 4,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "overhang",
+            "object": "object_001"
+          }
+        ],
+        "max_m": 0.0008000946576310992,
+        "max_rad": 0.03948526098539169
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "overhang",
+            "object": "object_001"
+          },
+          {
+            "kind": "unstable",
+            "object": "object_001",
+            "displacement_m": 0.004732132667839403,
+            "rotation_rad": 0.23591540728389537
+          }
+        ],
+        "max_m": 0.004732132667839403,
+        "max_rad": 0.23591540728389537
+      }
+    },
+    "build/ycb14/000050/video-depth/recording": {
+      "manifest": "dd853b46573a2e01869c2d919790fdd0809866f79bf228ae0bc315884a2323d8",
+      "scale": "depth",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 2.5860049406262394e-10,
+        "max_rad": 2.9802322387695312e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 2.577897428934062e-09,
+        "max_rad": 1.5628469708117136e-07
+      }
+    },
+    "build/ycb14/000051/video-depth/recording": {
+      "manifest": "265b0eb00f1e1f184e282140d28721fd8a72a20b629a5f84800353cf91d8c09c",
+      "scale": "depth",
+      "nodes": 7,
+      "movable": 7,
+      "glb_skins": 7,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 9.055322030690197e-10,
+        "max_rad": 6.322027276634106e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 5.599294380544954e-09,
+        "max_rad": 2.8817474254688297e-07
+      }
+    },
+    "build/ycb14/000052/video-depth/recording": {
+      "manifest": "9e9de774b91432f266e808ba328517bc136095ed068f1e59358d5c0c72653a3f",
+      "scale": "depth",
+      "nodes": 3,
+      "movable": 3,
+      "glb_skins": 3,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 5.69769394646105e-13,
+        "max_rad": 2.1073424255447017e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 4.968235491871155e-12,
+        "max_rad": 2.1073424255447017e-08
+      }
+    },
+    "build/ycb14/000053/video-depth/recording": {
+      "manifest": "a1657d0587ffa592dba8e1a395f2fc33982e8a82a5a09a6ddd234f5f33536147",
+      "scale": "depth",
+      "nodes": 3,
+      "movable": 3,
+      "glb_skins": 3,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 1.0408340855860843e-17,
+        "max_rad": 3.6500241499888574e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 1.0408340855860843e-17,
+        "max_rad": 3.6500241499888574e-08
+      }
+    },
+    "build/ycb14/000054/video-depth/recording": {
+      "manifest": "e5ba786f6e1b6515eae2c8e10228713c29b9fa138e3749414420ce8c7362231b",
+      "scale": "depth",
+      "nodes": 5,
+      "movable": 5,
+      "glb_skins": 5,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 0.002028854595637808,
+        "max_rad": 0.009567864458270335
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 0.002028854595637808,
+        "max_rad": 0.009590797381152713
+      }
+    },
+    "build/ycb14/000055/video-depth/recording": {
+      "manifest": "f010252c6335a850eca660ae1af85f926c6abf80553dc723d8e1a2220e25b4c2",
+      "scale": "depth",
+      "nodes": 6,
+      "movable": 6,
+      "glb_skins": 6,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "overhang",
+            "object": "object_002"
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.012852384592168161,
+            "rotation_rad": 0.3364398843757032
+          }
+        ],
+        "max_m": 0.012852384592168161,
+        "max_rad": 0.3364398843757032
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "overhang",
+            "object": "object_002"
+          },
+          {
+            "kind": "unstable",
+            "object": "object_002",
+            "displacement_m": 0.012852384592168161,
+            "rotation_rad": 0.3364398843757032
+          }
+        ],
+        "max_m": 0.012852384592168161,
+        "max_rad": 0.3364398843757032
+      }
+    },
+    "build/ycb14/000056/video-depth/recording": {
+      "manifest": "e94bb2402dbfb09ffb911e83b33350b8031784409598e0aa83079277400512ad",
+      "scale": "depth",
+      "nodes": 4,
+      "movable": 4,
+      "glb_skins": 4,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 0.0015712245938249477,
+        "max_rad": 0.005614908885022448
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 0.0015712245938249477,
+        "max_rad": 0.011848953635494808
+      }
+    },
+    "build/ycb14/000057/video-depth/recording": {
+      "manifest": "d4c6509d31c9b9df6e6b721df6582557d11dead3a38d4befde0c3597124980bd",
+      "scale": "depth",
+      "nodes": 5,
+      "movable": 5,
+      "glb_skins": 5,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 0.00038877831751754925,
+        "max_rad": 0.0062591043564372085
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 0.00038877831751754925,
+        "max_rad": 0.006266912621951691
+      }
+    },
+    "build/ycb14/000058/video-depth/recording": {
+      "manifest": "1e7b4cedb4fddc0650fa6cff9caa98d347120b1ae527d7fd983c9f07e1a3ca56",
+      "scale": "depth",
+      "nodes": 5,
+      "movable": 5,
+      "glb_skins": 5,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 5.813884465566613e-07,
+        "max_rad": 6.047558753523059e-06
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 3.41922985665618e-06,
+        "max_rad": 5.945161084301279e-05
+      }
+    },
+    "build/ycb14/000059/video-depth/recording": {
+      "manifest": "2add16ef39d850855f3aea8df2c94e3fa311db803c330861c531f5279264bec7",
+      "scale": "depth",
+      "nodes": 8,
+      "movable": 8,
+      "glb_skins": 8,
+      "short": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [
+          {
+            "kind": "unsupported",
+            "object": "object_014"
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.17214143229131568,
+            "rotation_rad": 1.5735089318231017
+          }
+        ],
+        "max_m": 0.17214143229131568,
+        "max_rad": 1.5735089318231017
+      },
+      "long": {
+        "passed": false,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [
+          {
+            "kind": "unsupported",
+            "object": "object_014"
+          },
+          {
+            "kind": "unstable",
+            "object": "object_014",
+            "displacement_m": 0.17214143229131568,
+            "rotation_rad": 1.5735089318231017
+          }
+        ],
+        "max_m": 0.17214143229131568,
+        "max_rad": 1.5735089318231017
+      }
+    },
+    "runs/kitchen-fitted/kitchen-127182": {
+      "manifest": "da7bc273c9254e91c1993b8035394e8a9d1925a0d786aec39efa9b7d3ebcc2ef",
+      "scale": "estimated",
+      "nodes": 25,
+      "movable": 6,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 8.004830346722494e-13,
+        "max_rad": 9.424321830774487e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 7.939360248522497e-12,
+        "max_rad": 3.182017282256888e-07
+      }
+    },
+    "runs/kitchen-fitted/kitchen-186980": {
+      "manifest": "180bd20c443e1f1b3f2f66f6b08f838edf9cbc41d2bbfc2dda364f6a1f5dc9c7",
+      "scale": "estimated",
+      "nodes": 30,
+      "movable": 15,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 4.1118919109467e-09,
+        "max_rad": 8.161702118890975e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 4.000583589424139e-08,
+        "max_rad": 3.3651559921015107e-07
+      }
+    },
+    "runs/kitchen-fitted/kitchen-226984": {
+      "manifest": "1600139658f466a8f5c9bd4cff50ce37fc862f308fe88cd5766afc4239fbcef8",
+      "scale": "estimated",
+      "nodes": 26,
+      "movable": 10,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 3.240631641750643e-07,
+        "max_rad": 5.615187788431948e-07
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 2.7624178398962744e-06,
+        "max_rad": 1.4138053379215489e-06
+      }
+    },
+    "runs/kitchen-fitted/kitchen-248111": {
+      "manifest": "24df0ff98b4f441781e8d4d3fad2bafcd252c5ed2fc23189676d81c663ddd111",
+      "scale": "estimated",
+      "nodes": 24,
+      "movable": 5,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 1.5225208584627597e-11,
+        "max_rad": 9.424321830774487e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 1.5004431650128892e-10,
+        "max_rad": 3.0392524681048417e-07
+      }
+    },
+    "runs/kitchen-fitted/kitchen-40471": {
+      "manifest": "748a06b5f554ef7c1f62efa09424ab3bd9760cbe726ff24f24ce493e07b8dd14",
+      "scale": "estimated",
+      "nodes": 20,
+      "movable": 1,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 3.7484503611796085e-09,
+        "max_rad": 0.0
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 3.64441030815761e-08,
+        "max_rad": 0.0
+      }
+    },
+    "runs/kitchen-fitted/kitchen-7574": {
+      "manifest": "f1a12e165e72a12a2e1cf87c59d21da5f415a984f494b4b157deb57a43f57281",
+      "scale": "estimated",
+      "nodes": 32,
+      "movable": 20,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 1.924011136319925e-08,
+        "max_rad": 9.424321830774487e-08
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 1.8969019309048044e-07,
+        "max_rad": 1.0610212754558762e-06
+      }
+    },
+    "runs/kitchen-fitted/kitchen-galley": {
+      "manifest": "c33229597800b0cf5e024cf3e3cde259414dc45c1052da3f15a04f21c841dd12",
+      "scale": "estimated",
+      "nodes": 27,
+      "movable": 9,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 1.5951694030526192e-07,
+        "max_rad": 7.884953353001651e-07
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 8.277466786069637e-07,
+        "max_rad": 3.207317018471306e-06
+      }
+    },
+    "runs/kitchen-fitted/kitchen-island": {
+      "manifest": "2bfc7cbd99b33b6f78e1600ea1c4d7cb9d05567a500ffa3b44c23788fb0d0c99",
+      "scale": "estimated",
+      "nodes": 38,
+      "movable": 25,
+      "glb_skins": 0,
+      "short": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 0.5,
+        "issues": [],
+        "max_m": 4.111894681479184e-09,
+        "max_rad": 0.0
+      },
+      "long": {
+        "passed": true,
+        "status": "simulated",
+        "seconds": 5.0,
+        "issues": [],
+        "max_m": 4.0005877489965174e-08,
+        "max_rad": 0.0
+      }
+    }
+  }
+}

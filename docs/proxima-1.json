@@ -1,0 +1,237 @@
+[
+  {
+    "scene": "temple_courtyard",
+    "sha256": {
+      "bundle.json": "2e0a0931309bfa3a5ee37dadfd74e74b7a5cb886774007a8030b25f630e948ce",
+      "sim_scene_manifest.json": "3efd9eef6db914b75f51b31cbe5b518f2c4668810071c71f255aba92d7f17fe5",
+      "sim_report.json": "2c0712b65883d7e9d593226f1039dbef37de2fbebba3e50e99d68eec24b88307"
+    },
+    "frame": "z_up_metric",
+    "textures": true,
+    "pbr_maps": false,
+    "exported": 222,
+    "visual_paths": 222,
+    "roles": {
+      "movable": 122,
+      "static_support": 5,
+      "static_fixture": 95
+    },
+    "intended_movable": 147,
+    "dynamic": 122,
+    "dynamic_wake_on_interaction": 100,
+    "dynamic_with_colliders": 122,
+    "shifted_over_1mm": 121,
+    "max_offset_mm": 171.02,
+    "settle_seconds": 5.002,
+    "max_drift_m": 1e-05,
+    "snagged": 5,
+    "object_verdicts": {
+      "T1": {
+        "PASS": 122
+      },
+      "T2": {
+        "PASS": 46,
+        "WARN": 2
+      },
+      "T3": {
+        "PASS": 39,
+        "WARN": 3,
+        "FAIL": 6
+      },
+      "T4": {
+        "PASS": 33,
+        "WARN": 12,
+        "FAIL": 3
+      }
+    },
+    "scene_verdicts": {
+      "T0": "WARN",
+      "T1": "PASS",
+      "T2": "WARN",
+      "T3": "FAIL",
+      "T4": "FAIL",
+      "T5": "SKIPPED",
+      "T6": "FAIL",
+      "T7": "FAIL",
+      "T8": "FAIL",
+      "T9": "FAIL"
+    },
+    "overall": "FAIL"
+  },
+  {
+    "scene": "upwork_art_studio_bbd8bbd4",
+    "sha256": {
+      "bundle.json": "5524023099c18d62ec2b72ac777f37cc177746cb0793771ff6a539d7d45aa2dd",
+      "sim_scene_manifest.json": "b5b19dde77dc3d5e5b34ac08fce870fc3dcb983e3369c02a894f248647e465d4",
+      "sim_report.json": "596b3276b88b739144a68d22be3934c60ec9d445f3699a2d8c59e87f8c9a0df9"
+    },
+    "frame": "z_up_metric",
+    "textures": true,
+    "pbr_maps": false,
+    "exported": 117,
+    "visual_paths": 117,
+    "roles": {
+      "static_fixture": 42,
+      "movable": 74,
+      "static_support": 1
+    },
+    "intended_movable": 93,
+    "dynamic": 74,
+    "dynamic_wake_on_interaction": 41,
+    "dynamic_with_colliders": 74,
+    "shifted_over_1mm": 73,
+    "max_offset_mm": 140.0,
+    "settle_seconds": 5.002,
+    "max_drift_m": 3e-05,
+    "snagged": 5,
+    "object_verdicts": {
+      "T1": {
+        "PASS": 74
+      },
+      "T2": {
+        "PASS": 47,
+        "WARN": 1
+      },
+      "T3": {
+        "PASS": 44,
+        "WARN": 3,
+        "FAIL": 1
+      },
+      "T4": {
+        "PASS": 34,
+        "FAIL": 5,
+        "WARN": 9
+      }
+    },
+    "scene_verdicts": {
+      "T0": "WARN",
+      "T1": "PASS",
+      "T2": "WARN",
+      "T3": "FAIL",
+      "T4": "FAIL",
+      "T5": "SKIPPED",
+      "T6": "FAIL",
+      "T7": "FAIL",
+      "T8": "PASS",
+      "T9": "PASS"
+    },
+    "overall": "FAIL"
+  },
+  {
+    "scene": "upwork_dec26_wooden_residence_8b9c244c",
+    "sha256": {
+      "bundle.json": "8538e7e8af9bb00221aac651f84c72f89aa8c0af019ca2a726dc0926af66f782",
+      "sim_scene_manifest.json": "9df9dbb3fff8963fc4f748936a4f3f76e261be26c0e2cddda2e559dca921fa12",
+      "sim_report.json": "191b3d167cf5d92417a738d9c5787b276176dcc98e6522e940f9bdbbef978013"
+    },
+    "frame": "z_up_metric",
+    "textures": true,
+    "pbr_maps": false,
+    "exported": 283,
+    "visual_paths": 283,
+    "roles": {
+      "static_support": 4,
+      "movable": 184,
+      "static_fixture": 95
+    },
+    "intended_movable": 229,
+    "dynamic": 184,
+    "dynamic_wake_on_interaction": 151,
+    "dynamic_with_colliders": 184,
+    "shifted_over_1mm": 191,
+    "max_offset_mm": 140.88,
+    "settle_seconds": 5.002,
+    "max_drift_m": 6e-05,
+    "snagged": 6,
+    "object_verdicts": {
+      "T1": {
+        "PASS": 184
+      },
+      "T2": {
+        "PASS": 48
+      },
+      "T3": {
+        "PASS": 43,
+        "FAIL": 4,
+        "WARN": 1
+      },
+      "T4": {
+        "PASS": 34,
+        "WARN": 9,
+        "FAIL": 5
+      }
+    },
+    "scene_verdicts": {
+      "T0": "WARN",
+      "T1": "PASS",
+      "T2": "PASS",
+      "T3": "FAIL",
+      "T4": "FAIL",
+      "T5": "SKIPPED",
+      "T6": "FAIL",
+      "T7": "FAIL",
+      "T8": "FAIL",
+      "T9": "PASS"
+    },
+    "overall": "FAIL"
+  },
+  {
+    "scene": "world_map_open_office_1d742490",
+    "sha256": {
+      "bundle.json": "52c12e7e5f4d11d6c82d482a33a5f34ae2b81f0caa11633d69ed85d80679499b",
+      "sim_scene_manifest.json": "e05ac3d0321f81e435e21c2574d2ecf49d7749dd0ca1bc890f9f17a23ea4408d",
+      "sim_report.json": "4c38583cd376256e4bfa21340698eca5e45e9317d35b607853f3b795d2a5a91b"
+    },
+    "frame": "z_up_metric",
+    "textures": true,
+    "pbr_maps": false,
+    "exported": 213,
+    "visual_paths": 213,
+    "roles": {
+      "static_support": 3,
+      "static_fixture": 40,
+      "movable": 170
+    },
+    "intended_movable": 192,
+    "dynamic": 170,
+    "dynamic_wake_on_interaction": 156,
+    "dynamic_with_colliders": 170,
+    "shifted_over_1mm": 170,
+    "max_offset_mm": 143.62,
+    "settle_seconds": 5.002,
+    "max_drift_m": 0.00172,
+    "snagged": 7,
+    "object_verdicts": {
+      "T1": {
+        "PASS": 170
+      },
+      "T2": {
+        "PASS": 47,
+        "WARN": 1
+      },
+      "T3": {
+        "PASS": 40,
+        "WARN": 3,
+        "FAIL": 5
+      },
+      "T4": {
+        "PASS": 33,
+        "FAIL": 6,
+        "WARN": 9
+      }
+    },
+    "scene_verdicts": {
+      "T0": "PASS",
+      "T1": "PASS",
+      "T2": "WARN",
+      "T3": "FAIL",
+      "T4": "FAIL",
+      "T5": "SKIPPED",
+      "T6": "FAIL",
+      "T7": "FAIL",
+      "T8": "FAIL",
+      "T9": "FAIL"
+    },
+    "overall": "FAIL"
+  }
+]
