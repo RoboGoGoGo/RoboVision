@@ -101,3 +101,28 @@ def test_relative_plan_with_default_camera():
     assert len(scene.geometry) == 5
     assert spec["camera"]["eye"][2] > 0
     assert sum(item["role"] == "dynamic" for item in spec["bodies"]) == 4
+
+
+def test_carry_plate_from_floor_to_dining_table(attic):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    room = NativeRoom(attic[1])
+    poses = room.poses()
+    x, y, z = poses["plate"][0]
+    poses["plate"][0] = [0.49, 0.014, -1.97]
+    tick(room, {"steps": 0, "poses": poses})
+    room.step(12)
+    # The path from the floor crosses the back of a dining chair.
+    for target in [[0.49, 1.067, -1.97], [x, 1.067, z], [x, y + 0.008, z]]:
+        for _ in range(20):
+            frame = tick(room, {"steps": 12, "carry": True, "drag": ["plate", target]})
+            if np.linalg.norm(np.subtract(frame["plate"][0], target)) < 0.006:
+                break
+        np.testing.assert_allclose(frame["plate"][0], target, atol=0.006)
+    room.step(120)
+    np.testing.assert_allclose(room.poses()["plate"][0], [x, y, z], atol=0.002)
+    for chair in ("near_chair", "far_chair"):
+        np.testing.assert_allclose(room.poses()[chair][0], poses[chair][0], atol=0.002)

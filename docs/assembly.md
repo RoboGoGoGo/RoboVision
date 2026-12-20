@@ -51,6 +51,18 @@ it. Select **Layout** during a toss to freeze the object in midair.
   current poses. Switching back starts them at rest again. **Reset** restores
   the original scene in the current mode.
 
+### Pick up a plate
+
+Select **plate** in the object menu and choose **Pick up**. Click an open spot
+on the floor or tabletop. Use **Cutaway** for a clearer view. Ordinary dragging
+stays at the same height. The placement preview outlines the destination.
+
+In Layout the plate moves directly to the chosen surface. In Physics the
+solver lifts it, carries it over low obstacles, lowers it and lets gravity
+finish the placement. The transfer uses a straight horizontal path with
+vertical clearance. A shelf or wall can still block it. Use **Release** or
+Escape to let go early. In Layout, Escape cancels the placement.
+
 Drag the background to orbit, scroll to zoom and use Cutaway to hide the roof
 and foreground obstructions. Movable objects and camera controls are the same
 in both modes. If the solver is unavailable, the editor retains the layout.
@@ -111,6 +123,6 @@ recognition or accurate recovery of a room from a single photograph.
 ## Verify the switch
 
 With the attic example built and Studio running, use
-`node studio/tests/assembly.mjs` to check editing, a 20 cm drop, freezing,
+`node studio/tests/assembly.mjs` to check editing, a 20 cm drop, freezing, a floor-to-table transfer,
 reset and recovery from a missing solver. This needs Playwright Chromium
 or a local Chromium executable supplied through `CHROMIUM_PATH`.

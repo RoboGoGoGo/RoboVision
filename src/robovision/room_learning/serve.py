@@ -45,7 +45,7 @@ def tick(room, command):
         room.reset()
     for body, impulse in impulses:
         body.apply_impulse(impulse)
-    room.step(steps, drag)
+    room.step(steps, drag, carry=command.get("carry") is True)
     return room.poses()
 
 

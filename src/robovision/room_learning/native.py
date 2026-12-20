@@ -94,7 +94,7 @@ class NativeRoom:
             body.angular_momentum.fill(0)
         self.contacts = ()
 
-    def step(self, steps=1, drag=None):
+    def step(self, steps=1, drag=None, *, carry=False):
         if not self.bodies:
             return
         for _ in range(steps):
@@ -102,7 +102,15 @@ class NativeRoom:
                 name, target = drag
                 body = self.bodies[name]
                 offset = BASIS @ target - body.authored_pose()[0]
-                acceleration = 120 * offset - 19 * body.velocity
+                if carry:
+                    # A held object needs gravity compensation or it hangs below the target.
+                    # Limit approach speed and keep contacts active throughout the transfer.
+                    velocity = offset * 8
+                    velocity *= 1.8 / max(1.8, np.linalg.norm(velocity))
+                    acceleration = 32 * (velocity - body.velocity) - self.gravity
+                    body.angular_momentum *= np.exp(-12 * DT)
+                else:
+                    acceleration = 120 * offset - 19 * body.velocity
                 acceleration *= 42 / max(42, np.linalg.norm(acceleration))
                 body.apply_impulse(acceleration * body.mass * DT)
             self.contacts = step_bodies(

@@ -172,6 +172,7 @@
       <select id="items" aria-label="Select movable object">
         <option value="">Movable objects</option>
       </select>
+      <button id="pick" disabled aria-pressed="false">Pick up</button>
       <button id="down" disabled>Lower 10 cm</button>
       <button id="up" disabled>Raise 10 cm</button>
       <button id="push" hidden disabled>Push</button
@@ -343,7 +344,8 @@
     view(false);
     const outline = new T.Box3Helper(new T.Box3(), 0x26caa5);
     scene.add(outline);
-    let selected,
+    let held,
+      selected,
       drag,
       dest,
       busy = false,
@@ -356,7 +358,15 @@
       selected = obj;
       outline.visible = !!obj;
       el("items").value = obj?.name || "";
-      for (const id of ["up", "down", "push", "lift"]) el(id).disabled = !obj;
+      for (const id of ["up", "down", "push", "lift"])
+        el(id).disabled = !obj || !!held;
+      el("pick").disabled = !obj;
+      if (held) {
+        el("status").textContent = held.route
+          ? "Placing " + obj.name
+          : "Click a level surface to place " + obj.name + " · Esc to stop";
+        return;
+      }
       const info = bodies.get(obj?.name);
       el("status").textContent = obj
         ? obj.name +
@@ -372,6 +382,7 @@
     select();
     el("items").onchange = () => select(moves.get(el("items").value));
     function changeMode(enabled) {
+      finishPickup();
       release();
       generation++;
       running = enabled;
@@ -428,10 +439,161 @@
         camera,
       );
     }
+    const preview = new T.Box3Helper(new T.Box3(), 0x008b69);
+    preview.visible = false;
+    preview.material.depthTest = false;
+    preview.material.transparent = true;
+    preview.renderOrder = 20;
+    scene.add(preview);
+
+    function pickup() {
+      if (!selected) return;
+      release();
+      const origin = selected.position.clone();
+      // Measure the actual oriented collision shape, including tilted objects.
+      const bounds = new T.Box3();
+      for (const box of bodies.get(selected.name).boxes) {
+        const local = new T.Box3().setFromCenterAndSize(
+          new T.Vector3().fromArray(box.center),
+          new T.Vector3().fromArray(box.size),
+        );
+        bounds.union(
+          local.applyMatrix4(
+            new T.Matrix4().makeRotationFromQuaternion(selected.quaternion),
+          ),
+        );
+      }
+      const lift = origin.clone();
+      lift.y += 0.16;
+      held = { origin, bounds, goal: lift, route: null, steps: 0 };
+      if (!running) selected.position.copy(lift);
+      el("pick").textContent = running ? "Release" : "Cancel";
+      el("pick").setAttribute("aria-pressed", "true");
+      el("items").disabled = true;
+      canvas.style.cursor = "crosshair";
+      select(selected);
+      wake();
+    }
+
+    function finishPickup(cancel = false) {
+      if (!held) return;
+      if (cancel && !running) selected.position.copy(held.origin);
+      held = null;
+      preview.visible = false;
+      canvas.style.cursor = "";
+      el("pick").textContent = "Pick up";
+      el("pick").setAttribute("aria-pressed", "false");
+      el("items").disabled = false;
+      select(selected);
+      wake();
+    }
+
+    el("pick").onclick = () => (held ? finishPickup(true) : pickup());
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape") finishPickup(true);
+    });
+
+    function surface(e) {
+      point(e);
+      const hit = ray.intersectObjects(
+        all.filter(
+          (obj) =>
+            obj.visible && obj !== selected && !bodies.get(obj.name).decor,
+        ),
+        false,
+      )[0];
+      preview.visible = false;
+      if (
+        !hit ||
+        hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y <
+          0.96
+      )
+        return;
+      const target = hit.point.clone();
+      target.y -= held.bounds.min.y;
+      preview.box.copy(held.bounds).translate(target);
+      preview.visible = true;
+      return target;
+    }
+
+    function place(e) {
+      if (held.route) return;
+      const target = surface(e);
+      if (!target) {
+        el("status").textContent =
+          "Choose a level surface. Try Cutaway for a view from above.";
+        return;
+      }
+      if (!running) {
+        selected.position.copy(target);
+        finishPickup();
+        return;
+      }
+      // Lift first, then cross above low obstacles and lower to just above contact.
+      const start = selected.position.clone();
+      const delta = target.clone().sub(start);
+      delta.y = 0;
+      const distance = delta.length();
+      const path = new T.Ray(start, delta.normalize());
+      const half = held.bounds.getSize(new T.Vector3()).multiplyScalar(0.5);
+      const base = Math.max(start.y, target.y);
+      let height = base + 0.14;
+      for (const obj of all) {
+        const info = bodies.get(obj.name);
+        if (obj === selected || info.decor || info.cutaway) continue;
+        const obstacle = new T.Box3().setFromObject(obj);
+        const top = obstacle.max.y - held.bounds.min.y;
+        if (top < height - 0.08 || top > base + 1.2) continue;
+        obstacle.expandByVector(half);
+        obstacle.min.y = -Infinity;
+        obstacle.max.y = Infinity;
+        const hit = path.intersectBox(obstacle, new T.Vector3());
+        if (
+          obstacle.containsPoint(start) ||
+          (hit && hit.distanceTo(start) <= distance)
+        ) {
+          height = Math.max(height, top + 0.1);
+        }
+      }
+      held.goal = start.clone().setY(height);
+      held.route = [
+        target.clone().setY(height),
+        target.clone().setY(target.y + 0.008),
+      ];
+      held.steps = 0;
+      el("status").textContent =
+        "Placing " + selected.name + " · Release to drop now";
+      wake();
+    }
+
+    function advancePickup(steps) {
+      if (!held?.route) return;
+      held.steps += steps;
+      if (selected.position.distanceTo(held.goal) < 0.006) {
+        if (!held.route.length) {
+          finishPickup();
+          return;
+        }
+        held.goal = held.route.shift();
+        held.steps = 0;
+      } else if (
+        held.steps >
+        240 + 100 * selected.position.distanceTo(held.goal)
+      ) {
+        finishPickup();
+        el("status").textContent =
+          "Path blocked. Try a clear spot or move the object in Layout.";
+      }
+    }
     canvas.addEventListener(
       "pointerdown",
       (e) => {
         if (e.button !== 0) return;
+        if (held) {
+          e.stopImmediatePropagation();
+          place(e);
+          return;
+        }
         point(e);
         const hit = ray.intersectObjects(
           all.filter((o) => o.visible),
@@ -447,6 +609,10 @@
       true,
     );
     canvas.addEventListener("pointermove", (e) => {
+      if (held && !held.route) {
+        surface(e);
+        return;
+      }
       if (!drag) return;
       point(e);
       const p = ray.ray.intersectPlane(drag, new T.Vector3());
@@ -465,6 +631,7 @@
     canvas.addEventListener("lostpointercapture", release);
     canvas.addEventListener("pointercancel", release);
     el("reset").onclick = () => {
+      finishPickup();
       for (const [name, obj] of moves) {
         const [position, rotation] = initial.get(name);
         obj.position.copy(position);
@@ -534,7 +701,14 @@
       const version = generation;
       const starting = sync;
       try {
-        const command = { room, session, steps, push: queue, drag: dest };
+        const command = {
+          room,
+          session,
+          steps,
+          push: queue,
+          drag: held ? [selected.name, held.goal.toArray()] : dest,
+          carry: !!held,
+        };
         if (sync) command.poses = poses();
         queue = [];
         const response = await fetch(endpoint, {
@@ -566,6 +740,7 @@
             new T.Matrix4().setFromMatrix3(new T.Matrix3().set(...m)),
           );
         }
+        advancePickup(steps);
       } catch (error) {
         if (version === generation) {
           changeMode(false);
@@ -584,7 +759,7 @@
       if (running) {
         debt = Math.min(12, debt + Math.max(0, now - last) * 0.12);
         last = now;
-        if (!busy && (remaining > 0 || dest) && debt >= 1) {
+        if (!busy && (remaining > 0 || dest || held) && debt >= 1) {
           const steps = Math.floor(debt);
           debt -= steps;
           remaining -= steps;

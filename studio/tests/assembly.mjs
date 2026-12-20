@@ -26,12 +26,12 @@ try {
       (process.env.PORT || 3020) +
       "/.local/attic/index.html",
   );
-  async function pose() {
+  async function pose(name = "near_chair") {
     const download = page.waitForEvent("download");
     await page.click("#positions");
     const file = await (await download).path();
     return JSON.parse(await readFile(file, "utf8")).objects.find(
-      (row) => row.id === "near_chair",
+      (row) => row.id === name,
     );
   }
   const original = await pose();
@@ -59,6 +59,34 @@ try {
   assert.equal(commands.length, count);
   await page.click("#reset");
   assert.deepEqual(await pose(), original);
+  // The attic cutaway shows clear floor left of the chairs and a tablecloth to the right.
+  await page.click("#top");
+  await page.selectOption("#items", "plate");
+  const plate = await pose("plate");
+  async function place(x, y) {
+    await page.click("#pick");
+    const canvas = await page.locator("canvas").boundingBox();
+    await page.mouse.click(
+      canvas.x + canvas.width * x,
+      canvas.y + canvas.height * y,
+    );
+    await page.locator('#pick[aria-pressed="false"]').waitFor();
+  }
+  await place(0.480543, 0.627384);
+  assert.ok(Math.abs((await pose("plate")).center[2] - 0.014) < 0.003);
+  await page.click("#physics");
+  await place(0.597814, 0.516888);
+  const placed = await pose("plate");
+  assert.ok(
+    commands.some(
+      (command) =>
+        command.carry && command.drag[0] === "plate" && command.drag[1][1] > 1,
+    ),
+  );
+  for (let i = 0; i < 3; i++)
+    assert.ok(Math.abs(placed.center[i] - plate.center[i]) < 0.025);
+  await page.click("#layout");
+  await page.click("#reset");
   // A missing backend must leave the editor and saved poses usable.
   await page.route("**" + endpoint, (route) => route.fulfill({ status: 503 }));
   await page.click("#physics");
@@ -66,7 +94,9 @@ try {
   assert.equal(await page.getAttribute("#layout", "aria-pressed"), "true");
   assert.deepEqual(await pose(), original);
   assert.deepEqual(errors, []);
-  console.log("Layout, drop, freeze, reset and unavailable solver passed.");
+  console.log(
+    "Drop, freeze, floor-to-table placement, reset and unavailable solver passed.",
+  );
 } finally {
   await browser.close();
 }
