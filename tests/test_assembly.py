@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 tm = pytest.importorskip("trimesh")
-from robovision.assembly import assemble, expand  # noqa: E402
+from robovision.assembly import assemble  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -86,4 +86,18 @@ def test_invalid_layout():
     with pytest.raises(ValueError, match="support"):
         assemble(dict(plan, objects=[dict(item, on="missing")]))
     with pytest.raises(ValueError, match="repeated"):
-        list(expand([dict(item, repeat={"count": 2, "delta": [0, 1]})]))
+        assemble(dict(plan, objects=[dict(item, repeat={"count": 2, "delta": [0, 1]})]))
+
+
+def test_relative_plan_with_default_camera():
+    scene, spec = assemble(
+        {
+            "objects": {
+                "seat": {"type": "spindle chair", "count": 4, "around": "table", "gap": 0.15},
+                "table": {"asset": "dining_table", "xy": [0, 0], "yaw": 17},
+            }
+        }
+    )
+    assert len(scene.geometry) == 5
+    assert spec["camera"]["eye"][2] > 0
+    assert sum(item["role"] == "dynamic" for item in spec["bodies"]) == 4

@@ -10,12 +10,13 @@ requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 dependencies = [
-    "roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@dd904b36986e419f1fda0ba02081dfecddf67e80",
+    "roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@a4ebca6d38f3ce2e5475bb16d9fffe4bfacdcb4a",
     "numpy>=1.24", "Pillow>=10.1", "scipy>=1.10",
 ]
 
 [project.optional-dependencies]
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
+assembly = ["trimesh>=4.5", "PyYAML>=6"]
 lerobot = ["pyarrow>=16", "opencv-python-headless>=4.10"]
 camera = ["opencv-python-headless>=4.10"]
 photogrammetry = ["pycolmap>=4.2.1,<5", "opencv-python-headless>=4.10"]

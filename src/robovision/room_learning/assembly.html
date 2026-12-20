@@ -157,6 +157,7 @@
     <footer>
       <span id="status" role="status">Opening GLB…</span>
       <a href="./plan.json" download="plan.json">Scene description</a>
+      <button id="positions" hidden>Save placements</button>
       <button id="save">Save GLB</button>
     </footer>
   </main>
@@ -182,7 +183,12 @@
     el("engine").textContent = native ? "RoboPhysics" : "Layout editor";
     el("title").textContent = spec.title;
     if (spec.reference) el("ref").src = "./reference.png";
-    else el("photo").hidden = true;
+    else {
+      el("photo").hidden = true;
+      el("views").classList.add("wide");
+      el("wide").hidden = true;
+      el("match").textContent = "Camera view";
+    }
     el("views").style.setProperty("--ratio", w / h);
     const renderer = new T.WebGLRenderer({
       antialias: true,
@@ -264,11 +270,14 @@
       }
     });
     el("summary").textContent =
-      "Manual scene description · " +
+      (spec.reference
+        ? "Manual scene description · "
+        : "RoboAssets layout · ") +
       all.length +
       " meshes · " +
       moves.size +
-      " movable objects · Estimated dimensions";
+      " movable objects" +
+      (spec.reference ? " · Estimated dimensions" : "");
     function view(top) {
       for (const obj of all)
         obj.visible = !(top && bodies.get(obj.name).cutaway);
@@ -407,18 +416,47 @@
           obj.position.fromArray(bodies.get(name).position);
       view(false);
     };
+    function download(filename, data, type) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([data], { type }));
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+    if (spec.resolved) {
+      const layout = await (await fetch("./resolved.json")).json();
+      el("positions").hidden = false;
+      el("positions").onclick = () => {
+        const toPlan = new T.Matrix4().makeRotationX(Math.PI / 2);
+        const toGLTF = new T.Matrix4().makeRotationX(-Math.PI / 2);
+        for (const row of layout.objects) {
+          const obj = moves.get(row.id);
+          if (!obj) continue;
+          row.center = obj.position.clone().applyMatrix4(toPlan).toArray();
+          // Convert from glTF Y-up to the assembler's extrinsic XYZ angles.
+          const m = new T.Matrix4()
+            .makeRotationFromQuaternion(obj.quaternion)
+            .premultiply(toPlan)
+            .multiply(toGLTF);
+          const angles = new T.Euler().setFromRotationMatrix(m, "ZYX");
+          delete row.yaw;
+          row.rotation = [angles.x, angles.y, angles.z].map(
+            T.MathUtils.radToDeg,
+          );
+        }
+        download(
+          "placements.json",
+          JSON.stringify(layout, null, 2),
+          "application/json",
+        );
+      };
+    }
     el("save").onclick = async () => {
       const bytes = await new GLTFExporter().parseAsync(world, {
         binary: true,
         onlyVisible: false,
       });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(
-        new Blob([bytes], { type: "model/gltf-binary" }),
-      );
-      link.download = "assembled-room.glb";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      download("assembled-room.glb", bytes, "model/gltf-binary");
     };
     async function tick(steps) {
       busy = true;

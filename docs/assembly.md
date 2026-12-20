@@ -6,17 +6,31 @@ then adjusted the layout and lighting by comparing renders with the original.
 The assembler consumes only the plan. The optional photograph is copied into the
 local comparison viewer. It supplies no geometry, lighting or textures.
 
+The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/a4ebca6d38f3ce2e5475bb16d9fffe4bfacdcb4a/docs/assembler.md).
+RoboVision handles the camera, photo comparison and interactive inspection.
+
 ## Reproduce
 
 From the RoboVision directory, use an environment with the mesh and physics
 extras and installed Studio dependencies.
 
 ```sh
-python -m pip install -e '.[mesh,physics]'
+python -m pip install -e '.[assembly,physics]'
 npm --prefix studio ci
-python -m robovision.assembly examples/attic.json studio/public/.local/attic
+python -m robovision.assembly examples/attic.json studio/public/.local/attic --strict
 python -m robovision.room_learning.serve studio/public/.local/attic --port 3021
 ```
+
+For a second example with four chairs placed by rule, run the following
+command with the RoboAssets checkout alongside RoboVision.
+
+```sh
+python -m robovision.assembly ../roboassets/examples/dining_room.yaml studio/public/.local/dining --strict
+```
+
+[View the dining room in Studio](http://127.0.0.1:3020/.local/dining/index.html).
+It also works with your own JSON or YAML plan. Without a camera, the viewer
+frames the scene automatically. Photo comparison requires an explicit camera.
 
 Open [the local RoboPhysics viewer](http://127.0.0.1:3021/). To include the
 comparison on a machine with the original local study, append
@@ -29,8 +43,11 @@ horizontal plane, drag the background to orbit, scroll to zoom and use Cutaway
 to remove the ceiling and foreground obstructions. The layout editor allows
 interpenetration. The RoboPhysics viewer runs contacts and adds Push and Toss.
 Save GLB includes all objects at their current transforms, including hidden
-cutaway parts. Scene description downloads the original plan. Edit the plan
-and reassemble to persist changes to physical starting poses.
+cutaway parts. Scene description downloads the original plan as JSON. Save placements
+writes the current poses in metres and degrees to a new plan that can be
+reassembled with the same command. It replaces layout relationships with
+absolute poses and omits velocities. Keep the original for relational edits.
+Use `--strict` to reject placement issues. Omit it to preview and review them.
 
 ## Plan conventions
 
@@ -43,10 +60,13 @@ and reassemble to persist changes to physical starting poses.
   design. Colors are RGB hex strings, with optional per-part `colors`.
 - Set local `size` before rotation, or keep the catalog dimensions. Use
   `yaw` or XYZ Euler `rotation` in degrees. Place the center with `center`,
-  or give world `xy` and an earlier object's ID in `on` to align bottom and
-  top bounds. This assumes level support and does not check footprint overlap.
+  or give world `xy` and another object's ID in `on` to align bottom and
+  top bounds. The assembler checks overhang against upright support bounds. The attic
+  allows 5 cm of tablecloth overhang.
   A `repeat` expands a row into individually named instances.
-- A positive `mass` in kilograms creates a dynamic body. Other parts are fixed.
+- The attic uses the original fixed-by-default convention, with positive
+  `mass` in kilograms for dynamic objects. New RoboAssets plans inherit free
+  body masses from the catalog. Set zero to anchor an object.
   Contacts use oriented boxes for the visible parts or a single envelope for
   `collider: "bounds"`. Fixed `decor` has no contacts. The GLB and physics
   export share Y-up transforms. The viewer uses the plan's camera and lights.

@@ -200,7 +200,7 @@ The first four inputs are synthetic views held out of the index. The rightmost i
 
 [Search all 5,782 designs across 414 families](docs/catalog.md) with a local index built from eight views per design. Use a masked image, multiple views or a recorded object track. Add measured dimensions or a local CLIP model to improve product matching.
 
-Without `--index`, the bundled CPU matcher searches **261 annotated designs, eight views each**. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
+Without `--index`, the bundled CPU matcher searches **271 annotated designs, eight views each**. Optional pretrained MobileNetV3 features improve retrieval on the synthetic evaluation below. Image processing and inference run locally. Once the object is saved, downstream applications can use it without RoboVision or a neural model.
 
 </details>
 

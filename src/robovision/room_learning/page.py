@@ -100,6 +100,7 @@ def assembly_page(folder, three, *, native):
             ("physics.json", "application/json"),
             ("reference.png", "image/png"),
             ("plan.json", "application/json"),
+            ("resolved.json", "application/json"),
         ]:
             f = folder / name
             if f.exists():
