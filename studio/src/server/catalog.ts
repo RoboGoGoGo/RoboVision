@@ -398,6 +398,7 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
   const parent = dirname(dir),
     path = join(parent, "recording.json");
   let frames: SceneDetails["frames"] = [];
+  let scale = "Estimated";
   if (dir !== root && isFile(path)) {
     const raw = read(root, path).toString().trimEnd();
     if (hash(raw) === recording) {
@@ -408,6 +409,7 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
         rows(take.frames).length !== count
       )
         throw new Error("Invalid room recording");
+      if (doc(take.calibration).scale_source === "anchor") scale = "Anchored";
       frames = rows(take.frames)
         .map(doc)
         .map((row) => {
@@ -455,7 +457,7 @@ function addRoom(store: Store, root: string, dir: string, room: Doc) {
       ({
         frames,
         relations: [],
-        scale: "Estimated",
+        scale,
         camera: {
           width,
           heightPx,

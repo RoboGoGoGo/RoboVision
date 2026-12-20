@@ -524,7 +524,8 @@ function Assembly({
               <div className="section-line">
                 <h2>Recorded frames</h2>
                 <small>
-                  {current.time.toFixed(2)} s · Frame {current.frame}
+                  {!s.room && current.time.toFixed(2) + " s · "}Frame{" "}
+                  {current.frame}
                 </small>
               </div>
               <div className="frame-strip">
@@ -539,7 +540,9 @@ function Assembly({
                       loading="lazy"
                       alt={"Open frame " + f.frame}
                     />
-                    <span>{f.time.toFixed(1)} s</span>
+                    <span>
+                      {s.room ? "Frame " + f.frame : f.time.toFixed(1) + " s"}
+                    </span>
                   </button>
                 ))}
               </div>

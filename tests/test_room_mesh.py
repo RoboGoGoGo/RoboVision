@@ -55,3 +55,18 @@ def test_failed_export_leaves_no_mesh(tmp_path):
     with pytest.raises(ValueError, match="checksum"):
         export(root, out)
     assert not out.exists()
+
+
+def test_camera_choice_prefers_consistent_visible_patches():
+    from robovision.room_mesh import _coherent_scores, _neighborhood
+
+    # A slightly sharper triangle in an otherwise occluded view should
+    # stay with its neighbors. A disconnected patch cannot influence it.
+    faces = np.array([[0, 1, 2], [2, 1, 3], [1, 0, 4], [5, 6, 7]])
+    neighbors = _neighborhood(faces)
+    reference = _coherent_scores(neighbors, np.array([1, 1, 1, 0]))
+    other = _coherent_scores(neighbors, np.array([1.2, 0, 0, 100]))
+    assert np.allclose(reference, [1, 1, 1, 0])
+    assert other[0] < reference[0]
+    assert other[1] == other[2] == 0
+    assert other[3] > 99

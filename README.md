@@ -8,7 +8,7 @@
 
 | Input | Start with | Check before simulation |
 | --- | --- | --- |
-| Room photos or video | [Build a room map](docs/room.md) with `robovision room` | Compare the predicted view with a frame left out of reconstruction. |
+| Room photos or video | [Build a point map and textured mesh](docs/room.md) with `room` then `room-mesh` | Compare the predicted view with a frame left out of reconstruction. |
 | Kitchen photo | [Assemble a virtual kitchen](#build-a-kitchen-from-a-photo) with `scene --kitchen` | Review masks, unplaced detections, surface heights and physics checks in Studio. |
 | Bottle or can | [Fit a product](docs/twins.md) with `robovision twin` | Compare the shoulder, cap and silhouette across views. Confirm size and whether the cap must move. |
 | Rectangular package | Build a cuboid from [one photo](#rebuild-a-box-from-one-photo) or [video](#rebuild-one-box-from-video) | Measure one edge. Use `box` for photographed faces or `twin` for clean color regions and supplied lettering. |

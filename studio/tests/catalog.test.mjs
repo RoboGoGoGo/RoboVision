@@ -907,6 +907,7 @@ test("room meshes link only matching scan frames and retain asset checksums", (t
   const take = {
     schema: "robovision/recording/1",
     kind: "scan",
+    calibration: { scale_source: "anchor" },
     sha256: {},
     frames: [],
   };
@@ -944,6 +945,7 @@ test("room meshes link only matching scan frames and retain asset checksums", (t
   const d = details.get(scene.id)();
   assert.equal(d.frames.length, 2);
   assert.equal(d.camera.height, 0);
+  assert.equal(d.scale, "Anchored");
   assert.equal(
     media.get(d.frames[1].image.split("/").pop()).expected,
     hash("1"),

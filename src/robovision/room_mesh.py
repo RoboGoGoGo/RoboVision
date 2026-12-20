@@ -95,11 +95,33 @@ def surface(views, resolution):
     return origin + vertices * step, faces, step
 
 
+def _neighborhood(faces):
+    # Average camera scores on the surface, without smoothing across empty space.
+    from scipy.sparse import csr_matrix
+
+    ids = np.arange(len(faces))
+    corners = csr_matrix((np.ones(faces.size, np.float32), (np.repeat(ids, 3), faces.ravel())))
+    degree = np.asarray(corners.sum(axis=0)).ravel()
+    weighted = corners.copy()
+    weighted.data /= 3 * degree[weighted.indices]
+    return weighted @ corners.T
+
+
+def _coherent_scores(neighbors, quality):
+    # Prefer views that also see the surrounding patch. A good neighbor
+    # must never make an occluded triangle visible.
+    patch = quality
+    for _ in range(6):
+        patch = neighbors @ patch
+    return np.where(quality > 0, 0.12 * quality + 0.88 * patch, 0)
+
+
 def texture(views, vertices, faces, step):
     triangles = vertices[faces]
     centers = triangles.mean(axis=1)
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    neighbors = _neighborhood(faces)
     scores = np.zeros(len(faces))
     selected = np.full(len(faces), -1, dtype=int)
     for i, (k, pose, z, _) in enumerate(views):
@@ -111,9 +133,12 @@ def texture(views, vertices, faces, step):
         ray = centers[ids] - pose[:3, 3]
         cosine = abs((ray * normals[ids]).sum(axis=1)) / np.linalg.norm(ray, axis=1)
         quality = cosine * k[0] / d * (1 - 0.5 * delta / tol)
-        choose = visible & (quality > scores[ids])
-        selected[ids[choose]] = i
-        scores[ids[choose]] = quality[choose]
+        local = np.zeros(len(faces), dtype=np.float32)
+        local[ids[visible]] = quality[visible]
+        coherent = _coherent_scores(neighbors, local)
+        choose = coherent > scores
+        selected[choose] = i
+        scores[choose] = coherent[choose]
 
     # Share vertices within a source photo. Duplicate only at texture seams.
     width, height = views[0][3].size
