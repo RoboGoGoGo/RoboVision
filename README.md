@@ -17,6 +17,8 @@
 
 **Move objects from a scan.** [Track and separate objects on a flat support](docs/room.md#separate-objects-from-a-flat-support), inspect the cleared background and test pushes and drops in RoboPhysics. The background is visual only. The [Proxima-1 audit](docs/proxima-1.md) records the original baseline and remaining goals.
 
+**Single-image research.** [Train and test segmented physics scenes](docs/segmented-physics.md) with separate object meshes, a live browser simulation and a MuJoCo export. The current pilot works on synthetic furniture layouts. Real room photos remain unsolved.
+
 ## Match a product or build it from solids
 
 From the repository root, use a Python 3.12 environment with Git installed. Try the included examples on CPU. The milk bottle uses three renders of a known library design. The comparison image above uses the calibrated focal length for each render. The flask and sugar box use real images.

@@ -20,6 +20,7 @@ lerobot = ["pyarrow>=16", "opencv-python-headless>=4.10"]
 camera = ["opencv-python-headless>=4.10"]
 photogrammetry = ["pycolmap>=4.2.1,<5", "opencv-python-headless>=4.10"]
 vision = ["torch>=2.7", "torchvision>=0.22", "transformers>=4.57,<5"]
+room-learning = ["torch>=2.7", "numba>=0.60", "trimesh>=4.5"]
 metric = ["torch>=2.7", "huggingface-hub>=0.34", "safetensors>=0.5", "opencv-python-headless>=4.10"]
 room = [
     "torch>=2.7", "torchvision>=0.22",
@@ -40,7 +41,7 @@ robovision = "robovision.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-robovision = ["data/*.npz"]
+robovision = ["data/*.npz", "room_learning/*.html", "room_learning/*.mjs"]
 
 [tool.ruff]
 line-length = 100

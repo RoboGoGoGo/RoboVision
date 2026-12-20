@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+  <!-- __LICENSE__ -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Segmented physics · RoboVision</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 15px system-ui;
+      color: #183837;
+      background: #e7edeb;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    header,
+    aside,
+    footer {
+      position: fixed;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      top: 12px;
+      left: 12px;
+    }
+    strong {
+      font-size: 18px;
+      letter-spacing: -0.6px;
+    }
+    aside,
+    footer {
+      background: #fffffff5;
+      box-shadow: 0 6px 24px #27443d12;
+      border-radius: 16px;
+    }
+    aside {
+      top: 58px;
+      right: 16px;
+    }
+    footer {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 94vw;
+      justify-content: center;
+      text-align: center;
+    }
+    button,
+    select {
+      font: inherit;
+      border: 0;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #e5efeb;
+      color: inherit;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      background: #d6e6e0;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    #save {
+      background: #0e5750;
+      color: white;
+    }
+    #status {
+      font-size: 13px;
+    }
+    @media (max-width: 960px) {
+      header {
+        top: 0;
+        left: 0;
+      }
+      aside {
+        top: 50px;
+        left: 10px;
+        right: auto;
+        gap: 5px;
+        padding: 7px;
+      }
+      button,
+      select {
+        font-size: 13px;
+        padding: 8px;
+      }
+    }
+  </style>
+  <header><strong>RoboVision</strong> / Segmented physics</header>
+  <aside>
+    <select aria-label="Select object" id="objects">
+      <option value="">Select object</option>
+    </select>
+    <button id="push" disabled>Push</button>
+    <button id="lift" disabled>Toss</button>
+    <button id="empty">Empty room</button>
+    <button id="colliders">Colliders</button>
+    <button id="reset">Reset</button>
+    <button id="save">Save GLB</button>
+  </aside>
+  <footer>
+    <span id="status" role="status">Loading 3D room…</span>
+    <button id="walk">Walk in</button>
+  </footer>
+  <script type="importmap">
+    __IMPORTS__
+  </script>
+  <script type="module">
+    import * as T from "three";
+    import { OrbitControls } from "controls";
+    import { GLTFLoader } from "loader";
+    import { GLTFExporter } from "exporter";
+
+    import R from "rapier";
+    import { simulate } from "dynamics";
+    await R.init();
+    const spec = __SPEC__;
+    let sim = simulate(R, spec);
+    const parts = new Map(spec.bodies.map((b) => [b.name, b]));
+    const el = (id) => document.getElementById(id);
+    const renderer = new T.WebGLRenderer({ antialias: true });
+    const canvas = renderer.domElement;
+    document.body.append(canvas);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    const scene = new T.Scene();
+    scene.background = new T.Color(0xe7edeb);
+    const camera = new T.PerspectiveCamera(44, 1, 0.02, 80);
+    const controls = new OrbitControls(camera, canvas);
+    controls.maxPolarAngle = Math.PI * 0.496;
+    function overview() {
+      camera.position.set(5.4, 5.6, 5.8);
+      controls.target.set(2.7, 0.55, -1.8);
+      controls.update();
+    }
+    overview();
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    addEventListener("resize", resize);
+    resize();
+    scene.add(new T.HemisphereLight(0xffffff, 0xefdfc7, 2.5));
+    const sun = new T.DirectionalLight(0xffffff, 2.6);
+    sun.position.set(4, 8, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.012;
+    sun.shadow.intensity = 0.45;
+    Object.assign(sun.shadow.camera, {
+      left: -7,
+      right: 7,
+      top: 7,
+      bottom: -7,
+      near: 0.1,
+      far: 22,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun);
+    const bytes = Uint8Array.from(atob("__WORLD__"), (x) => x.charCodeAt(0));
+    const { scene: world } = await new GLTFLoader().parseAsync(
+      bytes.buffer,
+      "",
+    );
+    scene.add(world);
+    const wires = new Map();
+    const items = [],
+      initial = new Map();
+    world.traverse((node) => {
+      if (!node.isMesh) return;
+      node.material.flatShading = true;
+      node.receiveShadow = true;
+      const part = parts.get(node.name);
+      if (!part) throw Error("Missing physics record for " + node.name);
+      const lines = new T.Group();
+      for (const box of part.boxes) {
+        const edges = new T.EdgesGeometry(new T.BoxGeometry(...box.size));
+        const wire = new T.LineSegments(
+          edges,
+          new T.LineBasicMaterial({
+            color: 0x0b403e,
+            depthTest: false,
+            transparent: true,
+            opacity: 0.8,
+          }),
+        );
+        wire.position.set(...box.center);
+        lines.add(wire);
+      }
+      scene.add(lines);
+      lines.visible = false;
+      wires.set(node.name, lines);
+      if (part.role !== "dynamic") return;
+      node.castShadow = true;
+      items.push(node);
+      initial.set(node, node.quaternion.clone());
+      el("objects").add(new Option(node.name, node.name));
+    });
+    const ray = new T.Raycaster();
+    const outline = new T.Box3Helper(new T.Box3(), 0x01645b);
+    scene.add(outline);
+    let selected = null,
+      drag = null,
+      empty = false,
+      showBoxes = false;
+    function select(obj) {
+      selected = obj;
+      outline.visible = !!obj;
+      el("push").disabled = el("lift").disabled = !obj;
+      el("objects").value = obj?.name || "";
+      const part = parts.get(obj?.name);
+      el("status").textContent = empty
+        ? "Furniture removed · fixed floor and walls"
+        : obj
+          ? part.category +
+            " · " +
+            part.mass_kg +
+            " kg assumed · friction " +
+            part.friction +
+            " · " +
+            part.boxes.length +
+            " boxes"
+          : items.length
+            ? items.length + " bodies · Drag or select to push · WASD to walk"
+            : "No objects predicted · fixed shell only";
+    }
+    select(null);
+    el("objects").onchange = (e) =>
+      select(items.find((x) => x.name === e.target.value));
+    el("push").onclick = () => {
+      const body = sim.bodies.get(selected.name);
+      const v = camera.getWorldDirection(new T.Vector3());
+      v.y = 0;
+      body.applyImpulse(v.normalize().multiplyScalar(body.mass() * 1.8), true);
+    };
+    el("lift").onclick = () => {
+      const body = sim.bodies.get(selected.name);
+      body.applyImpulse(
+        { x: 0, y: body.mass() * Math.sqrt(2 * 9.81 * 0.25), z: 0 },
+        true,
+      );
+    };
+    el("colliders").onclick = () => {
+      showBoxes = !showBoxes;
+      el("colliders").textContent = showBoxes ? "Hide boxes" : "Colliders";
+    };
+    function toggleEmpty(value) {
+      release();
+      empty = value;
+      el("empty").textContent = empty ? "Restore" : "Empty room";
+      el("objects").disabled = empty;
+      for (const obj of items) {
+        obj.visible = !empty;
+        sim.bodies.get(obj.name).setEnabled(!empty);
+      }
+      select(null);
+    }
+    el("empty").onclick = () => toggleEmpty(!empty);
+    function step() {
+      if (drag && drag.dest) {
+        const body = sim.bodies.get(selected.name);
+        const delta = drag.dest.clone().sub(body.translation());
+        const accel = delta
+          .multiplyScalar(120)
+          .addScaledVector(body.linvel(), -19)
+          .clampLength(0, 42);
+        body.applyImpulse(
+          accel.multiplyScalar(body.mass() * sim.world.timestep),
+          true,
+        );
+      }
+      sim.world.step();
+    }
+    function sync() {
+      for (const [name, wire] of wires) {
+        const body = sim.bodies.get(name);
+        wire.position.copy(body.translation());
+        wire.quaternion.copy(body.rotation());
+        wire.visible = showBoxes && body.isEnabled();
+      }
+      for (const obj of items) {
+        const pose = wires.get(obj.name);
+        obj.position.copy(pose.position);
+        obj.quaternion.copy(pose.quaternion).multiply(initial.get(obj));
+      }
+      if (selected) outline.box.setFromObject(selected);
+    }
+    function point(e) {
+      ray.setFromCamera(
+        {
+          x: (2 * e.clientX) / innerWidth - 1,
+          y: 1 - (2 * e.clientY) / innerHeight,
+        },
+        camera,
+      );
+    }
+    canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (empty || e.button !== 0) return;
+        point(e);
+        const hit = ray.intersectObjects(items, false)[0];
+        select(hit?.object);
+        if (!selected) return;
+        drag = new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y);
+        drag.offset = selected.position.clone().sub(hit.point);
+        controls.enabled = false;
+        canvas.setPointerCapture(e.pointerId);
+      },
+      true,
+    );
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      point(e);
+      const dest = ray.ray.intersectPlane(drag, new T.Vector3());
+      if (dest) drag.dest = dest.add(drag.offset);
+    });
+    function release() {
+      drag = null;
+      controls.enabled = true;
+    }
+    canvas.addEventListener("lostpointercapture", release);
+    canvas.addEventListener("pointercancel", release);
+    el("reset").onclick = () => {
+      sim.world.free();
+      sim = simulate(R, spec);
+      toggleEmpty(false);
+      sync();
+      overview();
+    };
+    el("walk").onclick = () => {
+      camera.position.set(2.7, 1.6, 0.25);
+      controls.target.set(2.7, 0.94, -2);
+      controls.update();
+    };
+    addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        !["w", "a", "s", "d"].includes(key)
+      )
+        return;
+      const v = camera.getWorldDirection(new T.Vector3());
+      v.y = 0;
+      if (key === "a" || key === "d") v.cross(camera.up);
+      v.normalize().multiplyScalar(key === "a" || key === "s" ? -0.17 : 0.17);
+      camera.position.add(v);
+      controls.target.add(v);
+    });
+    el("save").onclick = async () => {
+      const data = await new GLTFExporter().parseAsync(world, { binary: true });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([data], { type: "model/gltf-binary" }),
+      );
+      link.download = "edited-room.glb";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    };
+    let previous = performance.now(),
+      debt = 0;
+    renderer.setAnimationLoop((now) => {
+      debt += Math.max(0, Math.min(0.1, (now - previous) / 1000));
+      previous = now;
+      while (debt >= sim.world.timestep) {
+        step();
+        debt -= sim.world.timestep;
+      }
+      sync();
+      renderer.render(scene, camera);
+    });
+  </script>
+</html>
