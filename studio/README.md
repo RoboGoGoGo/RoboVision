@@ -99,6 +99,24 @@ The optional `roboassets_version` identifies the design release in the inspector
 
 Choose **All product fits** to see experiments and newly added scans, newest first. Without a matching release, Library opens all fitted products. To inspect an older benchmark, choose **More tools → Runs**, select the run and click **Open library**. Saved scans keep their own cross-run view.
 
+### Choose which recordings to review
+
+**VLA data** lists local recordings and indexed datasets. A match to a
+Library asset can put a dataset first. That match identifies the source
+scan. It does not establish task success or demonstration quality.
+
+Choose **Episode source**, then **With instruction** to focus on labeled
+episodes. Check that the requested action is visible, compare starts and
+outcomes, and inspect repeated commands before counting examples. Multiple
+windows from the same trajectory share observations and commands.
+
+To hide one LeRobot dataset without moving its recordings, rename its
+`.robovision/index.json` to an unused name such as
+`.robovision/index.archived.json`. Refresh Studio and reopen **VLA data**
+without a dataset filter. Restore the original name to show it again.
+Rebuilding the index also makes that dataset visible. The recordings,
+camera files and Library scans stay in place.
+
 ### Follow an asset into VLA data
 
 When an episode index includes a matching `scan_sha256`, Studio links that episode to the corresponding released asset. Select an asset with an episode count and click **View VLA episodes** to see its simulated demonstrations. Or open [VLA data](http://127.0.0.1:3020/?view=episodes), choose an asset and search by instruction. The first dataset with a matching release opens by default. The source selector still lists the other recordings. Open an episode and click the asset name to return to its 3D model.
