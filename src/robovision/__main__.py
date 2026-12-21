@@ -130,6 +130,14 @@ def main(argv=None):
     )
     commands = parser.add_subparsers(dest="command", required=True)
     twin.register_cli(commands)
+    splats = commands.add_parser(
+        "gaussian", help="Predict a 3D Gaussian PLY from one photo (research)"
+    )
+    splats.add_argument("source", type=Path)
+    splats.add_argument("--output", "-o", type=Path, required=True)
+    splats.add_argument("--checkpoint", type=Path, default=argparse.SUPPRESS)
+    splats.add_argument("--focal-px", type=float)
+    splats.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     box = commands.add_parser(
         "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
     )
@@ -467,6 +475,11 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "gaussian":
+            from .gaussian import reconstruct as predict_gaussians
+
+            print(json.dumps(predict_gaussians(output=output, **options), indent=2))
+            return
         if command in ("asset", "scenario", "demonstration"):
             print(json.dumps(_convert(command, output, options), indent=2))
             return
