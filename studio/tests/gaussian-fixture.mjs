@@ -1,7 +1,7 @@
-export function sharpFixture() {
+export function sharpFixture(views = []) {
   const header = new TextEncoder().encode(`ply
 format binary_little_endian 1.0
-element vertex 1
+${views.map((view) => "comment robovision_view " + view + "\n").join("")}element vertex 1
 property float x
 property float y
 property float z

@@ -486,7 +486,13 @@ try {
   await openTool("Gaussian splats");
   await one(".spl-empty").waitFor();
   await check("gaussian-input");
-  const ply = Buffer.from(sharpFixture().buffer);
+  const ply = Buffer.from(
+    sharpFixture([
+      "0 202 197 126 95 0 0 0 0 0 0 1",
+      "8 201 196 127 96 0.1 0 0 0 0 0 1",
+      "16 204 198 126 95 0.2 0 0 0 0 0 1",
+    ]).buffer,
+  );
   await one(".splats input").setInputFiles({
     name: "test.ply",
     mimeType: "application/octet-stream",
@@ -495,6 +501,11 @@ try {
   await one(".spl-stage canvas").waitFor();
   await act("View from right");
   await act("Reset view");
+  await act("Next camera");
+  assert.equal(await page.getByLabel("Captured camera").inputValue(), "1");
+  await page.getByLabel("Captured camera").fill("2");
+  assert.ok(await button("Next camera").isDisabled());
+  await act("Previous camera");
   await check("gaussian-viewer");
   const downloaded = page.waitForEvent("download");
   await link("Save PLY").click();

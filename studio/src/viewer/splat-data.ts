@@ -23,16 +23,40 @@ export const textureWidth = 4096;
 const channel = (dc: number) =>
   Math.round(255 * Math.max(0, Math.min(1, 0.5 + 0.28209479 * dc)));
 
+function cameraPath(lines: string[]) {
+  const cameras = lines.filter((line) =>
+    line.startsWith("comment robovision_view "),
+  );
+  if (!cameras.length) return undefined;
+  const invalid = new Error("Invalid video camera path.");
+  if (cameras.length > 32) throw invalid;
+  let last = -1;
+  return cameras.map((line) => {
+    const values = line.split(" ").slice(2).map(Number);
+    const [frame, fx, fy, cx, cy, x, y, z, qx, qy, qz, qw] = values;
+    if (
+      values.length !== 12 ||
+      !values.every((v) => Number.isFinite(v) && Math.abs(v) < 1e6) ||
+      !Number.isInteger(frame) ||
+      frame <= last ||
+      fx <= 0 ||
+      fy <= 0 ||
+      Math.abs(Math.hypot(qx, qy, qz, qw) - 1) > 0.001
+    )
+      throw invalid;
+    last = frame;
+    return { frame, fx, fy, cx, cy, x, y, z, qx, qy, qz, qw };
+  });
+}
+
 export function decodeSharp(buffer: ArrayBuffer) {
   const prefix = new TextDecoder("latin1").decode(
-    new Uint8Array(buffer, 0, Math.min(4096, buffer.byteLength)),
+    new Uint8Array(buffer, 0, Math.min(16384, buffer.byteLength)),
   );
   const offset = prefix.indexOf("end_header\n") + "end_header\n".length;
-  const header = prefix
-    .slice(0, offset)
-    .trim()
-    .split("\n")
-    .filter((line) => !line.startsWith("comment "));
+  const lines = prefix.slice(0, offset).trim().split("\n");
+  const path = cameraPath(lines);
+  const header = lines.filter((line) => !line.startsWith("comment "));
   const count = Number(header[2]?.match(/^element vertex (\d+)$/)?.[1]);
   const trailer = offset + count * 56;
   if (
@@ -44,7 +68,9 @@ export function decodeSharp(buffer: ArrayBuffer) {
     count > 1500000 ||
     trailer + 128 !== buffer.byteLength
   )
-    throw new Error("Choose a binary Gaussian PLY exported by SHARP.");
+    throw new Error(
+      "Choose a binary Gaussian PLY exported by RoboVision or SHARP.",
+    );
   const camera = new DataView(buffer, trailer);
   const focal = camera.getFloat32(64, true);
   const width = camera.getUint32(100, true),
@@ -129,7 +155,11 @@ export function decodeSharp(buffer: ArrayBuffer) {
   depths.sort((a, b) => a - b);
   const depth = depths[depths.length >> 1];
   if (!depth) throw invalid;
-  return { pixels, positions, info: { width, height, focal, depth, count } };
+  return {
+    pixels,
+    positions,
+    info: { width, height, focal, depth, count, ...(path ? { path } : {}) },
+  };
 }
 
 export type SplatInfo = ReturnType<typeof decodeSharp>["info"];

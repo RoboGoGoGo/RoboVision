@@ -1,15 +1,23 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { videoFormats, videoLimit, photoLimit } from "../gaussian-input.ts";
 import { allowed, stream } from "./files.ts";
 
 const run = promisify(execFile);
 const root = resolve(process.cwd(), "..");
 const folder = join(root, "build/gaussian");
 const example = join(folder, "attic.ply");
+const office = join(folder, "video/office.ply");
+const videoPython =
+  process.env.ROBOVISION_VIDEO_PYTHON || join(folder, "video/bin/python");
+const model =
+  process.env.ROBOVISION_VIDEO_MODEL || join(root, "build/room-model");
+const videoReady = () =>
+  existsSync(videoPython) && existsSync(join(model, "model.safetensors"));
 const python =
   process.env.ROBOVISION_GAUSSIAN_PYTHON || join(folder, ".venv/bin/python");
 const checkpoint =
@@ -20,25 +28,27 @@ const type = "application/octet-stream";
 const runtime = globalThis as typeof globalThis & { gaussianBusy?: boolean };
 const failure = (status: number, error: string) =>
   Response.json({ error }, { status });
-const maxBytes = 16 * 1024 * 1024;
 
 export function getGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
-  if (new URL(request.url).searchParams.get("example") === "attic") {
+  const demo = new URL(request.url).searchParams.get("example");
+  if (demo === "attic" || demo === "office") {
     try {
       return stream(request, {
         root: folder,
-        file: example,
+        file: demo === "office" ? office : example,
         type,
         compressed: false,
       });
     } catch {
-      return failure(404, "Attic example unavailable.");
+      return failure(404, "Local example unavailable.");
     }
   }
   return Response.json(
     {
       ready: ready(),
+      videoReady: videoReady(),
+      office: existsSync(office),
       example: existsSync(example),
       reference: existsSync(
         resolve(process.cwd(), "public/.local/attic/reference.png"),
@@ -50,59 +60,62 @@ export function getGaussian(request: Request) {
 
 export async function postGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
-  if (
-    !/^image\/(png|jpeg|webp)$/.test(request.headers.get("content-type") || "")
-  )
-    return failure(415, "Choose a JPEG, PNG or WebP photo.");
+  const mime = request.headers.get("content-type") || "";
+  const extension = videoFormats.get(mime);
+  if (!extension && !/^image\/(png|jpeg|webp)$/.test(mime))
+    return failure(415, "Choose a supported photo or video.");
   const length = Number(request.headers.get("content-length"));
+  const limit = extension ? videoLimit : photoLimit;
   if (
     !request.body ||
     !Number.isSafeInteger(length) ||
     length <= 0 ||
-    length > maxBytes
+    length > limit * 1024 * 1024
   )
-    return failure(413, "Choose a photo up to 16 MiB.");
-  if (!ready())
-    return failure(503, "Set up local SHARP inference using docs/gaussian.md.");
+    return failure(413, "Choose a file up to " + limit + " MiB.");
+  if (!(extension ? videoReady() : ready()))
+    return failure(503, "Set up the local model using docs/gaussian.md.");
   if (runtime.gaussianBusy)
-    return failure(409, "Another photo is processing. Try again shortly.");
+    return failure(409, "Another scene is processing. Try again shortly.");
   runtime.gaussianBusy = true;
   let work: string | undefined;
   try {
-    const reader = request.body.getReader();
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (offset + value.length > length) {
-        await reader.cancel();
-        return failure(413, "Photo exceeds declared size.");
-      }
-      bytes.set(value, offset);
-      offset += value.length;
-    }
-    if (offset !== length) return failure(400, "Incomplete photo.");
     work = await mkdtemp(join(tmpdir(), "robovision-gaussian-"));
-    const photo = join(work, "photo");
+    const source = join(work, extension ? "clip." + extension : "photo");
     const output = join(work, "scene.ply");
-    await writeFile(photo, bytes);
+    const reader = request.body.getReader();
+    const handle = await open(source, "wx");
+    try {
+      let offset = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        offset += value.length;
+        if (offset > length) {
+          await reader.cancel();
+          return failure(413, "Upload exceeds declared size.");
+        }
+        await handle.writeFile(value);
+      }
+      if (offset !== length) return failure(400, "Incomplete upload.");
+    } finally {
+      await handle.close();
+    }
     await run(
-      python,
+      extension ? videoPython : python,
       [
         "-m",
         "robovision",
-        "gaussian",
-        photo,
-        "--checkpoint",
-        checkpoint,
+        ...(extension
+          ? ["gaussian-video", source, "--model-dir", model]
+          : ["gaussian", source, "--checkpoint", checkpoint]),
         "-o",
         output,
       ],
       {
         cwd: root,
         signal: request.signal,
-        timeout: 300_000,
+        timeout: extension ? 900_000 : 300_000,
         env: {
           ...process.env,
           PYTHONPATH: [join(root, "src"), process.env.PYTHONPATH]
@@ -128,6 +141,27 @@ export async function postGaussian(request: Request) {
     );
   } catch (error) {
     if (request.signal.aborted) return failure(499, "Cancelled.");
+    if (extension) {
+      if (
+        error instanceof Error &&
+        /distinct views|camera translation/.test(error.message)
+      )
+        return failure(
+          422,
+          "Move slowly past the scene. Keep the same objects visible from different positions.",
+        );
+      if (
+        error instanceof Error &&
+        /Invalid data|Missing video|short video|perspective video|Video too long|moov atom/.test(
+          error.message,
+        )
+      )
+        return failure(422, "Use a playable video up to 4K and 1,800 frames.");
+      return failure(
+        500,
+        "Video fitting failed. Check the recording, CUDA setup and local MapAnything weights.",
+      );
+    }
     if (
       error instanceof Error &&
       /UnidentifiedImageError|Use a single photo|Use a perspective photo/.test(

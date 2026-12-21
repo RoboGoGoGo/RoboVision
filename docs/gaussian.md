@@ -84,22 +84,31 @@ Run `make run` in the RoboVision root and open
 [More tools → Gaussian splats](http://127.0.0.1:3020/?view=splats).
 The viewer works independently of the catalog and the Python environment.
 
-- Drop a SHARP PLY into Studio to view it locally in a WebGL 2 browser.
-  This path reads the file in the browser. Use the binary sRGB format from
-  the pinned SHARP exporter, up to 84 MiB and 1.5 million Gaussians.
-- To predict a new scene, choose a JPEG, PNG or WebP up to 16 MiB and
-  select **Generate 3D view**. Studio sends the photo to its local Python
-  process and removes temporary files after the request. One prediction
-  can run at a time per server process. The timeout is five minutes.
-- Drag to orbit, right-drag to pan or scroll to zoom. Use the arrow buttons
-  to try small lateral camera shifts. Compare with **Original** and use
-  **Reset view** to return to the source camera.
-- **Save PLY** keeps the full result. Leaving the tool clears the active
-  scene. The photo itself is separate from the saved PLY.
+- Copy your phone recording to the computer running Studio. Choose an MP4,
+  MOV, WebM or AVI up to 128 MiB and select **Build 3D scene**. Browser
+  support for playing the original clip depends on the video codec.
+- Use **Camera path** to step through estimated viewpoints. Drag to orbit,
+  right-drag to pan or scroll to zoom. The arrows over the scene shift the
+  camera sideways. **Reset view** returns to the selected camera.
+- For a single photo, choose a JPEG, PNG or WebP up to 16 MiB and select
+  **Generate 3D view**. Use **Original** to compare with the source.
+- **Save PLY** keeps the Gaussians and camera path. Leaving the tool
+  clears the active scene. The original media stays separate.
+- Open a RoboVision or SHARP PLY directly in a WebGL 2 browser. Studio
+  accepts these binary sRGB files up to 84 MiB and 1.5 million Gaussians.
 
-Studio looks for the interpreter and checkpoint in the locations above.
-To use a different installation, set `ROBOVISION_GAUSSIAN_PYTHON` and
-`ROBOVISION_SHARP_CHECKPOINT` to absolute paths before starting Studio.
+Studio streams uploads to a private temporary folder on the local machine
+and removes it after the request. Each server process handles one scene at
+a time. Allow up to 15 minutes for video or five minutes for a photo.
+
+The default video interpreter is `build/gaussian/video/bin/python` and the
+model directory is `build/room-model`. Override with `ROBOVISION_VIDEO_PYTHON`
+and `ROBOVISION_VIDEO_MODEL` before starting Studio. Use absolute paths.
+For photos, override `ROBOVISION_GAUSSIAN_PYTHON` and
+`ROBOVISION_SHARP_CHECKPOINT` instead.
+
+The [office shortcut](http://127.0.0.1:3020/?view=splats&example=office)
+opens `build/gaussian/video/office.ply` when prepared locally.
 The optional [attic shortcut](http://127.0.0.1:3020/?view=splats&example=attic)
 opens a locally prepared `build/gaussian/attic.ply` if present. That file and
 the matching local attic reference image are not distributed with the viewer.

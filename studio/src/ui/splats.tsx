@@ -4,36 +4,48 @@ import {
   ArrowRight,
   Box,
   Camera,
+  ChevronLeft,
+  ChevronRight,
+  Film,
   Download,
   ImagePlus,
   LoaderCircle,
   RotateCcw,
   Upload,
 } from "lucide-react";
+import { videoMime, videoLimit, photoLimit } from "../gaussian-input";
 import type { SplatInfo } from "../viewer/splat-data";
 import type { showSplats } from "../viewer/splat-renderer";
 
-type Status = { ready: boolean; example: boolean; reference: boolean };
+type Demo = "office" | "attic";
+type Status = {
+  videoReady: boolean;
+  office: boolean;
+  ready: boolean;
+  example: boolean;
+  reference: boolean;
+};
 type Scene = { file: Blob; name: string };
 const endpoint = "/api/gaussian";
 function useUrl(blob?: Blob) {
-  const [url, setUrl] = useState<string>();
+  const [url, setUrl] = useState<{ blob: Blob; src: string }>();
   useEffect(() => {
     if (!blob) {
       setUrl(undefined);
       return;
     }
     const src = URL.createObjectURL(blob);
-    setUrl(src);
+    setUrl({ blob, src });
     return () => URL.revokeObjectURL(src);
   }, [blob]);
-  return url;
+  return url && url.blob === blob ? url.src : undefined;
 }
 
 export function Splats() {
   const [status, setStatus] = useState<Status>();
-  const [photo, setPhoto] = useState<File>();
-  const [example, setExample] = useState(false);
+  const [media, setMedia] = useState<File>();
+  const [example, setExample] = useState<Demo>();
+  const [camera, setCamera] = useState(0);
   const [scene, setScene] = useState<Scene>();
   const [info, setInfo] = useState<SplatInfo>();
   const [pending, setPending] = useState("");
@@ -44,9 +56,15 @@ export function Splats() {
   const viewer = useRef<ReturnType<typeof showSplats>>(null);
   const task = useRef<AbortController | null>(null);
   const download = useUrl(scene?.file);
-  const photoURL = useUrl(photo);
+  const mediaURL = useUrl(media);
+  const video = media && videoMime(media);
+  const path = info?.path;
+  const pose = path?.[camera];
+  const canGenerate = video ? status?.videoReady : status?.ready;
   const source =
-    example && status?.reference ? "/.local/attic/reference.png" : photoURL;
+    example === "attic" && status?.reference
+      ? "/.local/attic/reference.png"
+      : mediaURL;
   const busy = !!pending || (!!scene && !info && !error);
   function clear() {
     task.current?.abort();
@@ -54,23 +72,30 @@ export function Splats() {
     setError("");
     setScene(undefined);
     setInfo(undefined);
+    setCamera(0);
     setOriginal(false);
   }
-  async function generate(file?: File) {
+  async function generate(file?: File, demo: Demo = "attic") {
     clear();
-    setExample(!file);
-    setPhoto(file);
+    setExample(file ? undefined : demo);
+    const mime = file && videoMime(file);
+    setMedia(file);
     const controller = new AbortController();
     task.current = controller;
     setPending(
-      file ? "Predicting depth and appearance…" : "Loading attic scene…",
+      mime
+        ? "Fitting the video in 3D. This may take a few minutes…"
+        : file
+          ? "Predicting depth and appearance…"
+          : "Loading " + demo + " scene…",
     );
     try {
       const response = await fetch(
-        file ? endpoint : endpoint + "?example=attic",
+        file ? endpoint : endpoint + "?example=" + demo,
         {
           method: file ? "POST" : "GET",
           body: file,
+          headers: mime ? { "Content-Type": mime } : undefined,
           signal: controller.signal,
         },
       );
@@ -82,7 +107,7 @@ export function Splats() {
       if (!controller.signal.aborted)
         setScene({
           file: blob,
-          name: file?.name.replace(/\.[^.]+$/, "") || "attic",
+          name: file?.name.replace(/\.[^.]+$/, "") || demo,
         });
     } catch (error) {
       if (!controller.signal.aborted)
@@ -101,16 +126,17 @@ export function Splats() {
       .then((state: Status) => {
         if (controller.signal.aborted) return;
         setStatus(state);
+        const demo = new URLSearchParams(location.search).get("example");
         if (
-          state.example &&
-          new URLSearchParams(location.search).get("example") === "attic"
+          (state.office && demo === "office") ||
+          (state.example && demo === "attic")
         )
-          void generate();
+          void generate(undefined, demo);
       })
       .catch(() => {
         if (!controller.signal.aborted)
           setError(
-            "Local inference unavailable. You can still open a SHARP PLY.",
+            "Local inference unavailable. You can still open a Gaussian PLY.",
           );
       });
     return () => {
@@ -144,19 +170,22 @@ export function Splats() {
   function select(file?: File) {
     if (!file || busy) return;
     clear();
-    setPhoto(undefined);
-    setExample(false);
+    setMedia(undefined);
+    setExample(undefined);
     const ply = /\.ply$/i.test(file.name);
-    if (!ply && !/^image\/(jpeg|png|webp)$/.test(file.type))
-      return setError("Choose a JPEG, PNG, WebP or SHARP PLY.");
-    if (file.size > (ply ? 84 : 16) * 1024 * 1024)
-      return setError("File exceeds the " + (ply ? 84 : 16) + " MiB limit.");
+    const isClip = videoMime(file);
+    if (!ply && !isClip && !/^image\/(jpeg|png|webp)$/.test(file.type))
+      return setError("Choose a photo, video or Gaussian PLY.");
+    const limit = ply ? 84 : isClip ? videoLimit : photoLimit;
+    if (file.size > limit * 1024 * 1024)
+      return setError("File exceeds the " + limit + " MiB limit.");
     if (ply) setScene({ file, name: file.name.slice(0, -4) });
-    else setPhoto(file);
+    else setMedia(file);
   }
-  function move(side: number) {
+  function move(side: number, index = camera) {
     setOriginal(false);
-    viewer.current?.move(side);
+    setCamera(index);
+    viewer.current?.move(side, index);
   }
   return (
     <section
@@ -170,10 +199,7 @@ export function Splats() {
       <header>
         <div>
           <h1>Gaussian splats</h1>
-          <p>
-            Explore a photo from nearby viewpoints. Hidden surfaces may have
-            gaps.
-          </p>
+          <p>Explore a video or photo in 3D. Hidden surfaces may have gaps.</p>
         </div>
         {info && download && (
           <a
@@ -193,14 +219,29 @@ export function Splats() {
             className="spl-canvas"
             style={{ visibility: original ? "hidden" : "visible" }}
           />
-          {source && (original || !info) && (
-            <img className="spl-preview" src={source} alt="Source photograph" />
-          )}
+          {source &&
+            (original || !info) &&
+            (video ? (
+              <video
+                className="spl-preview"
+                aria-label="Original video"
+                controls
+                playsInline
+                muted
+                src={source}
+              />
+            ) : (
+              <img
+                className="spl-preview"
+                src={source}
+                alt="Source photograph"
+              />
+            ))}
           {!info && !source && !busy && (
             <div className="spl-empty">
               <Box size={38} />
-              <h2>Start with a photo or a scene</h2>
-              <p>Drop a photo or SHARP PLY here</p>
+              <h2>Start with a video or photo</h2>
+              <p>Drop a clip, photo or Gaussian PLY here</p>
               <button
                 className="spl-button"
                 onClick={() => input.current?.click()}
@@ -218,7 +259,7 @@ export function Splats() {
                 className="spl-button"
                 onClick={() => {
                   clear();
-                  setExample(false);
+                  setExample(undefined);
                 }}
               >
                 Cancel
@@ -226,7 +267,7 @@ export function Splats() {
             </div>
           )}
           {info && (
-            <div className="spl-toolbar">
+            <div className="spl-toolbar" data-original={!!video && original}>
               <button onClick={() => move(-1)} aria-label="View from left">
                 <ArrowLeft size={17} />
               </button>
@@ -255,18 +296,62 @@ export function Splats() {
             ref={input}
             type="file"
             hidden
-            aria-label="Choose photo or SHARP PLY"
-            accept="image/jpeg,image/png,image/webp,.ply"
+            aria-label="Choose video, photo or Gaussian PLY"
+            accept="image/jpeg,image/png,image/webp,.mp4,.mov,.m4v,.webm,.avi,.ply"
             onChange={(e) => {
               select(e.target.files?.[0]);
               e.target.value = "";
             }}
           />
-          {source && <img className="spl-thumb" src={source} alt="" />}
-          {(photo || scene || example) && (
+          {source && !video && (
+            <img className="spl-thumb" src={source} alt="" />
+          )}
+          {(media || scene || example) && (
             <strong>
-              {example ? "Attic" : photo?.name || scene?.name + ".ply"}
+              {example === "office"
+                ? "Office walkthrough"
+                : example === "attic"
+                  ? "Attic"
+                  : media?.name || scene?.name + ".ply"}
             </strong>
+          )}
+          {path && pose && (
+            <div className="spl-path">
+              <div>
+                <b>Camera path</b>
+                <span>
+                  {camera + 1} / {path.length}
+                </span>
+              </div>
+              <div>
+                <button
+                  aria-label="Previous camera"
+                  disabled={camera === 0}
+                  onClick={() => move(0, camera - 1)}
+                >
+                  <ChevronLeft size={17} />
+                </button>
+                <input
+                  aria-label="Captured camera"
+                  type="range"
+                  min={0}
+                  max={path.length - 1}
+                  value={camera}
+                  onChange={(e) => move(0, Number(e.target.value))}
+                />
+                <button
+                  aria-label="Next camera"
+                  disabled={camera === path.length - 1}
+                  onClick={() => move(0, camera + 1)}
+                >
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+              <small>
+                Source frame {pose.frame} · {Math.round(pose.fx)} px focal
+                length
+              </small>
+            </div>
           )}
           <button
             className="spl-button"
@@ -274,18 +359,42 @@ export function Splats() {
             onClick={() => input.current?.click()}
           >
             <ImagePlus size={17} />
-            {photo || scene ? "Change file" : "Open file"}
+            {media || scene ? "Change file" : "Open file"}
           </button>
-          {photo && !info && (
+          {media && !info && (
+            <>
+              <button
+                className="spl-button spl-primary"
+                disabled={!canGenerate || busy}
+                onClick={() => void generate(media)}
+              >
+                {video ? "Build 3D scene" : "Generate 3D view"}
+              </button>
+              {video && (
+                <p>
+                  Use a slow, overlapping pass around a still scene. Up to 1,800
+                  frames and 4K resolution.
+                </p>
+              )}
+              {status && !canGenerate && (
+                <p>
+                  See docs/gaussian.md to enable local{" "}
+                  {video ? "video fitting" : "photo prediction"}.
+                </p>
+              )}
+            </>
+          )}
+          {status?.office && example !== "office" && (
             <button
-              className="spl-button spl-primary"
-              disabled={!status?.ready || busy}
-              onClick={() => void generate(photo)}
+              className="spl-button"
+              disabled={busy}
+              onClick={() => void generate(undefined, "office")}
             >
-              Generate 3D view
+              <Film size={16} />
+              Open office video example
             </button>
           )}
-          {status?.example && !example && (
+          {status?.example && example !== "attic" && (
             <button
               className="spl-button"
               disabled={busy}
@@ -302,8 +411,10 @@ export function Splats() {
                 {info.count === 1 ? "Gaussian" : "Gaussians"}
               </h3>
               <small>
-                {info.width} × {info.height} px · {Math.round(info.focal)} px
-                focal length
+                {info.width} × {info.height} px ·{" "}
+                {path
+                  ? path.length + " camera views"
+                  : Math.round(info.focal) + " px focal length"}
               </small>
               <p>
                 Drag to orbit, right-drag to pan and scroll to zoom. On
@@ -312,31 +423,37 @@ export function Splats() {
             </div>
           ) : (
             <p>
-              JPEG, PNG or WebP up to 16 MiB. Open a SHARP PLY up to 84 MiB
-              directly in your browser.
+              MP4, MOV, WebM or AVI up to {videoLimit} MiB. JPEG, PNG or WebP up
+              to {photoLimit} MiB. Open a RoboVision or SHARP PLY up to 84 MiB.
             </p>
           )}
           <footer>
             <b>
-              {status?.ready
-                ? "Local SHARP prediction"
-                : status
-                  ? "PLY viewer only"
-                  : "Checking local model…"}
+              {!status
+                ? "Checking local models…"
+                : status.videoReady && status.ready
+                  ? "Local video and photo processing"
+                  : status.videoReady
+                    ? "Local video processing"
+                    : status.ready
+                      ? "Local photo processing"
+                      : "PLY viewer only"}
             </b>
-            {status && !status.ready && (
-              <p>See docs/gaussian.md to enable photo prediction.</p>
-            )}
             <p>
-              For{" "}
-              <a
-                href="https://github.com/apple/ml-sharp/blob/main/LICENSE_MODEL"
-                target="_blank"
-                rel="noreferrer"
-              >
-                noncommercial research
-              </a>{" "}
-              only. Static scene without physics.
+              Static scene without physics.{" "}
+              {status?.ready && (
+                <>
+                  SHARP photo prediction is for{" "}
+                  <a
+                    href="https://github.com/apple/ml-sharp/blob/main/LICENSE_MODEL"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    noncommercial research
+                  </a>{" "}
+                  only.
+                </>
+              )}
             </p>
           </footer>
         </aside>

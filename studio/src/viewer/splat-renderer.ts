@@ -26,9 +26,9 @@ void main(){
     return;
   }
   mat3 cov=mat3(a.xyz,vec3(a.y,a.w,b.x),vec3(a.z,b.x,b.y));
-  float factor=projectionMatrix[1][1]*viewport.y/(-2.*p.z);
-  vec3 dx=(vec3(1.,0.,-p.x/p.z)*mat3(viewMatrix))*factor;
-  vec3 dy=(vec3(0.,1.,-p.y/p.z)*mat3(viewMatrix))*factor;
+  vec2 factor=vec2(projectionMatrix[0][0],projectionMatrix[1][1])*viewport/(-2.*p.z);
+  vec3 dx=(vec3(1.,0.,-p.x/p.z)*mat3(viewMatrix))*factor.x;
+  vec3 dy=(vec3(0.,1.,-p.y/p.z)*mat3(viewMatrix))*factor.y;
   float xx=dot(dx,cov*dx)+0.25;
   float xy=dot(dx,cov*dy);
   float yy=dot(dy,cov*dy)+0.25;
@@ -78,8 +78,34 @@ function createView(
   controls.maxDistance = depth * 12;
   controls.rotateSpeed = 0.32;
   controls.zoomSpeed = 0.7;
-  controls.update();
-  controls.saveState();
+  // Camera poses are in the first frame's OpenCV coordinate system.
+  // Transform both position and orientation to Three.js and preserve roll.
+  const seek = (index: number, side = 0) => {
+    const v = info.path?.[index];
+    const rotation = new THREE.Quaternion();
+    camera.position.set(0, 0, 0);
+    if (v) {
+      rotation.set(v.qx, -v.qy, -v.qz, v.qw).normalize();
+      camera.position.set(v.x, -v.y, -v.z);
+      camera.fov = (2 * Math.atan(height / (2 * v.fy)) * 180) / Math.PI;
+      camera.updateProjectionMatrix();
+      const e = camera.projectionMatrix.elements;
+      e[0] = (2 * v.fx) / width;
+      e[8] = 1 - (2 * (v.cx + 0.5)) / width;
+      e[9] = (2 * (v.cy + 0.5)) / height - 1;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
+    camera.up.set(0, 1, 0).applyQuaternion(rotation);
+    controls.target
+      .set(0, 0, -depth)
+      .applyQuaternion(rotation)
+      .add(camera.position);
+    camera.position.add(
+      new THREE.Vector3(side * depth * 0.065, 0, 0).applyQuaternion(rotation),
+    );
+    controls.update();
+  };
+  seek(0);
 
   const texture = new THREE.DataTexture(
     pixels,
@@ -176,10 +202,8 @@ function createView(
       camera.getWorldDirection(direction);
       if (sorted.distanceToSquared(direction) > 1e-8) requestRender();
     },
-    move(side: number) {
-      controls.reset();
-      camera.position.x = side * depth * 0.065;
-      controls.update();
+    move(side: number, index: number) {
+      seek(index, side);
       requestRender();
     },
     dispose() {
@@ -237,7 +261,7 @@ export function showSplats(
       if (!closed) fail("Could not read this file.");
     });
   return {
-    move: (side: number) => view?.move(side),
+    move: (side: number, index = 0) => view?.move(side, index),
     dispose() {
       closed = true;
       worker.terminate();

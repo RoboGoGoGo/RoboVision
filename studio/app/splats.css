@@ -184,3 +184,37 @@ a.spl-button:hover {
     min-width: 30px;
   }
 }
+.spl-toolbar[data-original="true"] {
+  bottom: auto;
+  top: 12px;
+}
+.spl-path {
+  padding: 10px 12px;
+  background: var(--panel);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.spl-path > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 14px;
+}
+.spl-path button {
+  width: 30px;
+  height: 36px;
+}
+.spl-path button:enabled:hover {
+  color: var(--link);
+}
+.spl-path input {
+  width: 100%;
+  cursor: ew-resize;
+}
+.spl-path span {
+  font: 12px var(--mono);
+}
+.spl-path small {
+  font-size: 12px;
+}
