@@ -215,7 +215,7 @@ function Detections({
                   top: (y * 100) / size[1] + "%",
                   width: ((r - x) * 100) / size[0] + "%",
                   height: ((b - y) * 100) / size[1] + "%",
-                  borderColor: color,
+                  color,
                   zIndex: Math.ceil(
                     1000 * (1 - ((r - x) * (b - y)) / (size[0] * size[1])),
                   ),
