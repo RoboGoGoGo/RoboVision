@@ -23,7 +23,12 @@ def main():
     for line in sys.stdin:
         try:
             command = json.loads(line)
-            poses = sessions.run(command["room"], command)
+            if isinstance(command, dict) and command.get("action") == "release_scan":
+                from ..hybrid_physics import release
+
+                poses = release(command)
+            else:
+                poses = sessions.run(command["room"], command)
             response = json.dumps(poses, allow_nan=False)
         except (TypeError, KeyError, ValueError, OverflowError, FloatingPointError, OSError):
             response = "false"

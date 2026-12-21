@@ -38,6 +38,50 @@ camera position and camera-to-world quaternion in XYZW order. The first
 camera defines the OpenCV world frame. Geometry and appearance can reveal
 private details of the recording.
 
+## Combine splats, mesh and collision geometry
+
+Use the video environment above with the mesh, camera and physics extras.
+The first segmentation run can download Mask R-CNN weights into the Torch cache.
+
+```sh
+python -m pip install -e '.[room,gaussian-video,mesh,camera,physics]'
+python -m robovision gaussian-video desk.mp4 -o desk.zip --resolution 160
+```
+
+A ZIP output reuses the fitted camera poses, intrinsics, frame IDs and depth
+maps. One set of instance tracks votes on both splat centers and triangle
+centers. The vote rejects occluded samples by depth. Only groups present
+in at least two detections with enough geometry in both layers are kept.
+Labels and object boundaries can be wrong. Moving an object can expose
+holes and leave remnants of its texture in the background.
+
+- `scene.ply` stores the Gaussian scene and camera path in OpenCV coordinates.
+- `room.glb` stores a textured triangle mesh in the first camera's glTF frame.
+  Convert OpenCV coordinates by negating Y and Z. The texture includes source
+  photographs. Keep this archive private when the recording is sensitive.
+- `scene.json` contains checksums, estimated or anchored scale, a fitted
+  support when available and one oriented box per tracked object.
+- `faces.u8` and `splats.u8` map GLB triangles and PLY vertices, respectively,
+  to those object IDs. Each entry is one unsigned byte. Zero means background.
+
+Depth and physical sizes are estimates. Supply `--anchor U V Z` for a known
+axial depth Z in metres at an integer pixel in the first selected, resized
+view. The scale factor applies to every layer including the camera translations
+and Gaussian radii. Depth may still vary locally. Use `--resolution` (32–320)
+to set the number of fusion cells across the longest dimension.
+
+Load all measured triangles as named, static RoboPhysics collision surfaces
+for robot queries. For example, cast a ray forward from the first camera.
+
+```python
+from robovision.hybrid import collision_scene
+
+scene = collision_scene("desk.zip")
+distances, owners = scene.raycast([[0, 0, 0]], [[0, 0, -1]])
+if owners[0] >= 0:
+    print(scene.shapes[owners[0]].name, distances[0])
+```
+
 ## Predict nearby views from one photo
 
 This optional experiment predicts a static scene from one perspective photo

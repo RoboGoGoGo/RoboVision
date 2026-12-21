@@ -142,6 +142,20 @@ def main(argv=None):
     clip.add_argument("source", type=Path)
     clip.add_argument("--output", "-o", type=Path, required=True)
     clip.add_argument("--model-dir", type=Path, default=Path("build/room-model"))
+    clip.add_argument(
+        "--anchor",
+        type=float,
+        nargs=3,
+        metavar=("U", "V", "Z"),
+        default=argparse.SUPPRESS,
+        help="Pixel in first selected resized view and measured axial depth in metres",
+    )
+    clip.add_argument(
+        "--resolution",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Mesh grid resolution for .zip output (32-320)",
+    )
     clip.add_argument("--views", type=int, default=16)
     clip.add_argument("--steps", type=int, default=1200)
     clip.add_argument("--budget", type=int, default=300000)

@@ -8,6 +8,7 @@
 
 | Input | Start with | Check before simulation |
 | --- | --- | --- |
+| Handheld video, shared geometry and appearance | [Build an aligned scene](docs/gaussian.md#combine-splats-mesh-and-collision-geometry) with `gaussian-video -o room.zip` | Check estimated scale, object groups and the support plane. |
 | Handheld video, nearby views | [Fit Gaussian splats from video](docs/gaussian.md#fit-a-scene-from-video) with `robovision gaussian-video` | Inspect the camera path and check edges between views. Requires CUDA. |
 | One photo, nearby views | [Predict Gaussian splats](docs/gaussian.md) with `robovision gaussian` | Visual research preview only. There are no separate bodies or collision surfaces. |
 | Hand-authored room description | [Assemble catalog objects and architecture](docs/assembly.md) with `python -m robovision.assembly` | Compare the camera view, inspect supports and move individual objects in RoboPhysics. |

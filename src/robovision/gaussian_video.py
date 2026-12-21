@@ -241,12 +241,16 @@ def write_scene(output, vertices, sweep, ids):
         output.hardlink_to(temporary)
 
 
-def reconstruct(source, output, *, model_dir, views=16, steps=1200, budget=300000):
+def reconstruct(
+    source, output, *, model_dir, views=16, steps=1200, budget=300000, anchor=None, resolution=160
+):
     import torch
 
     output = Path(output)
-    if output.suffix.lower() != ".ply" or output.exists():
-        raise ValueError("Choose a new .ply output file")
+    if output.suffix.lower() not in {".ply", ".zip"} or output.exists():
+        raise ValueError("Choose a new .ply or .zip output file")
+    if not 32 <= resolution <= 320:
+        raise ValueError("Use a mesh resolution between 32 and 320")
     if not (3 <= views <= 32 and views <= steps <= 10000 and 1000 <= budget <= 1500000):
         raise ValueError(
             "Use 3-32 views, at least one step per view up to 10000 and 1000-1500000 Gaussians"
@@ -261,7 +265,15 @@ def reconstruct(source, output, *, model_dir, views=16, steps=1200, budget=30000
         if baseline < 0.005 * np.nanmedian(sweep.frames[0].depth):
             raise ValueError("Too little camera translation. Walk slowly past the scene")
         vertices, sweep, before, after = optimize(sweep, steps, budget)
-    write_scene(output, vertices, sweep, ids)
+    from .hybrid import build, rescale
+
+    extra = {}
+    if output.suffix.lower() == ".zip":
+        with redirect_stdout(sys.stderr):
+            extra = build(output, vertices, sweep, ids, resolution=resolution, anchor=anchor)
+    else:
+        sweep, vertices, _ = rescale(sweep, vertices, anchor)
+        write_scene(output, vertices, sweep, ids)
     return {
         "output": str(output),
         "gaussians": len(vertices),
@@ -269,4 +281,5 @@ def reconstruct(source, output, *, model_dir, views=16, steps=1200, budget=30000
         "steps": steps,
         "initial_rgb_mae": before,
         "fitted_rgb_mae": after,
+        **extra,
     }
