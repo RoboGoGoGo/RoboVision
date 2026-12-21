@@ -163,7 +163,7 @@
       <button
         id="shake"
         aria-pressed="false"
-        title="Shake the whole room in Physics"
+        title="Shake the room up and down in Physics"
       >
         <svg
           aria-hidden="true"
@@ -176,7 +176,7 @@
           stroke-linejoin="round"
           stroke-linecap="round"
         >
-          <path d="M1 9h4l2-6 4 12 2.5-9 1.5 3h4" />
+          <path d="M10 2v14M6 6l4-4 4 4M6 12l4 4 4-4" />
         </svg>
         <span>Shake</span>
       </button>
@@ -531,7 +531,7 @@
         : "Shake";
       el("shake").title = enabled
         ? "Stop the ground motion"
-        : "Shake the whole room in Physics";
+        : "Shake the room up and down in Physics";
       wake();
     }
     el("shake").onclick = () => {

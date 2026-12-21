@@ -207,8 +207,10 @@ try {
     if (command.shake === undefined) return false;
     const { ground, poses } = await response.json();
     return (
-      Math.abs(ground[0]) > 0.03 &&
-      Math.abs(poses.dining_table[0][0] - start.dining_table.center[0]) > 0.02
+      ground[0] === 0 &&
+      ground[2] === 0 &&
+      ground[1] < -0.03 &&
+      poses.dining_table[0][1] - start.dining_table.center[2] > 0.05
     );
   });
   await page.click("#shake");
@@ -228,7 +230,7 @@ try {
   await page.click("#layout");
   await page.click("#reset");
   assert.deepEqual(await pose(), original);
-  console.log("Whole-room shake, automatic finish, stop and reset passed.");
+  console.log("Vertical bounce, automatic finish, stop and reset passed.");
   // A missing backend must leave the editor and saved poses usable.
   await page.route("**" + endpoint, (route) => route.fulfill({ status: 503 }));
   await page.click("#physics");

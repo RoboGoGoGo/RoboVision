@@ -173,14 +173,16 @@ def test_shake_moves_ground_under_free_bodies_and_ends_at_rest():
             tick(room, {"shake": invalid, "steps": 1, "push": [["block", [1, 0, 0]]]})
     assert not room.bodies["block"].velocity.any()
     sample = 0
-    peak = np.zeros(3)
+    heights = []
     while sample is not None:
         result = tick(room, {"steps": 7, "shake": sample})
-        peak = np.maximum(peak, np.abs(result["ground"]))
+        x, y, z = result["ground"]
+        assert x == z == 0
+        heights.append(y)
         world = np.add(result["poses"]["block"][0], result["ground"])
         np.testing.assert_allclose(world, initial["block"][0], atol=1e-10)
         sample = result["next"]
-    assert np.all(peak > 0.005)
+    assert min(heights) < -0.07 and max(heights) > 0.07
     assert result["ground"] == [0, 0, 0]
     np.testing.assert_allclose(room.bodies["block"].velocity, np.zeros(3), atol=1e-10)
     assert tick(room, {"steps": 1}).keys() == initial.keys()

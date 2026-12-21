@@ -226,16 +226,18 @@ def test_shake_wakes_sleeping_attic_then_settles(attic):
     original = room.poses()
     room.step(70)
     assert not room._active
-    room.step(60, shake=0)
+    room.step(80, shake=0)
     assert len(room._active) == len(room.bodies)
-    for name in ("dining_table", "book_row_01", "television"):
-        assert np.linalg.norm(np.subtract(original[name][0], room.poses()[name][0])) > 0.01
-    room.step(len(GROUND_ACCELERATION) - 60, shake=60)
+    airborne = room.poses()
+    for name in ("dining_table", "book_row_01", "television", "plate"):
+        delta = np.subtract(airborne[name][0], original[name][0])
+        assert delta[1] > 0.08
+        np.testing.assert_allclose(delta[[0, 2]], 0, atol=0.003)
+    room.step(len(GROUND_ACCELERATION) - 80, shake=80)
     room.step(600)
     assert not room._active
-    assert (
-        np.linalg.norm(np.subtract(original["book_row_01"][0], room.poses()["book_row_01"][0]))
-        > 0.02
-    )
+    landed = room.poses()
+    for name in ("dining_table", "book_row_01", "television", "plate"):
+        np.testing.assert_allclose(landed[name][0], original[name][0], atol=0.005)
     room.reset()
     assert room.poses() == original

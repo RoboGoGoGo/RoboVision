@@ -58,9 +58,11 @@ it. Select **Layout** during a toss to freeze the object in midair.
 ### Shake the room
 
 Select **Shake** next to the mode controls. From Layout this starts Physics
-at the displayed poses. The entire room moves side to side, forward and back,
-and slightly up and down for about 1.25 seconds of simulated time. Dense rooms
-can take longer to run. The same motion repeats each time you press the button.
+at the displayed poses. The room shakes straight up and down three times in
+about 1.25 seconds of simulated time. The floor moves up to 8.4 cm above and
+below its starting height. During the strongest drop, the floor accelerates
+downward faster than a freely falling object, so furniture can briefly lift
+off. Dense rooms can take longer to run.
 
 Use **Stop shake** to end the ground motion early. Loose objects keep moving
 under gravity and friction. **Layout** freezes the result and **Reset** restores

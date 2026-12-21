@@ -14,12 +14,13 @@ DT = 1 / 120
 
 
 def _ground_motion():
-    """One repeatable, smoothly tapered translation in the solver's Z-up frame."""
+    """Three tapered vertical oscillations in the solver's Z-up frame."""
     t = np.linspace(0, 1, round(1.25 / DT) + 1)
     envelope = np.sin(np.pi * t) ** 2
-    cycles = np.array([3, 4, 5])
-    metres = np.array([0.08, 0.037, 0.012])
-    ground = envelope[:, None] * metres * np.sin(2 * np.pi * t[:, None] * cycles)
+    # Near the middle the floor drops faster than free fall, letting objects
+    # lift off. Keep both horizontal axes fixed throughout the shake.
+    ground = np.zeros((len(t), 3))
+    ground[:, 2] = 0.09 * envelope * np.sin(6 * np.pi * t)
     ground[[0, -1]] = 0
     # The integrator updates velocity before position. Include a final step
     # at the origin so both the base displacement and velocity end at zero.
