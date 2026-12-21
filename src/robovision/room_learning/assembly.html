@@ -53,6 +53,12 @@
       color: white;
       background: #185e50;
     }
+    #shake {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
     #engine button:focus-visible {
       outline: 2px solid #185e50;
       outline-offset: 2px;
@@ -154,6 +160,26 @@
         <button id="layout" aria-pressed="true">Layout</button>
         <button id="physics" aria-pressed="false">Physics</button>
       </div>
+      <button
+        id="shake"
+        aria-pressed="false"
+        title="Shake the whole room in Physics"
+      >
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="18"
+          viewBox="0 0 20 18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        >
+          <path d="M1 9h4l2-6 4 12 2.5-9 1.5 3h4" />
+        </svg>
+        <span>Shake</span>
+      </button>
     </header>
     <h1 id="title">Loading room…</h1>
     <p id="summary"></p>
@@ -246,6 +272,18 @@
       0.015,
       100,
     );
+    // Poses, grips and exports stay in the room frame. Render and pick from
+    // the same external viewpoint while the room moves beneath it.
+    const ground = new T.Vector3();
+    const external = camera.clone();
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    function viewCamera() {
+      if (!shake || reducedMotion.matches) return camera;
+      external.copy(camera, false);
+      external.position.sub(ground);
+      external.updateMatrixWorld();
+      return external;
+    }
     const controls = new OrbitControls(camera, canvas);
     controls.maxPolarAngle = Math.PI * 0.499;
     new ResizeObserver(() => {
@@ -401,7 +439,8 @@
     marker.renderOrder = 30;
     marker.visible = false;
     scene.add(marker);
-    let contact,
+    let shake,
+      contact,
       held,
       selected,
       drag,
@@ -483,7 +522,24 @@
       for (const id of ["match", "top"])
         el(id).setAttribute("aria-pressed", "false");
     };
+    function setShake(enabled) {
+      shake = enabled ? { step: 0 } : null;
+      ground.set(0, 0, 0);
+      el("shake").setAttribute("aria-pressed", String(enabled));
+      el("shake").querySelector("span").textContent = enabled
+        ? "Stop shake"
+        : "Shake";
+      el("shake").title = enabled
+        ? "Stop the ground motion"
+        : "Shake the whole room in Physics";
+      wake();
+    }
+    el("shake").onclick = () => {
+      if (!running) changeMode(true);
+      setShake(!shake);
+    };
     function changeMode(enabled) {
+      setShake(false);
       finishPickup();
       release();
       generation++;
@@ -583,7 +639,7 @@
           x: (2 * (e.clientX - r.left)) / r.width - 1,
           y: 1 - (2 * (e.clientY - r.top)) / r.height,
         },
-        camera,
+        viewCamera(),
       );
     }
     const preview = new T.Box3Helper(new T.Box3(), 0x008b69);
@@ -981,12 +1037,14 @@
       busy = true;
       const version = generation;
       const starting = sync;
+      const burst = shake;
       try {
         const command = {
           room,
           session,
           steps,
           push: queue,
+          shake: burst?.step,
           drag: held
             ? [selected.name, held.goal.clone().add(held.offset).toArray()]
             : dest,
@@ -1010,8 +1068,17 @@
           return;
         }
         if (!response.ok) throw Error("Step failed");
-        const frame = await response.json();
+        const result = await response.json();
         if (version !== generation) return;
+        const frame = burst ? result.poses : result;
+        // Stop or restart can happen while the solver is processing a batch.
+        if (burst && burst === shake) {
+          if (result.next === null) setShake(false);
+          else {
+            burst.step = result.next;
+            ground.fromArray(result.ground);
+          }
+        }
         sync = false;
         if (starting) select(selected);
         for (const [name, [position, m]] of Object.entries(frame)) {
@@ -1052,8 +1119,8 @@
       if (running) {
         debt = Math.min(12, debt + Math.max(0, now - last) * 0.12);
         last = now;
-        if (!busy && (remaining > 0 || dest || held) && debt >= 1) {
-          const steps = Math.floor(debt);
+        if (!busy && (remaining > 0 || dest || held || shake) && debt >= 1) {
+          const steps = Math.min(shake ? 5 : 12, Math.floor(debt));
           debt -= steps;
           remaining -= steps;
           tick(steps);
@@ -1068,7 +1135,7 @@
           marker.position.distanceTo(camera.position) * 0.009,
         );
       }
-      renderer.render(scene, camera);
+      renderer.render(scene, viewCamera());
     });
   </script>
 </html>

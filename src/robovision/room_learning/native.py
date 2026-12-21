@@ -13,6 +13,24 @@ BASIS = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]])
 DT = 1 / 120
 
 
+def _ground_motion():
+    """One repeatable, smoothly tapered translation in the solver's Z-up frame."""
+    t = np.linspace(0, 1, round(1.25 / DT) + 1)
+    envelope = np.sin(np.pi * t) ** 2
+    cycles = np.array([3, 4, 5])
+    metres = np.array([0.08, 0.037, 0.012])
+    ground = envelope[:, None] * metres * np.sin(2 * np.pi * t[:, None] * cycles)
+    ground[[0, -1]] = 0
+    # The integrator updates velocity before position. Include a final step
+    # at the origin so both the base displacement and velocity end at zero.
+    ground = np.vstack((ground, np.zeros(3)))
+    acceleration = np.diff(ground, n=2, axis=0, prepend=np.zeros((1, 3))) / DT**2
+    return ground, acceleration
+
+
+GROUND, GROUND_ACCELERATION = _ground_motion()
+
+
 class NativeRoom:
     def __init__(self, spec):
         if (spec["schema"], spec["units"], spec["up"]) != (
@@ -96,17 +114,21 @@ class NativeRoom:
 
     def _restart_solver(self):
         self.contacts = ()
+        self._settling = None
         self._active = list(self.bodies.values())
         self._quiet = np.zeros(len(self.bodies), dtype=int)
         self._rest = np.array([b.position for b in self._active])
         self._frames = np.array([b.rotation for b in self._active])
         self._sleeping = np.zeros(len(self.bodies), dtype=bool)
 
-    def _awake_bodies(self, drag):
+    def _awake_bodies(self, drag, shaking=False):
         # Sleeping is useful in dense rooms. Keep the full solver for small scenes.
         bodies = list(self.bodies.values())
         if len(bodies) < 24:
             return bodies
+        if shaking:
+            self._quiet.fill(0)
+            self._settling = 0
         velocity = np.array([b.velocity for b in bodies])
         spin = np.array([b.rotation.T @ b.angular_momentum / b.inertia for b in bodies])
         # Allow small contact jitter but always wake on an impulse from rest.
@@ -123,7 +145,29 @@ class NativeRoom:
         self._rest[moving] = centers[moving]
         self._frames[moving] = rotations[moving]
         self._quiet[moving] = 0
+        # After a shake, many touching books can keep waking one another.
+        # Measure their drift over the same 300 ms window. Any real movement
+        # or user input restarts the window for the whole room.
+        if self._settling is not None and not shaking:
+            if not self._settling:
+                self._centers_before = centers
+                self._rotations_before = rotations
+            if (
+                drag is not None
+                or np.any(moving & self._sleeping)
+                or np.linalg.norm(velocity, axis=1).max() > 0.075
+                or np.linalg.norm(spin, axis=1).max() > 0.75
+                or np.linalg.norm(centers - self._centers_before, axis=1).max() > 0.004
+                or np.linalg.norm(rotations - self._rotations_before, axis=(1, 2)).max() > 0.05
+            ):
+                self._settling = 0
+            else:
+                self._settling += 1
+                if self._settling >= 36:
+                    self._quiet.fill(16)
         awake = self._quiet < 16
+        if not awake.any():
+            self._settling = None
         if awake.any() and not awake.all():
             # Include whole contact groups, conservatively sweeping one step ahead.
             # Compound bodies have off-centre mass and principal axes. Symmetric
@@ -195,11 +239,17 @@ class NativeRoom:
         impulse = np.linalg.solve(inverse_mass, acceleration * DT)
         body.apply_impulse(impulse, point=point)
 
-    def step(self, steps=1, drag=None, *, carry=False, anchor=None):
+    def step(self, steps=1, drag=None, *, carry=False, anchor=None, shake=None):
         if not self.bodies:
             return
-        for _ in range(steps):
-            active = self._awake_bodies(drag)
+        for i in range(steps):
+            gravity = self.gravity
+            shaking = shake is not None and shake + i < len(GROUND_ACCELERATION)
+            if shaking:
+                # Work in the accelerating room frame. All fixed surfaces move
+                # together and inertia acts on every free body, including sleepers.
+                gravity = gravity - GROUND_ACCELERATION[shake + i]
+            active = self._awake_bodies(drag, shaking)
             if not active:
                 break
             if drag is not None:
@@ -209,7 +259,7 @@ class NativeRoom:
                 active,
                 DT,
                 scene=self.scene,
-                gravity=self.gravity,
+                gravity=gravity,
                 iterations=20,
                 previous_contacts=self.contacts,
             )

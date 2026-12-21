@@ -200,6 +200,35 @@ try {
   await page.click("#layout");
   await page.click("#reset");
   console.log("Direct rim grip and single book extraction passed.");
+  // Shake the current room without selecting or pushing an individual item.
+  const shaking = page.waitForResponse(async (response) => {
+    if (!response.url().endsWith(endpoint) || !response.ok()) return false;
+    const command = response.request().postDataJSON();
+    if (command.shake === undefined) return false;
+    const { ground, poses } = await response.json();
+    return (
+      Math.abs(ground[0]) > 0.03 &&
+      Math.abs(poses.dining_table[0][0] - start.dining_table.center[0]) > 0.02
+    );
+  });
+  await page.click("#shake");
+  assert.equal(await page.getAttribute("#physics", "aria-pressed"), "true");
+  await shaking;
+  await page.locator('#shake[aria-pressed="false"]').waitFor();
+  assert.equal(await page.getAttribute("#physics", "aria-pressed"), "true");
+  assert.ok(
+    commands
+      .filter((c) => c.shake !== undefined)
+      .every((c) => !c.drag && !c.push.length),
+  );
+  await page.click("#shake");
+  await page.locator('#shake[aria-pressed="true"]').waitFor();
+  await page.click("#shake");
+  assert.equal(await page.getAttribute("#shake", "aria-pressed"), "false");
+  await page.click("#layout");
+  await page.click("#reset");
+  assert.deepEqual(await pose(), original);
+  console.log("Whole-room shake, automatic finish, stop and reset passed.");
   // A missing backend must leave the editor and saved poses usable.
   await page.route("**" + endpoint, (route) => route.fulfill({ status: 503 }));
   await page.click("#physics");

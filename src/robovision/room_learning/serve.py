@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .native import BASIS, NativeRoom
+from .native import BASIS, GROUND, GROUND_ACCELERATION, NativeRoom
 from .page import assembly_page, page
 
 
@@ -24,6 +24,9 @@ def tick(room, command):
     steps = command["steps"]
     if type(steps) is not int or not 0 <= steps <= 12:
         raise ValueError("Invalid timestep count")
+    shake = command.get("shake")
+    if shake is not None and (type(shake) is not int or not 0 <= shake < len(GROUND_ACCELERATION)):
+        raise ValueError("Invalid shake step")
     drag = None
     if command.get("drag"):
         name, target = command["drag"]
@@ -53,7 +56,14 @@ def tick(room, command):
         room.reset()
     for body, impulse in impulses:
         body.apply_impulse(impulse)
-    room.step(steps, drag, carry=command.get("carry") is True, anchor=anchor)
+    room.step(steps, drag, carry=command.get("carry") is True, anchor=anchor, shake=shake)
+    if shake is not None:
+        index = min(shake + steps, len(GROUND_ACCELERATION))
+        return {
+            "poses": room.poses(),
+            "ground": (BASIS.T @ GROUND[index]).tolist(),
+            "next": index if index < len(GROUND_ACCELERATION) else None,
+        }
     return room.poses()
 
 

@@ -132,3 +132,55 @@ def test_mode_sessions_and_local_export(tmp_path):
     assert sessions.run("attic", a) is None
     with pytest.raises(ValueError):
         sessions.run("../other", dict(a, poses=initial))
+
+
+def test_shake_moves_ground_under_free_bodies_and_ends_at_rest():
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import GROUND_ACCELERATION, NativeRoom
+    from robovision.room_learning.serve import tick
+
+    # In free flight with gravity turned off a body should remain stationary
+    # in the external view, even while the room moves relative to it.
+    room = NativeRoom(
+        {
+            "schema": "robovision/segmented-physics/1",
+            "units": "metres",
+            "up": "Y",
+            "gravity": [0, 0, 0],
+            "bodies": [
+                {
+                    "name": "floor",
+                    "role": "fixed",
+                    "friction": 0.5,
+                    "position": [0, 0, 0],
+                    "boxes": [{"center": [0, 0, 0], "size": [10, 0.1, 10]}],
+                },
+                {
+                    "name": "block",
+                    "position": [1, 2, 3],
+                    "role": "dynamic",
+                    "mass_kg": 2,
+                    "friction": 0.5,
+                    "boxes": [{"center": [0, 0, 0], "size": [0.2, 0.3, 0.4]}],
+                },
+            ],
+        }
+    )
+    initial = room.poses()
+    for invalid in (-1, 2.5, True, len(GROUND_ACCELERATION)):
+        with pytest.raises(ValueError, match="shake"):
+            tick(room, {"shake": invalid, "steps": 1, "push": [["block", [1, 0, 0]]]})
+    assert not room.bodies["block"].velocity.any()
+    sample = 0
+    peak = np.zeros(3)
+    while sample is not None:
+        result = tick(room, {"steps": 7, "shake": sample})
+        peak = np.maximum(peak, np.abs(result["ground"]))
+        world = np.add(result["poses"]["block"][0], result["ground"])
+        np.testing.assert_allclose(world, initial["block"][0], atol=1e-10)
+        sample = result["next"]
+    assert np.all(peak > 0.005)
+    assert result["ground"] == [0, 0, 0]
+    np.testing.assert_allclose(room.bodies["block"].velocity, np.zeros(3), atol=1e-10)
+    assert tick(room, {"steps": 1}).keys() == initial.keys()

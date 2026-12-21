@@ -215,3 +215,27 @@ def test_grab_point_validation_precedes_layout_changes(attic):
         with pytest.raises(ValueError):
             tick(room, dict(command, drag=["plate", [1, 1, 1]], anchor=anchor))
     assert initial == room.poses()
+
+
+def test_shake_wakes_sleeping_attic_then_settles(attic):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import GROUND_ACCELERATION, NativeRoom
+
+    room = NativeRoom(attic[1])
+    original = room.poses()
+    room.step(70)
+    assert not room._active
+    room.step(60, shake=0)
+    assert len(room._active) == len(room.bodies)
+    for name in ("dining_table", "book_row_01", "television"):
+        assert np.linalg.norm(np.subtract(original[name][0], room.poses()[name][0])) > 0.01
+    room.step(len(GROUND_ACCELERATION) - 60, shake=60)
+    room.step(600)
+    assert not room._active
+    assert (
+        np.linalg.norm(np.subtract(original["book_row_01"][0], room.poses()["book_row_01"][0]))
+        > 0.02
+    )
+    room.reset()
+    assert room.poses() == original

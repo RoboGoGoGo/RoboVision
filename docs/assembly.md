@@ -55,6 +55,24 @@ it. Select **Layout** during a toss to freeze the object in midair.
   current poses. Switching back starts them at rest again. **Reset** restores
   the original scene in the current mode.
 
+### Shake the room
+
+Select **Shake** next to the mode controls. From Layout this starts Physics
+at the displayed poses. The entire room moves side to side, forward and back,
+and slightly up and down for about 1.25 seconds of simulated time. Dense rooms
+can take longer to run. The same motion repeats each time you press the button.
+
+Use **Stop shake** to end the ground motion early. Loose objects keep moving
+under gravity and friction. **Layout** freezes the result and **Reset** restores
+the original room. A reduced-motion browser preference keeps the view fixed
+relative to the room while the objects still respond.
+
+RoboPhysics solves in the moving room frame, subtracting the ground acceleration
+from gravity. The floor, walls and other fixed parts move together. The viewer
+applies the ground displacement to the view and picking ray, keeping saved poses
+relative to the room. This is a rigid-room experiment with a synthetic motion
+profile. It does not model structural damage.
+
 ### Grip objects in Physics
 
 Press and hold an object to lift it. Drag to move it in the camera plane.
@@ -162,6 +180,7 @@ recognition or accurate recovery of a room from a single photograph.
 With the attic example built and Studio running, use
 `node studio/tests/assembly.mjs` to check selection, moving furniture with its
 contents, a 20 cm drop, freezing, book and plate transfers, a rim grip on
-the floor, direct book extraction, reset and recovery from a missing solver.
+the floor, direct book extraction, whole-room shaking, reset and recovery
+from a missing solver.
 This needs Playwright Chromium or a local Chromium executable supplied
 through `CHROMIUM_PATH`.
