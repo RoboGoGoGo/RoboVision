@@ -4,6 +4,8 @@
 
 ![A rendered milk bottle and three real products with their masked inputs, fitted projections and exported models in another camera](docs/twins.webp)
 
+**[Single-photo assembly plan](docs/assembly-plan.md)** · Follow the reviewed attic reconstruction through asset matching, appearance fitting, interaction tests and future model training.
+
 ## Choose the reconstruction
 
 | Input | Start with | Check before simulation |

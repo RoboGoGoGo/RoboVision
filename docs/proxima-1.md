@@ -86,6 +86,8 @@ python examples/audit_room.py --rooms runs/office-photos runs/office-video \
   runs/kitchen-fitted/*/ -o build/room-replay.json
 ```
 
+See the [single-photo assembly plan](assembly-plan.md) for the current implementation sequence. The scan protocol below remains a separate evaluation.
+
 ## Next experiment — remove and replace an object
 
 For the first milestone, reserve one second layout and one unseen object–support pairing before tuning. Use two nearby objects on a table in a room. Keep an independently captured empty table and held-out side views for scoring only. Start with calibrated images and a measured scale anchor. Repeat without the anchor to measure the cost of estimating scale.
