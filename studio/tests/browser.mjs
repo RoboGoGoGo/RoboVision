@@ -1,3 +1,4 @@
+import { sharpFixture } from "./gaussian-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -482,6 +483,22 @@ try {
       await act("Close dialog");
     }
   }
+  await openTool("Gaussian splats");
+  await one(".spl-empty").waitFor();
+  await check("gaussian-input");
+  const ply = Buffer.from(sharpFixture().buffer);
+  await one(".splats input").setInputFiles({
+    name: "test.ply",
+    mimeType: "application/octet-stream",
+    buffer: ply,
+  });
+  await one(".spl-stage canvas").waitFor();
+  await act("View from right");
+  await act("Reset view");
+  await check("gaussian-viewer");
+  const downloaded = page.waitForEvent("download");
+  await link("Save PLY").click();
+  assert.deepEqual(readFileSync(await (await downloaded).path()), ply);
   await openTool("Scenes");
   await one(".scene-card").waitFor();
   await check("scenes");

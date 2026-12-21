@@ -37,3 +37,34 @@ a binary SHARP PLY with the source camera intrinsics, Gaussian centers,
 rotations, scales, colors and opacities. Coordinates follow OpenCV with X
 right, Y down and Z forward. Absolute scale is estimated. Each run needs a
 new output filename. Treat saved scenes as sensitive, like the source photo.
+
+## View and predict in Studio
+
+Run `make run` in the RoboVision root and open
+[More tools → Gaussian splats](http://127.0.0.1:3020/?view=splats).
+The viewer works independently of the catalog and the Python environment.
+
+- Drop a SHARP PLY into Studio to view it locally in a WebGL 2 browser.
+  This path reads the file in the browser. Use the binary sRGB format from
+  the pinned SHARP exporter, up to 84 MiB and 1.5 million Gaussians.
+- To predict a new scene, choose a JPEG, PNG or WebP up to 16 MiB and
+  select **Generate 3D view**. Studio sends the photo to its local Python
+  process and removes temporary files after the request. One prediction
+  can run at a time per server process. The timeout is five minutes.
+- Drag to orbit, right-drag to pan or scroll to zoom. Use the arrow buttons
+  to try small lateral camera shifts. Compare with **Original** and use
+  **Reset view** to return to the source camera.
+- **Save PLY** keeps the full result. Leaving the tool clears the active
+  scene. The photo itself is separate from the saved PLY.
+
+Studio looks for the interpreter and checkpoint in the locations above.
+To use a different installation, set `ROBOVISION_GAUSSIAN_PYTHON` and
+`ROBOVISION_SHARP_CHECKPOINT` to absolute paths before starting Studio.
+The optional [attic shortcut](http://127.0.0.1:3020/?view=splats&example=attic)
+opens a locally prepared `build/gaussian/attic.ply` if present. That file and
+the matching local attic reference image are not distributed with the viewer.
+
+The viewer projects the 3D covariance of each Gaussian into the camera
+plane and composites the resulting ellipses in depth order. This is a
+visual reference for checking appearance from nearby camera positions.
+A splat file contains no object identities, grasps or collision geometry.

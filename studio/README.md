@@ -1,6 +1,6 @@
 # RoboVision Studio
 
-Use **Library** to compare a source image with its 3D asset and inspect collision geometry. Use **VLA data** to review the robot observations, instructions and actions collected with that asset. **More tools** opens Live camera, Runs, Scenes and Controls. Studio reads local results. The separate LeRobot indexer creates playback files on demand.
+Use **Library** to compare a source image with its 3D asset and inspect collision geometry. Use **VLA data** to review the robot observations, instructions and actions collected with that asset. **More tools** opens Live camera, Runs, Scenes, [Gaussian splats](../docs/gaussian.md) and Controls. Studio reads local results. The separate LeRobot indexer creates playback files on demand.
 
 ![Product inputs, fitted projections and exported models](../docs/twins.webp)
 

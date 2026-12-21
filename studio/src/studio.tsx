@@ -9,6 +9,7 @@ import { Library } from "./ui/library";
 import { Runs } from "./ui/runs";
 import { CameraDemo } from "./ui/camera";
 import { Scenes } from "./ui/scenes";
+import { Splats } from "./ui/splats";
 import { Controls } from "./ui/controls";
 import { Episodes } from "./ui/episodes";
 
@@ -22,6 +23,7 @@ const tools = [
   { key: "camera", label: "Live camera", Panel: CameraDemo },
   { key: "runs", label: "Runs", Panel: Runs },
   { key: "scenes", label: "Scenes", Panel: Scenes },
+  { key: "splats", label: "Gaussian splats", Panel: Splats },
   { key: "controls", label: "Controls", Panel: Controls },
 ] as const;
 const views = [...primaryViews, ...tools];
@@ -273,7 +275,9 @@ export function Studio() {
             ))}
           </details>
         )}
-        {data ? (
+        {view.key === "splats" ? (
+          <Splats />
+        ) : data ? (
           <Panel
             data={data}
             go={go}
