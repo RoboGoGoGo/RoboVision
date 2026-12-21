@@ -59,7 +59,7 @@ class NativeRoom:
                 raise ValueError(f"Unknown body role for {name}")
         self.scene = StaticScene(fixed)
         self.initial = {k: (b.position.copy(), b.rotation.copy()) for k, b in self.bodies.items()}
-        self.contacts = ()
+        self._restart_solver()
 
     def reset(self, poses=None):
         """Restart at rest, optionally at edited glTF origins, after validating the whole frame."""
@@ -92,12 +92,78 @@ class NativeRoom:
             body.position[:], body.rotation[:] = state[name]
             body.velocity.fill(0)
             body.angular_momentum.fill(0)
+        self._restart_solver()
+
+    def _restart_solver(self):
         self.contacts = ()
+        self._active = list(self.bodies.values())
+        self._quiet = np.zeros(len(self.bodies), dtype=int)
+        self._rest = np.array([b.position for b in self._active])
+        self._frames = np.array([b.rotation for b in self._active])
+        self._sleeping = np.zeros(len(self.bodies), dtype=bool)
+
+    def _awake_bodies(self, drag):
+        # Sleeping is useful in dense rooms. Keep the full solver for small scenes.
+        bodies = list(self.bodies.values())
+        if len(bodies) < 24:
+            return bodies
+        velocity = np.array([b.velocity for b in bodies])
+        spin = np.array([b.rotation.T @ b.angular_momentum / b.inertia for b in bodies])
+        # Allow small contact jitter but always wake on an impulse from rest.
+        centers = np.array([b.position for b in bodies])
+        rotations = np.array([b.rotation for b in bodies])
+        limit = np.where(self._sleeping, 0.0, 1.0)
+        moving = (np.linalg.norm(velocity, axis=1) > 0.018 * limit) | (
+            np.linalg.norm(spin, axis=1) > 0.16 * limit
+        )
+        moving |= np.linalg.norm(centers - self._rest, axis=1) > 0.0006
+        moving |= np.linalg.norm(rotations - self._frames, axis=(1, 2)) > 0.006
+        if drag is not None:
+            moving[bodies.index(self.bodies[drag[0]])] = True
+        self._rest[moving] = centers[moving]
+        self._frames[moving] = rotations[moving]
+        self._quiet[moving] = 0
+        awake = self._quiet < 16
+        if awake.any() and not awake.all():
+            # Include whole contact groups, conservatively sweeping one step ahead.
+            # Compound bodies have off-centre mass and principal axes. Symmetric
+            # boxes around their mass centres can span several unrelated objects.
+            vertices = [b.solid.vertices @ b.rotation.T for b in bodies]
+            low = centers + np.array([v.min(axis=0) for v in vertices])
+            high = centers + np.array([v.max(axis=0) for v in vertices])
+            half = np.array([b.half for b in bodies])
+            sweep = np.linalg.norm(velocity, axis=1) + np.linalg.norm(
+                spin, axis=1
+            ) * np.linalg.norm(half, axis=1)
+            margin = (DT * sweep + 0.00025)[:, None]
+            low -= margin
+            high += margin
+            adjacent = np.all((low[:, None] <= high) & (high[:, None] >= low), axis=2)
+            while True:
+                group = adjacent[awake].any(axis=0)
+                if np.array_equal(group, awake):
+                    break
+                awake = group
+        self._quiet[awake] = np.minimum(self._quiet[awake] + 1, 16)
+        active = [b for b, include in zip(bodies, awake, strict=True) if include]
+        self._sleeping = ~awake
+        if active != self._active:
+            # Contact indices belong to a specific ordering of the solver's bodies.
+            for b in self._active:
+                if b not in active:
+                    b.velocity.fill(0)
+                    b.angular_momentum.fill(0)
+            self._active = active
+            self.contacts = ()
+        return active
 
     def step(self, steps=1, drag=None, *, carry=False):
         if not self.bodies:
             return
         for _ in range(steps):
+            active = self._awake_bodies(drag)
+            if not active:
+                break
             if drag is not None:
                 name, target = drag
                 body = self.bodies[name]
@@ -114,7 +180,7 @@ class NativeRoom:
                 acceleration *= 42 / max(42, np.linalg.norm(acceleration))
                 body.apply_impulse(acceleration * body.mass * DT)
             self.contacts = step_bodies(
-                list(self.bodies.values()),
+                active,
                 DT,
                 scene=self.scene,
                 gravity=self.gravity,

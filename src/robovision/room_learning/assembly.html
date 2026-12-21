@@ -172,6 +172,7 @@
       <select id="items" aria-label="Select movable object">
         <option value="">Movable objects</option>
       </select>
+      <button id="focus" disabled>Focus</button>
       <button id="pick" disabled aria-pressed="false">Pick up</button>
       <button id="down" disabled>Lower 10 cm</button>
       <button id="up" disabled>Raise 10 cm</button>
@@ -295,9 +296,45 @@
       if (item.role === "dynamic") {
         moves.set(obj.name, obj);
         initial.set(obj.name, [obj.position.clone(), obj.quaternion.clone()]);
-        el("items").add(new Option(obj.name.replaceAll("_", " "), obj.name));
       }
     });
+    const meshes = new Map(all.map((obj) => [obj.name, obj]));
+    const attachments = new Map();
+    for (const child of all) {
+      const parent = meshes.get(bodies.get(child.name).attached_to);
+      if (!parent) continue;
+      parent.updateMatrix();
+      child.updateMatrix();
+      const local = parent.matrix.clone().invert().multiply(child.matrix);
+      attachments.set(child, { parent, local });
+    }
+    function owner(obj) {
+      return attachments.get(obj)?.parent ?? obj;
+    }
+    function syncAttachments() {
+      for (const [child, { parent, local }] of attachments) {
+        parent.updateMatrix();
+        child.matrix.multiplyMatrices(parent.matrix, local);
+        child.matrix.decompose(child.position, child.quaternion, child.scale);
+        child.updateMatrixWorld(true);
+      }
+    }
+    // Keep repeated items together without burying the furniture in long rows.
+    const groups = new Map();
+    for (const name of moves.keys()) {
+      const category = bodies.get(name).category;
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(name);
+    }
+    for (const [category, names] of [...groups].sort(
+      (a, b) => a[1].length - b[1].length,
+    )) {
+      const group = document.createElement("optgroup");
+      group.label = category.replaceAll("_", " ");
+      for (const name of names)
+        group.append(new Option(name.replaceAll("_", " "), name));
+      el("items").append(group);
+    }
     el("summary").textContent =
       (spec.reference
         ? "Manual scene description · "
@@ -358,7 +395,7 @@
       selected = obj;
       outline.visible = !!obj;
       el("items").value = obj?.name || "";
-      for (const id of ["up", "down", "push", "lift"])
+      for (const id of ["up", "down", "push", "lift", "focus"])
         el(id).disabled = !obj || !!held;
       el("pick").disabled = !obj;
       if (held) {
@@ -381,6 +418,23 @@
     }
     select();
     el("items").onchange = () => select(moves.get(el("items").value));
+    el("focus").onclick = () => {
+      const box = new T.Box3().setFromObject(selected);
+      const direction = camera.position
+        .clone()
+        .sub(controls.target)
+        .normalize();
+      const distance =
+        box.getSize(new T.Vector3()).length() /
+        Math.sin(T.MathUtils.degToRad(camera.fov / 2));
+      box.getCenter(controls.target);
+      camera.position
+        .copy(controls.target)
+        .addScaledVector(direction, distance * 0.75);
+      controls.update();
+      for (const id of ["match", "top"])
+        el(id).setAttribute("aria-pressed", "false");
+    };
     function changeMode(enabled) {
       finishPickup();
       release();
@@ -405,12 +459,56 @@
     el("physics").onclick = () => {
       if (!running) changeMode(true);
     };
-    el("up").onclick = () => {
-      selected.position.y += 0.1;
-    };
-    el("down").onclick = () => {
-      selected.position.y -= 0.1;
-    };
+    function collider(box) {
+      return new T.Box3().setFromCenterAndSize(
+        new T.Vector3().fromArray(box.center),
+        new T.Vector3().fromArray(box.size),
+      );
+    }
+    // Infer support at the start of each edit, so a relocated item can change carriers.
+    function carriedObjects() {
+      const carried = new Set([selected]);
+      if (running) return carried;
+      const shapes = new Map();
+      for (const obj of moves.values()) {
+        obj.updateMatrix();
+        shapes.set(
+          obj,
+          bodies
+            .get(obj.name)
+            .boxes.map((box) => collider(box).applyMatrix4(obj.matrix)),
+        );
+      }
+      for (const support of carried) {
+        for (const [obj, boxes] of shapes) {
+          if (carried.has(obj)) continue;
+          const bottom = Math.min(...boxes.map((b) => b.min.y));
+          if (
+            shapes
+              .get(support)
+              .some(
+                (b) =>
+                  Math.abs(bottom - b.max.y) < 0.004 &&
+                  obj.position.x >= b.min.x &&
+                  obj.position.x <= b.max.x &&
+                  obj.position.z >= b.min.z &&
+                  obj.position.z <= b.max.z,
+              )
+          )
+            carried.add(obj);
+        }
+      }
+      return carried;
+    }
+    function moveLayout(target, carried = carriedObjects()) {
+      const delta = target.clone().sub(selected.position);
+      for (const obj of carried) obj.position.add(delta);
+      syncAttachments();
+    }
+    el("up").onclick = () =>
+      moveLayout(selected.position.clone().setY(selected.position.y + 0.1));
+    el("down").onclick = () =>
+      moveLayout(selected.position.clone().setY(selected.position.y - 0.1));
     function wake() {
       remaining = 360;
     }
@@ -453,10 +551,7 @@
       // Measure the actual oriented collision shape, including tilted objects.
       const bounds = new T.Box3();
       for (const box of bodies.get(selected.name).boxes) {
-        const local = new T.Box3().setFromCenterAndSize(
-          new T.Vector3().fromArray(box.center),
-          new T.Vector3().fromArray(box.size),
-        );
+        const local = collider(box);
         bounds.union(
           local.applyMatrix4(
             new T.Matrix4().makeRotationFromQuaternion(selected.quaternion),
@@ -464,9 +559,16 @@
         );
       }
       const lift = origin.clone();
-      lift.y += 0.16;
-      held = { origin, bounds, goal: lift, route: null, steps: 0 };
-      if (!running) selected.position.copy(lift);
+      lift.y += 0.1;
+      held = {
+        origin,
+        bounds,
+        carried: carriedObjects(),
+        goal: lift,
+        route: null,
+        steps: 0,
+      };
+      if (!running) moveLayout(lift, held.carried);
       el("pick").textContent = running ? "Release" : "Cancel";
       el("pick").setAttribute("aria-pressed", "true");
       el("items").disabled = true;
@@ -477,7 +579,7 @@
 
     function finishPickup(cancel = false) {
       if (!held) return;
-      if (cancel && !running) selected.position.copy(held.origin);
+      if (cancel && !running) moveLayout(held.origin, held.carried);
       held = null;
       preview.visible = false;
       canvas.style.cursor = "";
@@ -498,7 +600,9 @@
       const hit = ray.intersectObjects(
         all.filter(
           (obj) =>
-            obj.visible && obj !== selected && !bodies.get(obj.name).decor,
+            obj.visible &&
+            !held.carried.has(owner(obj)) &&
+            !bodies.get(owner(obj).name).decor,
         ),
         false,
       )[0];
@@ -525,22 +629,51 @@
         return;
       }
       if (!running) {
-        selected.position.copy(target);
+        moveLayout(target, held.carried);
         finishPickup();
         return;
       }
       // Lift first, then cross above low obstacles and lower to just above contact.
       const start = selected.position.clone();
+      const half = held.bounds.getSize(new T.Vector3()).multiplyScalar(0.5);
+      // Pull a tightly packed upright item out along its depth before crossing
+      // the row. Lifting it above its neighbours can hit a sloped ceiling.
+      const route = [];
+      const depth = half.z > half.x ? "z" : "x";
+      const width = depth === "z" ? "x" : "z";
+      const clearance = 2 * half[depth] + 0.04;
+      if (
+        half.y > 2 * half[width] &&
+        half[depth] > 2 * half[width] &&
+        Math.abs(target[depth] - start[depth]) > clearance
+      ) {
+        const nearby = held.bounds
+          .clone()
+          .translate(held.origin)
+          .expandByScalar(0.008);
+        nearby.min.y = held.origin.y;
+        if (
+          [...moves.values()].some(
+            (obj) =>
+              obj !== selected &&
+              nearby.intersectsBox(new T.Box3().setFromObject(obj)),
+          )
+        ) {
+          route.push(held.goal.clone());
+          start.copy(held.goal);
+          start[depth] += Math.sign(target[depth] - start[depth]) * clearance;
+          route.push(start.clone());
+        }
+      }
       const delta = target.clone().sub(start);
       delta.y = 0;
       const distance = delta.length();
       const path = new T.Ray(start, delta.normalize());
-      const half = held.bounds.getSize(new T.Vector3()).multiplyScalar(0.5);
-      const base = Math.max(start.y, target.y);
+      const base = Math.max(held.origin.y, target.y);
       let height = base + 0.14;
       for (const obj of all) {
         const info = bodies.get(obj.name);
-        if (obj === selected || info.decor || info.cutaway) continue;
+        if (owner(obj) === selected || info.decor || info.cutaway) continue;
         const obstacle = new T.Box3().setFromObject(obj);
         const top = obstacle.max.y - held.bounds.min.y;
         if (top < height - 0.08 || top > base + 1.2) continue;
@@ -552,14 +685,16 @@
           obstacle.containsPoint(start) ||
           (hit && hit.distanceTo(start) <= distance)
         ) {
-          height = Math.max(height, top + 0.1);
+          height = Math.max(height, top + 0.055);
         }
       }
-      held.goal = start.clone().setY(height);
-      held.route = [
+      route.push(
+        start.clone().setY(height),
         target.clone().setY(height),
         target.clone().setY(target.y + 0.008),
-      ];
+      );
+      held.goal = route.shift();
+      held.route = route;
       held.steps = 0;
       el("status").textContent =
         "Placing " + selected.name + " · Release to drop now";
@@ -599,10 +734,11 @@
           all.filter((o) => o.visible),
           false,
         )[0];
-        select(moves.get(hit?.object.name));
+        select(moves.get(owner(hit?.object)?.name));
         if (!selected) return;
         controls.enabled = false;
         drag = new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y);
+        drag.carried = carriedObjects();
         drag.offset = selected.position.clone().sub(hit.point);
         canvas.setPointerCapture(e.pointerId);
       },
@@ -622,7 +758,7 @@
       if (running) {
         dest = [selected.name, p.toArray()];
         wake();
-      } else selected.position.copy(p);
+      } else moveLayout(p, drag.carried);
     });
     function release() {
       drag = dest = null;
@@ -652,10 +788,11 @@
       const layout = await (await fetch("./resolved.json")).json();
       el("positions").hidden = false;
       el("positions").onclick = () => {
+        syncAttachments();
         const toPlan = new T.Matrix4().makeRotationX(Math.PI / 2);
         const toGLTF = new T.Matrix4().makeRotationX(-Math.PI / 2);
         for (const row of layout.objects) {
-          const obj = moves.get(row.id);
+          const obj = row.attached_to ? meshes.get(row.id) : moves.get(row.id);
           if (!obj) continue;
           row.center = obj.position.clone().applyMatrix4(toPlan).toArray();
           // Convert from glTF Y-up to the assembler's extrinsic XYZ angles.
@@ -663,11 +800,17 @@
             .makeRotationFromQuaternion(obj.quaternion)
             .premultiply(toPlan)
             .multiply(toGLTF);
-          const angles = new T.Euler().setFromRotationMatrix(m, "ZYX");
+          // Three's Euler conversion snaps nearly vertical books to the
+          // singular case. Preserve small physical tilts down to roundoff.
+          const r = m.elements;
+          const horizontal = Math.hypot(r[0], r[1]);
+          const vertical = horizontal < 1e-10;
           delete row.yaw;
-          row.rotation = [angles.x, angles.y, angles.z].map(
-            T.MathUtils.radToDeg,
-          );
+          row.rotation = [
+            vertical ? 0 : Math.atan2(r[6], r[10]),
+            Math.atan2(-r[2], horizontal),
+            vertical ? Math.atan2(-r[4], r[5]) : Math.atan2(r[1], r[0]),
+          ].map(T.MathUtils.radToDeg);
         }
         download(
           "placements.json",
@@ -677,6 +820,7 @@
       };
     }
     el("save").onclick = async () => {
+      syncAttachments();
       const bytes = await new GLTFExporter().parseAsync(world, {
         binary: true,
         onlyVisible: false,
@@ -766,6 +910,7 @@
           tick(steps);
         }
       }
+      syncAttachments();
       if (selected) outline.box.setFromObject(selected);
       renderer.render(scene, camera);
     });

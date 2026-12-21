@@ -6,7 +6,7 @@ then adjusted the layout and lighting by comparing renders with the original.
 The assembler consumes only the plan. The optional photograph is copied into the
 local comparison viewer. It supplies no geometry, lighting or textures.
 
-The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/a4ebca6d38f3ce2e5475bb16d9fffe4bfacdcb4a/docs/assembler.md).
+The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/9f70bb0b92f45837a884b0941548f52b80af90f4/docs/assembler.md).
 RoboVision handles the camera, photo comparison and interactive inspection.
 
 ## Reproduce
@@ -44,12 +44,27 @@ Select a chair and click **Raise 10 cm** twice. Switch to **Physics** to drop
 it. Select **Layout** during a toss to freeze the object in midair.
 
 - **Layout** starts with gravity and contacts off. Drag movable objects
-  horizontally or adjust their height. Intersections are allowed. Studio
-  makes no simulation requests while editing.
+  horizontally or adjust their height. Moving furniture carries objects
+  resting on it. The editor estimates support from the bottom height and
+  footprint of each object at the start of the edit. Overlapping objects
+  are allowed. Studio makes no simulation requests while editing.
 - **Physics** starts RoboPhysics on demand at the displayed poses with zero
-  velocities. Drag, push or toss objects. Returning to Layout freezes their
+  velocities. Drag, push or toss objects. Loose objects can slide or fall
+  off moving furniture. In dense rooms, resting bodies sleep until an impulse,
+  drag or nearby moving collider wakes them. Returning to Layout freezes their
   current poses. Switching back starts them at rest again. **Reset** restores
   the original scene in the current mode.
+
+### Move a book or the TV
+
+Click a book spine or choose **book row 09** from the movable objects menu.
+**Focus** brings the camera closer to the selection. Use **Cutaway** to
+see the room from above, then **Pick up** and click an empty spot on the
+table. Click the cloth to select the dining table. The cloth and hanging end
+are rigidly attached. Dishes and the mat can be picked up individually.
+
+Select **television** to move just the screen and its base. Moving
+**media console** in Layout carries the TV if it rests on the console.
 
 ### Pick up a plate
 
@@ -59,8 +74,9 @@ stays at the same height. The placement preview outlines the destination.
 
 In Layout the plate moves directly to the chosen surface. In Physics the
 solver lifts it, carries it over low obstacles, lowers it and lets gravity
-finish the placement. The transfer uses a straight horizontal path with
-vertical clearance. A shelf or wall can still block it. Use **Release** or
+finish the placement. For tightly packed upright objects the viewer may
+first pull the item clear along its depth. A shelf or wall can still block
+the transfer. Use **Release** or
 Escape to let go early. In Layout, Escape cancels the placement.
 
 Drag the background to orbit, scroll to zoom and use Cutaway to hide the roof
@@ -111,9 +127,11 @@ Use `--strict` to reject placement issues. Omit it to preview and review them.
 ## What this tests
 
 The example has 77 named meshes, including 39 individually placed books.
-Eleven objects can move, including both dining chairs, the armchair, side table,
-red box and tabletop items. The other pieces, including the dining table,
-console and television, stay fixed. Cabinet joints are frozen in the rest pose.
+The attic has 58 movable bodies, including every book, both cabinets, the TV,
+its console, both tables, the chairs, boxes and tabletop items. The cabinets
+move as rigid units with closed doors. The room shell, door panel, window,
+rug and hanging light remain fixed. The second dining example has ten
+movable bodies and four fixed architectural elements.
 Materials are approximate and small clutter is simplified. The room ends
 behind the camera with an open side for inspection. Occluded areas, object
 counts, mass, friction and absolute scale have no independent measurement.
@@ -123,6 +141,7 @@ recognition or accurate recovery of a room from a single photograph.
 ## Verify the switch
 
 With the attic example built and Studio running, use
-`node studio/tests/assembly.mjs` to check editing, a 20 cm drop, freezing, a floor-to-table transfer,
-reset and recovery from a missing solver. This needs Playwright Chromium
+`node studio/tests/assembly.mjs` to check selection, moving furniture with its
+contents, a 20 cm drop, freezing, book and plate transfers, reset and recovery
+from a missing solver. This needs Playwright Chromium
 or a local Chromium executable supplied through `CHROMIUM_PATH`.

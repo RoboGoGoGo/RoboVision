@@ -36,7 +36,24 @@ def test_parts_and_supports(attic, tmp_path):
     ]:
         assert bounds[top][0, 1] == pytest.approx(bounds[bottom][1, 1], abs=1e-5)
     assert bounds["television"][1, 1] == pytest.approx(1.27, abs=1e-4)
-    assert len([b for b in spec["bodies"] if b["role"] == "dynamic"]) == 11
+    dynamic = {b["name"] for b in spec["bodies"] if b["role"] == "dynamic"}
+    assert len(dynamic) == 58
+    assert {
+        "television",
+        "media_console",
+        "cabinet_left",
+        "cabinet_right",
+        "dining_table",
+        "side_table",
+        "archive",
+        "album",
+        "place_mat",
+    } <= dynamic
+    assert len([name for name in dynamic if name.startswith("book")]) == 39
+    assert {b["name"] for b in spec["bodies"] if b.get("attached_to") == "dining_table"} == {
+        "tablecloth",
+        "cloth_end",
+    }
 
 
 def test_attic_contacts_and_rotation(attic):
@@ -126,3 +143,28 @@ def test_carry_plate_from_floor_to_dining_table(attic):
     np.testing.assert_allclose(room.poses()["plate"][0], [x, y, z], atol=0.002)
     for chair in ("near_chair", "far_chair"):
         np.testing.assert_allclose(room.poses()[chair][0], poses[chair][0], atol=0.002)
+
+
+def test_wake_sleeping_furniture_and_its_load(attic):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    room = NativeRoom(attic[1])
+    room.step(100)
+    assert not room._active
+    still = room.poses()
+    # A pushed support must wake its load while the other furniture stays asleep.
+    moved = tick(room, {"steps": 12, "push": [["dining_table", [0, 1.6, 0]]]})
+    for name in ("plate", "dining_table"):
+        assert moved[name][0][1] > still[name][0][1] + 0.08
+    assert moved["books_01"] == still["books_01"]
+    assert moved["television"] == still["television"]
+    # Pick up the screen separately, without moving the console.
+    target = np.add(still["television"][0], [0, 0.1, 0])
+    room.step(24, ("television", target), carry=True)
+    assert room.poses()["television"][0][1] > still["television"][0][1] + 0.06
+    np.testing.assert_allclose(
+        room.poses()["media_console"][0], still["media_console"][0], atol=0.002
+    )

@@ -26,14 +26,71 @@ try {
       (process.env.PORT || 3020) +
       "/.local/attic/index.html",
   );
-  async function pose(name = "near_chair") {
+  async function placements() {
     const download = page.waitForEvent("download");
     await page.click("#positions");
     const file = await (await download).path();
-    return JSON.parse(await readFile(file, "utf8")).objects.find(
-      (row) => row.id === name,
+    const rows = JSON.parse(await readFile(file, "utf8")).objects;
+    return Object.fromEntries(rows.map((row) => [row.id, row]));
+  }
+  async function pose(name = "near_chair") {
+    return (await placements())[name];
+  }
+  async function clickRoom(x, y) {
+    const canvas = await page.locator("canvas").boundingBox();
+    await page.mouse.click(
+      canvas.x + canvas.width * x,
+      canvas.y + canvas.height * y,
     );
   }
+  const start = await placements();
+  assert.equal(await page.locator("#items option:not([value=''])").count(), 58);
+  await page.click("#top");
+  await clickRoom(0.413307, 0.354115);
+  assert.equal(await page.inputValue("#items"), "book_row_09");
+  await page.click("#focus");
+  await page.click("#up");
+  const books = await placements();
+  assert.ok(
+    Math.abs(books.book_row_09.center[2] - start.book_row_09.center[2] - 0.1) <
+      1e-6,
+  );
+  assert.deepEqual(books.book_row_08, start.book_row_08);
+  await page.click("#top");
+  await clickRoom(0.6556, 0.558572);
+  assert.equal(await page.inputValue("#items"), "dining_table");
+  await page.click("#up");
+  const table = await placements();
+  for (const name of [
+    "tablecloth",
+    "cloth_end",
+    "plate",
+    "cup",
+    "dining_table",
+    "place_mat",
+  ]) {
+    assert.ok(
+      Math.abs(table[name].center[2] - start[name].center[2] - 0.1) < 1e-6,
+      name,
+    );
+  }
+  assert.deepEqual(table.far_chair, start.far_chair);
+  await page.selectOption("#items", "media_console");
+  await page.click("#up");
+  await page.selectOption("#items", "television");
+  await page.click("#up");
+  const tv = await placements();
+  assert.ok(
+    Math.abs(tv.television.center[2] - start.television.center[2] - 0.2) < 1e-6,
+  );
+  assert.ok(
+    Math.abs(tv.media_console.center[2] - start.media_console.center[2] - 0.1) <
+      1e-6,
+  );
+  await page.click("#reset");
+  console.log(
+    "Independent book, table with contents, television and console passed.",
+  );
   const original = await pose();
   await page.selectOption("#items", "near_chair");
   await page.click("#up");
@@ -65,11 +122,7 @@ try {
   const plate = await pose("plate");
   async function place(x, y) {
     await page.click("#pick");
-    const canvas = await page.locator("canvas").boundingBox();
-    await page.mouse.click(
-      canvas.x + canvas.width * x,
-      canvas.y + canvas.height * y,
-    );
+    await clickRoom(x, y);
     await page.locator('#pick[aria-pressed="false"]').waitFor();
   }
   await place(0.480543, 0.627384);
@@ -85,6 +138,17 @@ try {
   );
   for (let i = 0; i < 3; i++)
     assert.ok(Math.abs(placed.center[i] - plate.center[i]) < 0.025);
+  await page.selectOption("#items", "book_row_09");
+  await place(0.6556, 0.558572);
+  const transferred = await placements();
+  assert.ok(Math.abs(transferred.book_row_09.center[2] - 0.866) < 0.02);
+  assert.ok(Math.abs(transferred.book_row_09.center[0] - 2.32) < 0.02);
+  for (const id of ["book_row_08", "book_row_10"])
+    for (let i = 0; i < 3; i++)
+      assert.ok(
+        Math.abs(transferred[id].center[i] - start[id].center[i]) < 0.002,
+      );
+  console.log("Carried a single book to the dining table.");
   await page.click("#layout");
   await page.click("#reset");
   // A missing backend must leave the editor and saved poses usable.
