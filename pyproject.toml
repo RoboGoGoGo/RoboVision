@@ -15,6 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gaussian-video = ["av>=15", "gsplat==1.5.3", "ninja>=1.11"]
 gaussian = ["sharp @ git+https://github.com/apple/ml-sharp.git@aed6527499ef91cba3b54c18d49a870f25947190"]
 mesh = ["trimesh>=4.5", "scikit-image>=0.24"]
 assembly = ["trimesh>=4.5", "PyYAML>=6"]

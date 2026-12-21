@@ -138,6 +138,13 @@ def main(argv=None):
     splats.add_argument("--checkpoint", type=Path, default=argparse.SUPPRESS)
     splats.add_argument("--focal-px", type=float)
     splats.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    clip = commands.add_parser("gaussian-video", help="Fit a 3D Gaussian scene to a handheld video")
+    clip.add_argument("source", type=Path)
+    clip.add_argument("--output", "-o", type=Path, required=True)
+    clip.add_argument("--model-dir", type=Path, default=Path("build/room-model"))
+    clip.add_argument("--views", type=int, default=16)
+    clip.add_argument("--steps", type=int, default=1200)
+    clip.add_argument("--budget", type=int, default=300000)
     box = commands.add_parser(
         "box", help="Rebuild a closed box from a photo, orbit video or recorded track"
     )
@@ -475,6 +482,11 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "gaussian-video":
+            from .gaussian_video import reconstruct as fit_video
+
+            print(json.dumps(fit_video(output=output, **options), indent=2))
+            return
         if command == "gaussian":
             from .gaussian import reconstruct as predict_gaussians
 

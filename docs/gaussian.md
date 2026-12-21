@@ -1,4 +1,44 @@
-# Explore one photo with Gaussian splats
+# Explore photos and video with Gaussian splats
+
+## Fit a scene from video
+
+Film a stationary scene while moving slowly sideways and forward. Keep neighboring
+views overlapping. Avoid digital zoom, fast pans and moving subjects. Try a
+short pass around one desk or one side of a room first. One clip can include
+up to 1800 frames at up to 4096 × 2160 pixels in MP4, MOV, WebM or AVI.
+
+Use a CUDA GPU, PyTorch and a matching CUDA toolkit for the
+[gsplat renderer](https://docs.gsplat.studio/main/installation.html). The first
+run can compile CUDA kernels and populate the Torch Hub DINOv2 cache. The
+video model uses the [MapAnything room setup](room.md), independently of SHARP.
+From the RoboVision root on Linux, install the optional environment and model
+with the following commands.
+
+```sh
+python3.12 -m venv build/gaussian/video
+source build/gaussian/video/bin/activate
+python -m pip install -e '.[room,gaussian-video]'
+hf download facebook/map-anything-apache --revision 00f9c245bbcb60522d1ed7f9e9d88462c6e3f38a --local-dir build/room-model
+python -m robovision gaussian-video desk.mp4 -o build/gaussian/desk.ply
+```
+
+The command selects up to 16 sharp, distinct frames across the recording,
+resizes them to at most 768 pixels on the long edge and estimates per-view
+depth, intrinsics and poses. It back-projects observations into a shared
+coordinate system and refines camera poses and up to 300,000 Gaussians for
+1,200 steps. Use `--views` (3–32), `--budget` (1,000–1,500,000), `--steps`
+(at least one per requested view, up to 10,000) and `--model-dir` to override.
+The JSON report gives the selected frame indices and mean absolute RGB errors
+on the fitted views on a 0–1 scale. These measure appearance on training frames.
+Check additional views for artifacts and avoid assuming metric scale.
+
+The PLY stores one static scene. Each `comment robovision_view` line contains
+a zero-based frame number, fx, fy, cx, cy in pixels (integer pixel centers),
+camera position and camera-to-world quaternion in XYZW order. The first
+camera defines the OpenCV world frame. Geometry and appearance can reveal
+private details of the recording.
+
+## Predict nearby views from one photo
 
 This optional experiment predicts a static scene from one perspective photo
 using [Apple SHARP](https://github.com/apple/ml-sharp). Small viewpoint
@@ -6,7 +46,7 @@ changes work best. Moving behind an object can expose holes, stretched colors
 or surfaces inferred from the image. For interactive objects, use
 [room assembly](assembly.md).
 
-## Research environment
+### SHARP research environment
 
 Review the [code license](https://github.com/apple/ml-sharp/blob/aed6527499ef91cba3b54c18d49a870f25947190/LICENSE)
 and [model terms](https://github.com/apple/ml-sharp/blob/aed6527499ef91cba3b54c18d49a870f25947190/LICENSE_MODEL).
