@@ -77,6 +77,7 @@ class NativeRoom:
             else:
                 raise ValueError(f"Unknown body role for {name}")
         self.scene = StaticScene(fixed)
+        self.floor = next((part for part in fixed if part.name == "floor"), None)
         self.initial = {k: (b.position.copy(), b.rotation.copy()) for k, b in self.bodies.items()}
         self._restart_solver()
 
@@ -116,11 +117,66 @@ class NativeRoom:
     def _restart_solver(self):
         self.contacts = ()
         self._settling = None
+        self._bounded_scene = None
         self._active = list(self.bodies.values())
         self._quiet = np.zeros(len(self.bodies), dtype=int)
         self._rest = np.array([b.position for b in self._active])
         self._frames = np.array([b.rotation for b in self._active])
         self._sleeping = np.zeros(len(self.bodies), dtype=bool)
+
+    def _contain_scatter(self):
+        # Cutaway rooms can lack a wall on the camera side. Add collision
+        # stops just outside the floor so scattered items stay retrievable.
+        floor = self.floor
+        shapes = list(self.scene.shapes)
+        for axis in (0, 1):
+            half = floor.half.copy()
+            half[axis] = 0.05
+            half[2] = 1.5
+            for sign in (-1, 1):
+                offset = np.array([0.0, 0.0, half[2]])
+                offset[axis] = sign * (floor.half[axis] + half[axis])
+                shapes.append(
+                    Fixed(
+                        floor.position + floor.rotation @ offset,
+                        rotation=floor.rotation,
+                        half_extents=half,
+                    )
+                )
+        self._bounded_scene = StaticScene(shapes)
+        self.contacts = ()
+
+    def scatter(self, seed, held=None):
+        """Give loose items a tumbling impulse. Contacts determine where they land."""
+        rng = np.random.default_rng(seed)
+        if self.floor is not None and self._bounded_scene is None:
+            self._contain_scatter()
+        for name, body in self.bodies.items():
+            if name == held:
+                continue
+            angle = rng.uniform(-np.pi, np.pi)
+            direction = np.array([np.cos(angle), np.sin(angle), 0.0])
+            if self.floor is not None:
+                # Aim away from nearby walls, particularly for tightly packed shelves.
+                floor = self.floor
+                local = floor.rotation.T @ (body.position - floor.position)
+                for axis in (0, 1):
+                    if abs(local[axis]) > 0.55 * floor.half[axis]:
+                        direction[axis] = -np.copysign(max(0.48, abs(direction[axis])), local[axis])
+                direction = floor.rotation @ direction
+            direction[2] = 0
+            velocity = direction * (rng.uniform(2.5, 3.6) / max(1e-6, np.linalg.norm(direction)))
+            velocity[2] = rng.uniform(1.0, 1.9)
+            # Limit the energy for large furniture and avoid stacking launch
+            # speeds if Shake is pressed again while an object is airborne.
+            scale = min(1.0, np.sqrt(1.5 / body.mass))
+            impulse = body.mass * (velocity * scale - body.velocity)
+            reach = abs(body.rotation) @ body.half
+            arm = rng.uniform(-0.65, 0.65, 3) * reach
+            arm[2] = 0.68 * reach[2]
+            spin = np.linalg.norm((body.rotation.T @ np.cross(arm, impulse)) / body.inertia)
+            arm *= 8 / max(8, spin)
+            body.apply_impulse(impulse, point=body.position + arm)
 
     def _awake_bodies(self, drag, shaking=False):
         # Sleeping is useful in dense rooms. Keep the full solver for small scenes.
@@ -150,16 +206,23 @@ class NativeRoom:
         # Measure their drift over the same 300 ms window. Any real movement
         # or user input restarts the window for the whole room.
         if self._settling is not None and not shaking:
+            # Scattered piles produce larger contact jitter. Still require the
+            # entire pile to stay within a small region for the full window.
+            speed, spin_rate, drift, turn = (
+                (0.45, 4.5, 0.014, 0.18)
+                if self._bounded_scene is not None
+                else (0.075, 0.75, 0.004, 0.05)
+            )
             if not self._settling:
                 self._centers_before = centers
                 self._rotations_before = rotations
             if (
                 drag is not None
                 or np.any(moving & self._sleeping)
-                or np.linalg.norm(velocity, axis=1).max() > 0.075
-                or np.linalg.norm(spin, axis=1).max() > 0.75
-                or np.linalg.norm(centers - self._centers_before, axis=1).max() > 0.004
-                or np.linalg.norm(rotations - self._rotations_before, axis=(1, 2)).max() > 0.05
+                or np.linalg.norm(velocity, axis=1).max() > speed
+                or np.linalg.norm(spin, axis=1).max() > spin_rate
+                or np.linalg.norm(centers - self._centers_before, axis=1).max() > drift
+                or np.linalg.norm(rotations - self._rotations_before, axis=(1, 2)).max() > turn
             ):
                 self._settling = 0
             else:
@@ -256,12 +319,15 @@ class NativeRoom:
             if drag is not None:
                 name, target = drag
                 self._pull(self.bodies[name], target, anchor, carry)
+            settling_pile = (
+                self._bounded_scene is not None and self._settling is not None and not shaking
+            )
             self.contacts = step_bodies(
                 active,
                 DT,
-                scene=self.scene,
+                scene=self._bounded_scene or self.scene,
                 gravity=gravity,
-                iterations=20,
+                iterations=64 if settling_pile else 20,
                 previous_contacts=self.contacts,
             )
 

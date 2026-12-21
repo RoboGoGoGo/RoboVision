@@ -57,23 +57,23 @@ it. Select **Layout** during a toss to freeze the object in midair.
 
 ### Shake the room
 
-Select **Shake** next to the mode controls. From Layout this starts Physics
-at the displayed poses. The room shakes straight up and down three times in
-about 1.25 seconds of simulated time. The floor moves up to 8.4 cm above and
-below its starting height. During the strongest drop, the floor accelerates
-downward faster than a freely falling object, so furniture can briefly lift
-off. Dense rooms can take longer to run.
+Click **Shake** to scatter the contents of the room. This switches Layout
+to Physics at the current poses. Books tumble off the cabinets, dishes can
+slide or fall and chairs can tip. Each click picks a new random seed. The
+resulting mess stays editable. **Layout** freezes it, **Save placements**
+records it and **Reset** restores the original room.
 
-Use **Stop shake** to end the ground motion early. Loose objects keep moving
-under gravity and friction. **Layout** freezes the result and **Reset** restores
-the original room. A reduced-motion browser preference keeps the view fixed
-relative to the room while the objects still respond.
+The button combines a short vertical bounce with a randomized, off-center
+impulse on each free object except the one being held. Lighter items get
+more speed. RoboPhysics resolves the subsequent contacts, rotations and
+landings. This is an intentionally exaggerated disturbance for rearranging
+scenes. The room structure stays rigid. In cutaway scenes with a named
+floor, invisible collision barriers around its perimeter keep scattered
+objects within reach during the simulation.
 
-RoboPhysics solves in the moving room frame, subtracting the ground acceleration
-from gravity. The floor, walls and other fixed parts move together. The viewer
-applies the ground displacement to the view and picking ray, keeping saved poses
-relative to the room. This is a rigid-room experiment with a synthetic motion
-profile. It does not model structural damage.
+**Stop shake** ends the ground motion early. Objects already in motion
+continue under gravity and friction. A reduced-motion browser preference
+keeps the view fixed relative to the room while the objects still respond.
 
 ### Grip objects in Physics
 

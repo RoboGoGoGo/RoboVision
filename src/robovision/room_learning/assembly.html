@@ -163,20 +163,22 @@
       <button
         id="shake"
         aria-pressed="false"
-        title="Shake the room up and down in Physics"
+        title="Scatter loose objects and knock over furniture in Physics"
       >
         <svg
           aria-hidden="true"
           width="20"
           height="18"
-          viewBox="0 0 20 18"
+          viewBox="0 -1 20 20"
           fill="none"
           stroke="currentColor"
           stroke-width="1.7"
           stroke-linejoin="round"
           stroke-linecap="round"
         >
-          <path d="M10 2v14M6 6l4-4 4 4M6 12l4 4 4-4" />
+          <path
+            d="M2 3h2c5 0 7 12 12 12h2m-3-3 3 3-3 3M2 15h2c2 0 3-1.5 4-3m4-6c1-1.5 2-3 4-3h2m-3-3 3 3-3 3"
+          />
         </svg>
         <span>Shake</span>
       </button>
@@ -523,7 +525,9 @@
         el(id).setAttribute("aria-pressed", "false");
     };
     function setShake(enabled) {
-      shake = enabled ? { step: 0 } : null;
+      shake = enabled
+        ? { step: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0] }
+        : null;
       ground.set(0, 0, 0);
       el("shake").setAttribute("aria-pressed", String(enabled));
       el("shake").querySelector("span").textContent = enabled
@@ -531,7 +535,7 @@
         : "Shake";
       el("shake").title = enabled
         ? "Stop the ground motion"
-        : "Shake the room up and down in Physics";
+        : "Scatter loose objects and knock over furniture in Physics";
       wake();
     }
     el("shake").onclick = () => {
@@ -1045,6 +1049,7 @@
           steps,
           push: queue,
           shake: burst?.step,
+          scatter: burst?.step === 0 ? burst.seed : undefined,
           drag: held
             ? [selected.name, held.goal.clone().add(held.offset).toArray()]
             : dest,

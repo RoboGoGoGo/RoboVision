@@ -201,21 +201,25 @@ try {
   await page.click("#reset");
   console.log("Direct rim grip and single book extraction passed.");
   // Shake the current room without selecting or pushing an individual item.
-  const shaking = page.waitForResponse(async (response) => {
+  const scattered = page.waitForResponse(async (response) => {
     if (!response.url().endsWith(endpoint) || !response.ok()) return false;
     const command = response.request().postDataJSON();
     if (command.shake === undefined) return false;
-    const { ground, poses } = await response.json();
+    const { next, poses } = await response.json();
+    if (next !== null) return false;
     return (
-      ground[0] === 0 &&
-      ground[2] === 0 &&
-      ground[1] < -0.03 &&
-      poses.dining_table[0][1] - start.dining_table.center[2] > 0.05
+      Object.entries(poses).filter(
+        ([id, [pos]]) => id.startsWith("book") && pos[1] < 0.8,
+      ).length >= 10
     );
   });
   await page.click("#shake");
   assert.equal(await page.getAttribute("#physics", "aria-pressed"), "true");
-  await shaking;
+  await scattered;
+  const throws = commands.filter((c) => c.scatter !== undefined);
+  assert.equal(throws.length, 1);
+  assert.equal(throws[0].shake, 0);
+  assert.ok(Number.isInteger(throws[0].scatter));
   await page.locator('#shake[aria-pressed="false"]').waitFor();
   assert.equal(await page.getAttribute("#physics", "aria-pressed"), "true");
   assert.ok(
@@ -230,7 +234,9 @@ try {
   await page.click("#layout");
   await page.click("#reset");
   assert.deepEqual(await pose(), original);
-  console.log("Vertical bounce, automatic finish, stop and reset passed.");
+  console.log(
+    "Books scattered off the shelf, automatic finish, stop and reset passed.",
+  );
   // A missing backend must leave the editor and saved poses usable.
   await page.route("**" + endpoint, (route) => route.fulfill({ status: 503 }));
   await page.click("#physics");

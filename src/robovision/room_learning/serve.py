@@ -27,6 +27,11 @@ def tick(room, command):
     shake = command.get("shake")
     if shake is not None and (type(shake) is not int or not 0 <= shake < len(GROUND_ACCELERATION)):
         raise ValueError("Invalid shake step")
+    scatter = command.get("scatter")
+    if scatter is not None and (
+        shake != 0 or not steps or type(scatter) is not int or not 0 <= scatter < 2**32
+    ):
+        raise ValueError("Expected a scatter seed at the start of a shake")
     drag = None
     if command.get("drag"):
         name, target = command["drag"]
@@ -54,6 +59,8 @@ def tick(room, command):
         room.reset(command["poses"])
     elif command.get("reset"):
         room.reset()
+    if scatter is not None:
+        room.scatter(scatter, held=drag[0] if drag else None)
     for body, impulse in impulses:
         body.apply_impulse(impulse)
     room.step(steps, drag, carry=command.get("carry") is True, anchor=anchor, shake=shake)

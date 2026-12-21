@@ -241,3 +241,46 @@ def test_shake_wakes_sleeping_attic_then_settles(attic):
         np.testing.assert_allclose(landed[name][0], original[name][0], atol=0.005)
     room.reset()
     assert room.poses() == original
+
+
+def test_scatter_leaves_a_mess_inside_the_room(attic):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    room = NativeRoom(attic[1])
+    original = room.poses()
+    for bad in (
+        {"scatter": 1},
+        {"scatter": True, "shake": 0},
+        {"scatter": -1, "shake": 0},
+        {"scatter": 1, "shake": 3},
+    ):
+        with pytest.raises(ValueError, match="scatter"):
+            tick(room, {"steps": 5, **bad})
+    assert room.poses() == original
+    result = tick(room, {"steps": 5, "shake": 0, "scatter": 42})
+    while result["next"] is not None:
+        result = tick(room, {"steps": 5, "shake": result["next"]})
+    room.step(480)
+    landed = room.poses()
+    assert not room._active
+    assert all(p[1] >= 0 for p, _ in landed.values())
+    assert sum(name.startswith("book") and p[1] < 0.8 for name, (p, _) in landed.items()) >= 15
+    assert (
+        sum(
+            np.linalg.norm(np.subtract(p, original[name][0])) > 0.5
+            for name, (p, _) in landed.items()
+        )
+        >= 20
+    )
+    assert any(landed[name][0][1] < 0.6 for name in ("plate", "cup", "papers", "folio"))
+    room.reset()
+    assert room.poses() == original
+    room.scatter(42, held="plate")
+    assert not room.bodies["plate"].velocity.any()
+    first = room.bodies["cup"].velocity.copy()
+    room.reset()
+    room.scatter(111)
+    assert not np.allclose(room.bodies["cup"].velocity, first)
