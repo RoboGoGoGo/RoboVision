@@ -173,6 +173,10 @@
         <option value="">Movable objects</option>
       </select>
       <button id="focus" disabled>Focus</button>
+      <select id="grip" aria-label="Grip" hidden>
+        <option value="surface">Grip at click</option>
+        <option value="balanced">Balanced grip</option>
+      </select>
       <button id="pick" disabled aria-pressed="false">Pick up</button>
       <button id="down" disabled>Lower 10 cm</button>
       <button id="up" disabled>Raise 10 cm</button>
@@ -180,6 +184,10 @@
       ><button id="lift" hidden disabled>Toss</button
       ><button id="reset">Reset</button>
     </nav>
+    <p id="hint" hidden>
+      Hold an object to lift it. Drag to move, scroll to change height and
+      release to drop. Click once to set a grip for Pick up.
+    </p>
     <footer>
       <span id="status" role="status">Opening GLB…</span>
       <a href="./plan.json" download="plan.json">Scene description</a>
@@ -381,7 +389,20 @@
     view(false);
     const outline = new T.Box3Helper(new T.Box3(), 0x26caa5);
     scene.add(outline);
-    let held,
+    // The grip stays in the authored mesh frame, including when the mesh turns.
+    const marker = new T.Mesh(
+      new T.SphereGeometry(1, 16, 12),
+      new T.MeshBasicMaterial({
+        color: 0xff9a26,
+        depthTest: false,
+        transparent: true,
+      }),
+    );
+    marker.renderOrder = 30;
+    marker.visible = false;
+    scene.add(marker);
+    let contact,
+      held,
       selected,
       drag,
       dest,
@@ -391,13 +412,31 @@
       sync = false,
       queue = [],
       remaining = 0;
-    function select(obj) {
+    function grip() {
+      return running && el("grip").value === "surface" ? contact : null;
+    }
+    function arm() {
+      return grip()
+        ? grip().clone().applyQuaternion(selected.quaternion)
+        : new T.Vector3();
+    }
+    function select(obj, hitPoint) {
+      if (obj !== selected) contact = null;
+      if (obj && hitPoint) contact = obj.worldToLocal(hitPoint.clone());
       selected = obj;
       outline.visible = !!obj;
       el("items").value = obj?.name || "";
       for (const id of ["up", "down", "push", "lift", "focus"])
         el(id).disabled = !obj || !!held;
       el("pick").disabled = !obj;
+      el("items").disabled = el("grip").disabled = !!held || !!dest;
+      if (dest) {
+        el("status").textContent =
+          "Holding " +
+          obj.name +
+          " · Scroll to change height · Release to drop";
+        return;
+      }
       if (held) {
         el("status").textContent = held.route
           ? "Placing " + obj.name
@@ -411,13 +450,22 @@
           info.category +
           " · " +
           info.mass_kg +
-          " kg assumed"
+          " kg assumed" +
+          (running
+            ? grip()
+              ? " · Grip at orange point"
+              : " · Balanced grip"
+            : "")
         : running
-          ? "RoboPhysics · Drag, push or toss an object. Switch to Layout to freeze it."
+          ? "RoboPhysics · Hold to lift an object. Click to choose a grip."
           : "Gravity off · Drag objects freely or change their height. Drag the background to orbit.";
     }
     select();
-    el("items").onchange = () => select(moves.get(el("items").value));
+    el("items").onchange = () => {
+      contact = null;
+      select(moves.get(el("items").value));
+    };
+    el("grip").onchange = () => select(selected);
     el("focus").onclick = () => {
       const box = new T.Box3().setFromObject(selected);
       const direction = camera.position
@@ -447,6 +495,7 @@
       last = performance.now();
       el("layout").setAttribute("aria-pressed", String(!running));
       el("physics").setAttribute("aria-pressed", String(running));
+      el("grip").hidden = el("hint").hidden = !running;
       el("up").hidden = el("down").hidden = running;
       el("lift").hidden = el("push").hidden = !running;
       select(selected);
@@ -544,11 +593,7 @@
     preview.renderOrder = 20;
     scene.add(preview);
 
-    function pickup() {
-      if (!selected) return;
-      release();
-      const origin = selected.position.clone();
-      // Measure the actual oriented collision shape, including tilted objects.
+    function orientedBounds() {
       const bounds = new T.Box3();
       for (const box of bodies.get(selected.name).boxes) {
         const local = collider(box);
@@ -558,10 +603,46 @@
           ),
         );
       }
+      return bounds;
+    }
+
+    // A tight upright row has very little clearance sideways or overhead.
+    function rowExit(bounds, origin) {
+      const size = bounds.getSize(new T.Vector3());
+      const depth = size.z > size.x ? "z" : "x";
+      const width = depth === "z" ? "x" : "z";
+      if (size.y <= 2 * size[width] || size[depth] <= 2 * size[width]) return;
+      const nearby = bounds.clone().translate(origin).expandByScalar(0.008);
+      nearby.min.y = origin.y;
+      if (
+        [...moves.values()].some(
+          (obj) =>
+            obj !== selected &&
+            nearby.intersectsBox(new T.Box3().setFromObject(obj)),
+        )
+      ) {
+        return { depth, clearance: size[depth] + 0.055 };
+      }
+    }
+    function liftHeight(bounds) {
+      // Leave room for a floor object to swing down below an edge grip.
+      return Math.max(
+        0.16,
+        Math.min(0.4, bounds.getSize(new T.Vector3()).length() * 0.8),
+      );
+    }
+    function pickup() {
+      if (!selected) return;
+      release();
+      const origin = selected.position.clone();
+      const bounds = orientedBounds();
+      const exit = rowExit(bounds, origin);
       const lift = origin.clone();
-      lift.y += 0.1;
+      lift.y += running ? (exit ? 0.09 : liftHeight(bounds)) : 0.1;
       held = {
         origin,
+        exit,
+        offset: arm(),
         bounds,
         carried: carriedObjects(),
         goal: lift,
@@ -571,7 +652,6 @@
       if (!running) moveLayout(lift, held.carried);
       el("pick").textContent = running ? "Release" : "Cancel";
       el("pick").setAttribute("aria-pressed", "true");
-      el("items").disabled = true;
       canvas.style.cursor = "crosshair";
       select(selected);
       wake();
@@ -585,14 +665,16 @@
       canvas.style.cursor = "";
       el("pick").textContent = "Pick up";
       el("pick").setAttribute("aria-pressed", "false");
-      el("items").disabled = false;
       select(selected);
       wake();
     }
 
     el("pick").onclick = () => (held ? finishPickup(true) : pickup());
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape") finishPickup(true);
+      if (e.key === "Escape") {
+        release();
+        finishPickup(true);
+      }
     });
 
     function surface(e) {
@@ -639,26 +721,9 @@
       // Pull a tightly packed upright item out along its depth before crossing
       // the row. Lifting it above its neighbours can hit a sloped ceiling.
       const route = [];
-      const depth = half.z > half.x ? "z" : "x";
-      const width = depth === "z" ? "x" : "z";
-      const clearance = 2 * half[depth] + 0.04;
-      if (
-        half.y > 2 * half[width] &&
-        half[depth] > 2 * half[width] &&
-        Math.abs(target[depth] - start[depth]) > clearance
-      ) {
-        const nearby = held.bounds
-          .clone()
-          .translate(held.origin)
-          .expandByScalar(0.008);
-        nearby.min.y = held.origin.y;
-        if (
-          [...moves.values()].some(
-            (obj) =>
-              obj !== selected &&
-              nearby.intersectsBox(new T.Box3().setFromObject(obj)),
-          )
-        ) {
+      if (held.exit) {
+        const { depth, clearance } = held.exit;
+        if (Math.abs(target[depth] - start[depth]) > clearance) {
           route.push(held.goal.clone());
           start.copy(held.goal);
           start[depth] += Math.sign(target[depth] - start[depth]) * clearance;
@@ -688,6 +753,12 @@
           height = Math.max(height, top + 0.055);
         }
       }
+      if (grip()) {
+        // The held point can end up above the origin when an edge swings down.
+        height += Math.max(0, grip().length() - held.offset.y);
+      }
+      held.surface = target.clone();
+      held.surface.y += held.bounds.min.y;
       route.push(
         start.clone().setY(height),
         target.clone().setY(height),
@@ -704,17 +775,24 @@
     function advancePickup(steps) {
       if (!held?.route) return;
       held.steps += steps;
-      if (selected.position.distanceTo(held.goal) < 0.006) {
+      if (grip() && !held.route.length) {
+        // Re-evaluate the landing height as the object rotates around the grip.
+        held.goal.copy(held.surface).add(arm()).sub(held.offset);
+        held.goal.y += 0.008 - orientedBounds().min.y;
+      }
+      const error = selected.position
+        .clone()
+        .add(arm())
+        .sub(held.offset)
+        .distanceTo(held.goal);
+      if (error < (grip() ? 0.012 : 0.006)) {
         if (!held.route.length) {
           finishPickup();
           return;
         }
         held.goal = held.route.shift();
         held.steps = 0;
-      } else if (
-        held.steps >
-        240 + 100 * selected.position.distanceTo(held.goal)
-      ) {
+      } else if (held.steps > 240 + 100 * error) {
         finishPickup();
         el("status").textContent =
           "Path blocked. Try a clear spot or move the object in Layout.";
@@ -723,7 +801,7 @@
     canvas.addEventListener(
       "pointerdown",
       (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || drag) return;
         if (held) {
           e.stopImmediatePropagation();
           place(e);
@@ -731,42 +809,101 @@
         }
         point(e);
         const hit = ray.intersectObjects(
-          all.filter((o) => o.visible),
+          all.filter((o) => o.visible && !bodies.get(owner(o).name).decor),
           false,
         )[0];
-        select(moves.get(owner(hit?.object)?.name));
+        const obj = moves.get(owner(hit?.object)?.name);
+        select(obj, hit?.point);
         if (!selected) return;
         controls.enabled = false;
-        drag = new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y);
+        const normal = running
+          ? camera.getWorldDirection(new T.Vector3())
+          : new T.Vector3(0, 1, 0);
+        drag = new T.Plane().setFromNormalAndCoplanarPoint(normal, hit.point);
         drag.carried = carriedObjects();
+        drag.hit = hit.point.clone();
+        drag.start = new T.Vector2(e.clientX, e.clientY);
+        drag.pointer = e.pointerId;
         drag.offset = selected.position.clone().sub(hit.point);
+        if (running) drag.timer = setTimeout(beginGrab, 200);
         canvas.setPointerCapture(e.pointerId);
       },
       true,
+    );
+    function beginGrab() {
+      if (!drag || dest) return;
+      const bounds = orientedBounds();
+      const exit = rowExit(bounds, selected.position);
+      const from = selected.position.clone().add(arm());
+      drag.base = from.clone();
+      if (exit) {
+        const { depth, clearance } = exit;
+        drag.base[depth] +=
+          Math.sign(camera.position[depth] - from[depth]) * clearance;
+        drag.extract = drag.base.clone();
+        drag.extract.y += 0.075;
+        drag.extractSteps = 0;
+      }
+      drag.base.y += liftHeight(bounds);
+      drag.goal = drag.base.clone();
+      dest = [selected.name, (drag.extract ?? drag.goal).toArray()];
+      select(selected);
+      wake();
+    }
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!drag || !running) return;
+        e.preventDefault();
+        beginGrab();
+        const dy = -Math.sign(e.deltaY) * 0.1;
+        if (Math.abs(drag.base.y + dy) > 50) return;
+        drag.base.y += dy;
+        drag.goal.y += dy;
+        if (!drag.extract) dest[1] = drag.goal.toArray();
+      },
+      { passive: false },
     );
     canvas.addEventListener("pointermove", (e) => {
       if (held && !held.route) {
         surface(e);
         return;
       }
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.pointer) return;
+      if (
+        running &&
+        !dest &&
+        drag.start.distanceTo(new T.Vector2(e.clientX, e.clientY)) < 3
+      )
+        return;
       point(e);
       const p = ray.ray.intersectPlane(drag, new T.Vector3());
       if (!p) return;
-      p.add(drag.offset);
       if (p.length() > 50) return;
       if (running) {
-        dest = [selected.name, p.toArray()];
-        wake();
-      } else moveLayout(p, drag.carried);
+        beginGrab();
+        drag.goal.copy(drag.base).add(p).sub(drag.hit);
+        if (!drag.extract) dest[1] = drag.goal.toArray();
+      } else moveLayout(p.add(drag.offset), drag.carried);
     });
-    function release() {
+    function release(e) {
+      if (!drag || (e?.pointerId !== undefined && e.pointerId !== drag.pointer))
+        return;
+      clearTimeout(drag.timer);
+      const active = !!dest;
       drag = dest = null;
       controls.enabled = true;
+      if (active) {
+        wake();
+        select(selected);
+      }
     }
+    canvas.addEventListener("pointerup", release);
+    addEventListener("blur", release);
     canvas.addEventListener("lostpointercapture", release);
     canvas.addEventListener("pointercancel", release);
     el("reset").onclick = () => {
+      release();
       finishPickup();
       for (const [name, obj] of moves) {
         const [position, rotation] = initial.get(name);
@@ -850,8 +987,11 @@
           session,
           steps,
           push: queue,
-          drag: held ? [selected.name, held.goal.toArray()] : dest,
-          carry: !!held,
+          drag: held
+            ? [selected.name, held.goal.clone().add(held.offset).toArray()]
+            : dest,
+          anchor: held || dest ? grip()?.toArray() : undefined,
+          carry: !!(held || dest),
         };
         if (sync) command.poses = poses();
         queue = [];
@@ -884,6 +1024,15 @@
             new T.Matrix4().setFromMatrix3(new T.Matrix3().set(...m)),
           );
         }
+        if (
+          drag?.extract &&
+          ((drag.extractSteps += steps) >= 90 ||
+            selected.position.clone().add(arm()).distanceTo(drag.extract) <
+              0.025)
+        ) {
+          drag.extract = null;
+          dest[1] = drag.goal.toArray();
+        }
         advancePickup(steps);
       } catch (error) {
         if (version === generation) {
@@ -912,6 +1061,13 @@
       }
       syncAttachments();
       if (selected) outline.box.setFromObject(selected);
+      marker.visible = !!grip();
+      if (marker.visible) {
+        marker.position.copy(selected.position).add(arm());
+        marker.scale.setScalar(
+          marker.position.distanceTo(camera.position) * 0.009,
+        );
+      }
       renderer.render(scene, camera);
     });
   </script>

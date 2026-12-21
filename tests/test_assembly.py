@@ -168,3 +168,50 @@ def test_wake_sleeping_furniture_and_its_load(attic):
     np.testing.assert_allclose(
         room.poses()["media_console"][0], still["media_console"][0], atol=0.002
     )
+
+
+@pytest.mark.parametrize("x", [-0.12, 0.0, 0.12])
+def test_grip_on_floor_plate_tracks_local_point_and_generates_torque(attic, x):
+    pytest.importorskip("robophysics")
+    pytest.importorskip("numba")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    room = NativeRoom(attic[1])
+    poses = room.poses()
+    poses["plate"][0] = [0.49, 0.014, -1.97]
+    room.reset(poses)
+    room.step(60)
+    before = room.poses()
+    anchor = [x, 0.014, 0]
+    target = np.add(before["plate"][0], anchor) + [0, 0.3, 0]
+    for _ in range(10):
+        frame = tick(room, {"steps": 12, "drag": ["plate", target], "anchor": anchor})
+    position, rotation = frame["plate"]
+    matrix = np.reshape(rotation, (3, 3))
+    assert position[1] > 0.16
+    np.testing.assert_allclose(position + matrix @ anchor, target, atol=0.01)
+    if x:
+        assert matrix[1, 0] * np.sign(x) > 0.7
+    else:
+        np.testing.assert_allclose(matrix, np.eye(3), atol=0.001)
+    room.step(90)
+    assert room.poses()["plate"][0][1] < 0.15
+
+
+def test_grab_point_validation_precedes_layout_changes(attic):
+    pytest.importorskip("robophysics")
+    from robovision.room_learning.native import NativeRoom
+    from robovision.room_learning.serve import tick
+
+    room = NativeRoom(attic[1])
+    initial = room.poses()
+    edited = room.poses()
+    edited["plate"][0][1] += 0.2
+    command = {"steps": 1, "poses": edited}
+    with pytest.raises(ValueError):
+        tick(room, dict(command, anchor=[0, 0, 0]))
+    for anchor in ([0, 0], [0, np.nan, 0], [0, 1, 0]):
+        with pytest.raises(ValueError):
+            tick(room, dict(command, drag=["plate", [1, 1, 1]], anchor=anchor))
+    assert initial == room.poses()

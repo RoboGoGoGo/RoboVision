@@ -55,6 +55,25 @@ it. Select **Layout** during a toss to freeze the object in midair.
   current poses. Switching back starts them at rest again. **Reset** restores
   the original scene in the current mode.
 
+### Grip objects in Physics
+
+Press and hold an object to lift it. Drag to move it in the camera plane.
+Scroll while holding to raise or lower the target in 10 cm steps. Release
+to drop. For a tightly packed book, give it a moment to clear the row.
+Use **Cutaway** or **Focus** to get a better angle on small objects.
+
+With **Grip at click**, an orange dot marks the point where you grabbed
+the mesh. RoboPhysics applies the impulse there. Lifting a plate near its
+center keeps it level. Lifting it by the rim lets it swing and can flip it.
+For more predictable placement, select **Balanced grip** to pull through
+the center of mass. Choosing an object from the menu without clicking its
+mesh also uses a balanced grip.
+
+A short click sets the grip for **Pick up**. While holding an object this
+way, click a clear destination to start the assisted transfer. The controller
+tracks one point with a damped force and keeps collisions active. It models
+neither fingers nor a grasp that locks the orientation.
+
 ### Move a book or the TV
 
 Click a book spine or choose **book row 09** from the movable objects menu.
@@ -69,15 +88,15 @@ Select **television** to move just the screen and its base. Moving
 ### Pick up a plate
 
 Select **plate** in the object menu and choose **Pick up**. Click an open spot
-on the floor or tabletop. Use **Cutaway** for a clearer view. Ordinary dragging
+on the floor or tabletop. Use **Cutaway** for a clearer view. In Layout, dragging
 stays at the same height. The placement preview outlines the destination.
 
 In Layout the plate moves directly to the chosen surface. In Physics the
 solver lifts it, carries it over low obstacles, lowers it and lets gravity
 finish the placement. For tightly packed upright objects the viewer may
 first pull the item clear along its depth. A shelf or wall can still block
-the transfer. Use **Release** or
-Escape to let go early. In Layout, Escape cancels the placement.
+the transfer. Use **Release** or Escape to let go early. In Layout, Escape
+cancels the placement.
 
 Drag the background to orbit, scroll to zoom and use Cutaway to hide the roof
 and foreground obstructions. Movable objects and camera controls are the same
@@ -142,6 +161,7 @@ recognition or accurate recovery of a room from a single photograph.
 
 With the attic example built and Studio running, use
 `node studio/tests/assembly.mjs` to check selection, moving furniture with its
-contents, a 20 cm drop, freezing, book and plate transfers, reset and recovery
-from a missing solver. This needs Playwright Chromium
-or a local Chromium executable supplied through `CHROMIUM_PATH`.
+contents, a 20 cm drop, freezing, book and plate transfers, a rim grip on
+the floor, direct book extraction, reset and recovery from a missing solver.
+This needs Playwright Chromium or a local Chromium executable supplied
+through `CHROMIUM_PATH`.

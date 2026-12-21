@@ -157,7 +157,45 @@ class NativeRoom:
             self.contacts = ()
         return active
 
-    def step(self, steps=1, drag=None, *, carry=False):
+    def _pull(self, body, target, anchor, carry):
+        origin, frame = body.authored_pose()
+        velocity = body.velocity
+        point = None
+        if anchor is not None:
+            # The local point belongs to the authored glTF mesh. The solver
+            # integrates around the solid's mass centre and principal axes.
+            point = origin + frame @ (BASIS @ anchor)
+            arm = point - body.position
+            body.angular_momentum *= np.exp(-7 * DT)
+            inverse_inertia = (body.rotation / body.inertia) @ body.rotation.T
+            omega = inverse_inertia @ body.angular_momentum
+            velocity = velocity + np.cross(omega, arm)
+            offset = BASIS @ target - point
+        else:
+            offset = BASIS @ target - origin
+            if carry:
+                body.angular_momentum *= np.exp(-12 * DT)
+
+        if carry or point is not None:
+            goal = offset * (12 if point is not None else 8)
+            goal *= 1.8 / max(1.8, np.linalg.norm(goal))
+            acceleration = (48 if point is not None else 32) * (goal - velocity) - self.gravity
+        else:
+            acceleration = 120 * offset - 19 * velocity
+        acceleration *= 42 / max(42, np.linalg.norm(acceleration))
+        if point is None:
+            body.apply_impulse(acceleration * body.mass * DT)
+            return
+
+        # Solve for the impulse that changes the point velocity by a * dt.
+        # Accounting for rotation avoids overdriving a thin object at its rim.
+        x, y, z = arm
+        cross = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+        inverse_mass = np.eye(3) / body.mass - cross @ inverse_inertia @ cross
+        impulse = np.linalg.solve(inverse_mass, acceleration * DT)
+        body.apply_impulse(impulse, point=point)
+
+    def step(self, steps=1, drag=None, *, carry=False, anchor=None):
         if not self.bodies:
             return
         for _ in range(steps):
@@ -166,19 +204,7 @@ class NativeRoom:
                 break
             if drag is not None:
                 name, target = drag
-                body = self.bodies[name]
-                offset = BASIS @ target - body.authored_pose()[0]
-                if carry:
-                    # A held object needs gravity compensation or it hangs below the target.
-                    # Limit approach speed and keep contacts active throughout the transfer.
-                    velocity = offset * 8
-                    velocity *= 1.8 / max(1.8, np.linalg.norm(velocity))
-                    acceleration = 32 * (velocity - body.velocity) - self.gravity
-                    body.angular_momentum *= np.exp(-12 * DT)
-                else:
-                    acceleration = 120 * offset - 19 * body.velocity
-                acceleration *= 42 / max(42, np.linalg.norm(acceleration))
-                body.apply_impulse(acceleration * body.mass * DT)
+                self._pull(self.bodies[name], target, anchor, carry)
             self.contacts = step_bodies(
                 active,
                 DT,

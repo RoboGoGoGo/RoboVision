@@ -30,6 +30,14 @@ def tick(room, command):
         if name not in room.bodies:
             raise ValueError("Unknown body")
         drag = name, vector(target)
+    anchor = None
+    if command.get("anchor") is not None:
+        if drag is None:
+            raise ValueError("A grab point needs a drag target")
+        anchor = vector(command["anchor"])
+        body = room.bodies[drag[0]]
+        if np.linalg.norm(BASIS @ anchor - body.solid.center) > np.linalg.norm(body.half) + 0.05:
+            raise ValueError("Grab point outside object")
     impulses = []
     for name, delta in command.get("push", []):
         body = room.bodies[name]
@@ -45,7 +53,7 @@ def tick(room, command):
         room.reset()
     for body, impulse in impulses:
         body.apply_impulse(impulse)
-    room.step(steps, drag, carry=command.get("carry") is True)
+    room.step(steps, drag, carry=command.get("carry") is True, anchor=anchor)
     return room.poses()
 
 

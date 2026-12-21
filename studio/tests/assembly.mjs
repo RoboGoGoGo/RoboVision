@@ -151,6 +151,55 @@ try {
   console.log("Carried a single book to the dining table.");
   await page.click("#layout");
   await page.click("#reset");
+  // A long press on a mesh should lift it without the Pick up button.
+  await page.click("#top");
+  await page.selectOption("#items", "plate");
+  await place(0.480543, 0.627384);
+  await page.click("#physics");
+  await page.waitForFunction(
+    () => !document.querySelector("#status").textContent.includes("Starting"),
+  );
+  async function holdAt(x, y, id, check) {
+    const canvas = await page.locator("canvas").boundingBox();
+    await page.mouse.move(
+      canvas.x + canvas.width * x,
+      canvas.y + canvas.height * y,
+    );
+    const lifted = page.waitForResponse(async (response) => {
+      if (!response.url().endsWith(endpoint) || !response.ok()) return false;
+      const command = response.request().postDataJSON();
+      if (command.drag?.[0] !== id || !command.anchor) return false;
+      return check(await response.json(), command);
+    });
+    await page.mouse.down();
+    await lifted;
+    assert.equal(await page.inputValue("#items"), id);
+    await page.mouse.up();
+    await page.waitForResponse(
+      (r) => r.url().endsWith(endpoint) && !r.request().postDataJSON().drag,
+    );
+  }
+  await holdAt(
+    0.488914,
+    0.622523,
+    "plate",
+    (frame, command) =>
+      command.anchor[0] > 0.08 &&
+      frame.plate[0][1] > 0.15 &&
+      frame.plate[1][3] > 0.45,
+  );
+  await holdAt(
+    0.413307,
+    0.354115,
+    "book_row_09",
+    (frame) =>
+      frame.book_row_09[0][1] > 1.15 &&
+      frame.book_row_09[0][2] > -4.14 &&
+      Math.abs(frame.book_row_08[0][0] - start.book_row_08.center[0]) < 0.003,
+  );
+  await page.click("#layout");
+  await page.click("#reset");
+  console.log("Direct rim grip and single book extraction passed.");
   // A missing backend must leave the editor and saved poses usable.
   await page.route("**" + endpoint, (route) => route.fulfill({ status: 503 }));
   await page.click("#physics");
