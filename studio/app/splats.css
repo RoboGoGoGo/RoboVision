@@ -218,3 +218,79 @@ a.spl-button:hover {
 .spl-path small {
   font-size: 12px;
 }
+.scan-files,
+.scan-controls > div,
+.scan-layers,
+.scan-check {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.scan-files {
+  flex-wrap: wrap;
+}
+.scan-layers {
+  position: absolute;
+  top: 16px;
+  z-index: 1;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #101822ed;
+  box-shadow: 0 3px 14px #0003;
+  border: 1px solid #ffffff30;
+}
+.scan-layers button {
+  padding: 9px 12px;
+  color: white;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.scan-layers button:hover {
+  background: #ffffff26;
+}
+.scan-layers button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+}
+.scan-controls {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.scan-controls select {
+  font-size: 14px;
+  width: 100%;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 8px;
+  padding: 9px;
+}
+.scan-controls button.spl-button {
+  flex: 1;
+  padding: 6px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.scan-controls small {
+  font-size: 12px;
+}
+.scan-check {
+  font-size: 14px;
+}
+@media (min-width: 821px) {
+  .splats:has(.scan-controls) .spl-stage {
+    position: sticky;
+    top: 18px;
+  }
+}
+@media (max-width: 480px) {
+  .scan-layers button {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+  .scan-files .spl-button {
+    padding: 8px 10px;
+  }
+}

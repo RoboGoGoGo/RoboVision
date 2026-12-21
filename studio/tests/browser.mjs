@@ -510,6 +510,27 @@ try {
   const downloaded = page.waitForEvent("download");
   await link("Save PLY").click();
   assert.deepEqual(readFileSync(await (await downloaded).path()), ply);
+  const gaussianStatus = await (
+    await page.request.get(origin + "/api/gaussian")
+  ).json();
+  if (gaussianStatus.hybrid) {
+    await act("Open combined office");
+    await one(".scan-layers").waitFor();
+    await check("hybrid-splats");
+    await act("Mesh");
+    await check("hybrid-mesh");
+    await act("Overlay");
+    await act("Colliders");
+    const group = page.getByLabel("Tracked object");
+    if (await group.count()) {
+      await group.selectOption("1");
+      await act("Lift");
+      await check("hybrid-colliders");
+      await act("Restore");
+      assert.equal(await group.inputValue(), "0");
+    }
+    await act("Splats");
+  }
   await openTool("Scenes");
   await one(".scene-card").waitFor();
   await check("scenes");

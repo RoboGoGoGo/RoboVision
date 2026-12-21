@@ -11,6 +11,7 @@ const run = promisify(execFile);
 const root = resolve(process.cwd(), "..");
 const folder = join(root, "build/gaussian");
 const example = join(folder, "attic.ply");
+const combined = join(folder, "hybrid/aligned.zip");
 const office = join(folder, "video/office.ply");
 const videoPython =
   process.env.ROBOVISION_VIDEO_PYTHON || join(folder, "video/bin/python");
@@ -32,11 +33,12 @@ const failure = (status: number, error: string) =>
 export function getGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
   const demo = new URL(request.url).searchParams.get("example");
-  if (demo === "attic" || demo === "office") {
+  if (demo === "attic" || demo === "office" || demo === "hybrid") {
     try {
       return stream(request, {
         root: folder,
-        file: demo === "office" ? office : example,
+        file:
+          demo === "hybrid" ? combined : demo === "office" ? office : example,
         type,
         compressed: false,
       });
@@ -49,6 +51,7 @@ export function getGaussian(request: Request) {
       ready: ready(),
       videoReady: videoReady(),
       office: existsSync(office),
+      hybrid: existsSync(combined),
       example: existsSync(example),
       reference: existsSync(
         resolve(process.cwd(), "public/.local/attic/reference.png"),
@@ -62,6 +65,8 @@ export async function postGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
   const mime = request.headers.get("content-type") || "";
   const extension = videoFormats.get(mime);
+  const hybrid =
+    extension && new URL(request.url).searchParams.get("output") === "scene";
   if (!extension && !/^image\/(png|jpeg|webp)$/.test(mime))
     return failure(415, "Choose a supported photo or video.");
   const length = Number(request.headers.get("content-length"));
@@ -82,7 +87,7 @@ export async function postGaussian(request: Request) {
   try {
     work = await mkdtemp(join(tmpdir(), "robovision-gaussian-"));
     const source = join(work, extension ? "clip." + extension : "photo");
-    const output = join(work, "scene.ply");
+    const output = join(work, hybrid ? "scene.zip" : "scene.ply");
     const reader = request.body.getReader();
     const handle = await open(source, "wx");
     try {
@@ -132,10 +137,12 @@ export async function postGaussian(request: Request) {
       new Uint8Array(file.buffer, file.byteOffset, file.byteLength),
       {
         headers: {
-          "Content-Type": type,
+          "Content-Type": hybrid ? "application/zip" : type,
           "Content-Length": String(file.length),
           "Cache-Control": "no-store",
-          "Content-Disposition": 'attachment; filename="scene.ply"',
+          "Content-Disposition": hybrid
+            ? 'attachment; filename="scene.zip"'
+            : 'attachment; filename="scene.ply"',
         },
       },
     );

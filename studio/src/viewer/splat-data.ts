@@ -166,18 +166,23 @@ export type SplatInfo = ReturnType<typeof decodeSharp>["info"];
 export type Direction = [number, number, number];
 
 // Stable far-to-near counting sort. Translation adds a constant to all depths.
-export function depthSorter(positions: Float32Array) {
+export function depthSorter(positions: Float32Array, labels?: Uint8Array) {
   const size = positions.length / 3;
   const depths = new Float32Array(size),
     histogram = new Uint32Array(65536);
-  return ([x, y, z]: Direction) => {
+  return ([x, y, z]: Direction, axes?: number[][]) => {
     const order = new Float32Array(size);
     let low = Infinity,
       high = -Infinity;
     for (let i = 0; i < size; i++) {
       const j = i * 3;
-      depths[i] =
-        x * positions[j] + y * positions[j + 1] + z * positions[j + 2];
+      const a = axes && labels ? axes[labels[i]] : null;
+      depths[i] = a
+        ? a[0] * positions[j] +
+          a[1] * positions[j + 1] +
+          a[2] * positions[j + 2] +
+          a[3]
+        : x * positions[j] + y * positions[j + 1] + z * positions[j + 2];
       low = Math.min(low, depths[i]);
       high = Math.max(high, depths[i]);
     }

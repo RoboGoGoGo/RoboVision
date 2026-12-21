@@ -1,3 +1,6 @@
+import { scanLayers, type ScanEvents } from "./hybrid-view";
+import type { Scan } from "./hybrid-data";
+import { free, parseModel } from "./renderer";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { textureWidth, type SplatInfo, type Direction } from "./splat-data";
@@ -6,6 +9,9 @@ import { textureWidth, type SplatInfo, type Direction } from "./splat-data";
 // principal axes of its 2D covariance to cover three standard deviations.
 const vertexShader = `
 uniform highp sampler2D splats;
+#ifdef SCAN
+uniform mat4 bodies[25];
+#endif
 uniform vec2 viewport;
 uniform highp sampler2D drawOrder;
 varying vec2 localCoord;
@@ -18,17 +24,22 @@ void main(){
   if(id<0){gl_Position=vec4(2.,2.,2.,1.);return;}
   int index=id*3;
   vec4 center=readSplat(index);
-  vec3 p=(viewMatrix*vec4(center.xyz,1.)).xyz;
+
   vec4 a=readSplat(index+1);
   vec4 b=readSplat(index+2);
+  mat4 view=viewMatrix;
+  #ifdef SCAN
+  view=view*bodies[int(b.w)];
+  #endif
+  vec3 p=(view*vec4(center.xyz,1.)).xyz;
   if(p.z>=-0.01 || b.z<0.0039){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
   mat3 cov=mat3(a.xyz,vec3(a.y,a.w,b.x),vec3(a.z,b.x,b.y));
   vec2 factor=vec2(projectionMatrix[0][0],projectionMatrix[1][1])*viewport/(-2.*p.z);
-  vec3 dx=(vec3(1.,0.,-p.x/p.z)*mat3(viewMatrix))*factor.x;
-  vec3 dy=(vec3(0.,1.,-p.y/p.z)*mat3(viewMatrix))*factor.y;
+  vec3 dx=(vec3(1.,0.,-p.x/p.z)*mat3(view))*factor.x;
+  vec3 dy=(vec3(0.,1.,-p.y/p.z)*mat3(view))*factor.y;
   float xx=dot(dx,cov*dx)+0.25;
   float xy=dot(dx,cov*dy);
   float yy=dot(dy,cov*dy)+0.25;
@@ -59,6 +70,9 @@ function createView(
   pixels: Float32Array<ArrayBuffer>,
   order: Float32Array,
   info: SplatInfo,
+  scan?: Scan,
+  model?: THREE.Group,
+  events?: ScanEvents,
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x101822);
@@ -140,13 +154,16 @@ function createView(
   geometry.setIndex(new THREE.BufferAttribute(triangles, 1));
   geometry.instanceCount = rows;
   const viewport = new THREE.Vector2();
+  const transforms = Array.from({ length: 25 }, () => new THREE.Matrix4());
   const material = new THREE.ShaderMaterial({
+    defines: scan ? { SCAN: 1 } : {},
     vertexShader,
     fragmentShader,
     transparent: true,
     depthTest: false,
     depthWrite: false,
     uniforms: {
+      bodies: { value: transforms },
       drawOrder: { value: drawOrder },
       splats: { value: texture },
       viewport: { value: viewport },
@@ -156,6 +173,7 @@ function createView(
   mesh.frustumCulled = false;
   scene.add(mesh);
 
+  let dirty = false;
   let busy = false,
     frame = 0;
   const sorted = new THREE.Vector3(0, 0, -1);
@@ -164,10 +182,27 @@ function createView(
     frame = 0;
     camera.getWorldDirection(direction);
     if (busy) return;
-    if (sorted.distanceToSquared(direction) > 1e-8) {
+    if (dirty || sorted.distanceToSquared(direction) > 1e-8) {
+      dirty = false;
       busy = true;
       sorted.copy(direction);
-      worker.postMessage(direction.toArray() satisfies Direction);
+      // Each transformed object needs a local projection axis and translation
+      // offset so the worker can maintain a single global transparency order.
+      const axes = scan
+        ? transforms.map((transform) => {
+            const e = transform.elements;
+            return [0, 4, 8, 12].map(
+              (j) =>
+                direction.x * e[j] +
+                direction.y * e[j + 1] +
+                direction.z * e[j + 2],
+            );
+          })
+        : undefined;
+      worker.postMessage({
+        direction: direction.toArray() satisfies Direction,
+        axes,
+      });
       return;
     }
     renderer.render(scene, camera);
@@ -175,6 +210,24 @@ function createView(
   const requestRender = () => {
     if (!frame) frame = requestAnimationFrame(render);
   };
+  const layers =
+    scan && model && events
+      ? scanLayers(
+          scan,
+          model,
+          scene,
+          mesh,
+          canvas,
+          camera,
+          transforms,
+          pixels,
+          () => {
+            dirty = true;
+            requestRender();
+          },
+          events,
+        )
+      : undefined;
   controls.addEventListener("change", requestRender);
   const resize = () => {
     const scale = Math.min(
@@ -194,19 +247,21 @@ function createView(
   observer.observe(host);
   resize();
   return {
+    layers,
     update(next: Float32Array) {
       ids.set(next);
       drawOrder.needsUpdate = true;
       busy = false;
       renderer.render(scene, camera);
       camera.getWorldDirection(direction);
-      if (sorted.distanceToSquared(direction) > 1e-8) requestRender();
+      if (dirty || sorted.distanceToSquared(direction) > 1e-8) requestRender();
     },
     move(side: number, index: number) {
       seek(index, side);
       requestRender();
     },
     dispose() {
+      layers?.dispose();
       observer.disconnect();
       controls.dispose();
       cancelAnimationFrame(frame);
@@ -226,11 +281,15 @@ export function showSplats(
   file: Blob,
   ready: (info: SplatInfo) => void,
   fail: (message: string) => void,
+  scan?: Scan,
+  events?: ScanEvents,
 ) {
   const worker = new Worker(new URL("./splat.worker.ts", import.meta.url), {
     type: "module",
   });
   let view: ReturnType<typeof createView> | undefined;
+  const controller = new AbortController();
+  let model: THREE.Group | undefined;
   let closed = false;
   worker.onerror = () => fail("Could not start the Gaussian viewer.");
   worker.onmessage = ({ data }) => {
@@ -244,26 +303,60 @@ export function showSplats(
       return;
     }
     try {
-      view = createView(host, worker, data.pixels, data.order, data.info);
+      if (
+        scan &&
+        (!data.info.path ||
+          data.info.path.length !== scan.doc.input_frames.length ||
+          data.info.path.some(
+            (v: { frame: number }, i: number) =>
+              v.frame !== scan.doc.input_frames[i],
+          ))
+      ) {
+        fail("The camera path does not match this scan.");
+        return;
+      }
+      view = createView(
+        host,
+        worker,
+        data.pixels,
+        data.order,
+        data.info,
+        scan,
+        model,
+        events,
+      );
       ready(data.info);
-    } catch {
+    } catch (error) {
       fail(
-        "The Gaussian viewer requires WebGL 2. Enable hardware acceleration and reload.",
+        error instanceof Error && scan
+          ? error.message
+          : "The Gaussian viewer requires WebGL 2. Enable hardware acceleration and reload.",
       );
     }
   };
   file
     .arrayBuffer()
-    .then((buffer) => {
-      if (!closed) worker.postMessage(buffer, [buffer]);
+    .then(async (buffer) => {
+      if (scan)
+        model = await parseModel(
+          await scan.glb.arrayBuffer(),
+          controller.signal,
+        );
+      if (!closed)
+        worker.postMessage({ buffer, labels: scan?.splats }, [buffer]);
     })
     .catch(() => {
       if (!closed) fail("Could not read this file.");
     });
   return {
+    get layers() {
+      return view?.layers;
+    },
     move: (side: number, index = 0) => view?.move(side, index),
     dispose() {
       closed = true;
+      controller.abort();
+      if (!view && model) free(model);
       worker.terminate();
       view?.dispose();
     },

@@ -128,9 +128,25 @@ Run `make run` in the RoboVision root and open
 [More tools → Gaussian splats](http://127.0.0.1:3020/?view=splats).
 The viewer works independently of the catalog and the Python environment.
 
-- Copy your phone recording to the computer running Studio. Choose an MP4,
-  MOV, WebM or AVI up to 128 MiB and select **Build 3D scene**. Browser
-  support for playing the original clip depends on the video codec.
+- Choose a phone recording (MP4, MOV, WebM or AVI up to 128 MiB). Leave
+  **Include mesh and tracked objects** checked for a combined scene. This
+  requires the extra packages in the ZIP setup above. Clear it for a
+  standalone PLY. Select **Build 3D scene**. Browser support for playing
+  the original clip depends on the video codec.
+- Switch between **Splats**, **Mesh**, **Overlay** and **Colliders** to
+  compare appearance, surfaces and fitted boxes from the same viewpoint.
+  Drag a tracked object in the camera plane or select it from the list and
+  use **Lift** to raise it 15 cm at the scene's scale. **Restore** resets
+  every object.
+- When Studio finds a support surface, **Drop** runs one second of RoboPhysics
+  for the selected object. It assumes a 1 kg box. Other object boxes and the
+  support stay fixed. **Estimate hidden support** fills gaps left by moved
+  objects using nearby colors. This visual estimate affects neither collisions
+  nor exports.
+- **Save scene** downloads the original ZIP with tracks and both visual
+  layers. Reopen it in Studio to inspect the scan. The ZIP limit is 220 MiB,
+  including a GLB up to 128 MiB and a PLY up to 84 MiB. **GLB** downloads
+  the textured mesh separately. Downloads omit changes to object positions.
 - Use **Camera path** to step through estimated viewpoints. Drag to orbit,
   right-drag to pan or scroll to zoom. The arrows over the scene shift the
   camera sideways. **Reset view** returns to the selected camera.
@@ -148,9 +164,14 @@ a time. Allow up to 15 minutes for video or five minutes for a photo.
 The default video interpreter is `build/gaussian/video/bin/python` and the
 model directory is `build/room-model`. Override with `ROBOVISION_VIDEO_PYTHON`
 and `ROBOVISION_VIDEO_MODEL` before starting Studio. Use absolute paths.
+For **Drop**, activate the environment with RoboPhysics before starting Studio
+or set `ROBOVISION_PYTHON` to its Python executable. The physics worker
+defaults to `python3`.
 For photos, override `ROBOVISION_GAUSSIAN_PYTHON` and
 `ROBOVISION_SHARP_CHECKPOINT` instead.
 
+The [combined office scene](http://127.0.0.1:3020/?view=splats&example=hybrid)
+opens `build/gaussian/hybrid/aligned.zip` when prepared locally.
 The [office shortcut](http://127.0.0.1:3020/?view=splats&example=office)
 opens `build/gaussian/video/office.ply` when prepared locally.
 The optional [attic shortcut](http://127.0.0.1:3020/?view=splats&example=attic)
@@ -160,4 +181,4 @@ the matching local attic reference image are not distributed with the viewer.
 The viewer projects the 3D covariance of each Gaussian into the camera
 plane and composites the resulting ellipses in depth order. This is a
 visual reference for checking appearance from nearby camera positions.
-A splat file contains no object identities, grasps or collision geometry.
+A standalone splat file contains no object identities, grasps or collision geometry.
