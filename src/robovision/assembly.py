@@ -8,6 +8,7 @@ import numpy as np
 import roboassets as ra
 from PIL import Image
 
+from .assembly_finishes import apply_finishes
 from .room_learning.page import assembly_page
 
 
@@ -49,9 +50,14 @@ def main():
     parser.add_argument(
         "--photo", type=Path, help="Optional local reference for side-by-side inspection"
     )
+    parser.add_argument(
+        "--finishes", type=Path, help="Bake reviewed surface samples from --photo into the GLB"
+    )
     parser.add_argument("--strict", action="store_true", help="Reject geometric validation issues")
     parser.add_argument("--three", type=Path, default=Path("studio/node_modules/three"))
     args = parser.parse_args()
+    if args.finishes and not args.photo:
+        parser.error("--finishes requires --photo")
     layout = ra.assembler.build(args.plan, strict=args.strict)
     scene, spec = _preview(layout)
     if args.photo:
@@ -61,8 +67,15 @@ def main():
             if list(source.size) != layout.plan["camera"]["pixels"]:
                 raise ValueError("Camera dimensions must match the reference")
             photo = source.convert("RGB")
+    if args.finishes:
+        recipe = json.loads(args.finishes.read_text())
+        baseline = scene.export(file_type="glb")
+        counts = apply_finishes(scene, photo, recipe)
+        spec["finishes"] = {"samples": recipe["samples"], "triangles": counts}
     folder = args.folder
     folder.mkdir(parents=True, exist_ok=True)
+    if args.finishes:
+        (folder / "catalog.glb").write_bytes(baseline)
     scene.export(folder / "room.glb")
     layout.export(folder / "resolved.json")
     (folder / "plan.json").write_text(json.dumps(layout.plan, indent=2, allow_nan=False))

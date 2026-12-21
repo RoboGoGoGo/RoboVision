@@ -94,6 +94,16 @@
       background: #e5e4dd;
       touch-action: none;
     }
+    #source {
+      position: relative;
+    }
+    #source svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
     canvas {
       cursor: grab;
     }
@@ -187,8 +197,14 @@
     <p id="summary"></p>
     <div id="views">
       <figure id="photo">
-        <figcaption>Reference photograph</figcaption>
-        <img id="ref" alt="Original room photograph" />
+        <figcaption id="source-label">Reference photograph</figcaption>
+        <div id="source">
+          <img id="ref" alt="Original room photograph" />
+          <svg aria-hidden="true">
+            <polygon id="sample" fill="#ffd46333" stroke="#ffd463"
+              stroke-width="2" vector-effect="non-scaling-stroke" />
+          </svg>
+        </div>
       </figure>
       <figure id="model">
         <figcaption id="caption">Assembled scene</figcaption>
@@ -197,6 +213,10 @@
     <nav>
       <button id="match">Photo view</button><button id="top">Cutaway</button
       ><button id="wide">Expand</button>
+      <select id="finish" aria-label="Surface appearance" hidden>
+        <option value="photo">Photo samples</option>
+        <option value="catalog">Catalog finishes</option>
+      </select>
       <select id="items" aria-label="Select movable object">
         <option value="">Movable objects</option>
       </select>
@@ -347,6 +367,38 @@
       }
     });
     const meshes = new Map(all.map((obj) => [obj.name, obj]));
+    const sources = new Map();
+    if (spec.finishes) {
+      el("sample").ownerSVGElement.setAttribute("viewBox", [0, 0, w, h].join(" "));
+      for (const row of spec.finishes.samples)
+        for (const name of row.objects) sources.set(name, row);
+      // Swap only local geometry and materials. Poses, selection and grips stay live.
+      const catalog = (await new GLTFLoader().loadAsync("./catalog.glb")).scene;
+      const samples = new Map();
+      for (const name of Object.keys(spec.finishes.triangles)) {
+        const obj = meshes.get(name);
+        const base = catalog.getObjectByName(name);
+        if (base.material.vertexColors) {
+          base.material.metalness = 0;
+          base.material.roughness = 0.76;
+        }
+        samples.set(obj, {
+          photo: { geometry: obj.geometry, material: obj.material },
+          catalog: { geometry: base.geometry, material: base.material },
+        });
+      }
+      const finish = el("finish");
+      finish.hidden = false;
+      finish.onchange = () => {
+        for (const [obj, choices] of samples)
+          Object.assign(obj, choices[finish.value]);
+        el("caption").textContent =
+          finish.value === "photo"
+            ? "Assembled scene · " + samples.size + " sampled meshes"
+            : "Assembled scene · Catalog finishes";
+      };
+      finish.onchange();
+    }
     const attachments = new Map();
     for (const child of all) {
       const parent = meshes.get(bodies.get(child.name).attached_to);
@@ -461,7 +513,17 @@
         ? grip().clone().applyQuaternion(selected.quaternion)
         : new T.Vector3();
     }
+    function showSource(obj) {
+      if (!spec.finishes) return;
+      const row = sources.get(obj?.name);
+      const shared = row?.objects.length > 1;
+      el("sample").setAttribute("points", row ? row.corners.flat().join(" ") : "");
+      el("source-label").textContent = "Reference photograph" + (
+        !obj ? "" : !row ? " · No sample" : shared ? " · Shared strip" : " · Texture sample"
+      );
+    }
     function select(obj, hitPoint) {
+      showSource(obj);
       if (obj !== selected) contact = null;
       if (obj && hitPoint) contact = obj.worldToLocal(hitPoint.clone());
       selected = obj;
@@ -637,6 +699,7 @@
     };
     const ray = new T.Raycaster();
     function point(e) {
+      camera.updateMatrixWorld();
       const r = canvas.getBoundingClientRect();
       ray.setFromCamera(
         {

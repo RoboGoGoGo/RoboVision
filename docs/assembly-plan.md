@@ -31,6 +31,15 @@ occluded surfaces and the scale are estimates. The original image stays local.
    Preserve failures, including snagging, drift and incorrect supports. Test
    exported assets and saved placements after reloading.
 
+### First result
+
+The [surface experiment](assembly.md#attic-comparison-21-december-2026) keeps
+the original geometry fixed and improves the source view. The foreground
+still has the largest measured regional error. Next, check the two chair backs,
+table edge and dish positions against hand-marked landmarks. Refit dimensions
+and poses with support constraints. Compare the silhouettes with the original
+geometry before changing more textures. Reserve a second room for transfer.
+
 ## From reviewed plans to prediction
 
 | Stage | Work and evidence required before advancing |

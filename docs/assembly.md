@@ -3,8 +3,9 @@
 [The attic plan](../examples/attic.json) is a manual interpretation of one 256 × 192
 photograph. I estimated the camera and object poses by eye, selected catalog parts,
 then adjusted the layout and lighting by comparing renders with the original.
-The assembler consumes only the plan. The optional photograph is copied into the
-local comparison viewer. It supplies no geometry, lighting or textures.
+The plan supplies the geometry, lighting and physics. By default the photo
+appears beside the render. The [optional finishes file](#fit-a-surface-from-a-photograph)
+also transfers selected photo textures to individual objects.
 
 The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/9f70bb0b92f45837a884b0941548f52b80af90f4/docs/assembler.md).
 RoboVision handles the camera, photo comparison and interactive inspection.
@@ -36,6 +37,63 @@ To include the
 comparison on a machine with the original local study, append
 `--photo runs/real-rooms-v1/inspection/0/input.png` to the assembly command.
 Keep that directory private. Rebuilding replaces generated files there.
+
+## Fit a surface from a photograph
+
+[Open the fitted attic](http://127.0.0.1:3020/.local/attic-fit/index.html)
+after building it locally. The source photograph and the GLBs containing
+its samples are private local artifacts. The repository includes only the
+[reviewed sampling instructions](../examples/attic-finishes.json).
+
+```sh
+python -m robovision.assembly examples/attic.json studio/public/.local/attic-fit \
+  --strict --photo runs/real-rooms-v1/inspection/0/input.png \
+  --finishes examples/attic-finishes.json
+ATTIC_FINISHES=1 node studio/tests/assembly.mjs
+```
+
+In Studio, switch between **Photo samples** and **Catalog finishes** without
+changing the camera or object positions. Select **television** to highlight
+its sample in the reference. Raise it, orbit behind it, and inspect the console.
+Selecting a book highlights the strip shared by its row. **Save GLB** includes
+the active appearance and poses. To rebuild from **Save placements**, supply
+the same photo and finishes file. The plan alone uses the catalog finishes.
+
+For another photo, set `pixels` to its width and height. For each sample:
+
+- Mark four `corners` in image pixels from the top left, clockwise. Use
+  a convex patch free of other objects. The coordinates specify pixel edges.
+- Give the ordered list of target `objects`. For a row of similar items
+  the rectified patch splits into nearly equal strips from left to right.
+- Set `right` and `up` to perpendicular signed local axes before placement.
+  For example, `x` and `z` select faces toward local negative Y. Faces
+  within about 14 degrees of that normal share one planar mapping, including
+  parallel parts of the same mesh. Choose one direction per object.
+- Optionally adjust brightness with `gain` and mirror the patch across
+  `tiles` columns and rows to cover larger surfaces.
+
+The resulting UVs belong to each mesh. Catalog vertex colors remain on other
+faces. The other sides of a sampled patterned panel use its average color.
+Low-resolution samples can stretch or include baked shadows. A patch describes
+a material region, not an object boundary. The lamp, front chairs, simplified
+clutter, cabinet fronts and hidden geometry still need separate review.
+
+### Attic comparison, 21 December 2026
+
+Thirteen reviewed samples cover 50 meshes including 39 books. In local
+Chromium, the browser test reduced mean absolute RGB error from **29.94 to
+27.50** on a 0–255 scale. The TV region went from 13.81 to 5.78. The lower
+foreground remained at 49.59, down from 51.19. These are input-view results
+on one hand-tuned image. The test downsamples both renders to 256 × 192
+and reports the same regions for both. Values can vary by renderer.
+
+The assembly tests check unchanged triangle positions, independent samples
+and GLB reload. The browser checks book extraction, plate transfer, a screen
+export after lifting it, shaking and reset. The largest displacement across
+58 bodies during five seconds of passive RoboPhysics settling was 0.125 mm,
+sampled every 100 ms with sleeping enabled. Reproduce the drift check with
+`python -c 'from robovision.room_learning.native import settle; print(settle("studio/public/.local/attic-fit/physics.json"))'`.
+The original bodies and collision shapes are unchanged.
 
 ## Switch modes in one scene
 

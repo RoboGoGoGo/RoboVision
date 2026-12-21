@@ -21,10 +21,11 @@ try {
   page.on("request", (request) => {
     if (request.url().endsWith(endpoint)) commands.push(request.postDataJSON());
   });
+  const fitted = process.env.ATTIC_FINISHES === "1";
   await page.goto(
     "http://127.0.0.1:" +
       (process.env.PORT || 3020) +
-      "/.local/attic/index.html",
+      (fitted ? "/.local/attic-fit/index.html" : "/.local/attic/index.html"),
   );
   async function placements() {
     const download = page.waitForEvent("download");
@@ -43,11 +44,62 @@ try {
       canvas.y + canvas.height * y,
     );
   }
+  if (fitted) {
+    await page.waitForSelector("#finish");
+    await page.evaluate(() => document.querySelector("#ref").decode());
+    // Compare in sRGB on the original pixel grid, without any selection outline.
+    const measure = async (finish) => {
+      await page.selectOption("#finish", finish);
+      return page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+        const image = document.querySelector("#ref");
+        const target = document.createElement("canvas");
+        const width = (target.width = image.naturalWidth);
+        const height = (target.height = image.naturalHeight);
+        const context = target.getContext("2d", { willReadFrequently: true });
+        function pixels(source) {
+          context.drawImage(source, 0, 0, width, height);
+          return context.getImageData(0, 0, width, height).data;
+        }
+        const ref = pixels(image),
+          render = pixels(document.querySelector("canvas"));
+        function error(x, y, w, h) {
+          let sum = 0;
+          for (let j = y; j < y + h; j++)
+            for (let i = x; i < x + w; i++)
+              for (let channel = 0; channel < 3; channel++) {
+                const k = (j * width + i) * 4 + channel;
+                sum += Math.abs(ref[k] - render[k]);
+              }
+          return Number((sum / (w * h * 3)).toFixed(2));
+        }
+        return {
+          full: error(0, 0, width, height),
+          door: error(0, 10, 46, 165),
+          tv: error(173, 104, 40, 25),
+          books: error(55, 107, 77, 10),
+          roof: error(56, 57, 100, 24),
+          beam: error(75, 37, 57, 7),
+          wall: error(203, 78, 30, 20),
+          foreground: error(54, 142, 202, 50),
+        };
+      });
+    };
+    const catalog = await measure("catalog"),
+      photo = await measure("photo");
+    console.log("Mean absolute RGB error (0–255)", { catalog, photo });
+    assert.ok(photo.full < catalog.full);
+    assert.ok(photo.tv < catalog.tv);
+  }
   const start = await placements();
   assert.equal(await page.locator("#items option:not([value=''])").count(), 58);
   await page.click("#top");
   await clickRoom(0.413307, 0.354115);
   assert.equal(await page.inputValue("#items"), "book_row_09");
+  if (fitted) {
+    assert.match(await page.textContent("#source-label"), /Shared strip/);
+    assert.ok(await page.getAttribute("#sample", "points"));
+  }
   await page.click("#focus");
   await page.click("#up");
   const books = await placements();
@@ -77,7 +129,10 @@ try {
   assert.deepEqual(table.far_chair, start.far_chair);
   await page.selectOption("#items", "media_console");
   await page.click("#up");
+  if (fitted) assert.equal(await page.getAttribute("#sample", "points"), "");
   await page.selectOption("#items", "television");
+  if (fitted)
+    assert.match(await page.textContent("#source-label"), /Texture sample/);
   await page.click("#up");
   const tv = await placements();
   assert.ok(
@@ -87,6 +142,28 @@ try {
     Math.abs(tv.media_console.center[2] - start.media_console.center[2] - 0.1) <
       1e-6,
   );
+  if (fitted) {
+    for (const finish of ["catalog", "photo"]) {
+      await page.selectOption("#finish", finish);
+      assert.deepEqual(await placements(), tv);
+      const download = page.waitForEvent("download");
+      await page.click("#save");
+      const bytes = await readFile(await (await download).path());
+      const doc = JSON.parse(
+        bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
+      );
+      const screen = doc.nodes.find((n) => n.name === "television");
+      const primitive = doc.meshes[screen.mesh].primitives[0];
+      const pbr = doc.materials[primitive.material].pbrMetallicRoughness;
+      assert.equal(!!pbr.baseColorTexture, finish === "photo");
+      assert.ok(
+        Math.abs(
+          (screen.translation?.[1] ?? screen.matrix[13]) -
+            tv.television.center[2],
+        ) < 1e-5,
+      );
+    }
+  }
   await page.click("#reset");
   console.log(
     "Independent book, table with contents, television and console passed.",

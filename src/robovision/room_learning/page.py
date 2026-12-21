@@ -97,6 +97,7 @@ def assembly_page(folder, three, *, native):
     if native:
         for name, mime in [
             ("room.glb", "model/gltf-binary"),
+            ("catalog.glb", "model/gltf-binary"),
             ("physics.json", "application/json"),
             ("reference.png", "image/png"),
             ("plan.json", "application/json"),

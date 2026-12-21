@@ -1,0 +1,18 @@
+{
+  "pixels": [256,192],
+  "samples": [
+    {"objects":["television"],"right":"x","up":"z","corners":[[172,102],[215,104],[215,136],[172,130]],"gain":1.25},
+    {"objects":["open_door"],"right":"x","up":"z","corners":[[1,2],[48,8],[54,191],[1,191]],"gain":1.26},
+    {"objects":["beam"],"right":"x","up":"z","corners":[[52,29],[195,46],[195,56],[52,45]],"gain":1.25},
+    {"objects":["red_wall"],"right":"-y","up":"z","corners":[[199,80],[235,68],[235,103],[199,99]],"gain":1.89},
+    {"objects":["roof"],"right":"x","up":"-y","corners":[[76,50],[171,59],[154,89],[108,89]],"gain":1.67},
+    {"objects":["skylight"],"right":"x","up":"-y","corners":[[78,84],[100,84],[91,98],[70,99]]},
+    {"objects":["carpet"],"right":"x","up":"y","corners":[[112,181],[147,169],[154,189],[125,191]],"gain":1.2,"tiles":[5,8]},
+    {"objects":["tablecloth"],"right":"x","up":"y","corners":[[192,152],[206,147],[213,152],[198,155]],"gain":1.1,"tiles":[4,5]},
+    {"objects":["red_box"],"right":"x","up":"z","corners":[[137,151],[145,148],[145,156],[137,159]],"gain":1.6},
+    {"objects":["armchair"],"right":"-y","up":"z","corners":[[61,154],[98,150],[94,171],[61,174]],"gain":1.46},
+    {"objects":["window"],"right":"x","up":"z","corners":[[239,66],[255,64],[255,143],[239,141]],"gain":1.46,"tiles":[6,1]},
+    {"objects":["book_row_01","book_row_02","book_row_03","book_row_04","book_row_05","book_row_06","book_row_07","book_row_08","book_row_09","book_row_10","book_row_11","book_row_12","book_row_13","book_row_14","book_row_15","book_row_16","book_row_17","book_row_18","book_row_19","book_row_20","book_row_21","book_row_22","book_row_23","book_row_24","book_row_25","book_row_26"],"right":"z","up":"-x","corners":[[55,110],[116,106],[116,114],[55,120]],"gain":1.28},
+    {"objects":["books_01","books_02","books_03","books_04","books_05","books_06","books_07","books_08","books_09","books_10","books_11","books_12","books_13"],"right":"z","up":"-x","corners":[[117,106],[144,104],[144,112],[117,114]],"gain":1.24}
+  ]
+}
