@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 dependencies = [
-    "roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@9f70bb0b92f45837a884b0941548f52b80af90f4",
+    "roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@11508d2c9b153a58691cfadafb5222b83f3d8e13",
     "numpy>=1.24", "Pillow>=10.1", "scipy>=1.10",
 ]
 

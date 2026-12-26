@@ -7,7 +7,7 @@ The plan supplies the geometry, lighting and physics. By default the photo
 appears beside the render. The [optional finishes file](#fit-a-surface-from-a-photograph)
 also transfers selected photo textures to individual objects.
 
-The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/9f70bb0b92f45837a884b0941548f52b80af90f4/docs/assembler.md).
+The reusable resolver now lives in [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets/blob/11508d2c9b153a58691cfadafb5222b83f3d8e13/docs/assembler.md).
 RoboVision handles the camera, photo comparison and interactive inspection.
 
 ## Reproduce
