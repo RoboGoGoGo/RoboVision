@@ -99,3 +99,8 @@ RoboAssets geometry and locally simulated commands. Attribution to
 RoboGoGoGo / RoboAssets contributors, CC BY 4.0.
 https://github.com/RoboGoGoGo/RoboAssets/tree/123e4e4929f8b44a52b70d17313484cd9d5d26b5
 No LeRobot camera recordings are bundled with Studio.
+
+src/robovision/survey/_solver.py adapts solve_scene.py from
+https://github.com/TiElixir/blender-anything/tree/04adc9f1490c1af231711d3dea0bd6f707900f00
+Copyright (c) 2026 BLENDER-ANYTHING contributors, MIT (LICENSE-BLENDER-ANYTHING).
+Changes include Python exception handling, formatting and camera diagnostics.

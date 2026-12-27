@@ -298,6 +298,9 @@ def main(argv=None):
         metavar="OBJECT.PART=TRACK",
         help="Fit a known moving panel from its posed RGB-D mask",
     )
+    survey = commands.add_parser("survey", help="Solve marked cameras, planes and landmarks")
+    survey.add_argument("source", type=Path, help="Survey measurements JSON")
+    survey.add_argument("-o", "--output", required=True, type=Path)
     scene_cli.register(commands)
     kitchen_worker.register(commands)
     kitchen_agent.register(commands)
@@ -496,6 +499,11 @@ def main(argv=None):
     command = options.pop("command")
     output = options.pop("output", None)
     try:
+        if command == "survey":
+            from .survey import export
+
+            print(json.dumps(export(output=output, **options), indent=2))
+            return
         if command == "gaussian-video":
             from .gaussian_video import reconstruct as fit_video
 
