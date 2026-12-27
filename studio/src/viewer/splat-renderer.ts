@@ -94,7 +94,22 @@ function createView(
   controls.zoomSpeed = 0.7;
   // Camera poses are in the first frame's OpenCV coordinate system.
   // Transform both position and orientation to Three.js and preserve roll.
+  const hints = new THREE.Points(
+    new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({
+      color: 0x57f6ff,
+      size: 7,
+      sizeAttenuation: false,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+    }),
+  );
+  hints.visible = false;
+  hints.renderOrder = 12;
+  scene.add(hints);
   const seek = (index: number, side = 0) => {
+    hints.visible = false;
     const v = info.path?.[index];
     const rotation = new THREE.Quaternion();
     camera.position.set(0, 0, 0);
@@ -256,11 +271,33 @@ function createView(
       camera.getWorldDirection(direction);
       if (dirty || sorted.distanceToSquared(direction) > 1e-8) requestRender();
     },
+    preview(id: number) {
+      const object = scan?.doc.objects[id - 1];
+      const next = object?.next_view;
+      if (!object || !next?.position) return;
+      seek(next.reference);
+      controls.target.set(...object.box.center);
+      camera.position.set(...next.position);
+      camera.up.fromArray(object.box.rotation.map((row) => row[1]));
+      controls.update();
+      hints.geometry.dispose();
+      hints.geometry = new THREE.BufferGeometry().setFromPoints(
+        next.markers.map((p) => new THREE.Vector3(...p)),
+      );
+      hints.visible = true;
+      requestRender();
+    },
+    hideHints() {
+      hints.visible = false;
+      requestRender();
+    },
     move(side: number, index: number) {
       seek(index, side);
       requestRender();
     },
     dispose() {
+      hints.geometry.dispose();
+      hints.material.dispose();
       layers?.dispose();
       observer.disconnect();
       controls.dispose();
@@ -352,6 +389,8 @@ export function showSplats(
     get layers() {
       return view?.layers;
     },
+    preview: (id: number) => view?.preview(id),
+    hideHints: () => view?.hideHints(),
     move: (side: number, index = 0) => view?.move(side, index),
     dispose() {
       closed = true;

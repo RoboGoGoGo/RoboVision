@@ -431,3 +431,32 @@ a.spl-button:hover {
     gap: 8px;
   }
 }
+.scan-guide {
+  display: grid;
+  gap: 7px;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 10px;
+}
+.scan-guide > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scan-preview-note {
+  position: absolute;
+  bottom: 82px;
+  background: #101822eb;
+  color: white;
+  font-size: 12px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  max-width: 95%;
+}
+.scan-preview-note span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #57f6ff;
+  margin-right: 7px;
+}

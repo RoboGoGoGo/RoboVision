@@ -57,6 +57,8 @@ export function Splats() {
   const [info, setInfo] = useState<SplatInfo>();
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState(false);
+  const [moved, setMoved] = useState(false);
   const [original, setOriginal] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -70,6 +72,8 @@ export function Splats() {
   const [message, setMessage] = useState("");
   const scan = scene?.scan;
   const obj = scan?.doc.objects[selected - 1];
+  const gaps = obj?.next_view;
+  const next = gaps?.position ? gaps : undefined;
   const bundle = useUrl(scan?.archive);
   const mesh = useUrl(scan?.glb);
   const download = useUrl(scene?.file);
@@ -89,6 +93,8 @@ export function Splats() {
     setError("");
     setScene(undefined);
     setSelected(0);
+    setPreview(false);
+    setMoved(false);
     setMessage("");
     setSimulating(false);
     setLayer("Splats");
@@ -214,7 +220,18 @@ export function Splats() {
             setError,
             scene.scan,
             {
-              selected: setSelected,
+              selected: (id) => {
+                viewer.current?.hideHints();
+                setPreview(false);
+                setSelected(id);
+              },
+              changed: (edited) => {
+                setMoved(edited);
+                if (edited) {
+                  setPreview(false);
+                  viewer.current?.hideHints();
+                }
+              },
               status: (text, active) => {
                 setMessage(text);
                 setSimulating(active);
@@ -254,6 +271,7 @@ export function Splats() {
   function move(side: number, index = camera) {
     setOriginal(false);
     setCamera(index);
+    setPreview(false);
     viewer.current?.move(side, index);
   }
   return (
@@ -413,6 +431,12 @@ export function Splats() {
               </button>
             </div>
           )}
+          {preview && !original && (
+            <button className="scan-preview-note" onClick={() => move(0)}>
+              <span />
+              Suggested view · gaps in cyan · return to frame
+            </button>
+          )}
           {info && (
             <div className="spl-toolbar" data-original={!!video && original}>
               <button onClick={() => move(-1)} aria-label="View from left">
@@ -571,6 +595,72 @@ export function Splats() {
                           " mm under the object."
                         : ""}
                     </small>
+                  )}
+                  {gaps && (
+                    <section className="scan-guide" aria-label="Next capture">
+                      <strong>Next capture</strong>
+                      {moved ? (
+                        <small>
+                          Restore the captured layout to preview suggestions.
+                        </small>
+                      ) : next ? (
+                        <>
+                          <small>
+                            From frame {scan.doc.input_frames[next.reference]},{" "}
+                            {next.turn
+                              ? "circle " +
+                                Math.abs(next.turn) +
+                                "° " +
+                                (next.turn > 0 ? "right" : "left")
+                              : "stay on the same side"}
+                            . Aim down {next.elevation}° at the object from the
+                            same distance.
+                          </small>
+                          <small>
+                            Check{" "}
+                            {
+                              {
+                                top: "the top",
+                                sides: "the sides",
+                                base: "the base and support",
+                                landing: "the landing area",
+                              }[next.focus]
+                            }
+                            . This angle may reveal {next.visible} of{" "}
+                            {gaps.missing} gaps in {gaps.samples} samples.
+                          </small>
+                          <div>
+                            <button
+                              className="spl-button"
+                              disabled={simulating}
+                              onClick={() => move(0, next.reference)}
+                            >
+                              Frame {scan.doc.input_frames[next.reference]}
+                            </button>
+                            <button
+                              className="spl-button spl-primary"
+                              disabled={simulating}
+                              onClick={() => {
+                                setOriginal(false);
+                                setPreview(true);
+                                setCamera(next.reference);
+                                viewer.current?.preview(selected);
+                              }}
+                            >
+                              Preview angle
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <small>
+                          {gaps.missing
+                            ? "No clear new angle found for " +
+                              gaps.missing +
+                              " gaps. Try a wider pass."
+                            : "All sampled areas have nearby geometry."}
+                        </small>
+                      )}
+                    </section>
                   )}
                   <div>
                     <button

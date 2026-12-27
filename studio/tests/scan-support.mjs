@@ -44,7 +44,20 @@ try {
       assert(await button("Drop").isDisabled());
       await select.selectOption("3");
     }
+    const guide = page.getByRole("region", { name: "Next capture" });
+    await guide.getByText(kitchen ? /the landing area/ : /the sides/).waitFor();
+    await button("Preview angle").click();
+    const note = page.getByRole("button", { name: /Suggested view/ });
+    await note.waitFor();
+    await page.waitForTimeout(800);
+    await page.screenshot({
+      path: "test-results/video-survey/" + demo + "-angle.png",
+      fullPage: true,
+    });
+    await note.click();
+    await note.waitFor({ state: "hidden" });
     await button("Lift").click();
+    await guide.getByText(/Restore the captured layout/).waitFor();
     const response = page.waitForResponse((r) =>
       r.url().endsWith("/api/physics"),
     );
@@ -55,6 +68,9 @@ try {
     assert.equal(command.fixed.length, kitchen ? 6 : 3);
     assert((await result.json()).frames.length);
     await page.getByText(/Contact detected|No contact in 1 s/).waitFor();
+    await button("Restore").click();
+    await select.selectOption("3");
+    await button("Preview angle").waitFor();
   }
   assert.deepEqual(errors, []);
   console.log(

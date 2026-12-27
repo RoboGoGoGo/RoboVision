@@ -5,6 +5,7 @@ import type { Scan, ScanBox } from "./hybrid-data";
 
 export type Layer = "Splats" | "Mesh" | "Overlay" | "Colliders";
 export type ScanEvents = {
+  changed: (moved: boolean) => void;
   selected: (id: number) => void;
   status: (message: string, busy: boolean) => void;
 };
@@ -124,7 +125,14 @@ export function scanLayers(
   const up = support
     ? new T.Vector3().setFromMatrixColumn(matrix(support), 1)
     : new T.Vector3(0, 1, 0);
+  const identity = new T.Matrix4();
+  let modified: boolean | undefined;
   const refresh = () => {
+    const changed = objects.some((o) => !transforms[o.id].equals(identity));
+    if (changed !== modified) {
+      modified = changed;
+      events.changed(changed);
+    }
     fill?.update(fillEnabled);
     for (const part of parts) {
       part.matrixWorldNeedsUpdate = true;

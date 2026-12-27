@@ -155,3 +155,35 @@ test("local support indices refer to finite capture surfaces", async () => {
   await assert.rejects(openScan(scan(2)), /scene ZIP/);
   await assert.rejects(openScan(scan(-1)), /scene ZIP/);
 });
+
+test("capture suggestions use valid frame indices, marker counts and finite positions", async () => {
+  const hint = {
+    missing: 32,
+    samples: 125,
+    reference: 1,
+    turn: -60,
+    elevation: 35,
+    position: [0.5, 0.2, -0.4],
+    focus: "sides",
+    visible: 6,
+    markers: Array(6).fill([0.1, 0, -1]),
+  };
+  const sample = (next_view) =>
+    archive((_, doc) => (doc.objects[0].next_view = next_view));
+  assert.deepEqual(
+    (await openScan(sample(hint))).doc.objects[0].next_view,
+    hint,
+  );
+  await openScan(sample({ missing: 0, samples: 125 }));
+  for (const update of [
+    { turn: 5 },
+    { position: [null, 0, 0] },
+    { markers: [] },
+    { focus: "unknown" },
+    { reference: 3 },
+    { missing: 4 },
+    { samples: 100000 },
+  ]) {
+    await assert.rejects(openScan(sample({ ...hint, ...update })), /scene ZIP/);
+  }
+});

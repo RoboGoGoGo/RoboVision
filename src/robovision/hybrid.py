@@ -264,10 +264,15 @@ def build(
             from .scan_support import fit
             from .survey.video import cameras
 
-            summary["contact_fit"] = fit(doc, gl.astype(float), faces, remap[tri], cameras(sweep))
+            summary["contact_fit"] = fit(
+                doc, gl.astype(float), faces, remap[tri], cameras(sweep), size=views[0][3].size
+            )
         bundle = Path(folder) / "scene.zip"
         with ZipFile(bundle, "x") as archive:
-            archive.writestr("scene.json", json.dumps(doc, allow_nan=False, indent=2))
+            manifest = json.dumps(doc, allow_nan=False, separators=(",", ":"))
+            if len(manifest) > 65536:
+                raise ValueError("Survey metadata exceeds 64 KiB")
+            archive.writestr("scene.json", manifest)
             for key, data in files.items():
                 archive.writestr(key, data)
         output.hardlink_to(bundle)

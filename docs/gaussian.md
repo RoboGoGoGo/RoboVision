@@ -382,8 +382,8 @@ python -m robovision scan-support desk-edited.zip -o desk-supported.zip
 This command only updates `scene.json`. It verifies the other entries against
 their checksums and preserves the mesh, Gaussian data, labels, evidence and
 manual placement transforms. It requires an unused output path. The fit
-uses capture coordinates even if you have moved objects. A scan without
-usable evidence produces no output from this command.
+uses capture coordinates even if you have moved objects. When a support cannot be fitted, the command can still save a view
+suggestion. It needs evidence for at least one support or suggestion.
 
 For mostly level handheld captures, the horizontal image axes across a pan
 constrain the up direction. If the sweep has little angular diversity, the
@@ -426,3 +426,71 @@ or [tabletop](http://127.0.0.1:3020/?view=splats&example=tabletop) to inspect
 these checks. These shortcuts look for `kitchen.zip` and `tabletop.zip` in
 `build/gaussian/hybrid/`. The recordings and generated scans stay local.
 See [captured pick results](scan-pick.md#captured-pick-results).
+
+## Choose the next camera view
+
+Select a tracked object in Studio. In **Next capture**, open the suggested
+reference frame, then select **Preview angle**. Cyan squares mark up to
+12 examples of missing measurements in the proposed view. Click the caption
+to return to the frame. After moving any object, use **Restore** to return
+to the captured layout before previewing. Save any edits you want to keep
+first. For an older video survey, run `robovision scan-support` as above.
+
+Use the angle as a guide for a new handheld pass. Keep the subject in
+frame, overlap the original viewpoint and move around the object at a
+similar distance. The downward angle is relative to the estimated horizontal
+plane. Record the connecting views in one clip and build a new combined scan.
+The preview renders existing geometry. It adds no measurements and does
+not verify camera access, path clearance or grasp feasibility.
+
+### How the recommendation works
+
+For each track, the scanner tests 25 points on each of the four sides and
+the top of its fitted box. If the support is uncertain, it also samples
+72 positions just outside the footprint. If the support is known but no
+clear transfer was found, those samples surround the 18 cm landing ring.
+A sample is missing when no corresponding triangle center lies within
+1.25 fusion cells or 12% of the smallest box half-extent, whichever is
+larger. Empty space around a rounded object or beside a shelf can count
+as missing. The count measures gaps in this approximation.
+
+The reference favors visible object samples near the image center.
+Candidates keep its distance and intrinsics, turn up to 90° in either
+direction and look down by 15°, 35° or 55°. The score rewards front-facing
+samples seen from a new direction, with extra weight on the work surface.
+A coarse depth buffer and the target box screen occlusions. Studio omits
+the preview if no suitable angle is found. Each object's `next_view` in
+`scene.json` contains sample counts and, when available, the zero-based
+reference index, glTF camera position, angles, focus and example markers.
+
+### Recorded-view check
+
+Run this CPU evaluation with the mesh and ML dependencies and the
+[local YCB-Video test archive](scan-pick.md#captured-pick-results).
+Use `--device cuda` for GPU detection.
+
+```sh
+python examples/evaluate_scan_views.py build/real/ycbv_test_bop19.zip
+```
+
+Across scenes 48–59, the first four of 12 sampled RGB-D views supplied
+the mesh and tracks. The scorer ranked eight later camera poses per
+object before checking their depth. It excluded samples already confirmed
+by any of the first four depth maps. A hit required a valid projected
+depth within the sampling tolerance. The local run reused cached detector
+outputs for the first four frames.
+
+| Choice of additional view | New depth hits across 40 ranked targets |
+| --- | ---: |
+| Next frame in sequence | 52 |
+| Mean over all eight choices | 130.25 |
+| Highest predicted score | 177 |
+| Best after inspecting all eight depth maps | 243 |
+
+One of 41 targets had no positive score. The selected view beat the next
+frame on 28 targets, tied on nine and lost on three. Seven selected views
+added no hits. Of 4,628 initially missing samples on ranked targets,
+only 177 received a new depth match in the selected views. This exploratory
+comparison informed the scoring rule. It tests ranking at recorded poses,
+and leaves the proposed orbit positions and downstream pick outcomes
+unverified.

@@ -7,7 +7,20 @@ export type ScanBox = {
   rotation: [Vector, Vector, Vector];
   half: Vector;
 };
+export type ViewSuggestion = {
+  reference: number;
+  position: Vector;
+  elevation: number;
+  turn: number;
+  visible: number;
+  markers: Vector[];
+  focus: "top" | "sides" | "base" | "landing";
+};
+type ViewReport = { samples: number; missing: number } & (
+  ViewSuggestion | { position?: undefined }
+);
 export type ScanObject = {
+  next_view?: ViewReport;
   contact?: {
     faces: number;
     support: number | null;
@@ -58,6 +71,36 @@ function vector(v: number[]) {
     v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e4)
   );
 }
+function validReport(r: ViewReport, frames: number) {
+  if (
+    !r ||
+    ![125, 197].includes(r.samples) ||
+    !Number.isInteger(r.missing) ||
+    r.missing < 0 ||
+    r.missing > r.samples
+  )
+    return false;
+  if (r.position === undefined)
+    return Object.keys(r).every(
+      (key) => key === "samples" || key === "missing",
+    );
+  return (
+    vector(r.position) &&
+    ["top", "sides", "base", "landing"].includes(r.focus) &&
+    Number.isInteger(r.reference) &&
+    r.reference >= 0 &&
+    r.reference < frames &&
+    [15, 35, 55].includes(r.elevation) &&
+    [-90, -60, -30, 0, 30, 60, 90].includes(r.turn) &&
+    Number.isInteger(r.visible) &&
+    r.visible >= 4 &&
+    r.visible <= r.missing &&
+    Array.isArray(r.markers) &&
+    r.markers.length === Math.min(12, r.visible) &&
+    r.markers.every(vector)
+  );
+}
+
 function box(b: ScanBox) {
   return (
     b &&
@@ -127,7 +170,9 @@ export async function openScan(archive: Blob): Promise<Scan> {
           o.views > doc.input_frames.length ||
           typeof o.label !== "string" ||
           o.label.length > 80 ||
-          !box(o.box),
+          !box(o.box) ||
+          (o.next_view !== undefined &&
+            !validReport(o.next_view, doc.input_frames.length)),
       ) ||
       (doc.support !== null && !box(doc.support)) ||
       (doc.supports !== undefined &&

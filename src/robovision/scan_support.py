@@ -207,7 +207,7 @@ def _landings(patch, surface, center, half, rotation, extent, background, step):
     return goals
 
 
-def fit(doc, vertices, faces, labels, views):
+def fit(doc, vertices, faces, labels, views, *, size=None):
     """Update collision proxies in place. Raw geometry and placement deltas stay fixed."""
     step = float(doc["cell_m"])
     vertices = np.asarray(vertices, dtype=float)
@@ -243,7 +243,13 @@ def fit(doc, vertices, faces, labels, views):
         # Only switch if the new frame preserves all existing associations.
         if supported(alternative) > supported(matches):
             basis, matches, patches = refined, alternative, surfaces
-    return _publish(doc, matches, patches, basis, step)
+    result = _publish(doc, matches, patches, basis, step)
+    if size is not None:
+        from .scan_views import guide
+
+        guide(doc, centers, labels, views, size)
+        result["suggested_views"] = sum("position" in item["next_view"] for item in doc["objects"])
+    return result
 
 
 def _contacts(doc, centers, labels, normals, basis, step):
@@ -318,8 +324,9 @@ def _contacts(doc, centers, labels, normals, basis, step):
 
 def _publish(doc, matches, patches, basis, step):
     if not patches:
-        for item, (_, record) in zip(doc["objects"], matches, strict=True):
-            item["contact"] = record
+        doc.pop("supports", None)
+        for item, (shape, record) in zip(doc["objects"], matches, strict=True):
+            item.update(box=shape, contact=record)
         return {"status": "no local support", "matched": 0}
     supports = []
     for patch in patches:
@@ -392,12 +399,14 @@ def refit(source, output):
                 skip_materials=True,
             )
             labels = np.frombuffer(files["faces.u8"], np.uint8)
-            summary = fit(doc, mesh.vertices, mesh.faces, labels, report["views"])
+            summary = fit(
+                doc, mesh.vertices, mesh.faces, labels, report["views"], size=report.get("size")
+            )
     except (BadZipFile, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError("Expected an intact video survey ZIP") from exc
-    if not summary["matched"]:
+    if not summary["matched"] and not summary.get("suggested_views"):
         raise ValueError(summary["status"])
-    manifest = json.dumps(doc, allow_nan=False, indent=2)
+    manifest = json.dumps(doc, allow_nan=False, separators=(",", ":"))
     if len(manifest) > 65536:
         raise ValueError("Survey metadata exceeds 64 KiB")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -413,5 +422,7 @@ def refit(source, output):
     return {
         "output": str(output),
         **summary,
-        "objects": [{"id": o["id"], **o["contact"]} for o in doc["objects"]],
+        "objects": [
+            {"id": o["id"], **o["contact"], "next_view": o.get("next_view")} for o in doc["objects"]
+        ],
     }
