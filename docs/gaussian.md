@@ -491,6 +491,7 @@ One of 41 targets had no positive score. The selected view beat the next
 frame on 28 targets, tied on nine and lost on three. Seven selected views
 added no hits. Of 4,628 initially missing samples on ranked targets,
 only 177 received a new depth match in the selected views. This exploratory
-comparison informed the scoring rule. It tests ranking at recorded poses,
-and leaves the proposed orbit positions and downstream pick outcomes
-unverified.
+comparison informed the scoring rule. It tests ranking at recorded poses.
+A [separate replay](scan-pick.md#add-a-view-and-retry) adds one recorded
+view per scene, rebuilds the mesh and retests both arms. The proposed
+orbit positions remain unverified.

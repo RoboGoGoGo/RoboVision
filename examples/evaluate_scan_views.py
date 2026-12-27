@@ -8,6 +8,7 @@ from PIL import Image
 from scan_ycb import sweep_from_zip
 
 from robovision import hybrid, room_mesh
+from robovision.rescan import observed
 from robovision.rgbmap import Sweep
 from robovision.scan_support import fit
 from robovision.scan_views import Camera, Gaps
@@ -41,16 +42,6 @@ def reconstruct(sweep, ids, detector):
     if result["status"] == "insufficient orientation evidence":
         return []
     return [Gaps(obj, centers * hybrid.CV_TO_GL, labels, step) for obj in objects]
-
-
-def observed(camera, depth, gaps):
-    uv, z = camera.project(gaps.points)
-    pixel = np.rint(uv * camera.size)
-    valid = (z > 0) & (pixel >= 0).all(axis=1) & (pixel < camera.size).all(axis=1)
-    x, y = pixel[valid].astype(int).T
-    measured = depth[y, x]
-    valid[valid] &= (measured > 0) & (abs(measured - z[valid]) <= gaps.radius)
-    return valid
 
 
 def evaluate(path, scene, detector):

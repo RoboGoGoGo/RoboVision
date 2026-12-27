@@ -117,3 +117,16 @@ def test_short_object_below_pad_height_stops_before_motion(monkeypatch):
     monkeypatch.setattr(mj, "mj_step", lambda *_: pytest.fail("Unreachable grasp entered dynamics"))
     result = pick.trial(doc, "panda", 1, "capture")
     assert result["reason"] == "pad out of reach"
+
+
+def test_refitted_support_keeps_original_base():
+    doc = scene()
+    surface = doc["support"]
+    doc["supports"] = [surface]
+    doc["objects"][0]["contact"] = {"support": 0}
+    base = pick.base_position(surface)
+    _, initial, _ = pick.layout(doc, 1, "capture")
+    surface["half"][0] += 0.1
+    surface["center"] = [0.04, -0.01, 0.05]
+    _, revised, _ = pick.layout(doc, 1, "capture", base=base)
+    np.testing.assert_allclose(revised[0], initial[0])

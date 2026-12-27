@@ -167,6 +167,12 @@ def box(points, basis, step):
     }
 
 
+def depth_hashes(sweep):
+    return [
+        hashlib.sha256(np.asarray(f.depth, dtype="<f8").tobytes()).hexdigest() for f in sweep.frames
+    ]
+
+
 def build(
     output,
     vertices,
@@ -180,6 +186,7 @@ def build(
     review=False,
     holdout=None,
     refinement=None,
+    measured_depth=False,
 ):
     sweep, vertices, factor = rescale(sweep, vertices, anchor, distance)
     if refinement is not None:
@@ -260,6 +267,8 @@ def build(
             "support": plane,
             "sha256": {k: hashlib.sha256(v).hexdigest() for k, v in files.items()},
         }
+        if measured_depth:
+            doc["depth_sha256"] = depth_hashes(sweep)
         if review and objects:
             from .scan_support import fit
             from .survey.video import cameras

@@ -48,7 +48,13 @@ def box(data):
     return center, half, r
 
 
-def layout(doc, target, mode):
+def base_position(surface):
+    """Original arm base in scan coordinates, 15 cm beyond the fitted edge."""
+    center, half, r = box(surface)
+    return center - r[:, 0] * (0.15 + half[0]) + r[:, 1] * half[1]
+
+
+def layout(doc, target, mode, *, base=None):
     """Map the near edge of the estimated support to 15 cm in front of the base."""
     if not 1 <= target <= len(doc["objects"]) <= 24:
         raise ValueError("Choose an available object ID")
@@ -60,6 +66,9 @@ def layout(doc, target, mode):
     center, half, r = box(patches[index] if index is not None and original else doc["support"])
     axes = np.stack([r[:, 0], -r[:, 2], r[:, 1]])
     table = np.array([0.15 + half[0], 0, -half[1]])
+    if original and base is not None:
+        # Keep the initial base projected onto the revised support plane.
+        table[:2] = axes[:2] @ (center - base)
     size = half[[0, 2, 1]]
     fixed = {"table": (table, size, np.eye(3))}
     if original and index is not None:
@@ -278,10 +287,10 @@ def select_path(m, arm, fixed, part, goal, clearance, report):
     return None
 
 
-def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None):
+def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None, base=None):
     import mujoco as mj
 
-    fixed, part, goal = layout(doc, target, mode)
+    fixed, part, goal = layout(doc, target, mode, base=base)
     p, h, r = part
     report = {
         "arm": arm,
@@ -413,12 +422,12 @@ def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None
     )
 
 
-def evaluate(doc, arm, target, mode):
+def evaluate(doc, arm, target, mode, *, base=None):
     """Keep the failed attempt. Replay a higher route from the same initial state."""
     attempts = []
     exclude = []
     for _ in range(3):
-        result = trial(doc, arm, target, mode, exclude=exclude)
+        result = trial(doc, arm, target, mode, exclude=exclude, base=base)
         attempts.append(result)
         collision = result["reason"] in ("collision", "predicted collision")
         if collision and result["phase"] == 3:
@@ -430,6 +439,7 @@ def evaluate(doc, arm, target, mode):
                 clearance=0.22,
                 exclude=exclude,
                 direction=result.get("direction_deg"),
+                base=base,
             )
             attempts.append(retry)
             if retry["success"]:

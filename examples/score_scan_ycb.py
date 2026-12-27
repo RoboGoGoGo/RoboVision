@@ -13,6 +13,7 @@ from scan_ycb import sweep_from_zip
 from scipy.optimize import linear_sum_assignment
 
 from robovision.hybrid import CV_TO_GL
+from robovision.rescan import subset
 from robovision.world import _project
 
 
@@ -63,8 +64,10 @@ def score(archive, scene, scan):
         raw_manifest = z.read("scene.json")
         doc = json.loads(raw_manifest)
         review = json.loads(z.read("review.json"))
+        sweep = subset(sweep, ids, doc["input_frames"])
+        ids = doc["input_frames"]
         if (
-            doc["input_frames"] != ids
+            review["frames"] != ids
             or "placements" in doc
             or not np.allclose(
                 [v["k"] for v in review["views"]], [f.intrinsics for f in sweep.frames]

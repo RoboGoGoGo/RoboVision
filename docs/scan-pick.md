@@ -189,3 +189,95 @@ These scenes informed development. The screen samples a finite path and
 can miss contacts between samples. Simulated placements use rigid box
 proxies and scripted motion. They establish neither physical accuracy nor
 transfer to unseen environments.
+
+## Add a view and retry
+
+[rescan_pick.py](../examples/rescan_pick.py) uses a static RGB-D recording
+to revisit rejected picks. It needs the original depth maps because the
+Studio ZIP keeps review images and cameras without the raw depth. Install
+the `mesh`, `camera` and `ml` extras alongside the MuJoCo dependencies
+above. CPU is the default. Use `--device cuda` for Mask R-CNN on a GPU.
+
+```sh
+python examples/rescan_pick.py build/real/ycbv_test_bop19.zip --scene 56 --initial 4 --rounds 1 -o build/retry-56
+python examples/score_scan_ycb.py build/real/ycbv_test_bop19.zip build/retry-56/scan-1.zip --scene 56 --trials build/retry-56/picks-1.json
+```
+
+For your own data, omit `--scene` and supply a RoboVision `scan`
+recording directory with aligned RGB, axial depth in metres, intrinsics
+and `world_from_camera` for each frame. Use equal image dimensions of
+8–768 pixels per side and ordered frame IDs in 0–1799. Choose 3–32
+initial views and leave some unused frames for retries.
+
+```sh
+python examples/rescan_pick.py build/take --initial 4 -o build/first
+python examples/rescan_pick.py build/extended-take --from-scan build/first/scan-1.zip --rounds 2 -o build/continued
+```
+
+To continue, include the original frames in the extended recording.
+Keep the first camera, frame IDs, calibration and scene fixed. The
+script checks the review JPEGs, relative poses, intrinsics and depth
+hashes. For older calibrated surveys without depth hashes it reports
+`depth_verified: false`. Use an unedited survey with contact data and
+unit scale. The supplied scan becomes round zero of a fresh comparison.
+Each run writes a new directory and leaves its inputs intact.
+
+1. Replay every track with Panda and Sawyer. Sum the [view scores](gaussian.md#choose-the-next-camera-view)
+   over tracks rejected by either arm. Only camera parameters from unused
+   views enter the ranking. Use `--selection next` for the earliest unused
+   frame instead. The loop stops at the requested round count, 32 cameras,
+   exhaustion of candidates, no positive ranked score or no rejected picks.
+2. Fuse the selected frames again in first-camera coordinates. Recompute
+   labels, boxes, supports and landing sites. Open any `scan-N.zip` in
+   Studio. Its splats are back-projected depth samples without Gaussian
+   training. The measured depth supplies the mesh.
+3. Match tracks by mutual nearest labeled surface overlap within 1.5
+   cells of the coarser mesh. Require 50% forward overlap, 25% reverse
+   overlap and a 15 percentage point lead in both directions. This can
+   lose split or merged tracks. It does not certify object identity.
+4. Recheck both arms, including previous successes. For matched targets
+   the first supported base position is projected onto the refitted
+   support plane. Changes to the table edge alone cannot move the arm.
+   Height and orientation can change with the fitted plane.
+
+`picks-N.json` records the arm bases and all attempts. `report.json`
+lists the chosen frames, scores and stop reason. Each `replay` compares
+the last attempt per arm and track against round zero. Later rounds also
+include `previous_replay` to expose reversals. Unmatched originals stay
+in the report. New tracks cannot earn a recovery for a lost track.
+
+The `geometry` counts use the original box and work surface sample
+locations and tolerance throughout. `added` and `lost` count changes
+in nearby labeled triangle coverage. `confirmed` counts additions that
+also agree with an added depth map. Those observations contributed to
+fusion, so this is an internal check. Remeshing and relabeling can
+change coverage even on previously visible surfaces.
+
+### One extra view across 12 scenes
+
+On YCB-Video scenes 48–59, four initial frames produced 41 tracks and
+12 successful placements in 82 arm–track pairs. Scenes 50 and 59 had
+no rejections. For each other scene we started both strategies from the
+same ZIP, reused cached Mask R-CNN detections and added one frame from
+the remaining eight sampled views. The table covers the 36 original
+tracks matched under both strategies, with 4,500 object samples and
+1,440 work surface samples.
+
+| New view | Object added / lost | Surface added / lost | Net gain | Additions confirmed by depth |
+| --- | ---: | ---: | ---: | ---: |
+| Ranked | 184 / 111 | 38 / 10 | +101 | 67 |
+| Next in sequence | 103 / 91 | 19 / 7 | +24 | 39 |
+
+Both strategies retained all four successes in the revisited scenes.
+Of 70 rejected pairs, ranked selection recovered one, left 67 rejected
+and lost the match for two in scene 54. Sequential selection recovered
+one and left 69 rejected. All original tracks matched.
+
+Both recoveries were Sawyer on track 4 in scene 56, previously missing
+a landing. Its visible-mask IoU with annotated object 15 rose from 0.37
+to 0.47 with ranked frame 74 and to 0.71 with frame 26. Only the
+sequential result passed the final 0.50 threshold. The original track
+was below threshold in both comparisons. A further CPU replay adding
+frame 53 after frame 74 lost local support again. These results show
+more coverage with ranking on this development set. They do not
+establish better grasping or performance on physical robots.

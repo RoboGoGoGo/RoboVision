@@ -59,7 +59,14 @@ def main():
     anchor = [320, 240, float(np.median(depth[depth > 0]))]
     vertices, sweep, _, _ = optimize(sweep, 350, 120000, fixed=True)
     result = hybrid.build(
-        args.output, vertices, sweep, ids, review=True, resolution=192, anchor=anchor
+        args.output,
+        vertices,
+        sweep,
+        ids,
+        review=True,
+        resolution=192,
+        anchor=anchor,
+        measured_depth=True,
     )
     print(json.dumps(result, indent=2))
 
