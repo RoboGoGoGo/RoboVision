@@ -88,7 +88,7 @@ def seeds(sweep, budget):
     return tuple(np.concatenate(a).astype(np.float32) for a in (xyz, colors, radii))
 
 
-def optimize(sweep, steps, budget):
+def optimize(sweep, steps, budget, *, fixed=False):
     """Train position, covariance, opacity and color with differentiable rasterization."""
     import torch
     from gsplat import rasterization
@@ -119,8 +119,8 @@ def optimize(sweep, steps, budget):
     scene_scale = float(np.nanmedian(sweep.frames[0].depth))
 
     def view(i):
-        if i == 0:
-            return matrices[:1]
+        if fixed or i == 0:
+            return matrices[i : i + 1]
         v = corrections[i - 1]
         x, y, z = v[:3].unbind()
         zero = x * 0
@@ -147,7 +147,7 @@ def optimize(sweep, steps, budget):
                 (color, 0.025),
             ]
         ]
-        + [{"params": corrections, "lr": 0.0015}],
+        + ([] if fixed else [{"params": corrections, "lr": 0.0015}]),
         fused=True,
     )
 
@@ -336,17 +336,37 @@ def reconstruct(
         )
     if not torch.cuda.is_available():
         raise RuntimeError("Video reconstruction requires a CUDA GPU")
-    with redirect_stdout(sys.stderr):
-        combined = output.suffix.lower() == ".zip"
+    combined = output.suffix.lower() == ".zip"
+    rebuilding = Path(source).suffix.lower() == ".zip"
+    refinement = None
+    if rebuilding:
+        from .survey.rebuild import adjust, correct_depth, inputs, restore
+
+        if not combined or anchor is not None or distance is not None:
+            raise ValueError("Refine into a new ZIP using the survey's original scale reference")
+        doc, report, photos, held, originals = inputs(source)
+        ids = report["frames"]
+        observations = [t["obs"] for t in report["landmarks"]]
+        anchor, distance = doc.get("anchor"), doc.get("distance")
+    else:
         ids, photos = keyframes(source, min(32, views + 1) if combined else views)
         if combined:
             ids, photos, held = _split(ids, photos)
+    with redirect_stdout(sys.stderr):
         sweep = MultiView(model_dir)(photos)
         torch.cuda.empty_cache()
+        if rebuilding:
+            sweep = restore(sweep, report, doc["scale_factor"])
+            sweep, stats = adjust(sweep, observations)
+            sweep, stats["depth_samples"] = correct_depth(sweep, observations)
+            if not stats["depth_samples"]:
+                raise ValueError("No consistent landmark depths")
+            stats["input_scale"] = doc["scale_factor"]
+            refinement = observations, stats, originals
         baseline = np.linalg.norm(sweep.poses[:, :3, 3], axis=1).max()
         if baseline < 0.005 * np.nanmedian(sweep.frames[0].depth):
             raise ValueError("Too little camera translation. Walk slowly past the scene")
-        vertices, sweep, before, after = optimize(sweep, steps, budget)
+        vertices, sweep, before, after = optimize(sweep, steps, budget, fixed=rebuilding)
     from .hybrid import build, rescale
 
     extra = {}
@@ -363,10 +383,13 @@ def reconstruct(
                 distance=distance,
                 review=True,
                 holdout=holdout,
+                refinement=refinement,
             )
     else:
         sweep, vertices, _ = rescale(sweep, vertices, anchor, distance)
         write_scene(output, vertices, sweep, ids)
+    if refinement is not None:
+        extra["refinement"] = stats
     return {
         "output": str(output),
         "gaussians": len(vertices),

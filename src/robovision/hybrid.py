@@ -170,8 +170,11 @@ def build(
     distance=None,
     review=False,
     holdout=None,
+    refinement=None,
 ):
     sweep, vertices, factor = rescale(sweep, vertices, anchor, distance)
+    if refinement is not None:
+        factor *= refinement[1]["input_scale"]
     views = [
         (np.array(f.intrinsics), p, f.depth, Image.fromarray(f.rgb))
         for f, p in zip(sweep.frames, sweep.poses, strict=True)
@@ -228,7 +231,7 @@ def build(
         if review:
             from .survey.video import review_files
 
-            review_data, summary = review_files(sweep, ids, holdout)
+            review_data, summary = review_files(sweep, ids, holdout, refinement)
             files.update(review_data)
         doc = {
             "schema": SCHEMA,

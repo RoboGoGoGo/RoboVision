@@ -160,9 +160,13 @@ def _jpeg(photo):
     return buf.getvalue()
 
 
-def review_files(sweep, ids, holdout):
+def review_files(sweep, ids, holdout, refinement=None):
     views = cameras(sweep)
-    tracks = landmarks(sweep, views)
+    if refinement is None:
+        tracks = landmarks(sweep, views)
+    else:
+        observations, stats, originals = refinement
+        tracks = [{"obs": obs, **triangulate(views, obs)} for obs in observations]
     h, w = sweep.frames[0].rgb.shape[:2]
     report = {
         "schema": "robovision/video-survey/1",
@@ -174,10 +178,24 @@ def review_files(sweep, ids, holdout):
     }
     files = {f"view-{i}.jpg": _jpeg(Image.fromarray(f.rgb)) for i, f in enumerate(sweep.frames)}
     if holdout is not None:
-        stats, photo, render = holdout
+        metrics, photo, render = holdout
         files["held.jpg"] = _jpeg(photo)
         files["predicted.jpg"] = _jpeg(render)
-        report["holdout"] = stats
+        report["holdout"] = metrics
+    if refinement is not None:
+        if holdout is not None:
+
+            def jpeg_error(raw):
+                with Image.open(io.BytesIO(raw)) as im:
+                    return float(
+                        np.mean(np.abs(np.asarray(photo, float) - np.asarray(im.convert("RGB"))))
+                        / 255
+                    )
+
+            stats["before_rgb"] = jpeg_error(originals["predicted.jpg"])
+            stats["after_rgb"] = jpeg_error(files["predicted.jpg"])
+        files.update({k: v for k, v in originals.items() if k != "predicted.jpg"})
+        report["refinement"] = stats
     files["review.json"] = json.dumps(report, allow_nan=False, separators=(",", ":")).encode()
     return files, {
         "landmarks": len(tracks),

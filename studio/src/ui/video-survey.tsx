@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Plus, Crosshair, Undo2 } from "lucide-react";
-import { editedArchive, type Scan } from "../viewer/hybrid-data";
+import { editedArchive, openScan, type Scan } from "../viewer/hybrid-data";
 import type { Evidence, Landmark, Pixel } from "../viewer/video-review";
 import type { scanLayers } from "../viewer/hybrid-view";
 
@@ -61,6 +61,7 @@ type Props = {
   move: (index: number) => void;
   layers?: ReturnType<typeof scanLayers>;
   locked: boolean;
+  canRefine: boolean;
   name: string;
   rebuild?: (distance: number[]) => void;
 };
@@ -72,6 +73,7 @@ export function VideoSurvey({
   move,
   layers,
   locked,
+  canRefine,
   name,
   rebuild,
 }: Props) {
@@ -154,20 +156,44 @@ export function VideoSurvey({
       setPending(false);
     }
   }
-  async function save() {
+  const task = useRef<AbortController | null>(null);
+  const [resultZip, setResultZip] = useState<Blob>();
+  const resultUrl = usePhoto(resultZip);
+  const [summary, setSummary] = useState(report.refinement);
+  useEffect(() => () => task.current?.abort(), []);
+  async function save(refine = false) {
     if (!layers) return;
     setError("");
+    const controller = new AbortController();
+    if (refine) task.current = controller;
     setPending(true);
     try {
-      const zip = await editedArchive(scan, layers.placements(), tracks);
+      let zip = await editedArchive(scan, layers.placements(), tracks);
+      if (refine) {
+        const result = await fetch("/api/gaussian?output=scene", {
+          method: "POST",
+          body: zip,
+          signal: controller.signal,
+        });
+        if (!result.ok) throw Error((await result.json()).error);
+        zip = await result.blob();
+        const updated = await openScan(zip);
+        if (controller.signal.aborted) return;
+        if (!updated.review?.report.refinement)
+          throw Error("Missing refinement report");
+        setSummary(updated.review.report.refinement);
+        setResultZip(zip);
+        return;
+      }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(zip);
       link.download = name + "-edited.zip";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     } catch (e) {
-      setError(String(e));
+      if (!task.current?.signal.aborted) setError(String(e));
     } finally {
+      task.current = null;
       setPending(false);
     }
   }
@@ -199,7 +225,7 @@ export function VideoSurvey({
         <button
           className="spl-button"
           disabled={!layers || pending || locked}
-          onClick={save}
+          onClick={() => void save()}
         >
           <Download size={15} />
           Save edits
@@ -499,6 +525,67 @@ export function VideoSurvey({
                 the original scene position.
               </small>
             </>
+          )}
+        </>
+      )}
+      {mode === "marks" && (
+        <>
+          <div className="vs-row">
+            <button
+              className="spl-button spl-primary"
+              disabled={
+                !canRefine || locked || !layers || pending || checked.length < 6
+              }
+              onClick={() => void save(true)}
+            >
+              Refine geometry
+            </button>
+            {pending && task.current && (
+              <button onClick={() => task.current?.abort()}>
+                Cancel refinement
+              </button>
+            )}
+          </div>
+          <small>
+            {!canRefine
+              ? "Set up local video fitting to refine this scan."
+              : checked.length < 6
+                ? "Refinement needs six screened landmarks."
+                : "Rebuild cameras and surfaces from screened marks. The new ZIP starts at capture poses. Save moved objects separately."}
+          </small>
+          {resultUrl && (
+            <a
+              className="spl-button"
+              href={resultUrl}
+              download={name + "-refined.zip"}
+            >
+              <Download size={15} />
+              Download refined ZIP
+            </a>
+          )}
+          {summary && (
+            <div aria-label="Refinement result">
+              <b>
+                {summary === report.refinement ? "This scan" : "Latest rebuild"}{" "}
+                · {summary.tracks} tracks
+              </b>
+              <p>
+                Reprojection RMS {summary.before_px.toFixed(2)} →{" "}
+                {summary.after_px.toFixed(2)} px
+              </p>
+              {summary.before_rgb !== undefined &&
+                summary.after_rgb !== undefined && (
+                  <p
+                    className={
+                      summary.after_rgb > summary.before_rgb ? "vs-warning" : ""
+                    }
+                  >
+                    Held-out JPEG error {summary.before_rgb.toFixed(4)} →{" "}
+                    {summary.after_rgb.toFixed(4)}
+                    {summary.after_rgb > summary.before_rgb ? " · worse" : ""}
+                  </p>
+                )}
+            </div>
           )}
         </>
       )}

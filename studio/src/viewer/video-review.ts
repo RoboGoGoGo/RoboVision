@@ -13,6 +13,14 @@ export type VideoReview = {
   frames: number[];
   views: { k: number[]; pos: number[]; R: number[][] }[];
   landmarks: Landmark[];
+  refinement?: {
+    tracks: number;
+    before_px: number;
+    after_px: number;
+    depth_samples: number;
+    before_rgb?: number;
+    after_rgb?: number;
+  };
   holdout: null | {
     frame: number;
     nearest_frame: number;
@@ -72,6 +80,20 @@ export function evidence(
     !Array.isArray(landmarks) ||
     landmarks.length > 96 ||
     count !== 1 + frames.length + (holdout ? 2 : 0)
+  )
+    fail();
+  const fit = report.refinement;
+  if (
+    fit !== undefined &&
+    (!fit ||
+      ![fit.before_px, fit.after_px].every(
+        (x) => Number.isFinite(x) && x >= 0,
+      ) ||
+      ![fit.tracks, fit.depth_samples].every(
+        (x) => Number.isInteger(x) && x > 0,
+      ) ||
+      (holdout &&
+        (!probability(fit.before_rgb!) || !probability(fit.after_rgb!))))
   )
     fail();
   for (const t of landmarks) {

@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { openScan } from "../src/viewer/hybrid-data.ts";
 
 const browser = await chromium.launch({
+  downloadsPath: "test-results/video-survey/downloads",
   executablePath: process.env.CHROMIUM_PATH,
   args: [
     "--enable-unsafe-swiftshader",
@@ -15,6 +16,7 @@ const browser = await chromium.launch({
 const dir = "test-results/video-survey";
 await mkdir(dir, { recursive: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+page.setDefaultTimeout(120000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
@@ -84,6 +86,28 @@ try {
     .setInputFiles({ name: "edited.zip", mimeType: "application/zip", buffer });
   await page.locator('a[download="edited.zip"]').waitFor();
   await save();
+  if (process.env.REFINE_VIDEO) {
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith("/api/gaussian?output=scene"),
+      { timeout: 930000 },
+    );
+    await button("Refine geometry").click();
+    const result = await response;
+    if (!result.ok()) throw Error(await result.text());
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download refined ZIP" }).click();
+    const downloaded = await download;
+    const refined = await openScan(
+      new Blob([await readFile(await downloaded.path())]),
+    );
+    const report = refined.review.report;
+    assert(report.refinement.after_px <= report.refinement.before_px);
+    assert.equal(report.landmarks.length, initial + 1);
+    assert.equal(Object.keys(report.landmarks.at(-1).obs).length, 2);
+    assert.equal(refined.doc.placements, undefined);
+    await page.getByText(/Latest rebuild/).waitFor();
+    console.log(report.refinement);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: dir + "/mobile.png", fullPage: true });
   assert(

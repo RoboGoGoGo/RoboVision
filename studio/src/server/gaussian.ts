@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, open } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp, readFile, rm, open } from "node:fs/promises";
 import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { videoFormats, videoLimit, photoLimit } from "../gaussian-input.ts";
@@ -67,7 +66,10 @@ export function getGaussian(request: Request) {
 export async function postGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
   const mime = request.headers.get("content-type") || "";
-  const extension = videoFormats.get(mime);
+  const refine =
+    mime === "application/zip" &&
+    new URL(request.url).searchParams.get("output") === "scene";
+  const extension = refine ? "zip" : videoFormats.get(mime);
   const hybrid =
     extension && new URL(request.url).searchParams.get("output") === "scene";
   if (!extension && !/^image\/(png|jpeg|webp)$/.test(mime))
@@ -76,7 +78,8 @@ export async function postGaussian(request: Request) {
   const distance = values?.split(",").map(Number);
   if (
     distance &&
-    (!hybrid ||
+    (refine ||
+      !hybrid ||
       distance.length !== 5 ||
       !distance.every(Number.isFinite) ||
       !distance
@@ -87,7 +90,7 @@ export async function postGaussian(request: Request) {
   )
     return failure(400, "Choose two distinct pixels and a positive length.");
   const length = Number(request.headers.get("content-length"));
-  const limit = extension ? videoLimit : photoLimit;
+  const limit = refine ? 220 : extension ? videoLimit : photoLimit;
   if (
     !request.body ||
     !Number.isSafeInteger(length) ||
@@ -102,7 +105,9 @@ export async function postGaussian(request: Request) {
   runtime.gaussianBusy = true;
   let work: string | undefined;
   try {
-    work = await mkdtemp(join(tmpdir(), "robovision-gaussian-"));
+    // Keep large uploads and the intermediate PLY/ZIP off shared tmpfs.
+    await mkdir(folder, { recursive: true });
+    work = await mkdtemp(join(folder, ".studio-"));
     const source = join(work, extension ? "clip." + extension : "photo");
     const output = join(work, hybrid ? "scene.zip" : "scene.ply");
     const reader = request.body.getReader();
@@ -172,6 +177,25 @@ export async function postGaussian(request: Request) {
   } catch (error) {
     if (request.signal.aborted) return failure(499, "Cancelled.");
     if (extension) {
+      if (
+        error instanceof Error &&
+        /requested and .* written|ENOSPC|No space left/.test(error.message)
+      )
+        return failure(
+          507,
+          "Insufficient scratch space in build/gaussian. Free space and retry.",
+        );
+      if (
+        refine &&
+        error instanceof Error &&
+        /survey ZIP|screened landmarks|screened tracks|landmark depths/.test(
+          error.message,
+        )
+      )
+        return failure(
+          422,
+          "Check the ZIP and mark six consistent points in overlapping views. The original scan is unchanged.",
+        );
       if (
         error instanceof Error &&
         /distinct views|camera translation/.test(error.message)

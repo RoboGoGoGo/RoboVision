@@ -299,3 +299,67 @@ The earlier depth fit gave about 86 mm. Both marked corners missed by up
 to 12.2 pixels after scaling, so Studio excluded this pair from measurements.
 These estimates have no independent ruler measurement. Check another
 physical dimension before relying on collision clearances.
+
+## Refine an edited scan
+
+In **Landmarks**, adjust marks on static features seen in three or more
+views. Choose **Refine geometry** to run the CUDA video environment on
+the local Studio host. The current editor stays open. Choose **Download refined ZIP** and load the
+ZIP to inspect the new mesh, support, colliders and Gaussian layer.
+Alternatively save edits first and run the same pipeline from the CLI.
+
+```sh
+python -m robovision gaussian-video desk-edited.zip -o desk-refined.zip
+```
+
+The ZIP supplies the training frames, original scale reference and camera
+path. Frame selection is fixed, so `--views` does not resample the capture.
+The source JPEGs are reused byte for byte. Rebuilding runs MapAnything on
+these compressed views and repeats instance association. Object IDs can
+change. The new scan uses capture poses and omits manual object placements.
+Keep the edited ZIP to recover those placements.
+
+The solver recalculates screening from the actual observations. At least
+six passing tracks must share a camera after the first. Sparse bundle
+adjustment jointly fits points and camera poses with a robust pixel loss,
+pose priors and fixed intrinsics. The first camera and views with fewer
+than six marks stay fixed during adjustment. The solver tries smaller
+updates if a screened track fails or the root mean square pixel error
+increases. A failed fit leaves the input intact. Add views or correct
+inconsistent marks before trying again.
+
+Consistent landmarks guide local depth updates, weighted by pixel distance
+and depth similarity. Updates are bounded to ±0.1 in log depth. The Gaussian
+optimizer holds the adjusted cameras fixed. Fusion and collision fitting use
+the corrected depths. A supplied scale reference is reapplied to all layers.
+The screen tests assume fixed cameras and cannot prove metric accuracy.
+
+The refinement report records the fitted track count, before and after pixel
+RMS, camera changes before final scaling, and the number of usable depth
+samples. The held-out frame stays out of all fitting. Compare the old and
+new compressed predictions against the same withheld JPEG. Lower JPEG error
+is better. This comparison differs from the pre-compression render score
+in **Held-out view**. A smaller pixel residual can accompany a worse render.
+Set `REFINE_VIDEO=1` for the optional end-to-end GPU browser check.
+
+### Three rebuild checks
+
+Using the pilot settings above on the saved surveys (including the scaled
+tabletop), the automatic marks gave the following results. RMS uses only
+screened input tracks. Both image errors use the same withheld JPEG.
+
+| Scan | RMS before → after (px) | Held-out JPEG error before → after | Depth samples |
+| --- | ---: | ---: | ---: |
+| Office | 2.137 → 1.806 | 0.0372 → 0.0374 | 264 |
+| Tabletop | 1.749 → 0.768 | 0.1065 → 0.1091 | 320 |
+| Kitchen, continuous | 1.053 → 0.836 | 0.0496 → 0.0481 | 40 |
+
+Only the kitchen improved on the withheld image. Compression, fresh depth
+inference and freezing camera poses during Gaussian training all affect this
+comparison. Keep both archives and check the task-relevant geometry.
+
+The separate tabletop width check also remained flagged after rebuilding.
+The diagnostic width shifted from 77.5 to 75.1 mm against the roughly 86 mm
+depth estimate. The largest reprojection miss rose to 13.3 px on those
+corners. They were excluded from measurements. See the [two-arm pick
+checks](scan-pick.md) for an example of rejecting a bad support estimate.

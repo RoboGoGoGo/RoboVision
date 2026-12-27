@@ -131,6 +131,7 @@ test("survey frames match the camera path and exclude the held view", async () =
     /scene ZIP/,
   );
   for (const mutation of [
+    (r) => (r.refinement = { before_px: "bad" }),
     (r) => (r.holdout.frame = 4),
     (r) => (r.frames = [1, 5, 9]),
     (_, files) => delete files["view-1.jpg"],

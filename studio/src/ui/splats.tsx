@@ -322,6 +322,7 @@ export function Splats() {
               layers={compare ? viewer.current?.layers : undefined}
               move={(i) => move(0, i)}
               locked={simulating}
+              canRefine={!!status?.videoReady}
               rebuild={
                 media && video
                   ? (distance) => void generate(media, "hybrid", distance)

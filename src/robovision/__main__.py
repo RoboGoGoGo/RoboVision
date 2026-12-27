@@ -139,7 +139,9 @@ def main(argv=None):
     splats.add_argument("--focal-px", type=float)
     splats.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     clip = commands.add_parser("gaussian-video", help="Fit a 3D Gaussian scene to a handheld video")
-    clip.add_argument("source", type=Path)
+    clip.add_argument(
+        "source", type=Path, help="Handheld video or edited survey ZIP for refinement"
+    )
     clip.add_argument("--output", "-o", type=Path, required=True)
     clip.add_argument("--model-dir", type=Path, default=Path("build/room-model"))
     scale = clip.add_mutually_exclusive_group()
