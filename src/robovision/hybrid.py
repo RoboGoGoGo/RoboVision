@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from . import room_mesh
-from .camera import MissingSupport, _plane, _points
+from .camera import MissingSupport, _anchor_scale, _plane, _points
 from .gaussian_video import write_scene
 from .registration import Registration
 from .rgbmap import Sweep
@@ -27,11 +27,17 @@ CV_TO_GL = np.array([1.0, -1.0, -1.0])
 SCHEMA = "robovision/hybrid/1"
 
 
-def rescale(sweep, vertices, anchor):
+def rescale(sweep, vertices, anchor, distance=None):
     """Apply one scale to the optimized camera path, depth, splat centers and sigmas."""
-    if anchor is None:
+    if distance is not None:
+        if anchor is not None:
+            raise ValueError("Choose one depth or one distance")
+        first = sweep.frames[0]
+        scale, _ = _anchor_scale(first.depth, [distance], intrinsics=first.intrinsics)
+    elif anchor is not None:
+        scale = sweep.scale(anchor)
+    else:
         return sweep, vertices, 1.0
-    scale = sweep.scale(anchor)
     frames = tuple(replace(f, depth=f.depth * scale) for f in sweep.frames)
     poses = sweep.poses.copy()
     poses[:, :3, 3] *= scale
@@ -152,8 +158,20 @@ def box(points, basis, step):
     }
 
 
-def build(output, vertices, sweep, ids, *, resolution=160, anchor=None, detector=None):
-    sweep, vertices, factor = rescale(sweep, vertices, anchor)
+def build(
+    output,
+    vertices,
+    sweep,
+    ids,
+    *,
+    resolution=160,
+    anchor=None,
+    detector=None,
+    distance=None,
+    review=False,
+    holdout=None,
+):
+    sweep, vertices, factor = rescale(sweep, vertices, anchor, distance)
     views = [
         (np.array(f.intrinsics), p, f.depth, Image.fromarray(f.rgb))
         for f, p in zip(sweep.frames, sweep.poses, strict=True)
@@ -206,14 +224,21 @@ def build(output, vertices, sweep, ids, *, resolution=160, anchor=None, detector
             "faces.u8": remap[tri].tobytes(),
             "splats.u8": remap[gauss].tobytes(),
         }
+        summary = {}
+        if review:
+            from .survey.video import review_files
+
+            review_data, summary = review_files(sweep, ids, holdout)
+            files.update(review_data)
         doc = {
             "schema": SCHEMA,
             "units": "m",
             "frame": "first_camera_gltf",
             "ply_to_gltf": CV_TO_GL.tolist(),
-            "scale_source": "anchor" if anchor is not None else "estimated",
+            "scale_source": "anchor" if anchor is not None or distance is not None else "estimated",
             "scale_factor": factor,
             "anchor": anchor,
+            "distance": distance,
             "input_frames": ids,
             "gaussians": len(vertices),
             "triangles": len(faces),
@@ -234,6 +259,7 @@ def build(output, vertices, sweep, ids, *, resolution=160, anchor=None, detector
         "objects": len(objects),
         "scale_source": doc["scale_source"],
         "support": plane is not None,
+        **summary,
     }
 
 

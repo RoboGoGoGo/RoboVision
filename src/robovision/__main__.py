@@ -142,7 +142,16 @@ def main(argv=None):
     clip.add_argument("source", type=Path)
     clip.add_argument("--output", "-o", type=Path, required=True)
     clip.add_argument("--model-dir", type=Path, default=Path("build/room-model"))
-    clip.add_argument(
+    scale = clip.add_mutually_exclusive_group()
+    scale.add_argument(
+        "--distance",
+        type=float,
+        nargs=5,
+        metavar=("U1", "V1", "U2", "V2", "METRES"),
+        default=argparse.SUPPRESS,
+        help="Known segment on the first selected resized frame",
+    )
+    scale.add_argument(
         "--anchor",
         type=float,
         nargs=3,

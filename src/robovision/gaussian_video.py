@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 from .rgbmap import MultiView, Sweep
 
@@ -241,8 +241,87 @@ def write_scene(output, vertices, sweep, ids):
         output.hardlink_to(temporary)
 
 
+def _split(ids, photos):
+    """Reserve the middle keyframe before any depth, pose or appearance inference."""
+    if len(ids) < 4:
+        return ids, photos, None
+    i = len(ids) // 2
+    return ids[:i] + ids[i + 1 :], photos[:i] + photos[i + 1 :], (ids[i], photos[i])
+
+
+def _interpolate(sweep, ids, frame):
+    right = int(np.searchsorted(ids, frame))
+    if not 0 < right < len(ids) or ids[right] == frame:
+        raise ValueError("Use an unseen frame bracketed by training cameras")
+    left = right - 1
+    weight = (frame - ids[left]) / (ids[right] - ids[left])
+
+    def between(values):
+        return (1 - weight) * np.asarray(values[left]) + weight * np.asarray(values[right])
+
+    pose = np.eye(4)
+    pose[:3, :3] = Slerp([0, 1], Rotation.from_matrix(sweep.poses[[left, right], :3, :3]))(
+        weight
+    ).as_matrix()
+    pose[:3, 3] = between(sweep.poses[:, :3, 3])
+    k = between([f.intrinsics for f in sweep.frames])
+    return pose, k, left if weight <= 0.5 else right
+
+
+def _evaluate(vertices, sweep, ids, held):
+    import torch
+    from gsplat import rasterization
+
+    frame, photo = held
+    pose, (fx, fy, cx, cy), nearest = _interpolate(sweep, ids, frame)
+
+    def tensor(a):
+        return torch.as_tensor(a, dtype=torch.float32, device="cuda")
+
+    v = tensor(vertices)
+    w, h = photo.size
+    with torch.inference_mode():
+        render = rasterization(
+            v[:, :3],
+            v[:, 10:],
+            v[:, 7:10].exp(),
+            v[:, 6].sigmoid(),
+            v[:, 3:6] * 0.28209479177 + 0.5,
+            tensor(np.linalg.inv(pose))[None],
+            tensor([[fx, 0, cx + 0.5], [0, fy, cy + 0.5], [0, 0, 1]])[None],
+            w,
+            h,
+            packed=False,
+            eps2d=0.25,
+        )[0][0]
+        pixels = (render * 255).round().clamp(0, 255).byte().cpu().numpy()
+
+    def mae(candidate):
+        return float(np.mean(np.abs(np.asarray(photo, dtype=float) - candidate)) / 255)
+
+    return (
+        {
+            "frame": frame,
+            "nearest_frame": ids[nearest],
+            "rgb_mae": mae(pixels),
+            "nearest_rgb_mae": mae(sweep.frames[nearest].rgb),
+        },
+        photo,
+        Image.fromarray(pixels),
+    )
+
+
 def reconstruct(
-    source, output, *, model_dir, views=16, steps=1200, budget=300000, anchor=None, resolution=160
+    source,
+    output,
+    *,
+    model_dir,
+    views=16,
+    steps=1200,
+    budget=300000,
+    anchor=None,
+    resolution=160,
+    distance=None,
 ):
     import torch
 
@@ -258,7 +337,10 @@ def reconstruct(
     if not torch.cuda.is_available():
         raise RuntimeError("Video reconstruction requires a CUDA GPU")
     with redirect_stdout(sys.stderr):
-        ids, photos = keyframes(source, views)
+        combined = output.suffix.lower() == ".zip"
+        ids, photos = keyframes(source, min(32, views + 1) if combined else views)
+        if combined:
+            ids, photos, held = _split(ids, photos)
         sweep = MultiView(model_dir)(photos)
         torch.cuda.empty_cache()
         baseline = np.linalg.norm(sweep.poses[:, :3, 3], axis=1).max()
@@ -270,9 +352,20 @@ def reconstruct(
     extra = {}
     if output.suffix.lower() == ".zip":
         with redirect_stdout(sys.stderr):
-            extra = build(output, vertices, sweep, ids, resolution=resolution, anchor=anchor)
+            holdout = _evaluate(vertices, sweep, ids, held) if held else None
+            extra = build(
+                output,
+                vertices,
+                sweep,
+                ids,
+                resolution=resolution,
+                anchor=anchor,
+                distance=distance,
+                review=True,
+                holdout=holdout,
+            )
     else:
-        sweep, vertices, _ = rescale(sweep, vertices, anchor)
+        sweep, vertices, _ = rescale(sweep, vertices, anchor, distance)
         write_scene(output, vertices, sweep, ids)
     return {
         "output": str(output),

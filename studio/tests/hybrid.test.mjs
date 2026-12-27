@@ -83,3 +83,43 @@ test("moved objects and fixed splats share one depth ordering", () => {
     [0, 1, 2],
   );
 });
+
+test("survey frames match the camera path and exclude the held view", async () => {
+  function withReview(change = () => {}) {
+    return archive((files, doc) => {
+      const report = {
+        schema: "robovision/video-survey/1",
+        size: [640, 480],
+        frames: doc.input_frames,
+        views: doc.input_frames.map(() => ({
+          k: [500, 500, 320, 240],
+          pos: [0, 0, 0],
+          R: doc.objects[0].box.rotation,
+        })),
+        landmarks: [],
+        holdout: {
+          frame: 6,
+          nearest_frame: 4,
+          rgb_mae: 0.05,
+          nearest_rgb_mae: 0.09,
+        },
+      };
+      for (const name of ["view-0", "view-1", "view-2", "held", "predicted"])
+        files[name + ".jpg"] = new Uint8Array([255, 216, 255, 217]);
+      change(report, files);
+      files["review.json"] = new TextEncoder().encode(JSON.stringify(report));
+      for (const [k, v] of Object.entries(files))
+        doc.sha256[k] = createHash("sha256").update(v).digest("hex");
+    });
+  }
+  const scan = await openScan(withReview());
+  assert.equal(scan.review.photos.length, 3);
+  assert.equal(scan.review.comparison.length, 2);
+  for (const mutation of [
+    (r) => (r.holdout.frame = 4),
+    (r) => (r.frames = [1, 5, 9]),
+    (_, files) => delete files["view-1.jpg"],
+    (r) => r.landmarks.push({ issues: [], obs: { 0: [-10, 5] } }),
+  ])
+    await assert.rejects(openScan(withReview(mutation)), /scene ZIP/);
+});

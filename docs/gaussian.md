@@ -182,3 +182,36 @@ The viewer projects the 3D covariance of each Gaussian into the camera
 plane and composites the resulting ellipses in depth order. This is a
 visual reference for checking appearance from nearby camera positions.
 A standalone splat file contains no object identities, grasps or collision geometry.
+
+## Automatic video survey and held-out check
+
+For a ZIP, the video pipeline selects up to one extra sharp frame (32 total
+maximum) and sets aside the middle selection before MapAnything, Gaussian
+fitting, segmentation or landmark tracking. With only three distinct frames,
+all three are used and there is no held-out result. A PLY-only fit still uses
+all selected frames.
+
+The ZIP includes resized JPEGs of the fitted views and a checksummed
+`review.json`. For a held-out frame, `held.jpg` and `predicted.jpg` compare
+the observation to a Gaussian render from an interpolated camera. Translation
+and intrinsics use linear interpolation by frame index and orientation uses
+spherical interpolation. The report compares full-frame mean absolute RGB
+error on [0, 1] with copying the nearest fitted frame. Scores precede JPEG
+compression. Camera speed changes, rolling shutter and occlusions affect the
+result. This is a within-clip check. Treat these archives as private recordings.
+
+The survey follows corners by optical flow initialized from estimated depth
+and camera motion. It checks the reverse flow and fits 3D landmarks against
+the refined cameras by minimizing reprojection error. Up to 64 tracks with
+at least three observations are retained, preferring screened, longer tracks.
+Each observation key indexes `frames`, which contains the source frame IDs.
+Coordinates use the first camera's right, down and forward axes. The review
+flags parallax below 2°, residuals above 5 pixels and estimated axis standard
+errors above 5 cm. Standard errors assume fixed cameras, scale and at least
+one pixel of marking noise. A good track can still have the wrong scale.
+
+For a known length, use `--distance U1 V1 U2 V2 METRES` on the first selected
+resized image. Use integer pixel coordinates and a clear, long segment away
+from depth discontinuities. This uses the two predicted depths to scale the
+entire scene, including camera positions, Gaussian sizes and collision boxes.
+Do not also pass `--anchor`. Check another dimension independently.

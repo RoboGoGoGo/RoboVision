@@ -1,3 +1,4 @@
+import { evidence, reviewLimit, type Evidence } from "./video-review.ts";
 import { unzipSync } from "fflate";
 
 type Vector = [number, number, number];
@@ -26,6 +27,7 @@ export type ScanManifest = {
   sha256: Record<string, string>;
 };
 export type Scan = {
+  review?: Evidence;
   doc: ScanManifest;
   glb: Blob;
   ply: Blob;
@@ -76,18 +78,18 @@ export async function openScan(archive: Blob): Promise<Scan> {
     const files = unzipSync(new Uint8Array(await archive.arrayBuffer()), {
       filter: ({ name, compression, size, originalSize }) => {
         if (
-          !limits.has(name) ||
+          (!limits.has(name) && !reviewLimit(name)) ||
           seen.has(name) ||
           compression !== 0 ||
           size !== originalSize ||
-          size > limits.get(name)!
+          size > (limits.get(name) ?? reviewLimit(name))
         )
           throw invalid;
         seen.add(name);
         return true;
       },
     });
-    if (seen.size !== limits.size) throw invalid;
+    for (const name of limits.keys()) if (!seen.has(name)) throw invalid;
     const doc: ScanManifest = JSON.parse(
       new TextDecoder().decode(files["scene.json"]),
     );
@@ -99,6 +101,12 @@ export async function openScan(archive: Blob): Promise<Scan> {
       !Array.isArray(doc.input_frames) ||
       doc.input_frames.length < 3 ||
       doc.input_frames.length > 32 ||
+      doc.input_frames.some(
+        (v, i) =>
+          !Number.isInteger(v) ||
+          v < 0 ||
+          (i > 0 && v <= doc.input_frames[i - 1]),
+      ) ||
       !Array.isArray(doc.objects) ||
       doc.objects.length > 24 ||
       doc.objects.some(
@@ -139,6 +147,7 @@ export async function openScan(archive: Blob): Promise<Scan> {
       new Blob([files[name] as Uint8Array<ArrayBuffer>]);
     return {
       doc,
+      review: evidence(files, doc.input_frames, seen.size - limits.size),
       archive,
       ply: file("scene.ply"),
       glb: file("room.glb"),
