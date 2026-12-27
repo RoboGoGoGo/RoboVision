@@ -58,3 +58,27 @@ def test_collision_replay_and_placement(arm):
     assert high["success"] and high["miss_mm"] < 20
     doc["objects"][0]["box"]["center"][1] += 0.05
     assert pick.trial(doc, arm, 1, "capture")["reason"] == "unsupported start"
+
+
+def test_capture_uses_target_surface_and_keeps_other_obstacles():
+    doc = scene()
+    table = doc["support"]
+    upper = {**table, "center": [0, 0.4, 0]}
+    doc.update(support=upper, supports=[upper, table])
+    doc["objects"][0]["contact"] = {"support": 1}
+    fixed, part, _ = pick.layout(doc, 1, "capture")
+    assert fixed["support-0"][0][2] == pytest.approx(0.4)
+    assert part[0][2] == pytest.approx(0.041)
+    doc["objects"][0]["contact"]["support"] = 2
+    with pytest.raises(ValueError, match="Unknown support"):
+        pick.layout(doc, 1, "capture")
+
+
+def test_no_landing_preserves_the_recorded_pose():
+    pytest.importorskip("mujoco")
+    doc = scene()
+    doc["supports"] = [doc["support"]]
+    doc["objects"][0]["contact"] = {"support": 0, "transfer_angles": []}
+    assert pick.trial(doc, "panda", 1, "capture")["reason"] == "no observed landing"
+    _, (start, _, _), goal = pick.layout(doc, 1, "replace")
+    np.testing.assert_array_equal(start, goal)

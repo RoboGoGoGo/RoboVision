@@ -251,6 +251,11 @@ def build(
             "support": plane,
             "sha256": {k: hashlib.sha256(v).hexdigest() for k, v in files.items()},
         }
+        if review and objects:
+            from .scan_support import fit
+            from .survey.video import cameras
+
+            summary["contact_fit"] = fit(doc, gl.astype(float), faces, remap[tri], cameras(sweep))
         bundle = Path(folder) / "scene.zip"
         with ZipFile(bundle, "x") as archive:
             archive.writestr("scene.json", json.dumps(doc, allow_nan=False, indent=2))
@@ -261,7 +266,7 @@ def build(
         "triangles": len(faces),
         "objects": len(objects),
         "scale_source": doc["scale_source"],
-        "support": plane is not None,
+        "support": doc["support"] is not None,
         **summary,
     }
 

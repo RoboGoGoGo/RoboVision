@@ -41,6 +41,7 @@ export function scanLayers(
   events: ScanEvents,
 ) {
   const { objects, support } = scan.doc;
+  const surfaces = scan.doc.supports ?? (support ? [support] : []);
   scan.doc.placements?.forEach((m, i) => transforms[i + 1].fromArray(m));
   model.updateMatrixWorld(true);
   const meshes = model.getObjectsByProperty("isMesh", true);
@@ -84,9 +85,16 @@ export function scanLayers(
     return part;
   });
   let fillEnabled = true;
-  const fill = support
-    ? supportFill(scene, parts, pixels, matrix(support).invert(), support.half)
-    : undefined;
+  const fill =
+    support && surfaces.length === 1
+      ? supportFill(
+          scene,
+          parts,
+          pixels,
+          matrix(support).invert(),
+          support.half,
+        )
+      : undefined;
   const outlines = new T.Group();
   scene.add(outlines);
   function outline(box: ScanBox, id: number) {
@@ -107,7 +115,7 @@ export function scanLayers(
     return { line, id, rest: matrix(box) };
   }
   const boxes = objects.map((o) => outline(o.box, o.id));
-  if (support) boxes.push(outline(support, 0));
+  for (const surface of surfaces) boxes.push(outline(surface, 0));
   let mode: Layer = "Splats",
     selected = 0,
     playing = false,
@@ -124,10 +132,21 @@ export function scanLayers(
       part.material = mode === "Overlay" ? wire : source.material;
     }
     splats.visible = mode !== "Mesh";
-    for (const { line, id, rest } of boxes) {
-      line.visible = mode === "Colliders" || (id !== 0 && id === selected);
+    for (const [index, { line, id, rest }] of boxes.entries()) {
+      const local =
+        selected > 0 &&
+        id === 0 &&
+        objects[selected - 1].contact?.support === index - objects.length;
+      line.visible =
+        mode === "Colliders" || (id !== 0 && id === selected) || local;
       line.material.color.setHex(
-        id && id === selected ? 0xff8b45 : id ? 0x30f6d1 : 0xf9dd75,
+        id && id === selected
+          ? 0xff8b45
+          : id
+            ? 0x30f6d1
+            : local
+              ? 0xffbb24
+              : 0xf9dd75,
       );
       line.matrix.multiplyMatrices(transforms[id], rest);
       line.matrixWorldNeedsUpdate = true;
@@ -222,7 +241,13 @@ export function scanLayers(
   }
 
   async function drop() {
-    if (playing || !selected || !support) return;
+    if (
+      playing ||
+      !selected ||
+      !support ||
+      objects[selected - 1].contact?.support === null
+    )
+      return;
     playing = true;
     events.status("Running RoboPhysics…", true);
     const id = selected;
@@ -238,7 +263,7 @@ export function scanLayers(
           room: "hybrid",
           session: crypto.randomUUID(),
           body: bodies[id - 1],
-          fixed: [support, ...bodies.filter((_, i) => i !== id - 1)],
+          fixed: [...surfaces, ...bodies.filter((_, i) => i !== id - 1)],
         }),
       });
       if (!response.ok) throw new Error();

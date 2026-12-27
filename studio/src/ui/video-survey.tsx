@@ -21,7 +21,10 @@ function CheckView({ review }: { review: Evidence }) {
   const stats = review.report.holdout;
   if (!stats)
     return (
-      <p>Only three distinct views. All contributed to the reconstruction.</p>
+      <p>
+        All supplied views contributed to this reconstruction. There is no
+        held-out comparison.
+      </p>
     );
   return (
     <div className="vs-check">

@@ -138,6 +138,11 @@ def main(argv=None):
     splats.add_argument("--checkpoint", type=Path, default=argparse.SUPPRESS)
     splats.add_argument("--focal-px", type=float)
     splats.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    supports = commands.add_parser(
+        "scan-support", help="Refit local support surfaces and object boxes from a video survey ZIP"
+    )
+    supports.add_argument("source", type=Path)
+    supports.add_argument("-o", "--output", type=Path, required=True)
     clip = commands.add_parser("gaussian-video", help="Fit a 3D Gaussian scene to a handheld video")
     clip.add_argument(
         "source", type=Path, help="Handheld video or edited survey ZIP for refinement"
@@ -514,6 +519,11 @@ def main(argv=None):
             from .survey import export
 
             print(json.dumps(export(output=output, **options), indent=2))
+            return
+        if command == "scan-support":
+            from .scan_support import refit
+
+            print(json.dumps(refit(output=output, **options), indent=2))
             return
         if command == "gaussian-video":
             from .gaussian_video import reconstruct as fit_video

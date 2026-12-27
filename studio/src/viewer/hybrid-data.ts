@@ -8,6 +8,13 @@ export type ScanBox = {
   half: Vector;
 };
 export type ScanObject = {
+  contact?: {
+    faces: number;
+    support: number | null;
+    gap_m?: number;
+    transfer_angles?: number[];
+    footprint_extension_m?: number;
+  };
   id: number;
   track: string;
   label: string;
@@ -25,6 +32,7 @@ export type ScanManifest = {
   triangles: number;
   objects: ScanObject[];
   support: ScanBox | null;
+  supports?: ScanBox[];
   sha256: Record<string, string>;
 };
 export type Scan = {
@@ -121,7 +129,41 @@ export async function openScan(archive: Blob): Promise<Scan> {
           o.label.length > 80 ||
           !box(o.box),
       ) ||
-      (doc.support !== null && !box(doc.support))
+      (doc.support !== null && !box(doc.support)) ||
+      (doc.supports !== undefined &&
+        (!doc.support ||
+          !Array.isArray(doc.supports) ||
+          !doc.supports.length ||
+          doc.supports.length > 24 ||
+          doc.supports.some((b) => !box(b)))) ||
+      doc.objects.some((o) => {
+        const c = o.contact;
+        if (c === undefined) return doc.supports !== undefined;
+        if (!c || !Number.isInteger(c.faces) || c.faces < 24) return true;
+        if (
+          c.footprint_extension_m !== undefined &&
+          (!Number.isFinite(c.footprint_extension_m) ||
+            c.footprint_extension_m < 0)
+        )
+          return true;
+        if (
+          c.transfer_angles !== undefined &&
+          (!Array.isArray(c.transfer_angles) ||
+            c.transfer_angles.length > 24 ||
+            c.transfer_angles.some(
+              (x) => !Number.isInteger(x) || x < 0 || x >= 360 || x % 15 !== 0,
+            ))
+        )
+          return true;
+        return (
+          c.support !== null &&
+          (!doc.supports ||
+            !Number.isInteger(c.support) ||
+            c.support < 0 ||
+            c.support >= doc.supports.length ||
+            !Number.isFinite(c.gap_m))
+        );
+      })
     )
       throw invalid;
     if (

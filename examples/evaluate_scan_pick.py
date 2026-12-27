@@ -47,13 +47,23 @@ def box(data):
 
 def layout(doc, target, mode):
     """Map the near edge of the estimated support to 15 cm in front of the base."""
-    center, half, r = box(doc["support"])
+    if not 1 <= target <= len(doc["objects"]) <= 24:
+        raise ValueError("Choose an available object ID")
+    original = mode in ("capture", "replace")
+    patches = doc.get("supports", [])
+    index = doc["objects"][target - 1].get("contact", {}).get("support")
+    if index is not None and (type(index) is not int or not 0 <= index < len(patches)):
+        raise ValueError("Unknown support surface")
+    center, half, r = box(patches[index] if index is not None and original else doc["support"])
     axes = np.stack([r[:, 0], -r[:, 2], r[:, 1]])
     table = np.array([0.15 + half[0], 0, -half[1]])
     size = half[[0, 2, 1]]
     fixed = {"table": (table, size, np.eye(3))}
-    if not 1 <= target <= len(doc["objects"]) <= 24:
-        raise ValueError("Choose an available object ID")
+    if original and index is not None:
+        for j, patch in enumerate(patches):
+            if j != index:
+                pos, h, rot = box(patch)
+                fixed[f"support-{j}"] = (axes @ (pos - center) + table, h, axes @ rot)
     objects = []
     for i, item in enumerate(doc["objects"]):
         p, h, rot = box(item["box"])
@@ -79,11 +89,13 @@ def layout(doc, target, mode):
     pos, dims, orientation = objects[target - 1]
     if mode != "isolated":
         fixed.update({f"object-{i}": o for i, o in enumerate(objects, 1) if i != target})
-    if mode != "capture":
+    if not original:
         pos = np.array([0.45, -0.14, dims[2] + 0.0005])
         orientation = np.eye(3)
     offset = 0.18 if mode == "capture" else 0.28
     goal = pos + np.array([0, offset if pos[1] <= 0 else -offset, 0])
+    if mode == "replace":
+        goal = pos.copy()
     if mode == "blocked":
         fixed["barrier"] = ([0.45, 0, 0.07], [0.08, 0.01, 0.07], np.eye(3))
     return fixed, (pos, dims, orientation), goal
@@ -178,7 +190,7 @@ def plan(m, arm, start, goal, r, clearance):
     return None
 
 
-def trial(doc, arm, target, mode, clearance=0.105):
+def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None):
     import mujoco as mj
 
     fixed, part, goal = layout(doc, target, mode)
@@ -195,12 +207,60 @@ def trial(doc, arm, target, mode, clearance=0.105):
         "success": False,
     }
     table, half, _ = fixed["table"]
+    if mode in ("capture", "replace") and "contact" in doc["objects"][target - 1]:
+        contact = doc["objects"][target - 1]["contact"]
+        if contact["support"] is None:
+            return dict(report, reason="no local support")
+        report["surface"] = contact["support"] + 1
+        report["base_gap_mm"] = round(1000 * (p[2] - h[2]), 3)
     if h[1] >= 0.039:
         return dict(report, reason="jaw clearance")
     if r[2, 2] < 0.999 or abs(p[2] - h[2]) > 0.006:
         return dict(report, reason="unsupported start")
-    if any((abs(x - table)[:2] + (abs(r) @ h)[:2] > half[:2]).any() for x in (p, goal)):
-        return dict(report, reason="outside support")
+    contact = doc["objects"][target - 1].get("contact", {})
+    if mode == "capture" and "transfer_angles" in contact:
+        if "placements" in doc and not np.allclose(
+            np.asarray(doc["placements"][target - 1]).reshape(4, 4), np.eye(4)
+        ):
+            return dict(report, reason="landing evidence predates placement")
+        angles = [a for a in contact["transfer_angles"] if a not in exclude]
+        if not angles:
+            return dict(report, reason="no observed landing")
+        if len(angles) > 24 or any(
+            type(x) is not int or x not in range(0, 360, 15) for x in angles
+        ):
+            raise ValueError("Invalid landing directions")
+
+        def destination(angle):
+            t = np.deg2rad(angle)
+            return p + 0.18 * np.array([np.cos(t), -np.sin(t), 0])
+
+        def score(angle):
+            dest = destination(angle)
+            # Estimate separation between the complete payload and each neighboring
+            # box along the approach. Use the same fixed obstacles in the replay.
+            margin = 0.15
+            for name, (c, size, rot) in fixed.items():
+                if name == "table":
+                    continue
+                extents = size + abs(rot.T @ r) @ h
+                for center in (dest, (p + dest) * 0.5 + [0, 0, clearance]):
+                    separation = abs(rot.T @ (center - c)) - extents
+                    margin = min(margin, separation.max())
+            return 3 * margin - np.linalg.norm(dest[:2] - [0.45, 0])
+
+        best = max(angles, key=score) if direction is None else direction
+        goal = destination(best)
+        report["direction_deg"] = best
+    for stage, x in (("start", p), ("goal", goal)):
+        overhang = abs(x - table)[:2] + (abs(r) @ h)[:2] - half[:2]
+        if overhang.max() > 0:
+            return dict(
+                report,
+                reason="outside support",
+                location=stage,
+                overhang_mm=round(float(overhang.max() * 1000), 2),
+            )
     m = model(arm, fixed, part)
     grasp = p.copy()
     grasp[2] = max(0.014, p[2] + h[2] - 0.016)
@@ -269,22 +329,51 @@ def trial(doc, arm, target, mode, clearance=0.105):
 
 def evaluate(doc, arm, target, mode):
     """Keep the failed attempt. Replay a higher route from the same initial state."""
-    first = trial(doc, arm, target, mode)
-    if first["reason"] == "collision" and first["phase"] == 3:
-        return [first, trial(doc, arm, target, mode, clearance=0.22)]
-    return [first]
+    attempts = []
+    exclude = []
+    for _ in range(3):
+        result = trial(doc, arm, target, mode, exclude=exclude)
+        attempts.append(result)
+        if result["reason"] == "collision" and result["phase"] == 3:
+            retry = trial(
+                doc,
+                arm,
+                target,
+                mode,
+                clearance=0.22,
+                exclude=exclude,
+                direction=result.get("direction_deg"),
+            )
+            attempts.append(retry)
+            if retry["success"]:
+                break
+        if result["reason"] != "collision" or result["phase"] < 3 or "direction_deg" not in result:
+            break
+        exclude.append(result["direction_deg"])
+        if len(exclude) >= len(doc["objects"][target - 1]["contact"]["transfer_angles"]):
+            break
+    return attempts
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scene", type=Path)
-    parser.add_argument("--object", type=int, required=True)
     parser.add_argument(
-        "--mode", choices=["capture", "staged", "isolated", "blocked", "all"], default="capture"
+        "--object", type=int, help="One tracked object ID. Defaults to every object."
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["capture", "replace", "staged", "isolated", "blocked", "all"],
+        default="capture",
     )
     args = parser.parse_args()
     doc = load(args.scene)
-    modes = ["capture", "staged", "isolated", "blocked"] if args.mode == "all" else [args.mode]
+    modes = (
+        ["capture", "replace", "staged", "isolated", "blocked"]
+        if args.mode == "all"
+        else [args.mode]
+    )
+    targets = range(1, len(doc["objects"]) + 1) if args.object is None else [args.object]
     print(
         json.dumps(
             {
@@ -292,9 +381,10 @@ def main():
                 "scale": doc["scale_source"],
                 "trials": [
                     attempt
+                    for target in targets
                     for mode in modes
                     for arm in HOME
-                    for attempt in evaluate(doc, arm, args.object, mode)
+                    for attempt in evaluate(doc, arm, target, mode)
                 ],
             },
             indent=2,

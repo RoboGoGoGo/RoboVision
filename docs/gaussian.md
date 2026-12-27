@@ -363,3 +363,56 @@ The diagnostic width shifted from 77.5 to 75.1 mm against the roughly 86 mm
 depth estimate. The largest reprojection miss rose to 13.3 px on those
 corners. They were excluded from measurements. See the [two-arm pick
 checks](scan-pick.md) for an example of rejecting a bad support estimate.
+
+## Local support surfaces
+
+Combined video fits and **Refine geometry** automatically estimate a common
+up direction and associate each tracked object with nearby horizontal
+triangles. To upgrade an existing survey ZIP on CPU, install the mesh extra
+and run the following from RoboVision.
+
+```sh
+python -m robovision scan-support desk-edited.zip -o desk-supported.zip
+```
+
+This command only updates `scene.json`. It verifies the other entries against
+their checksums and preserves the mesh, Gaussian data, labels, evidence and
+manual placement transforms. It requires an unused output path. The fit
+uses capture coordinates even if you have moved objects. A scan without
+usable evidence produces no output from this command.
+
+For mostly level handheld captures, the horizontal image axes across a pan
+constrain the up direction. If the sweep has little angular diversity, the
+solver checks the prior support against the camera directions. It refines
+the estimate with background triangle normals. Significant camera roll,
+noisy poses and partial surfaces can mislead this estimate.
+
+Each object gets an oriented box from the trimmed footprint of its labeled
+triangle centers. The solver finds a nearby height peak on the background
+mesh and grows a connected patch at that height. Similar overlapping patches
+share one support. The box retains its fitted top while the base extends or
+trims to contact. A gap larger than two fusion cells or 60 mm is rejected,
+with a tighter limit for short objects. Samples surrounding the footprint
+can justify a limited extension across occluded space. This is inferred
+contact geometry. Separate GLB, PLY and static mesh queries retain the
+original triangles.
+
+In **Colliders**, select an object to highlight its assigned surface. The
+sidebar reports the change to its base, any inferred footprint extension and
+candidate landing directions at capture. **Drop** uses all fitted supports
+and stays disabled for an unmatched object. The hidden support fill is
+available for single-surface scans only.
+
+In `scene.json`, `supports` lists the finite boxes, and `support` retains
+the best sampled one for older readers. Each object's `contact.support`
+is a zero-based index or null. A positive `gap_m` means the estimated base
+was above the surface. `transfer_angles` contains directions in degrees
+from local +X toward +Z for an 18 cm move. Every 15° the solver checks
+bounds, background observations in all four landing quadrants and clutter
+above the destination. A candidate still needs a robot-specific replay.
+
+Open the locally prepared [kitchen](http://127.0.0.1:3020/?view=splats&example=kitchen)
+or [tabletop](http://127.0.0.1:3020/?view=splats&example=tabletop) to inspect
+these checks. These shortcuts look for `kitchen.zip` and `tabletop.zip` in
+`build/gaussian/hybrid/`. The recordings and generated scans stay local.
+See [captured pick results](scan-pick.md#captured-pick-results).

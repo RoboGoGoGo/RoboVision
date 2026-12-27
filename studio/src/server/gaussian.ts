@@ -15,6 +15,13 @@ const combined = existsSync(reviewed)
   ? reviewed
   : join(folder, "hybrid/aligned.zip");
 const office = join(folder, "video/office.ply");
+const demos = {
+  attic: example,
+  office,
+  hybrid: combined,
+  kitchen: join(folder, "hybrid/kitchen.zip"),
+  tabletop: join(folder, "hybrid/tabletop.zip"),
+};
 const videoPython =
   process.env.ROBOVISION_VIDEO_PYTHON || join(folder, "video/bin/python");
 const model =
@@ -35,12 +42,11 @@ const failure = (status: number, error: string) =>
 export function getGaussian(request: Request) {
   if (!allowed(request)) return failure(403, "Use local Studio.");
   const demo = new URL(request.url).searchParams.get("example");
-  if (demo === "attic" || demo === "office" || demo === "hybrid") {
+  if (demo && Object.hasOwn(demos, demo)) {
     try {
       return stream(request, {
         root: folder,
-        file:
-          demo === "hybrid" ? combined : demo === "office" ? office : example,
+        file: demos[demo as keyof typeof demos],
         type,
         compressed: false,
       });
@@ -53,6 +59,8 @@ export function getGaussian(request: Request) {
       ready: ready(),
       videoReady: videoReady(),
       office: existsSync(office),
+      tabletop: existsSync(demos.tabletop),
+      kitchen: existsSync(demos.kitchen),
       hybrid: existsSync(combined),
       example: existsSync(example),
       reference: existsSync(

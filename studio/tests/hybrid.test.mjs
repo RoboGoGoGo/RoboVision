@@ -139,3 +139,19 @@ test("survey frames match the camera path and exclude the held view", async () =
   ])
     await assert.rejects(openScan(withReview(mutation)), /scene ZIP/);
 });
+
+test("local support indices refer to finite capture surfaces", async () => {
+  function scan(index) {
+    return archive((_, doc) => {
+      doc.supports = [doc.support, { ...doc.support, center: [0, 0.26, 0] }];
+      doc.objects[0].contact = { support: index, gap_m: 0.009, faces: 35 };
+    });
+  }
+  const matched = await openScan(scan(1));
+  assert.equal(
+    matched.doc.supports[matched.doc.objects[0].contact.support].center[1],
+    0.26,
+  );
+  await assert.rejects(openScan(scan(2)), /scene ZIP/);
+  await assert.rejects(openScan(scan(-1)), /scene ZIP/);
+});

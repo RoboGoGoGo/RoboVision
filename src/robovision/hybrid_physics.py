@@ -25,7 +25,7 @@ def release(command):
     from robophysics.scene import Fixed, StaticScene
 
     fixed = command["fixed"]
-    if not isinstance(fixed, list) or not 1 <= len(fixed) <= 24:
+    if not isinstance(fixed, list) or not 1 <= len(fixed) <= 47:
         raise ValueError("Missing support or too many objects")
     shapes = []
     for spec in fixed:

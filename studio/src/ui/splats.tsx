@@ -20,11 +20,14 @@ import type { Layer } from "../viewer/hybrid-view";
 import type { SplatInfo } from "../viewer/splat-data";
 import type { showSplats } from "../viewer/splat-renderer";
 
-type Demo = "office" | "attic" | "hybrid";
+const localScans = { kitchen: "Kitchen shelves", tabletop: "RGB-D tabletop" };
+type Demo = "office" | "attic" | "hybrid" | keyof typeof localScans;
 type Status = {
   videoReady: boolean;
   office: boolean;
   hybrid: boolean;
+  kitchen: boolean;
+  tabletop: boolean;
   ready: boolean;
   example: boolean;
   reference: boolean;
@@ -118,7 +121,9 @@ export function Splats() {
     clear();
     setExample(file ? undefined : demo);
     const mime = file && videoMime(file);
-    const hybrid = file ? !!mime && combined : demo === "hybrid";
+    const hybrid = file
+      ? !!mime && combined
+      : demo === "hybrid" || Object.hasOwn(localScans, demo);
     setMedia(file);
     const controller = new AbortController();
     task.current = controller;
@@ -178,6 +183,8 @@ export function Splats() {
         const demo = new URLSearchParams(location.search).get("example");
         if (
           (state.hybrid && demo === "hybrid") ||
+          (state.kitchen && demo === "kitchen") ||
+          (state.tabletop && demo === "tabletop") ||
           (state.office && demo === "office") ||
           (state.example && demo === "attic")
         )
@@ -452,7 +459,9 @@ export function Splats() {
                 ? "Office walkthrough"
                 : example === "attic"
                   ? "Attic"
-                  : media?.name || scene?.name + (scan ? ".zip" : ".ply")}
+                  : example
+                    ? localScans[example]
+                    : media?.name || scene?.name + (scan ? ".zip" : ".ply")}
             </strong>
           )}
           {path && pose && (
@@ -529,6 +538,40 @@ export function Splats() {
                       cm
                     </small>
                   )}
+                  {obj?.contact && (
+                    <small>
+                      {obj.contact.support === null
+                        ? "No local support found. Check this object before simulation."
+                        : "Capture surface " +
+                          (obj.contact.support + 1) +
+                          " of " +
+                          scan.doc.supports!.length +
+                          " · " +
+                          obj.contact.faces +
+                          " triangles · " +
+                          (1000 * Math.abs(obj.contact.gap_m!)).toFixed(1) +
+                          " mm " +
+                          (obj.contact.gap_m! >= 0
+                            ? "base extension"
+                            : "base trim")}
+                    </small>
+                  )}
+                  {obj?.contact?.transfer_angles && (
+                    <small>
+                      {obj.contact.transfer_angles.length
+                        ? obj.contact.transfer_angles.length +
+                          " possible 18 cm landing directions"
+                        : "No clear 18 cm landing observed"}{" "}
+                      at capture.{" "}
+                      {obj.contact.footprint_extension_m
+                        ? "Support extended " +
+                          (1000 * obj.contact.footprint_extension_m).toFixed(
+                            1,
+                          ) +
+                          " mm under the object."
+                        : ""}
+                    </small>
+                  )}
                   <div>
                     <button
                       className="spl-button"
@@ -540,7 +583,11 @@ export function Splats() {
                     <button
                       className="spl-button"
                       disabled={
-                        !obj || simulating || original || !scan.doc.support
+                        !obj ||
+                        simulating ||
+                        original ||
+                        !scan.doc.support ||
+                        obj.contact?.support === null
                       }
                       onClick={() => void viewer.current?.layers?.drop()}
                     >
@@ -554,18 +601,19 @@ export function Splats() {
                       Restore
                     </button>
                   </div>
-                  {scan.doc.support && (
-                    <label className="scan-check">
-                      <input
-                        type="checkbox"
-                        defaultChecked
-                        onChange={(e) =>
-                          viewer.current?.layers?.fill(e.target.checked)
-                        }
-                      />
-                      Estimate hidden support
-                    </label>
-                  )}
+                  {scan.doc.support &&
+                    (scan.doc.supports?.length ?? 1) === 1 && (
+                      <label className="scan-check">
+                        <input
+                          type="checkbox"
+                          defaultChecked
+                          onChange={(e) =>
+                            viewer.current?.layers?.fill(e.target.checked)
+                          }
+                        />
+                        Estimate hidden support
+                      </label>
+                    )}
                   <p role="status">
                     {message ||
                       (scan.doc.support
@@ -620,6 +668,22 @@ export function Splats() {
               )}
             </>
           )}
+          {status &&
+            !scan &&
+            (["kitchen", "tabletop"] as const).map(
+              (key) =>
+                status[key] && (
+                  <button
+                    key={key}
+                    className="spl-button"
+                    disabled={busy}
+                    onClick={() => void generate(undefined, key)}
+                  >
+                    <Film size={16} />
+                    Open {localScans[key]}
+                  </button>
+                ),
+            )}
           {status?.hybrid && !scan && (
             <button
               className="spl-button"
