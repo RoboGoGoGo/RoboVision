@@ -50,8 +50,12 @@ python -m robovision gaussian-video desk.mp4 -o desk.zip --resolution 160
 
 A ZIP output reuses the fitted camera poses, intrinsics, frame IDs and depth
 maps. One set of instance tracks votes on both splat centers and triangle
-centers. The vote rejects occluded samples by depth. Only groups present
-in at least two detections with enough geometry in both layers are kept.
+centers. Each camera votes only within 1.5 fusion cells or 1.2% of the
+projected depth, whichever is larger. The winner needs a majority of
+foreground votes and at least half the visible votes from cameras where
+its track was detected. Ties stay in the background. Points visible in
+multiple views need two confirmations. Tracks must have independent
+detections in at least two views and enough geometry in both layers.
 Labels and object boundaries can be wrong. Moving an object can expose
 holes and leave remnants of its texture in the background.
 
@@ -384,15 +388,21 @@ usable evidence produces no output from this command.
 For mostly level handheld captures, the horizontal image axes across a pan
 constrain the up direction. If the sweep has little angular diversity, the
 solver checks the prior support against the camera directions. It refines
-the estimate with background triangle normals. Significant camera roll,
-noisy poses and partial surfaces can mislead this estimate.
+the estimate with background triangle normals. A second fit samples planes
+from the fused background. It can correct small tilt errors when a wide
+plane gains at least 25% more inliers and the correction adds supported
+objects without losing any previously supported object. Significant camera
+roll, noisy poses and partial surfaces can mislead this estimate.
 
 Each object gets an oriented box from the trimmed footprint of its labeled
 triangle centers. The solver finds a nearby height peak on the background
-mesh and grows a connected patch at that height. Similar overlapping patches
-share one support. The box retains its fitted top while the base extends or
-trims to contact. A gap larger than two fusion cells or 60 mm is rejected,
-with a tighter limit for short objects. Samples surrounding the footprint
+mesh and grows a connected patch at that height. Merging overlapping
+patches requires at least 24 shared triangles. The box retains its fitted
+top while the base extends or trims to contact. Initial fits normally allow
+up to two fusion cells or 60 mm, whichever is smaller, with a tighter
+limit for short objects. A dense peak with at least 100 inliers and 80%
+agreement can bridge a missing bottom strip up to three cells and 15 mm.
+Merging can also use that extra tolerance. Samples surrounding the footprint
 can justify a limited extension across occluded space. This is inferred
 contact geometry. Separate GLB, PLY and static mesh queries retain the
 original triangles.

@@ -48,6 +48,49 @@ def _basis(views, normals, prior):
     return np.column_stack([right, axis, np.cross(right, axis)])
 
 
+def _refine_basis(points, normals, basis, step):
+    """Correct small tilt errors using wide, flat regions of the fused mesh."""
+    flat = points[abs(normals @ basis[:, 1]) > 0.9]
+    if len(flat) < 200:
+        return basis
+    flat = flat[:: max(1, len(flat) // 5000)] @ basis
+    band = max(step, 0.003)
+    # Normals from short triangles can be biased. Score candidate planes by
+    # the number of measurements in a single band, independently of height.
+    samples = flat[np.random.default_rng(0).integers(len(flat), size=(512, 3))]
+    axes = np.cross(samples[:, 1] - samples[:, 0], samples[:, 2] - samples[:, 0])
+    valid = (abs(axes[:, 1]) > 0.008) & (
+        np.linalg.norm(axes[:, ::2], axis=1) < 0.14 * abs(axes[:, 1])
+    )
+    if not valid.any():
+        return basis
+    axes = axes[valid] / axes[valid, 1:2]
+    heights = (samples[valid, 0] * axes).sum(axis=1)
+    counts = (abs(flat @ axes.T - heights) < band).sum(axis=0)
+    index = counts.argmax()
+    axis, height = axes[index], heights[index]
+    for _ in range(3):
+        plane = flat[abs(flat @ axis - height) < band]
+        if len(plane) < 0.28 * len(flat):
+            return basis
+        values, vectors = np.linalg.eigh(np.cov(plane.T))
+        if values[1] < 0.05**2 or abs(vectors[1, 0]) < 0.99:
+            return basis
+        axis = vectors[:, 0] * np.sign(vectors[1, 0])
+        height = np.median(plane @ axis)
+    # Require a material increase over the best band in the original frame.
+    y = np.sort(flat[:, 1])
+    previous = (np.searchsorted(y, y + 2 * band) - np.arange(len(y))).max()
+    if len(plane) < 1.25 * previous:
+        return basis
+    up = basis @ axis
+    right = np.cross(up, [0, 0, 1])
+    if np.linalg.norm(right) < 0.15:
+        return basis
+    right /= np.linalg.norm(right)
+    return np.column_stack([right, up, np.cross(right, up)])
+
+
 def _shape(points, basis, step):
     # Robust minimum-area rectangle, testing rotations modulo a quarter turn.
     local = points @ basis
@@ -86,8 +129,15 @@ def _patch(points, center, half, step, extent):
     if near.sum() < 8 or near.mean() < 0.5:
         return None
     height = float(np.median(samples[near]))
-    if abs(height - base) > limit or height >= center[1]:
-        return None
+    # A missing bottom strip can leave the last visible face just above
+    # the search window. Require a dense, unambiguous plane for that case.
+    if height >= center[1] or abs(height - base) > limit:
+        if not (
+            limit < base - height <= min(0.015, 3 * step, 0.3 * half[1])
+            and near.sum() >= 100
+            and near.mean() >= 0.8
+        ):
+            return None
     mask = abs(points[:, 1] - height) < band
     plane = points[mask][:, [0, 2]]
     # Collapse coincident triangles before connecting cells to bound graph size.
@@ -126,7 +176,7 @@ def _patch(points, center, half, step, extent):
         high = np.maximum(high, xy + extent + step / 2)
     else:
         padding = 0.0
-    return height, low, high, int(selected.sum()), padding, patch
+    return height, low, high, np.flatnonzero(mask)[selected], padding, patch
 
 
 def _landings(patch, surface, center, half, rotation, extent, background, step):
@@ -181,6 +231,22 @@ def fit(doc, vertices, faces, labels, views):
         for item in doc["objects"]:
             item["contact"] = {"faces": int(np.sum(labels == item["id"])), "support": None}
         return {"status": "insufficient orientation evidence", "matched": 0}
+    refined = _refine_basis(centers[labels == 0], normals, basis, step)
+    matches, patches = _contacts(doc, centers, labels, normals, basis, step)
+    if refined is not basis:
+        alternative, surfaces = _contacts(doc, centers, labels, normals, refined, step)
+
+        def supported(items):
+            return {i for i, (_, r) in enumerate(items) if r["support"] is not None}
+
+        # A dominant plane may be a sloped floor below a separate shelf.
+        # Only switch if the new frame preserves all existing associations.
+        if supported(alternative) > supported(matches):
+            basis, matches, patches = refined, alternative, surfaces
+    return _publish(doc, matches, patches, basis, step)
+
+
+def _contacts(doc, centers, labels, normals, basis, step):
     background = centers[labels == 0] @ basis
     flat = background[abs(normals @ basis[:, 1]) > 0.82]
     patches = []
@@ -195,7 +261,8 @@ def fit(doc, vertices, faces, labels, views):
         result = _patch(flat, local, half, step, extent)
         record = {"faces": len(points), "support": None}
         if result is not None:
-            height, lo, hi, count, padding, patch = result
+            height, lo, hi, indices, padding, patch = result
+            count = len(indices)
             gap = local[1] - half[1] - height
             top = local[1] + half[1]
             # Complete or trim only the bottom of the collider, preserving the top.
@@ -207,10 +274,11 @@ def fit(doc, vertices, faces, labels, views):
             for j, p in enumerate(patches):
                 overlap = np.minimum(p["hi"], hi) - np.maximum(p["lo"], lo)
                 if (
-                    abs(height - p["height"]) < step
+                    abs(height - p["height"]) < 1.5 * step
                     and np.all(overlap > 0.75 * np.minimum(p["hi"] - p["lo"], hi - lo))
-                    and abs(local[1] - half[1] - p["height"]) <= 2 * step
+                    and abs(height + gap - p["height"]) <= max(2 * step, min(3 * step, 0.015))
                     and top - p["height"] >= 0.004
+                    and np.intersect1d(p["indices"], indices, assume_unique=True).size >= 24
                 ):
                     p["lo"] = np.minimum(p["lo"], lo)
                     p["hi"] = np.maximum(p["hi"], hi)
@@ -220,7 +288,14 @@ def fit(doc, vertices, faces, labels, views):
                     break
             if index == len(patches):
                 patches.append(
-                    {"height": height, "middle": middle, "lo": lo, "hi": hi, "count": count}
+                    {
+                        "height": height,
+                        "middle": middle,
+                        "lo": lo,
+                        "hi": hi,
+                        "count": count,
+                        "indices": indices,
+                    }
                 )
             else:
                 local[1] = (top + patches[index]["height"]) / 2
@@ -238,6 +313,10 @@ def fit(doc, vertices, faces, labels, views):
             )
         shape = {"center": center.tolist(), "half": half.tolist(), "rotation": axes.tolist()}
         matches.append((shape, record))
+    return matches, patches
+
+
+def _publish(doc, matches, patches, basis, step):
     if not patches:
         for item, (_, record) in zip(doc["objects"], matches, strict=True):
             item["contact"] = record

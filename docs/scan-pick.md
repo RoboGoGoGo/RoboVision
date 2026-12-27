@@ -32,12 +32,22 @@ landing directions for that object. Use replace to check the edited pose.
 Staged controls use the primary support.
 The two arms share a Panda gripper. The solver checks the start height,
 jaw opening, start and goal footprints, and inverse kinematics within joint
-limits. Simulation begins above the grasp. It prescribes arm joint motion,
+limits. In capture and replace modes it checks both pad boxes against
+the target at nominal closure. It then samples 21 configurations per phase
+against the fixed geometry with the gripper opening and closing. The screen
+assumes the box follows the hand during lift, transfer and descent. It tries
+both wrist orientations and can shift along the long face by up to 25 mm.
+The JSON records blocked candidates under `screened_out`, including the
+phase and colliding geometry when applicable. A predicted collision or
+unreachable pad can stop the attempt before the first dynamics step.
+
+Simulation begins above the grasp. It prescribes arm joint motion,
 drives the gripper with position actuators and lets MuJoCo simulate a free
 100 g box. There is no attachment constraint. The planned lift is 10.5 cm.
 On collision during transfer, a second simulation restarts at the same
 initial state and tests a 22 cm lift. Capture can try up to three ranked
-directions after a collision during transfer or release. Every retry starts
+directions after an inverse kinematics failure or a predicted or simulated
+collision during transfer, descent, release or withdrawal. Every retry starts
 from the same initial state. The report retains failed attempts.
 
 A grasp must clear 65 mm and retain contact with both fingers at the end of
@@ -71,6 +81,9 @@ Run `python -m pytest -q tests/test_scan_pick.py` with the optional robot
 dependencies to check an independently constructed table and object fixture.
 
 ## Captured pick results
+
+The original nine-scan pilot used RoboVision `2e85c7d`. See the [paired
+comparison](#multiview-and-gripper-comparison) for the updated results.
 
 For a calibrated RGB-D example, use the [combined video environment](gaussian.md#combine-splats-mesh-and-collision-geometry)
 and a local YCB-Video BOP test archive. Then run the evaluator using the
@@ -124,3 +137,55 @@ ranking destinations by box clearance eliminated that collision on this
 scene. This scene informed development. The six placements do not establish
 generalization or physical accuracy. Background screening at the destination
 does not cover the entire swept volume of the arm.
+
+## Multiview and gripper comparison
+
+The same nine saved meshes and labels were refitted and replayed. The
+result remained **6 placements in 90 arm–track pairs**, all in scene 50.
+A refit cannot recover a missed detection. The kitchen shelf still lacks
+an observed 18 cm destination.
+
+A separate comparison rebuilt all 12 calibrated YCB-Video test scenes
+48–59. It used the same cached detector outputs, 12 cameras, depth maps
+and initial Gaussian data for the baseline and revised voting. The new
+archives were refitted on CPU before replay. Both arms attempted every
+track in capture mode. A retry counts toward the original pair.
+
+| Measure | Baseline 2e85c7d | Revised |
+| --- | ---: | ---: |
+| Mean intersection over union across 55 annotated objects | 44.6% | 47.2% |
+| Annotated objects matched at IoU ≥ 0.50 | 28 | 31 |
+| Placements of matched objects out of 110 arm–object pairs | 10 | 15 |
+| Placements across all detected boxes | 10/120 | 16/122 |
+| Scenes with a matched placement | 3 | 6 |
+
+Matched placements increased in scenes 54, 55 and 56. Scene 57 gained
+both arms on object 4 but lost Panda on object 12. Scene 59 lost Panda on
+object 4. Both losses exhausted the sampled inverse kinematics routes.
+One Sawyer placement in scene 59 used an unmatched box and is excluded
+from the 15. Across all 122 revised pairs, 42 lacked support, 36 exceeded
+jaw clearance, 12 lacked a landing, 10 had predicted collisions, four
+failed inverse kinematics and two were too low for the pads.
+
+Run the following after generating a fresh scan with the example above.
+Use the MuJoCo environment for replay and the mesh environment for scoring.
+
+```sh
+python -m robovision scan-support build/gaussian/hybrid/tabletop.zip -o build/refitted-50.zip
+python examples/evaluate_scan_pick.py build/refitted-50.zip > build/picks-50.json
+python examples/score_scan_ycb.py build/real/ycbv_test_bop19.zip build/refitted-50.zip --scene 50 --trials build/picks-50.json
+```
+
+The [scorer](../examples/score_scan_ycb.py) reads visible masks only after
+reconstruction. It projects triangle centers into the recorded cameras,
+retains observations within two cells of measured depth, and pools counts
+across views. A one-to-one assignment maximizes total IoU between tracks
+and annotated objects regardless of class name. Unmatched objects score
+zero. This metric weights repeated observations and omits unmeshed areas.
+It measures labeling on reconstructed surfaces. The optional replay file
+must cover both arms on every track and match the scene manifest digest.
+
+These scenes informed development. The screen samples a finite path and
+can miss contacts between samples. Simulated placements use rigid box
+proxies and scripted motion. They establish neither physical accuracy nor
+transfer to unseen environments.

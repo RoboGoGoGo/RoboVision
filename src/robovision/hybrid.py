@@ -74,19 +74,28 @@ def label_points(views, points, tracks, step):
         for j, item in sorted(items, key=lambda pair: pair[1].score):
             mask[item.mask] = j
         masks.append(mask)
+    active = np.array([[i in t.observations for i in range(len(views))] for t in tracks])
     for start in range(0, len(points), 100000):
         batch = points[start : start + 100000]
         votes = np.zeros((len(batch), len(tracks) + 1), np.uint8)
-        for (k, pose, z, _), mask in zip(views, masks, strict=True):
+        visible = np.zeros((len(batch), len(views)), bool)
+        for i, ((k, pose, z, _), mask) in enumerate(zip(views, masks, strict=True)):
             idx, (x, y), d = _project(batch, k, pose, z.shape)
             observed = z[y, x]
-            valid = (observed > 0) & (abs(observed - d) < np.maximum(2.5 * step, 0.045 * d))
+            # Reject votes from the other side of a depth discontinuity.
+            # The previous 4.5% band let foreground masks paint nearby walls.
+            valid = (observed > 0) & (abs(observed - d) < np.maximum(1.5 * step, 0.012 * d))
+            visible[idx[valid], i] = True
             votes[idx[valid], mask[y[valid], x[valid]]] += 1
         label = votes[:, 1:].argmax(axis=1) + 1
         score = votes[np.arange(len(batch)), label]
-        result[start : start + len(batch)] = np.where(
-            (score > 0) & (score * 3 >= votes.sum(axis=1)), label, 0
-        )
+        # Missing detections are common. Require a majority among object
+        # observations and independent confirmation for contested surfaces.
+        foreground = votes[:, 1:].sum(axis=1)
+        observed = (visible & active[label - 1]).sum(axis=1)
+        confirmed = (score >= 2) | (visible.sum(axis=1) == 1)
+        accepted = confirmed & (2 * score > foreground) & (2 * score >= observed)
+        result[start : start + len(batch)] = np.where(accepted, label, 0)
     return result
 
 

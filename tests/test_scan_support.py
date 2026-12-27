@@ -128,3 +128,37 @@ def test_measured_landing_rejects_holes_and_untracked_clutter():
     assert directions(patch, np.empty((0, 3))) == [0]
     assert directions(patch[:4], np.empty((0, 3))) == []
     assert directions(patch, np.array([[0.18, 0.06, 0]])) == []
+
+
+def test_plane_fit_corrects_tilt_only_with_wide_evidence():
+    from robovision.scan_support import _refine_basis
+
+    x, z = np.mgrid[-0.3:0.3:0.01, -0.3:0.3:0.01]
+    points = np.column_stack([x.ravel(), (x * 0.06).ravel(), z.ravel()])
+    normals = np.tile([0.0, 1.0, 0.0], (len(points), 1))
+    basis = _refine_basis(points, normals, np.eye(3), 0.004)
+    np.testing.assert_allclose(points @ basis[:, 1], 0, atol=1e-8)
+    np.testing.assert_allclose(basis.T @ basis, np.eye(3), atol=1e-8)
+    np.testing.assert_array_equal(
+        _refine_basis(points[:120], normals[:120], np.eye(3), 0.004), np.eye(3)
+    )
+
+
+def test_partial_bottom_requires_dense_nearby_evidence():
+    from robovision.scan_support import _patch
+
+    x, z = np.mgrid[-0.08:0.08:0.004, -0.08:0.08:0.004]
+    points = np.column_stack([x.ravel(), np.zeros(x.size), z.ravel()])
+
+    def match(samples, gap):
+        return _patch(
+            samples,
+            np.array([0, 0.06 + gap, 0]),
+            np.array([0.03, 0.06, 0.03]),
+            0.004,
+            np.array([0.03, 0.03]),
+        )
+
+    assert match(points, 0.009) is not None
+    assert match(points[::20], 0.009) is None
+    assert match(points, 0.016) is None

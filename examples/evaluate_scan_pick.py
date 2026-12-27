@@ -1,6 +1,7 @@
 """Replay a top-down pick on scan boxes with two articulated MuJoCo arms."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import xml.etree.ElementTree as ET
@@ -22,7 +23,9 @@ def load(path):
         entry = z.getinfo("scene.json")
         if entry.file_size > 65536 or entry.compress_type:
             raise ValueError("Expected an uncompressed scene manifest")
-        doc = json.loads(z.read(entry))
+        raw = z.read(entry)
+        doc = json.loads(raw)
+        doc["manifest_sha256"] = hashlib.sha256(raw).hexdigest()
     if doc["schema"] != "robovision/hybrid/1" or doc["units"] != "m":
         raise ValueError("Expected a RoboVision scene")
     if not doc.get("support"):
@@ -149,7 +152,7 @@ def model(arm, fixed, payload):
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
 
-def plan(m, arm, start, goal, r, clearance):
+def paths(m, arm, start, goal, r, clearance):
     import mujoco as mj
 
     d = mj.MjData(m)
@@ -186,7 +189,92 @@ def plan(m, arm, start, goal, r, clearance):
             q = fit.x
             path.append(q)
         if len(path) == 8:
+            yield sign, path
+
+
+def screen(m, path, fixed, part, goal, grasp):
+    """Sample arm and finger motion against fixtures before running dynamics."""
+    import mujoco as mj
+
+    d = mj.MjData(m)
+    site = m.site("grip_site").id
+    fixtures = {m.geom(name).id for name in fixed}
+    payload = m.geom("payload").id
+    start, half, rotation = part
+    # Express the ideal free box in the hand frame at the end of approach.
+    d.qpos[:7] = path[1]
+    # Check both pad boxes at nominal closure, allowing 1 mm of compression.
+    width = max(0, half[1] - 0.001)
+    d.qpos[7:9] = [width, -width]
+    mj.mj_fwdPosition(m, d)
+    for finger in (1, 2):
+        pad = m.geom(f"finger{finger}_pad_collision").id
+        if mj.mj_geomDistance(m, d, pad, payload, 0.01, None) > 0:
+            return {"phase": 1, "reason": "pad out of reach"}
+    grip = d.site_xmat[site].reshape(3, 3).copy()
+    offset = grip.T @ (start - grasp)
+    relative = grip.T @ rotation
+    for phase, (a, b) in enumerate(zip(path[:-1], path[1:], strict=True)):
+        opening = 0.04 if phase in (0, 1, 6) else half[1]
+        end = 0.04 if phase in (0, 5, 6) else half[1]
+        for t in np.linspace(0, 1, 21):
+            d.qpos[:7] = a + t * (b - a)
+            width = opening + t * (end - opening)
+            d.qpos[7:9] = [width, -width]
+            if phase in (2, 3, 4):
+                mj.mj_fwdPosition(m, d)
+                hand = d.site_xmat[site].reshape(3, 3)
+                d.qpos[9:12] = d.site_xpos[site] + hand @ offset
+                mj.mju_mat2Quat(d.qpos[12:16], (hand @ relative).ravel())
+            elif phase >= 5:
+                d.qpos[9:12] = goal
+                d.qpos[12:16] = m.qpos0[12:16]
+            mj.mj_fwdPosition(m, d)
+            for contact in d.contact:
+                i, j = map(int, contact.geom)
+                if i not in fixtures and j not in fixtures:
+                    if payload not in (i, j):
+                        continue
+                    other = j if i == payload else i
+                    if m.geom(other).name.startswith("finger"):
+                        continue
+                if {i, j} == {payload, m.geom("table").id}:
+                    continue
+                return {"phase": phase, "collision": [m.geom(i).name, m.geom(j).name]}
+    return None
+
+
+def select_path(m, arm, fixed, part, goal, clearance, report):
+    p, h, r = part
+    center = p.copy()
+    center[2] = max(0.014, p[2] + h[2] - 0.016)
+    captured = report["mode"] in ("capture", "replace")
+    # Keep both 16 mm pads on the long faces when shifting the grip.
+    shift = min(0.025, 0.4 * h[0], h[0] - 0.012)
+    offsets = [0.0]
+    if captured and shift >= 0.005:
+        offsets.extend([shift, -shift])
+    rejected = []
+    for offset in offsets:
+        grasp = center + offset * r[:, 0]
+        for sign, path in paths(m, arm, grasp, grasp + goal - p, r, clearance):
+            choice = {"grip_offset_mm": round(float(1000 * offset), 2), "wrist_sign": sign}
+            if captured:
+                hit = screen(m, path, fixed, part, goal, grasp)
+                if hit:
+                    rejected.append({**choice, **hit})
+                    continue
+            report.update(choice)
+            if rejected:
+                report["screened_out"] = rejected
             return path
+    if rejected:
+        # If any approach was clear, allow the caller to try another landing.
+        best = max(rejected, key=lambda hit: hit["phase"])
+        report.update(reason="predicted collision", screened_out=rejected)
+        report.update(best)
+    else:
+        report["reason"] = "inverse kinematics"
     return None
 
 
@@ -262,11 +350,9 @@ def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None
                 overhang_mm=round(float(overhang.max() * 1000), 2),
             )
     m = model(arm, fixed, part)
-    grasp = p.copy()
-    grasp[2] = max(0.014, p[2] + h[2] - 0.016)
-    path = plan(m, arm, grasp, grasp + goal - p, r, clearance)
+    path = select_path(m, arm, fixed, part, goal, clearance, report)
     if path is None:
-        return dict(report, reason="inverse kinematics")
+        return report
     d = mj.MjData(m)
     d.qpos[:7] = path[0]
     d.qpos[7:9] = [0.04, -0.04]
@@ -334,7 +420,8 @@ def evaluate(doc, arm, target, mode):
     for _ in range(3):
         result = trial(doc, arm, target, mode, exclude=exclude)
         attempts.append(result)
-        if result["reason"] == "collision" and result["phase"] == 3:
+        collision = result["reason"] in ("collision", "predicted collision")
+        if collision and result["phase"] == 3:
             retry = trial(
                 doc,
                 arm,
@@ -347,7 +434,8 @@ def evaluate(doc, arm, target, mode):
             attempts.append(retry)
             if retry["success"]:
                 break
-        if result["reason"] != "collision" or result["phase"] < 3 or "direction_deg" not in result:
+        reroute = (collision and result["phase"] >= 3) or result["reason"] == "inverse kinematics"
+        if not reroute or "direction_deg" not in result:
             break
         exclude.append(result["direction_deg"])
         if len(exclude) >= len(doc["objects"][target - 1]["contact"]["transfer_angles"]):
@@ -378,6 +466,7 @@ def main():
         json.dumps(
             {
                 "scene": args.scene.name,
+                "manifest_sha256": doc["manifest_sha256"],
                 "scale": doc["scale_source"],
                 "trials": [
                     attempt

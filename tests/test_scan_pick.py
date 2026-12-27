@@ -82,3 +82,38 @@ def test_no_landing_preserves_the_recorded_pose():
     assert pick.trial(doc, "panda", 1, "capture")["reason"] == "no observed landing"
     _, (start, _, _), goal = pick.layout(doc, 1, "replace")
     np.testing.assert_array_equal(start, goal)
+
+
+@pytest.mark.parametrize("arm", pick.HOME)
+def test_offset_avoids_finger_collision_and_rejects_a_full_block(arm, monkeypatch):
+    mj = pytest.importorskip("mujoco")
+    if importlib.util.find_spec("robosuite") is None:
+        pytest.skip("requires robosuite assets")
+    doc = scene()
+    obstruction = {
+        "center": [-0.15, 0.037, 0.139],
+        "half": [0.004, 0.037, 0.007],
+        "rotation": np.eye(3),
+    }
+    doc["objects"].append({"box": obstruction})
+    result = pick.trial(doc, arm, 1, "capture")
+    assert result["success"] and abs(result["grip_offset_mm"]) == 20
+    assert {x["wrist_sign"] for x in result["screened_out"]} == {-1, 1}
+    assert all(any(g.startswith("finger") for g in x["collision"]) for x in result["screened_out"])
+    obstruction["half"][0] = 0.08
+    monkeypatch.setattr(mj, "mj_step", lambda *_: pytest.fail("Blocked approach entered dynamics"))
+    blocked = pick.trial(doc, arm, 1, "capture")
+    assert blocked["reason"] == "predicted collision" and blocked["phase"] == 0
+    assert not blocked["success"]
+
+
+def test_short_object_below_pad_height_stops_before_motion(monkeypatch):
+    mj = pytest.importorskip("mujoco")
+    if importlib.util.find_spec("robosuite") is None:
+        pytest.skip("requires robosuite assets")
+    doc = scene()
+    box = doc["objects"][0]["box"]
+    box["center"][1] = box["half"][1] = 0.003
+    monkeypatch.setattr(mj, "mj_step", lambda *_: pytest.fail("Unreachable grasp entered dynamics"))
+    result = pick.trial(doc, "panda", 1, "capture")
+    assert result["reason"] == "pad out of reach"

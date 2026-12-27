@@ -107,3 +107,63 @@ def test_release_on_finite_support():
     assert result["frames"][-1]["center"][1] == pytest.approx(0.03, abs=0.002)
     with pytest.raises(ValueError):
         release({"fixed": [fixed], "body": {**body, "half": [0, 0, 0]}})
+
+
+def test_mask_agreement_counts_visible_detections_and_rejects_ambiguous_tracks():
+    # One point is visible in all six cameras. Missed detections do not vote
+    # against it. A closer surface or a competing mask changes that evidence.
+    depth = np.ones((5, 5))
+    views = [(np.array([5, 5, 2, 2]), np.eye(4), depth.copy(), None) for _ in range(6)]
+    point = np.array([[0.0, 0.0, 1.0]])
+    instance = Instance("cup", 0.9, np.ones_like(depth, bool))
+    a = Track("cup-a", {0: instance, 1: instance})
+    b = Track("cup-b", {2: instance, 3: instance})
+    assert hybrid.label_points(views, point, [a], 0.005).tolist() == [1]
+    for pair in ([a, b], [b, a]):
+        assert hybrid.label_points(views, point, pair, 0.005).tolist() == [0]
+    views[1][2][2, 2] = 0.975
+    assert hybrid.label_points(views, point, [a], 0.005).tolist() == [0]
+
+
+def test_ycb_scoring_penalizes_merged_objects_and_background(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "examples"))
+    from score_scan_ycb import match
+
+    # Two predictions, including a fragment of object 1 and a merged
+    # prediction. Object 3 is missing entirely and must count as zero.
+    counts = np.array([[0, 2, 0], [0, 3, 6], [0, 8, 0], [10, 0, 0]])
+    scores, assigned = match(counts)
+    assert assigned == {0: 2, 1: 1}
+    np.testing.assert_allclose(scores, [6 / 9, 8 / 13, 0])
+
+
+def test_pick_scores_require_the_same_full_replay_and_count_retries_once(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "examples"))
+    from score_scan_ycb import placements
+
+    report = {
+        "manifest_sha256": "abc",
+        "tracks": 2,
+        "track_by_object": {4: 1, 5: 2},
+        "iou": {4: 0.8, 5: 0.1, 6: 0.0},
+    }
+    trials = [
+        {"mode": "capture", "arm": arm, "object_id": i, "success": True}
+        for arm in ("panda", "sawyer")
+        for i in (1, 2)
+    ]
+    replay = {"manifest_sha256": "abc", "trials": [dict(trials[0], success=False), *trials]}
+    assert placements(report, replay) == {
+        "tracked_pairs": 4,
+        "placed": 4,
+        "annotated_pairs": 6,
+        "placed_iou_at_least_half": 2,
+    }
+    with pytest.raises(ValueError, match="manifests"):
+        placements(report, dict(replay, manifest_sha256="def"))
+    with pytest.raises(ValueError, match="all tracks"):
+        placements(report, dict(replay, trials=trials[:2]))
