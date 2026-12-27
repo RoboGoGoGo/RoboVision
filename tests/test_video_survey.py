@@ -10,6 +10,22 @@ from robovision.rgbmap import Sweep
 from robovision.survey.video import cameras, review_files, triangulate
 
 
+def test_studio_refits_partial_and_complete_tracks():
+    from robovision.survey.worker import fit
+
+    views = cameras(desk())
+    obs = {"0": [120, 80]}
+    assert fit({"views": views, "obs": obs})["issues"]
+    obs.update({"1": [104, 80], "2": [88, 80]})
+    assert "High uncertainty" in fit({"views": views, "obs": obs})["issues"]
+    obs["4"] = [56, 80]
+    result = fit({"views": views, "obs": obs})
+    assert not result["issues"]
+    np.testing.assert_allclose(result["xyz"], [0, 0, 2], atol=1e-6)
+    with pytest.raises(ValueError, match="video cameras"):
+        fit({"views": views[:2], "obs": obs})
+
+
 def desk():
     rgb = np.random.default_rng(2).integers(0, 256, (160, 240, 3), dtype=np.uint8)
     poses = np.stack([np.eye(4)] * 5)

@@ -8,6 +8,12 @@ from ._gltf import scene
 
 
 def fit(data):
+    if isinstance(data, dict) and set(data) == {"views", "obs"}:
+        from .video import triangulate
+
+        if not isinstance(data["views"], list) or not 3 <= len(data["views"]) <= 32:
+            raise ValueError("Expected 3–32 video cameras")
+        return triangulate(data["views"], data["obs"])
     if not isinstance(data, dict) or set(data) - {
         "image_size",
         "reference",
@@ -31,6 +37,13 @@ def fit(data):
 if __name__ == "__main__":
     try:
         response = fit(json.load(sys.stdin))
-    except (TypeError, KeyError, AttributeError, ValueError, RecursionError) as exc:
+    except (
+        TypeError,
+        KeyError,
+        AttributeError,
+        ValueError,
+        RecursionError,
+        ArithmeticError,
+    ) as exc:
         response = {"error": str(exc)}
     print(json.dumps(response, allow_nan=False))

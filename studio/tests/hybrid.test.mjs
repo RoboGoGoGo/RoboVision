@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { zipSync } from "fflate";
-import { openScan } from "../src/viewer/hybrid-data.ts";
+import { editedArchive, openScan } from "../src/viewer/hybrid-data.ts";
 import { depthSorter } from "../src/viewer/splat-data.ts";
 import { sharpFixture } from "./gaussian-fixture.mjs";
 
@@ -115,6 +115,21 @@ test("survey frames match the camera path and exclude the held view", async () =
   const scan = await openScan(withReview());
   assert.equal(scan.review.photos.length, 3);
   assert.equal(scan.review.comparison.length, 2);
+  const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.15, 0, 1];
+  const marks = [{ issues: ["Needs more views"], obs: { 1: [5, 8] } }];
+  const edited = await openScan(await editedArchive(scan, [pose], marks));
+  assert.deepEqual(edited.doc.placements, [pose]);
+  assert.deepEqual(edited.review.report.landmarks, marks);
+  assert.deepEqual(scan.review.report.landmarks, []);
+  assert.equal(scan.doc.placements, undefined);
+  await assert.rejects(
+    editedArchive(scan, [[-1, ...pose.slice(1)]], marks),
+    /placement/,
+  );
+  await assert.rejects(
+    openScan(archive((_, d) => (d.placements = [[2, ...pose.slice(1)]]))),
+    /scene ZIP/,
+  );
   for (const mutation of [
     (r) => (r.holdout.frame = 4),
     (r) => (r.frames = [1, 5, 9]),

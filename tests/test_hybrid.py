@@ -79,6 +79,24 @@ def test_bundle_reprojects_and_raycast_hits_same_object(tmp_path, monkeypatch):
     assert distance[0] == pytest.approx(2, abs=0.01)
     assert scene.shapes[index[0]].name == "part"
 
+    def placed(matrix):
+        edited = tmp_path / "edited.zip"
+        doc["placements"] = [matrix.T.ravel().tolist()]
+        with ZipFile(path) as src, ZipFile(edited, "w") as out:
+            for name in src.namelist():
+                out.writestr(name, json.dumps(doc) if name == "scene.json" else src.read(name))
+        return hybrid.collision_scene(edited)
+
+    delta = np.eye(4)
+    delta[2, 3] = -0.2
+    moved = placed(delta)
+    distance, index = moved.raycast([[0, 0, 0]], [[0, 0, -1]])
+    assert distance[0] == pytest.approx(2.2, abs=0.01)
+    assert moved.shapes[index[0]].name == "part"
+    delta[0, 0] = -1
+    with pytest.raises(ValueError, match="rigid"):
+        placed(delta)
+
 
 def test_release_on_finite_support():
     pytest.importorskip("robophysics")

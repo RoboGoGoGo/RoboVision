@@ -41,6 +41,7 @@ export function scanLayers(
   events: ScanEvents,
 ) {
   const { objects, support } = scan.doc;
+  scan.doc.placements?.forEach((m, i) => transforms[i + 1].fromArray(m));
   model.updateMatrixWorld(true);
   const meshes = model.getObjectsByProperty("isMesh", true);
   const source = meshes[0];
@@ -133,6 +134,20 @@ export function scanLayers(
     }
     redraw();
   };
+  const marker = new T.Points(
+    new T.BufferGeometry().setFromPoints([new T.Vector3()]),
+    new T.PointsMaterial({
+      size: 13,
+      sizeAttenuation: false,
+      color: 0x26f8d1,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  marker.visible = false;
+  marker.renderOrder = 10;
+  scene.add(marker);
   const choose = (id: number) => {
     if (playing) return;
     selected = id;
@@ -265,6 +280,15 @@ export function scanLayers(
   }
   refresh();
   return {
+    placements() {
+      return objects.map((o) => transforms[o.id].toArray());
+    },
+    mark(xyz?: number[], warning = false) {
+      marker.visible = !!xyz;
+      if (xyz) marker.position.set(xyz[0], -xyz[1], -xyz[2]);
+      marker.material.color.setHex(warning ? 0xffad45 : 0x26f8d1);
+      redraw();
+    },
     fill(enabled: boolean) {
       fillEnabled = enabled;
       refresh();
@@ -289,6 +313,8 @@ export function scanLayers(
       choose(0);
     },
     dispose() {
+      scene.remove(marker);
+      free(marker);
       abort.abort();
       fill?.dispose();
       cancelAnimationFrame(animation);

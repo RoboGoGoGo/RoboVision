@@ -292,10 +292,31 @@ def collision_scene(path):
     names = ["background", *(o["track"] for o in doc["objects"])]
     if len(ids) != len(mesh.faces) or not len(ids) or ids.max() >= len(names):
         raise ValueError("Face labels do not match geometry")
+    count = len(names) - 1
+    transforms = np.broadcast_to(np.eye(4), (count, 4, 4))
+    if "placements" in doc:
+        placements = np.asarray(doc["placements"], float)
+        if count == 0 and placements.shape == (0,):
+            placements = placements.reshape(0, 16)
+        if placements.shape != (count, 16) or not np.isfinite(placements).all():
+            raise ValueError("Invalid object placements")
+        transforms = placements.reshape(count, 4, 4).transpose(0, 2, 1)
+    for m in transforms:
+        rotation = m[:3, :3]
+        if (
+            not np.allclose(m[3], [0, 0, 0, 1])
+            or np.linalg.det(rotation) < 0
+            or not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-7)
+        ):
+            raise ValueError("Expected rigid placements")
     shapes = []
     for i, name in enumerate(names):
         faces = mesh.faces[ids == i]
         if len(faces):
             used, back = np.unique(faces.ravel(), return_inverse=True)
-            shapes.append(TriangleMesh(mesh.vertices[used], back.reshape(-1, 3), name=name))
+            vertices = mesh.vertices[used]
+            if i:
+                m = transforms[i - 1]
+                vertices = vertices @ m[:3, :3].T + m[:3, 3]
+            shapes.append(TriangleMesh(vertices, back.reshape(-1, 3), name=name))
     return StaticScene(shapes)

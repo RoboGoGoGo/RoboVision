@@ -11,7 +11,10 @@ const run = promisify(execFile);
 const root = resolve(process.cwd(), "..");
 const folder = join(root, "build/gaussian");
 const example = join(folder, "attic.ply");
-const combined = join(folder, "hybrid/aligned.zip");
+const reviewed = join(folder, "hybrid/survey.zip");
+const combined = existsSync(reviewed)
+  ? reviewed
+  : join(folder, "hybrid/aligned.zip");
 const office = join(folder, "video/office.ply");
 const videoPython =
   process.env.ROBOVISION_VIDEO_PYTHON || join(folder, "video/bin/python");
@@ -69,6 +72,20 @@ export async function postGaussian(request: Request) {
     extension && new URL(request.url).searchParams.get("output") === "scene";
   if (!extension && !/^image\/(png|jpeg|webp)$/.test(mime))
     return failure(415, "Choose a supported photo or video.");
+  const values = request.headers.get("x-survey-distance");
+  const distance = values?.split(",").map(Number);
+  if (
+    distance &&
+    (!hybrid ||
+      distance.length !== 5 ||
+      !distance.every(Number.isFinite) ||
+      !distance
+        .slice(0, 4)
+        .every((v) => Number.isInteger(v) && v >= 0 && v < 768) ||
+      distance[4] <= 0 ||
+      (distance[0] === distance[2] && distance[1] === distance[3]))
+  )
+    return failure(400, "Choose two distinct pixels and a positive length.");
   const length = Number(request.headers.get("content-length"));
   const limit = extension ? videoLimit : photoLimit;
   if (
@@ -112,7 +129,13 @@ export async function postGaussian(request: Request) {
         "-m",
         "robovision",
         ...(extension
-          ? ["gaussian-video", source, "--model-dir", model]
+          ? [
+              "gaussian-video",
+              source,
+              "--model-dir",
+              model,
+              ...(distance ? ["--distance", ...distance.map(String)] : []),
+            ]
           : ["gaussian", source, "--checkpoint", checkpoint]),
         "-o",
         output,

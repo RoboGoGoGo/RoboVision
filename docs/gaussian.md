@@ -171,7 +171,8 @@ For photos, override `ROBOVISION_GAUSSIAN_PYTHON` and
 `ROBOVISION_SHARP_CHECKPOINT` instead.
 
 The [combined office scene](http://127.0.0.1:3020/?view=splats&example=hybrid)
-opens `build/gaussian/hybrid/aligned.zip` when prepared locally.
+opens `build/gaussian/hybrid/survey.zip` when prepared locally, falling back to
+`build/gaussian/hybrid/aligned.zip` for earlier scans.
 The [office shortcut](http://127.0.0.1:3020/?view=splats&example=office)
 opens `build/gaussian/video/office.ply` when prepared locally.
 The optional [attic shortcut](http://127.0.0.1:3020/?view=splats&example=attic)
@@ -215,3 +216,86 @@ resized image. Use integer pixel coordinates and a clear, long segment away
 from depth discontinuities. This uses the two predicted depths to scale the
 entire scene, including camera positions, Gaussian sizes and collision boxes.
 Do not also pass `--anchor`. Check another dimension independently.
+
+## Edit a video survey in Studio
+
+1. Open [Gaussian splats](http://127.0.0.1:3020/?view=splats) in local
+   Studio. Open a new combined ZIP or choose a video, leave **Include mesh,
+   objects and survey** enabled and choose **Build 3D scene**. Older ZIPs
+   without survey evidence still open in the 3D viewer.
+2. Pick a dot or a landmark. The numbered buttons switch both views to a
+   fitted camera. Green backgrounds indicate frames with observations.
+   The white ring selects a mark, the red line shows its reprojection error
+   and the square in 3D shows the fitted position, even behind geometry.
+3. Use **Move mark** or **New point** and click a repeatable feature, such as
+   a corner. In other frames choose **Place mark** and click the same feature.
+   Aim for at least three views across a wide baseline. The local Python
+   worker receives cameras and marks. It refits that point with cameras held
+   fixed. The mesh, Gaussian fit and object masks stay unchanged. **Undo**
+   covers the last 25 landmark edits. **Measure to** uses screened points only.
+4. Inspect **Held-out view** for missing or doubled edges. Use **Scale** to
+   mark a known length. With the original upload still open, rebuilding runs
+   the fit again and clears edits. Save first. From a ZIP, apply the displayed
+   argument to the original CLI invocation with a fresh output filename.
+5. Select or drag tracked objects, then **Save edits**. Reopen the downloaded
+   ZIP to resume. The archive keeps original geometry and observations for
+   unedited points, updated point fits, and one column-major rigid transform
+   per object in `scene.json` under `placements`. These act on the original
+   glTF world coordinates. Studio and `collision_scene` apply them to labeled
+   geometry. Survey marks and the support stay in the capture frame. Separate
+   GLB and PLY downloads contain the original geometry. **Original ZIP**
+   returns the file opened in this session.
+
+For the browser check, prepare the office survey at the path above, run
+Studio and use `node --experimental-strip-types tests/video-survey.mjs`
+from `studio/` with Playwright Chromium available.
+
+## Pilot results
+
+Each run used `--views 10 --steps 500 --budget 120000 --resolution 128`
+and one withheld frame. Lower RGB mean absolute error is better. The counts
+refer to retained tracks after ranking and capping, and to estimated groups.
+
+| Clip | Held frame | Render | Nearest frame | Passed / retained | Groups | Support found |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Office walkthrough | 44 | 0.0366 | 0.0496 | 64 / 64 | 5 | Yes |
+| YCB-Video scene 49 tabletop | 30 | 0.1077 | 0.1181 | 64 / 64 | 4 | Yes |
+| ARKitScenes 47895353 kitchen, sparse | 9 | 0.2772 | 0.2751 | 0 / 0 | 2 | No |
+| Same kitchen, shorter continuous pass | 19 | 0.0494 | 0.1502 | 12 / 23 | 4 | Yes |
+
+The sparse kitchen input used RGB entries 10 through 27 from the paired
+room sample. The second used 40 consecutive low-resolution wide frames
+with timestamps in [98679, 98683) from the validation recording. Both were
+encoded as 256 × 192 MJPEG. Coverage changed along with sampling frequency.
+One withheld frame per clip gives limited evidence about appearance.
+Object labels, contact behavior and transfer to robot tasks remain unverified.
+
+### Independent dimension check
+
+For the [60-frame tabletop input](../README.md#rebuild-one-box-from-video),
+repeat the pilot with `--distance 283 307 350 162 0.176`. The supplied
+length is the earlier box reference. The following marks span the short
+edge above the barcode. Frame indices in the observations refer to the
+selected camera list.
+
+```python
+import json
+from zipfile import ZipFile
+import numpy as np
+from robovision.survey.video import triangulate
+
+with ZipFile("tabletop-scaled.zip") as archive:
+    survey = json.loads(archive.read("review.json"))
+assert survey["frames"] == [2, 7, 15, 21, 27, 34, 41, 49, 51, 56]
+a = triangulate(survey["views"], {
+    "0": [224, 303], "2": [175, 250], "4": [91, 242], "6": [58, 220], "9": [64, 196]})
+b = triangulate(survey["views"], {
+    "0": [341, 315], "2": [262, 292], "4": [151, 280], "6": [71, 266], "9": [38, 241]})
+print(a["issues"], b["issues"], 1000 * np.linalg.norm(np.subtract(a["xyz"], b["xyz"])))
+```
+
+The diagnostic width was 163.2 mm before scaling and 77.5 mm afterwards.
+The earlier depth fit gave about 86 mm. Both marked corners missed by up
+to 12.2 pixels after scaling, so Studio excluded this pair from measurements.
+These estimates have no independent ruler measurement. Check another
+physical dimension before relying on collision clearances.

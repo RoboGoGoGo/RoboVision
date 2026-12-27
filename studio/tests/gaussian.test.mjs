@@ -39,6 +39,28 @@ test("Gaussian prediction rejects cross-site, oversized and unsupported requests
   }
 });
 
+test("video calibration needs a scene, two distinct image pixels and positive length", async () => {
+  for (const [query, value] of [
+    ["", "1,2,3,4,1"],
+    ["?output=scene", "1,2,1,2,1"],
+    ["?output=scene", "1,2,3,4,-1"],
+    ["?output=scene", "1,2,3,4,NaN"],
+  ]) {
+    const r = await postGaussian(
+      new Request("http://localhost:3020/api/gaussian" + query, {
+        method: "POST",
+        headers: {
+          host: "localhost:3020",
+          "content-type": "video/mp4",
+          "x-survey-distance": value,
+        },
+        body: "invalid",
+      }),
+    );
+    assert.equal(r.status, 400);
+  }
+});
+
 test("SHARP decoding transforms coordinates and rotates the anisotropic covariance", () => {
   const { buffer } = scene();
   const { info, pixels, positions } = decodeSharp(buffer);

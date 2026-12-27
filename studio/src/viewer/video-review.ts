@@ -62,6 +62,8 @@ export function evidence(
     views.some(
       (v) =>
         !finite(v.k, 4) ||
+        v.k[0] <= 0 ||
+        v.k[1] <= 0 ||
         !finite(v.pos, 3) ||
         !Array.isArray(v.R) ||
         v.R.length !== 3 ||
@@ -86,8 +88,10 @@ export function evidence(
           !finite(p, 2) ||
           p.some((v, j) => v < 0 || v >= size[j]),
       ) ||
-      (t.xyz && (!finite(t.xyz, 3) || !t.stderr || !finite(t.stderr, 3))) ||
-      (!t.xyz && !t.issues.length) ||
+      (t.xyz !== undefined && (!finite(t.xyz, 3) || !t.stderr)) ||
+      (t.stderr !== undefined &&
+        (!finite(t.stderr, 3) || t.stderr.some((x) => x < 0))) ||
+      (!t.issues.length && (!t.xyz || Object.keys(t.obs).length < 3)) ||
       (t.errors &&
         Object.values(t.errors).some((e) => !Number.isFinite(e) || e < 0)) ||
       (t.projected && Object.values(t.projected).some((p) => !finite(p, 2)))

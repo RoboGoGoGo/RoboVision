@@ -1,5 +1,5 @@
 import { evidence, reviewLimit, type Evidence } from "./video-review.ts";
-import { unzipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 
 type Vector = [number, number, number];
 export type ScanBox = {
@@ -15,6 +15,7 @@ export type ScanObject = {
   box: ScanBox;
 };
 export type ScanManifest = {
+  placements?: number[][];
   schema: string;
   frame: string;
   units: string;
@@ -123,6 +124,13 @@ export async function openScan(archive: Blob): Promise<Scan> {
       (doc.support !== null && !box(doc.support))
     )
       throw invalid;
+    if (
+      doc.placements !== undefined &&
+      (!Array.isArray(doc.placements) ||
+        doc.placements.length !== doc.objects.length ||
+        doc.placements.some((m) => !validPlacement(m)))
+    )
+      throw invalid;
     const faces = files["faces.u8"],
       splats = files["splats.u8"];
     if (
@@ -157,4 +165,70 @@ export async function openScan(archive: Blob): Promise<Scan> {
   } catch {
     throw invalid;
   }
+}
+
+// Matrices are column-major rigid deltas from the original glTF pose.
+function validPlacement(m: number[]) {
+  if (
+    !Array.isArray(m) ||
+    m.length !== 16 ||
+    !m.every(Number.isFinite) ||
+    m[3] ||
+    m[7] ||
+    m[11] ||
+    m[15] !== 1
+  )
+    return false;
+  const [a, b, c, , d, e, f, , g, h, i] = m;
+  const determinant =
+    a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e);
+  return (
+    Math.abs(determinant - 1) < 1e-5 &&
+    box({
+      center: [m[12], m[13], m[14]],
+      half: [1, 1, 1],
+      rotation: [
+        [a, b, c],
+        [d, e, f],
+        [g, h, i],
+      ],
+    })
+  );
+}
+
+export async function editedArchive(
+  scan: Scan,
+  placements: number[][],
+  landmarks: NonNullable<Scan["review"]>["report"]["landmarks"],
+) {
+  if (
+    !scan.review ||
+    placements.length !== scan.doc.objects.length ||
+    !placements.every(validPlacement)
+  )
+    throw Error("Invalid placement");
+  // The immutable file passed the entry size and compression checks in openScan.
+  const files = unzipSync(new Uint8Array(await scan.archive.arrayBuffer()));
+  const encode = (value: unknown) =>
+    new TextEncoder().encode(JSON.stringify(value));
+  const bytes = encode({ ...scan.review.report, landmarks });
+  if (bytes.length > reviewLimit("review.json")) throw Error("Too many marks");
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hash), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  files["review.json"] = bytes;
+  files["scene.json"] = encode({
+    ...scan.doc,
+    placements,
+    sha256: { ...scan.doc.sha256, "review.json": digest },
+  });
+  if (files["scene.json"].length > limits.get("scene.json")!)
+    throw Error("Edited scene metadata too large");
+  const archive = zipSync(files, { level: 0 });
+  if (archive.byteLength > 220 * 1024 * 1024)
+    throw Error("Edited scene too large");
+  return new Blob([archive as Uint8Array<ArrayBuffer>], {
+    type: "application/zip",
+  });
 }

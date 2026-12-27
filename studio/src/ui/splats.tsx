@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Upload,
 } from "lucide-react";
+import { VideoSurvey } from "./video-survey";
 import { videoMime, videoLimit, photoLimit } from "../gaussian-input";
 import { openScan, type Scan } from "../viewer/hybrid-data";
 import type { Layer } from "../viewer/hybrid-view";
@@ -58,6 +59,7 @@ export function Splats() {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof showSplats>>(null);
   const task = useRef<AbortController | null>(null);
+  const [compare, setCompare] = useState(true);
   const [combined, setCombined] = useState(true);
   const [layer, setLayer] = useState<Layer>("Splats");
   const [selected, setSelected] = useState(0);
@@ -97,7 +99,10 @@ export function Splats() {
     setPending("Checking scene geometry and camera path…");
     try {
       const scan = await openScan(blob);
-      if (!controller.signal.aborted) setScene({ file: scan.ply, name, scan });
+      if (!controller.signal.aborted) {
+        setCompare(true);
+        setScene({ file: scan.ply, name, scan });
+      }
     } catch {
       if (!controller.signal.aborted)
         setError("Choose an intact RoboVision scene ZIP.");
@@ -105,7 +110,11 @@ export function Splats() {
       if (!controller.signal.aborted) setPending("");
     }
   }
-  async function generate(file?: File, demo: Demo = "attic") {
+  async function generate(
+    file?: File,
+    demo: Demo = "attic",
+    distance?: number[],
+  ) {
     clear();
     setExample(file ? undefined : demo);
     const mime = file && videoMime(file);
@@ -128,7 +137,14 @@ export function Splats() {
         {
           method: file ? "POST" : "GET",
           body: file,
-          headers: mime ? { "Content-Type": mime } : undefined,
+          headers: mime
+            ? {
+                "Content-Type": mime,
+                ...(distance
+                  ? { "x-survey-distance": distance.join(",") }
+                  : {}),
+              }
+            : undefined,
           signal: controller.signal,
         },
       );
@@ -252,6 +268,15 @@ export function Splats() {
           </p>
         </div>
         <div className="scan-files">
+          {info && scan?.review && (
+            <button
+              className="spl-button"
+              aria-pressed={compare}
+              onClick={() => setCompare(!compare)}
+            >
+              {compare ? "Hide survey" : "Show survey"}
+            </button>
+          )}
           {info && bundle && (
             <a
               className="spl-button"
@@ -259,7 +284,7 @@ export function Splats() {
               download={scene?.name + ".zip"}
             >
               <Download size={16} />
-              Save scene
+              {scan?.review ? "Original ZIP" : "Save scene"}
             </a>
           )}
           {info && mesh && (
@@ -283,7 +308,28 @@ export function Splats() {
           )}
         </div>
       </header>
-      <div className="spl-grid">
+      <div
+        className="spl-grid"
+        data-survey={!!(info && scan?.review && compare)}
+      >
+        {info && scan?.review && scene && (
+          <div hidden={!compare} className="vs-panel">
+            <VideoSurvey
+              scan={scan}
+              review={scan.review}
+              camera={camera}
+              name={scene.name}
+              layers={compare ? viewer.current?.layers : undefined}
+              move={(i) => move(0, i)}
+              locked={simulating}
+              rebuild={
+                media && video
+                  ? (distance) => void generate(media, "hybrid", distance)
+                  : undefined
+              }
+            />
+          </div>
+        )}
         <div className="spl-stage">
           {scan && info && !original && (
             <div
@@ -549,7 +595,7 @@ export function Splats() {
                     disabled={busy}
                     onChange={(e) => setCombined(e.target.checked)}
                   />{" "}
-                  Include mesh and tracked objects
+                  Include mesh, objects and survey
                 </label>
               )}
               <button
@@ -641,7 +687,7 @@ export function Splats() {
             </b>
             <p>
               {scan
-                ? "Object boundaries are estimates. Moving parts can reveal gaps. Downloads preserve the original scan."
+                ? "Object boundaries are estimates. Moving parts can reveal gaps. GLB and PLY downloads preserve the original scan."
                 : "Standalone splats have no physics."}{" "}
               {status?.ready && (
                 <>
