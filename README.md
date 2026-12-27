@@ -56,7 +56,7 @@ Run `make run` from the repository root with Node.js 22.13 or newer and npm. Stu
 - **[Library](http://127.0.0.1:3020/)** pairs each source crop with its converted 3D asset. Click the crop to compare the model at the input camera angle. Click the asset to rotate it, inspect collision geometry or download the files. Choose **All product fits** for new experiments.
 - **[VLA data](http://127.0.0.1:3020/?view=episodes)** shows instructions, camera observations, state and actions. [Follow an indexed asset](studio/README.md#follow-an-asset-into-vla-data) or [manage the recordings shown](studio/README.md#choose-which-recordings-to-review).
 
-With no local results, Studio shows bundled examples. **More tools** opens Live camera, Runs, Scenes, [Gaussian splats](http://127.0.0.1:3020/?view=splats) and Controls.
+With no local results, Studio shows bundled examples. **More tools** opens Live camera, Runs, Scenes, [Survey](http://127.0.0.1:3020/?view=survey), [Gaussian splats](http://127.0.0.1:3020/?view=splats) and Controls.
 
 ## Reference
 

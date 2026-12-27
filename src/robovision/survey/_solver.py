@@ -442,7 +442,18 @@ class Solver:
                     A + 1e-9 * np.eye(3), sum((np.eye(3) - np.outer(d, d)) @ o for o, d in R)
                 )
                 if any((X - o) @ d < 0.05 * self.sc for o, d in R):
-                    X = None
+                    continue
+                if "reference" in self.cfg:
+                    # The four reference marks can establish each pose on their own.
+                    # Do not let a gross mismatch pull those poses away during bundling.
+                    misses = []
+                    for j, f, pixel in self.marks:
+                        if j == i and f in self.cam:
+                            c = self.cam[f]
+                            uv = project(self.f, self.k1, self.size, c[:3], cam_R(c[3:]), X)
+                            misses.append(np.linalg.norm(uv - pixel))
+                    if max(misses) > max(12, 0.03 * min(self.size)):
+                        continue
             if X is not None:
                 self.Y[i] = X
                 new += 1

@@ -10,7 +10,8 @@ and in docs/twins.webp, the water bottle images, earlier reconstruction
 and fitted profile in docs/twin-orbit.webp and the associated scores
 in docs/twin-orbit.json are sampled, resized or derived from uCO3D sequence
 70-1164-44120 under CC BY 4.0, attributed below. See LICENSE-CONTENT.
-The sugar box and soup can in docs/twins.webp and the RGB-D track
+The marks in examples/survey-sugar.json, the sugar box and soup can
+in docs/twins.webp and the RGB-D track
 evaluation use YCB-Video frames and derived measurements. Copyright
 (c) 2017 Yu Xiang. MIT License, reproduced in LICENSE-YCBV.
 
@@ -103,4 +104,4 @@ No LeRobot camera recordings are bundled with Studio.
 src/robovision/survey/_solver.py adapts solve_scene.py from
 https://github.com/TiElixir/blender-anything/tree/04adc9f1490c1af231711d3dea0bd6f707900f00
 Copyright (c) 2026 BLENDER-ANYTHING contributors, MIT (LICENSE-BLENDER-ANYTHING).
-Changes include Python exception handling, formatting and camera diagnostics.
+Changes include Python exception handling, formatting, rectangle constraints, outlier screening and camera diagnostics.

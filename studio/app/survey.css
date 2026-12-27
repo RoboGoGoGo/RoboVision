@@ -1,0 +1,295 @@
+.sv {
+  padding: 32px 0 60px;
+  font-size: 14px;
+}
+.sv-head,
+.sv-row,
+.sv-actions,
+.sv-point,
+.sv form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sv-head,
+.sv-row,
+.sv-actions {
+  flex-wrap: wrap;
+}
+.sv-head {
+  margin-bottom: 22px;
+}
+.sv p {
+  margin-top: 6px;
+}
+.sv-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  align-items: start;
+  gap: 22px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sv-left,
+.sv aside {
+  min-width: 0;
+}
+.sv-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  overflow: hidden;
+}
+.sv-toolbar,
+.sv-caption {
+  padding: 13px 18px;
+}
+.sv-toolbar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 60%;
+  font-weight: 600;
+}
+.sv-toolbar button {
+  min-width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--sub);
+}
+.sv-toolbar .sv-actions {
+  gap: 4px;
+}
+.sv-toolbar button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.sv-viewport {
+  overflow: auto;
+  max-height: 65vh;
+  background: var(--soft);
+}
+.sv-viewport svg {
+  display: block;
+  cursor: crosshair;
+  outline-offset: -3px;
+}
+.sv-caption,
+.sv-save {
+  font-size: 13px;
+  color: var(--sub);
+}
+.sv-caption b,
+.sv-save button,
+.sv-export button {
+  color: var(--ink);
+}
+.sv-thumbs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 14px 2px;
+}
+.sv-thumbs button {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 112px;
+  gap: 4px 5px;
+  font-size: 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 4px 4px 7px;
+  background: var(--panel);
+}
+.sv-thumbs button[aria-pressed="true"] {
+  border-color: var(--orange);
+  background: var(--tint);
+}
+.sv-thumbs img,
+.sv-thumbs svg:not(.lucide) {
+  width: 100%;
+  border-radius: 5px;
+  aspect-ratio: 3/2;
+  object-fit: cover;
+}
+.sv-thumbs .lucide,
+.sv-corners .lucide {
+  color: #007358;
+}
+.sv-save {
+  padding: 8px 0;
+}
+.sv aside > section {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.sv aside > section:last-child {
+  border-bottom: 0;
+}
+.sv aside p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.sv aside label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  margin-top: 12px;
+}
+.sv input,
+.sv select,
+.sv-corners button {
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  height: 37px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+  width: 100%;
+}
+.sv label input {
+  margin-top: 4px;
+  font-weight: 500;
+}
+.sv-split,
+.sv-corners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sv-corners {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 14px;
+  gap: 6px;
+}
+.sv-point {
+  margin-top: 6px;
+  gap: 4px;
+}
+.sv-point button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px;
+  min-width: 0;
+  text-align: left;
+}
+.sv-point button:last-child {
+  color: var(--muted);
+  width: 26px;
+  height: 32px;
+}
+.sv-point span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.sv-point b {
+  background: var(--ink);
+  color: white;
+  font: 12px/22px var(--mono);
+  text-align: center;
+  width: 22px;
+  flex: none;
+  border-radius: 50%;
+}
+.sv-point small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.sv-point span small,
+.sv-error {
+  display: block;
+  color: var(--warn);
+}
+.sv-point button[aria-pressed="true"],
+.sv-corners button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: #ffad87;
+  color: var(--link);
+}
+.sv-point button[aria-pressed="true"] b {
+  background: var(--link);
+}
+.sv form {
+  margin-top: 12px;
+  gap: 6px;
+}
+.sv form .btn {
+  height: 37px;
+  padding: 0 11px;
+}
+.sv-fit {
+  width: 100%;
+}
+.sv-stats,
+.sv-measure,
+.sv-export {
+  margin-top: 14px;
+}
+.sv-stats span {
+  font: 12px var(--mono);
+}
+.sv-measure {
+  background: #edf8f4;
+  border-radius: 10px;
+  padding: 12px;
+}
+.sv-measure h3 {
+  font-size: 13px;
+}
+.sv-measure strong {
+  font-size: 26px;
+  color: #006858;
+  display: block;
+  margin: 2px 0 8px;
+}
+.sv .alert {
+  position: sticky;
+  bottom: 20px;
+  background: var(--tint);
+  padding: 14px;
+}
+@media (max-width: 900px) {
+  .sv-work {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 12px;
+  }
+  .sv aside > section {
+    padding: 14px;
+  }
+}
+@media (max-width: 740px) {
+  .sv-work {
+    grid-template-columns: 100%;
+  }
+  .sv-caption,
+  .sv-toolbar {
+    padding: 10px;
+  }
+  .sv-toolbar span {
+    max-width: 48%;
+  }
+  .sv-viewport {
+    max-height: 55vh;
+  }
+  .sv {
+    padding-top: 18px;
+  }
+}
+.sv-details {
+  padding: 12px 18px;
+  background: var(--panel);
+  font: 12px var(--mono);
+}
+.sv-worst {
+  margin-top: 12px;
+  color: var(--link);
+  text-align: left;
+  overflow-wrap: anywhere;
+}

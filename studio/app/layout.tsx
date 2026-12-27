@@ -15,6 +15,7 @@ import "./controls.css";
 import "./matches.css";
 import "./camera.css";
 import "./splats.css";
+import "./survey.css";
 
 export const metadata: Metadata = {
   title: "RoboVision Studio",

@@ -112,3 +112,18 @@ def test_render_cameras(marks):
         pose = np.array(calibration["camera_to_world_cv"])
         np.testing.assert_allclose(pose[:3, :3], np.array(expected["R"]).T, atol=1e-7)
         np.testing.assert_allclose(pose[:3, 3], expected["pos"], atol=1e-7)
+
+
+def test_studio_worker_and_real_sugar_marks(marks):
+    from robovision.survey.worker import fit
+
+    with pytest.raises(ValueError, match="rectangle"):
+        fit({**marks, "room": {}})
+    with pytest.raises(ValueError, match="32"):
+        fit({**marks, "points": {str(i): {"obs": {}} for i in range(33)}})
+    sugar = json.loads((Path(__file__).parents[1] / "examples/survey-sugar.json").read_text())
+    result = fit(sugar)
+    assert len(result["gltf"]["cameras"]) == 6
+    estimates = result["report"]["landmarks_m"]
+    assert set(estimates) == {"lower A", "lower B", "lower C"}
+    assert all(0.035 < -p[2] < 0.040 for p in estimates.values())

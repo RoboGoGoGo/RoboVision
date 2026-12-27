@@ -90,3 +90,36 @@ landmarks was 7.4 mm indoors (147/161 retained) and 17.0 mm in the courtyard
 were still 73 and 79 mm. One out-of-frame courtyard observation was omitted.
 The fixtures use synthetic marks. These checks do not establish real camera
 accuracy or automatic landmark detection.
+
+## Mark photos in Studio
+
+Install the base Python package above. With Node 22.13+ and npm, start Studio
+from the RoboVision root with `ROBOVISION_PYTHON="$(command -v python)" make run`.
+Open [More tools → Survey](http://127.0.0.1:3020/?view=survey).
+Choose **Solve survey** for the premarked synthetic example. Select two
+landmarks to read the distance. Select a screened landmark to inspect its
+XYZ coordinates and largest per-axis standard error.
+
+**Open photos** accepts 2–12 same-size views. Set the lengths, click the four
+corners and add up to 32 landmarks. Zoom in and use the arrow keys on a
+selected mark to adjust it. After solving, choose the largest reported
+landmark miss to revisit that view. Changes invalidate the result. Refit
+before downloading the report and glTF.
+
+The local worker receives measurements only. **Save marks** downloads a
+JSON file including the filenames. To resume, open the same photos in order
+and choose **Restore marks**. Verify the photos yourself if names were reused.
+The tab does not persist your edits. A completed marks file also works with
+the CLI.
+
+## Real frame check
+
+Run `robovision survey examples/survey-sugar.json -o runs/survey-sugar`.
+The [manual annotations](../examples/survey-sugar.json) use frames 0, 9, 22,
+27, 36 and 50 of the [YCB-Video scene 49 sugar-box clip](../README.md#rebuild-one-box-from-video).
+The top face defines the reference plane. Its 88 × 176 mm dimensions are inputs
+rounded from the earlier RGB fit. I supplied the approximate focal length and
+marked three lower corners without supplying the thickness. All six views
+registered. The fitted corners sat 36.6–38.8 mm below the reference plane.
+The earlier depth fit estimated 35.9 mm. Both estimates use the same scene.
+This checks agreement on one object. Neither provides physical ground truth.
