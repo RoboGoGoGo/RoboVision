@@ -38,22 +38,32 @@ class Trace:
     def __init__(self):
         self.actions = []
         self.states = []
-        self.carry_xy = []
+        self.carry_xyz = []
 
     def __call__(self, phase, q, velocity, data):
         self.actions.append(np.concatenate([q, velocity, data.ctrl]))
         if len(self.actions) % INTERVAL == 0:
             self.states.append(state(data))
         if phase == 3:
-            self.carry_xy.append(data.qpos[9:11].copy())
+            self.carry_xyz.append(data.qpos[9:12].copy())
 
 
-def rollout(arm, xy):
+def rollout(arm, xy, *, lift=None):
+    """Optional z offsets describe block height above the table during the carry."""
+    if lift is None:
+        lift = np.full(len(xy), CLEARANCE)
+    lift = np.asarray(lift)
+    if lift.shape != (len(xy),) or not np.all((lift > 0) & (lift < 0.3)):
+        raise ValueError("Invalid carry heights")
     m, fixed, part, points = scene(arm, xy)
     grasp = points.copy()
     grasp[:, 2] += HALF[2] - 0.016
+    via = grasp[1:-1].copy()
+    via[:, 2] += lift[1:-1] - lift[0]
     attempts = []
-    for sign, path in paths(m, arm, grasp[0], grasp[-1], np.eye(3), CLEARANCE, via=grasp[1:-1]):
+    for sign, path in paths(
+        m, arm, grasp[0], grasp[-1], np.eye(3), lift[0], via=via, end_clearance=lift[-1]
+    ):
         trace = Trace()
         outcome = simulate(
             m, fixed, part, points[-1], path, {"arm": arm, "wrist_sign": sign}, log=trace
@@ -65,10 +75,13 @@ def rollout(arm, xy):
         if np.any(q < m.jnt_range[:7, 0]) or np.any(q > m.jnt_range[:7, 1]):
             outcome.update(success=False, reason="joint limit")
             continue
-        measured = np.asarray(trace.carry_xy)[CARRY_SEGMENT_STEPS - 1 :: CARRY_SEGMENT_STEPS]
-        errors = np.linalg.norm(measured - xy[1:], axis=1)
+        measured = np.asarray(trace.carry_xyz)[CARRY_SEGMENT_STEPS - 1 :: CARRY_SEGMENT_STEPS]
+        measured[:, 2] -= HALF[2]
+        errors = np.linalg.norm(measured - np.column_stack([xy, lift])[1:], axis=1)
         outcome.update(
-            carry_xy_m=measured.tolist(), max_waypoint_error_mm=float(errors.max() * 1000)
+            carry_xy_m=measured[:, :2].tolist(),
+            carry_lift_m=measured[:, 2].tolist(),
+            max_waypoint_error_mm=float(errors.max() * 1000),
         )
         if errors.max() > 0.02:
             outcome.update(success=False, reason="carry deviated from path")
@@ -97,11 +110,11 @@ def channels():
     return {"state_names": names, "action_names": [f"target_{x}" for x in q + v + opening]}
 
 
-def export(root, arm, source, m, trace):
+def export(root, arm, source, m, trace, *, target=None):
     import mujoco as mj
 
     provenance = {
-        "target_xy_m": tabletop(source).tolist(),
+        "target_xy_m": tabletop(source).tolist() if target is None else target[:, :2].tolist(),
         "source_label": source["label"],
         "source_recording": source["recording"],
         "source_event": source["event"],
@@ -109,6 +122,8 @@ def export(root, arm, source, m, trace):
         "label": "block",
         "robot": arm,
     }
+    if target is not None:
+        provenance["target_lift_m"] = target[:, 2].tolist()
     fps = 1 / (INTERVAL * m.opt.timestep)
     with TemporaryDirectory(dir=root) as tmp:
         writer = Writer(tmp, "action")

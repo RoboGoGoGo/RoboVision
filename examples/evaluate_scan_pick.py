@@ -163,13 +163,14 @@ def model(arm, fixed, payload):
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
 
-def paths(m, arm, start, goal, r, clearance, *, via=()):
+def paths(m, arm, start, goal, r, clearance, *, via=(), end_clearance=None):
     import mujoco as mj
 
     d = mj.MjData(m)
     site = m.site("grip_site").id
     bounds = m.jnt_range[:7].T
     above = np.array([0, 0, clearance])
+    landing = above if end_clearance is None else np.array([0, 0, end_clearance])
     for sign in (1, -1):
         target = r @ np.array([[0, sign, 0], [sign, 0, 0], [0, 0, -1]])
         q = np.array(HOME[arm])
@@ -180,10 +181,10 @@ def paths(m, arm, start, goal, r, clearance, *, via=()):
             start,
             start + above,
             *(point + above for point in via),
-            goal + above,
+            goal + landing,
             goal,
             goal,
-            goal + above,
+            goal + landing,
         ]:
 
             def error(x, p=p, q=q, target=target):
