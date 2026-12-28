@@ -12,6 +12,8 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+CARRY_SEGMENT_STEPS = 200
+
 HOME = {
     "panda": [0, -0.785, 0, -2.356, 0, 1.571, 0.785],
     "sawyer": [0, -1.18, 0, 2.18, 0, 0.57, -1.57],
@@ -161,7 +163,7 @@ def model(arm, fixed, payload):
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
 
-def paths(m, arm, start, goal, r, clearance):
+def paths(m, arm, start, goal, r, clearance, *, via=()):
     import mujoco as mj
 
     d = mj.MjData(m)
@@ -177,6 +179,7 @@ def paths(m, arm, start, goal, r, clearance):
             start,
             start,
             start + above,
+            *(point + above for point in via),
             goal + above,
             goal,
             goal,
@@ -197,7 +200,7 @@ def paths(m, arm, start, goal, r, clearance):
                 break
             q = fit.x
             path.append(q)
-        if len(path) == 8:
+        if len(path) == 8 + len(via):
             yield sign, path
 
 
@@ -288,8 +291,6 @@ def select_path(m, arm, fixed, part, goal, clearance, report):
 
 
 def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None, base=None):
-    import mujoco as mj
-
     fixed, part, goal = layout(doc, target, mode, base=base)
     p, h, r = part
     report = {
@@ -362,6 +363,35 @@ def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None
     path = select_path(m, arm, fixed, part, goal, clearance, report)
     if path is None:
         return report
+    return simulate(m, fixed, part, goal, path, report)
+
+
+def commands(path, dt):
+    """Use a continuous joint spline for a multi-waypoint carry between lift and descent."""
+    from scipy.interpolate import CubicSpline
+
+    endpoints = [*path[:4], *path[-4:]]
+    for phase, (a, b, steps) in enumerate(
+        zip(endpoints[:-1], endpoints[1:], (300, 250, 350, 400, 350, 250, 300), strict=True)
+    ):
+        if phase == 3 and len(path) > 8:
+            points = path[3:-3]
+            steps = CARRY_SEGMENT_STEPS * (len(points) - 1)
+            spline = CubicSpline(np.linspace(0, steps * dt, len(points)), points, bc_type="clamped")
+            for j in range(steps):
+                yield phase, j == steps - 1, spline(j * dt), spline(j * dt, 1)
+            continue
+        for j in range(steps):
+            t = j / steps
+            q = a + (b - a) * (3 * t * t - 2 * t * t * t)
+            velocity = (b - a) * 6 * t * (1 - t) / (steps * dt)
+            yield phase, j == steps - 1, q, velocity
+
+
+def simulate(m, fixed, part, goal, path, report, *, log=None):
+    import mujoco as mj
+
+    p = part[0]
     d = mj.MjData(m)
     d.qpos[:7] = path[0]
     d.qpos[7:9] = [0.04, -0.04]
@@ -377,32 +407,30 @@ def trial(doc, arm, target, mode, clearance=0.105, *, exclude=(), direction=None
     dt = m.opt.timestep
     # Prescribe the seven arm joints only. Fingers are driven by the XML actuators
     # and the payload remains free throughout the simulation.
-    for phase, (a, b, steps) in enumerate(
-        zip(path[:-1], path[1:], (300, 250, 350, 400, 350, 250, 300), strict=True)
-    ):
+    for phase, last, q, velocity in commands(path, dt):
         d.ctrl[:] = [0.04, -0.04] if phase in (0, 5, 6) else [0, 0]
-        for j in range(steps):
-            t = j / steps
-            d.qpos[:7] = a + (b - a) * (3 * t * t - 2 * t * t * t)
-            d.qvel[:7] = (b - a) * 6 * t * (1 - t) / (steps * dt)
-            d.qfrc_applied[:7] = d.qfrc_bias[:7]
-            mj.mj_step(m, d)
-            contacts = set()
-            for c in d.contact:
-                i, k = map(int, c.geom)
-                if payload in (i, k):
-                    other = k if i == payload else i
-                    if other == table_id or other in fingers:
-                        contacts.add(other)
-                        continue
-                if i in fixtures or k in fixtures or payload in (i, k):
-                    return dict(
-                        report,
-                        reason="collision",
-                        collision=[m.geom(i).name, m.geom(k).name],
-                        phase=phase,
-                    )
-        if phase in (2, 3):
+        d.qpos[:7] = q
+        d.qvel[:7] = velocity
+        d.qfrc_applied[:7] = d.qfrc_bias[:7]
+        mj.mj_step(m, d)
+        if log is not None:
+            log(phase, q, velocity, d)
+        contacts = set()
+        for c in d.contact:
+            i, k = map(int, c.geom)
+            if payload in (i, k):
+                other = k if i == payload else i
+                if other == table_id or other in fingers:
+                    contacts.add(other)
+                    continue
+            if i in fixtures or k in fixtures or payload in (i, k):
+                return dict(
+                    report,
+                    reason="collision",
+                    collision=[m.geom(i).name, m.geom(k).name],
+                    phase=phase,
+                )
+        if phase in (2, 3) and last:
             if d.qpos[11] - p[2] < 0.065 or {fingers.get(g) for g in contacts} != {1, 2}:
                 return dict(report, reason="lift or transfer failed", phase=phase)
             report["grasp"] = True
